@@ -4,7 +4,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 ## 安装与使用
 
-1. 从 [GitHub Releases](https://github.com/03PIE-Eve/Loom/releases) 下载最新正式版的 Windows x64 安装器。
+1. 下载 [Loom 1.0.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v1.0.0/Loom-1.0.0-windows-x64-setup.exe)。校验文件随[正式发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v1.0.0)提供。
 2. 运行安装器，在开始菜单打开 **Loom**。首次启动会创建一个空工作区。也可指定目录，重开工作台时按该目录的配置恢复插件实例。
 3. 在扩展视图选择所需的 `.pluginpkg`。可从本地安装，也可从 GitHub 查询可用扩展。简体中文作为可选语言扩展安装。
 
@@ -14,7 +14,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 Loom 1.0.0 提供 PluginRuntime SDK 0.3.0。业务插件可使用 Native C ABI，或通过 C++ 与 Qt SDK 贡献页面、命令及运行输出。安装与目标工作台匹配的 SDK，再从模板开始构建和打包。
 
-[获取 SDK](https://github.com/03PIE-Eve/Loom/releases) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
+[下载 Windows x64 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v1.0.0/Workbench-SDK-1.0.0-windows-x64.zip) · [SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v1.0.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
 
 ## 构建与参与
 

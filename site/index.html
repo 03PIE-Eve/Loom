@@ -8,6 +8,7 @@
   <title>Loom · 可组合原生应用运行平台</title>
   <link rel="icon" type="image/svg+xml" href="./assets/Loom-Mark-Black.svg">
   <link rel="icon" type="image/svg+xml" href="./assets/Loom-Mark-White.svg" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://03pie-eve.github.io/Loom/">
   <link rel="stylesheet" href="./styles.css">
   <script src="./interactions.js" defer></script>
 </head>
@@ -16,7 +17,7 @@
   <header class="masthead"><div class="wrap header-row">
       <a class="wordmark" href="#top" aria-label="Loom 首页"><img src="./assets/Loom-Mark-White.svg" width="42" height="21" alt=""><span lang="en">Loom</span></a>
       <nav aria-label="主导航"><a href="#structure">双绳结构</a><a href="#workbench">工作台</a><a href="#developers">开发扩展</a></nav>
-      <a class="repo" href="https://github.com/03PIE-Eve/Loom">GitHub 源码</a>
+      <a class="repo" href="https://github.com/03PIE-Eve/Loom/tree/v1.0.0">GitHub 源码</a>
     </div></header>
   <main id="main" tabindex="-1">
   <div class="cover">
@@ -27,7 +28,7 @@
         <p class="hero-line">按工作区组合插件</p>
         <p class="intro">把页面、命令和运行日志接入同一个 Windows 桌面。每个工作区单独保存插件实例与配置，重开即可继续使用。</p>
         <div class="hero-actions">
-          <a class="button primary" href="https://github.com/03PIE-Eve/Loom/releases">下载 Windows 版</a>
+          <a class="button primary" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.0/Loom-1.0.0-windows-x64-setup.exe">下载 Windows 版</a>
           <a class="quiet light-link" href="#workbench">了解工作台</a>
         </div>
       </div>
@@ -121,7 +122,7 @@
   <section class="section wrap developers" id="developers" aria-labelledby="developers-title">
     <div><p class="section-id" lang="en">Plugin Runtime SDK</p><h2 id="developers-title">让你的扩展<br>接入 Loom</h2>
       <p>用 C++ 和 Qt 在独立项目里开发插件。SDK 生成模块元数据，通过 CMake 将构件打包为 <code>.pluginpkg</code>。构建时使用与目标工作台匹配的 SDK。</p>
-      <div class="dev-links"><a class="quiet" href="https://github.com/03PIE-Eve/Loom/blob/main/docs/sdk-consumer.md">阅读 SDK 指南</a><a class="quiet" href="https://github.com/03PIE-Eve/Loom/tree/main/sdk/templates/qt-ui-plugin">打开 Qt 插件模板</a></div>
+      <div class="dev-links"><a class="quiet" href="https://github.com/03PIE-Eve/Loom/blob/sdk-v1.0.0/docs/sdk-consumer.md">阅读 SDK 指南</a><a class="quiet" href="https://github.com/03PIE-Eve/Loom/tree/sdk-v1.0.0/sdk/templates/qt-ui-plugin">打开 Qt 插件模板</a></div>
     </div>
     <div class="example">
       <div class="code-head"><span lang="en">CMakeLists.txt</span><span>插件构建示例</span></div>
@@ -140,7 +141,7 @@
   <footer>
     <div class="wrap footer-top">
       <div><img class="footer-mark" src="./assets/Loom-Mark-White.svg" width="84" height="42" alt=""><h2 lang="en">Loom</h2></div>
-      <div class="footer-links"><a class="button primary" href="https://github.com/03PIE-Eve/Loom/releases">下载 Windows 版</a><a class="quiet light-link" href="https://github.com/03PIE-Eve/Loom/releases">版本说明与校验</a></div>
+      <div class="footer-links"><a class="button primary" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.0/Loom-1.0.0-windows-x64-setup.exe">下载 Windows 版</a><a class="quiet light-link" href="https://github.com/03PIE-Eve/Loom/releases/tag/v1.0.0">版本说明与校验</a></div>
     </div>
     <div class="wrap footer-meta"><a href="https://github.com/03PIE-Eve/Loom/issues">问题反馈</a><a href="#top">回到页首</a></div>
   </footer>
