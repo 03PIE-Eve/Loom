@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidatePattern('\A03pie/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z')]
+    [ValidatePattern('\A[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z')]
     [string]$Repository,
     [Parameter(Mandatory, Position = 1)]
     [ValidateRange(1, [long]::MaxValue)]
