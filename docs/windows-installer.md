@@ -1,0 +1,57 @@
+# Windows 安装包
+
+从 [正式发布页](https://github.com/03PIE-Eve/Loom/releases) 下载 Loom 的 Windows x64 安装器，选择简体中文或 English，然后选择目录与快捷方式。安装范围为当前用户，默认目录为 `%LOCALAPPDATA%\Programs\PluginWorkbench-79f2e725`。从开始菜单的 **Loom** 打开工作台。安装包包含工作台、三个锁定的默认插件包和运行库，安装过程可离线完成。
+
+## 打开工作区
+
+首次启动会建立空白工作区。在工作台的扩展页面选择所需插件。配置与运行归档保存在工作区目录。已有工作区可以通过 `workbench.exe --workspace "D:\Workspaces\MyWorkspace"` 打开。
+
+同一发行版沿用固定的安装身份，可以在工作台检查平台更新，也可以关闭工作台后手动运行正式安装器。下载时用发布页提供的 `.sha256` 核对安装包。Windows 设置中的 Loom 卸载项移除本产品安装的文件。外部工作区由用户持有。[运行日志](runtime-logging.md)
+
+## 从源码制作
+
+准备 Windows x64、Visual Studio 2022 C++ 工具链、Qt 5.15.2 MSVC x64、CMake 3.21+、Ninja 及 Inno Setup 6.6 或更高的兼容版本。Qt 套件需包含 Qt Image Formats 提供的 `plugins/imageformats/qwebp.dll`。先按开发环境说明准备预编译插件与发布锁，再从暂存目录编译安装程序。可通过 `PLUGIN_RUNTIME_ISCC` 指定 `ISCC.exe` 的完整路径。 [默认插件装配](development.md#默认插件装配) · [Inno Setup 下载](https://jrsoftware.org/isdl.php)
+
+```powershell
+$env:PLUGIN_RUNTIME_QT5152_ROOT = 'C:\Qt\5.15.2\msvc2019_64'
+$env:PLUGIN_RUNTIME_DEFAULT_PLUGIN_ASSETS = (Resolve-Path 'build/release-assets').Path
+$env:PLUGIN_RUNTIME_DEFAULT_PLUGIN_LOCK = Join-Path $env:PLUGIN_RUNTIME_DEFAULT_PLUGIN_ASSETS 'release-lock.json'
+.\tools\desktop.ps1 -Action package
+```
+
+安装器、同名的 `.sha256` 和 `platform-release.json` 位于 `build/ela-installer-msvc-release/dist/`。清单由实际安装资产计算，记录产品 ID、版本、目标平台、字节数和 SHA-256。正式发布时从候选目录取这三份文件。
+
+### 从品牌资料制作安装包
+
+运行 CMake 配置预设时使用 `-DPLUGIN_RUNTIME_BRAND_DIR=<品牌目录>`，各品牌使用各自的构建目录。该目录包含提供 `name`、`publisher` 和 `studio` 的 `brand.json`，以及 `app.ico`、`app-icon.png`、`mark-light.png`、`mark-dark.png`、`welcome.png` 和 `welcome-dark.png`。安装器使用同一套显示名称、发布者和图稿。快捷方式采用品牌显示名，下载文件名可使用 `installerName` 指定 ASCII 前缀。发行工具和在线更新均按实际发行清单识别资产。
+
+`PLUGIN_RUNTIME_DISTRIBUTION_FILE` 选择具有 `windowsAppId`、`dataDirectory` 和可选 `githubOAuthClientId` 的配置，`PLUGIN_RUNTIME_RELEASE_SOURCE_FILE` 选择发行 UUID 与受信 GitHub 仓库。仅更换品牌时沿用两份配置。独立发行应分别分配 Windows AppId、安装和数据目录、发行 UUID 与更新来源。需独立显示 GitHub 授权品牌时，使用各发行版注册的 OAuth App 公共 Client ID。[发行身份设计](adr/0001-distribution-and-release.md)
+
+## 正式候选验收
+
+使用隔离的普通权限 Windows x64 交互式账户或虚拟机。准备干净的已提交源码、x64 MSVC 开发终端、CMake、CTest、Ninja、Qt 和正式插件发布锁。日志查询工具从选定的 Run Logs 标签使用同批 SDK 构建。脚本检查本机安装和产品数据，生成的测试数据归入证据目录。
+
+首发直接验收安装。在 PowerShell 7 执行以下命令，将日志查询工具的路径替换为实际构建产物。
+
+```powershell
+$query = Read-Host 'plugin_runtime_log_query.exe 成品路径'
+.\tools\test-platform-release-candidate.ps1 -ReleaseLock .\build\release-assets\release-lock.json -LogQuery $query
+```
+
+后续版本在命令中添加 `-PreviousInstaller <基线安装器路径>`。脚本分页读取正式 Release，按发行清单的媒体类型、发行 UUID、版本、安装资产大小和 SHA-256 确认最新基线。可通过 `GH_TOKEN` 或 `GITHUB_TOKEN` 为只读查询授权。远端基线无法确认时终止本次验收。
+
+候选流程先用发布锁构建安装器、工作台和装配探针，并运行 CTest。默认目录用于验证全新安装。中文自选目录用于验证托管升级、工作区重开、日志查询和卸载。首发从相同源码另外构建 `1.0.1`，验证 `1.0.0` 到 `1.0.1` 的更新交接。后续版本使用同一发行的现有正式安装器验证实际升级。升级和卸载需核对工作区、插件、日志与用户文件。
+
+所有必测项通过后，候选目录生成 `verification.json`。报表使用 v3，记录源码提交、安装资产摘要、安装模式、基线和测试结果。发布器在创建草稿前及公开前复核官方基线。发布参数 `-Path` 接收实际候选安装包和校验文件，`-ManifestPath` 接收发行清单，`-VerificationReport` 接收验收报告。[发布顺序](development.md#github-发布顺序)
+
+### GitHub 托管候选
+
+在 Actions 手动运行 **Windows platform release candidate**，选择 `main` 和本次候选提交，填写三个独立插件的已发布准确版本。对应 SDK 与插件均需发布为不可变 Release。工作流在一次性 Windows VM 中校验资产、构建目标 Run Logs 查询工具并运行验收。固定工具链为微软签名的 Build Tools 17.14.26，实际 x64 cl.exe 的完整版本必须与 SDK 相同。
+
+隔离普通账户执行安装和卸载。工作流检查交互会话、用户 SID、工作台窗口和装配结果。缺少可用桌面时，应在具有相同工具链的隔离 Windows 桌面执行候选流程。
+
+下载成功运行的 `verified-platform-candidate`，获取同批发行清单、安装器、校验文件、插件锁和 `verification.json`。`platform-candidate-evidence` 保存运行记录。首发演练制品只用于测试。公开发布使用原候选。[候选工作流](../.github/workflows/platform-release-candidate.yml)
+
+## 公开分发
+
+当前候选流程构建并验收未签名的 EXE。若接入 Authenticode 签名，应在实装验收前完成签名，并以签名后的同一份安装包生成校验文件与验收报告。平台许可和运行时声明位于安装目录的 `licenses`，第一方 MIT 文本为 `licenses/Loom-MIT.txt`。插件部件的许可范围由各包和对应仓库记录。 [Ela 资源来源](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/main/third_party/ela/UPSTREAM.md) · [平台第三方声明](../THIRD_PARTY_NOTICES.md)

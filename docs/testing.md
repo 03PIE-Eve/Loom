@@ -1,0 +1,32 @@
+# 测试与本地验收
+
+| 验证范围 | 运行方式 |
+| --- | --- |
+| 可移植 Core、配置和模块数据契约 | `ctest --preset core-gcc-debug` |
+| Windows x64 Core 和 Native 模块 | `ctest --preset core-msvc-debug` |
+| Qt 平台集成、模块加载和运行日志接口 | `ctest --preset ela-msvc-release` |
+| 安装树 SDK、插件编译和离线诊断 | 配置桌面预设时启用 `PLUGIN_RUNTIME_INSTALL_SDK=ON`，构建后运行下文的 SDK 工作流用例 |
+| 真实桌面装配和跨仓消费者 | 另设 `PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS` 为已装配运行目录，构建后运行 `ctest --preset ela-msvc-release -L 'sdk\|integration'` |
+
+先用同一预设配置并构建，Qt 用例需要匹配的 Qt DLL。源码 CI 验证 Linux GCC 和 Windows MSVC Core。Workbench SDK 工作流在相关变更的 PR 和分支推送中使用以下用例，外部消费者从临时安装树独立编译并打出 `.pluginpkg`。 [工具链和命令](development.md)
+
+```powershell
+ctest --preset ela-msvc-release -R '^(sdk\.(manifest_identity|workbench_prefix)|platform\.(offline_inspection|update_handoff|release_verification_report))$'
+```
+
+`platform.offline_inspection` 检查工作区输入和文件保全，`platform.offline_inspection_staged` 复验安装基线中的三个包。`platform.update_handoff` 检查更新回执。`PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS` 指向完整运行树。先安装 `PluginRuntimeRuntime` 组件，再用 `StageDefaultPlugins.cmake` 在同目录装配插件包。用 `ctest --preset ela-msvc-release -N -L 'sdk|integration'` 确认可选用例已注册，再运行完整装配验证。
+
+- `platform.staged_bundles` 用预编译默认插件和平台运行库启动空工作区。桌面从自己的模块加载控件和资源。配置、输出及通知归档用独立进程验证关闭后的重新读取。
+- `platform.workspace_recovery` 用坏工作区验证保留原文件、桌面偏好和待试用包，再用修复后的工作区复验装配及确认。
+- `platform.bundled_trial_startup` 验证桌面包从更新覆盖目录装载，确认后在独立进程中重开并核对模块路径与摘要。
+- 设置 `PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS` 后，给桌面预设添加 `-DPLUGIN_RUNTIME_TEST_BUNDLED_LOGS_UPDATE=<新版日志.pluginpkg>` 可启用 `platform.bundled_versioned_logs_trial`。使用运行日志仓独立构建的更高版本包，Workbench 版本和装配契约须匹配。测试核对试用和下次启动实际加载的 DLL、版本及摘要。
+- `ctest --preset ela-msvc-release -L logging` 验证 Native 日志接口及装配后的归档行为。日志插件的保留与查询测试在它自己的仓库运行。
+- `p5.load_policy_unauthorized` 与 `p5.load_policy_wrong_hash` 用实际 Native 夹具验证批准缺失和散列不匹配。
+- `sdk.installed_qt_consumer` 从安装树复制并构建插件模板，通过默认桌面和独立桌面验证装载、关闭、重开及安全回退。它需要 `PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS`。
+- 成品工作台和 SDK 消费者探针在独立 Windows 登录会话运行，保留本机文件访问权限并检查该会话没有凭据存储。隔离启动失败会报告 Windows 错误。归档用例原有的任务与子进程超时继续生效。 [工作台装配](architecture.md#工作台装配)
+- Ela 控件、界面交互和主题的回归由桌面仓库运行。 [Ela 桌面测试](https://github.com/03PIE-Eve/Loom-Desktop-Ela/tree/main/tests)
+- GitHub 请求、账号以及扩展安装和更新的回归入口由工作区扩展插件维护。 [工作区扩展仓库](https://github.com/03PIE-Eve/Loom-Workspace-Extensions)
+
+正式 Windows 候选将成品组合的离线诊断、实际装配、工作区恢复、候选试用、已确认覆盖项恢复、覆盖状态和更新交接设为必测，并用同一份安装器分别执行全新安装与托管升级。首发的升级项使用同一发行的独立演练制品，后续版本使用上一正式版。报告绑定实际交付的安装器摘要。`platform.release_verification_report` 在本地测试和 SDK 工作流中校验通过及拒绝条件。 [正式候选验收](windows-installer.md#正式候选验收)
+
+本地体验使用空工作区启动平台，检查概览、设置、输出、问题和通知。正常关闭并用同一工作区重开，在「输出」切换历史运行，或用独立工具读取归档。 [启动方式](development.md) · [运行日志接入](runtime-logging.md)

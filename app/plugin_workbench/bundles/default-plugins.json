@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "plugins": [
+    {
+      "role": "runtime-logs",
+      "moduleId": "org.pluginruntime.desktop.logs",
+      "pluginId": "platform.desktop.logs",
+      "archive": "plugin_runtime_desktop_logs.pluginpkg",
+      "library": "plugin_runtime_desktop_logs.dll",
+      "repository": "https://github.com/03PIE-Eve/Loom-Runtime-Logs",
+      "repositoryId": 1481657479
+    },
+    {
+      "role": "workspace-extensions",
+      "moduleId": "org.pluginruntime.workspace.extensions",
+      "pluginId": "plugin_runtime.workspace.extensions",
+      "archive": "plugin_runtime_workspace_extensions.pluginpkg",
+      "library": "plugin_runtime_workspace_extensions.dll",
+      "repository": "https://github.com/03PIE-Eve/Loom-Workspace-Extensions",
+      "repositoryId": 1481657481
+    },
+    {
+      "role": "desktop",
+      "moduleId": "org.pluginruntime.desktop",
+      "pluginId": "plugin_runtime.desktop",
+      "archive": "plugin_runtime_desktop.pluginpkg",
+      "library": "plugin_runtime_desktop.dll",
+      "repository": "https://github.com/03PIE-Eve/Loom-Desktop-Ela",
+      "repositoryId": 1481657472
+    }
+  ]
+}

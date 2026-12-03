@@ -1,0 +1,227 @@
+name: Plugin release artifacts
+
+on:
+  workflow_call:
+    inputs:
+      sdk-tag:
+        description: Immutable official PluginRuntime Workbench SDK release tag
+        required: true
+        type: string
+      preset:
+        description: Build preset in the calling plugin repository
+        required: true
+        type: string
+      native:
+        description: Build a Windows x64 native plugin
+        required: true
+        type: boolean
+      cmake-cache-name:
+        description: Optional plugin-owned PLUGIN_RUNTIME_ CMake cache variable
+        type: string
+        default: ''
+      cmake-cache-value:
+        description: Public string value for the cache variable
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    runs-on: ${{ inputs.native && 'windows-2022' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    env:
+      PLUGIN_RUNTIME_SDK_TAG: ${{ inputs.sdk-tag }}
+      PLUGIN_RUNTIME_PLUGIN_PRESET: ${{ inputs.preset }}
+      PLUGIN_RUNTIME_NATIVE_PLUGIN: ${{ inputs.native }}
+    steps:
+      - name: Check out calling plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify and install the official SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:PLUGIN_RUNTIME_SDK_TAG
+          if ($tag.Length -gt 69 -or $tag -cnotmatch '\Asdk-v(?<version>(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2})\z') {
+            throw 'Use an exact SDK release tag such as sdk-v1.0.0.'
+          }
+          $version = $Matches.version
+          $api = 'https://api.github.com/repos/03PIE-Eve/Loom'
+          $headers = @{ Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' }
+          $repository = Invoke-RestMethod -Uri $api -Headers $headers -TimeoutSec 45 -MaximumRedirection 0
+          $expectedRepositoryId = 1481602970
+          if ($expectedRepositoryId -le 0 -or $repository.id -ne $expectedRepositoryId -or $repository.full_name -ine '03PIE-Eve/Loom' -or $repository.private -or $repository.visibility -cne 'public') {
+            throw 'The SDK repository does not match the pinned public PluginRuntime repository.'
+          }
+          $release = Invoke-RestMethod -Uri "$api/releases/tags/$tag" -Headers $headers -TimeoutSec 45 -MaximumRedirection 0
+          if ($release.tag_name -cne $tag -or $release.draft -or $release.prerelease -or $release.immutable -ne $true) {
+            throw "SDK release $tag must be published, stable, and immutable."
+          }
+          $name = "Workbench-SDK-$version-windows-x64.zip"
+          $expectedUrl = "https://github.com/03PIE-Eve/Loom/releases/download/$tag/$name"
+          $assets = @($release.assets | Where-Object { $_.name -ceq $name })
+          if ($assets.Count -ne 1 -or $assets[0].browser_download_url -cne $expectedUrl -or
+              $assets[0].state -cne 'uploaded' -or $assets[0].size -lt 1 -or $assets[0].size -gt 512MB -or
+              $assets[0].digest -cnotmatch '\Asha256:[0-9a-fA-F]{64}\z') {
+            throw 'The SDK Release must contain the named ZIP with its GitHub SHA-256 digest and size.'
+          }
+          $asset = $assets[0]
+          $archive = Join-Path $env:RUNNER_TEMP $name
+
+          # Resolve GitHub's asset redirect before streaming the response.
+          $cdn = @('release-assets.githubusercontent.com', 'objects.githubusercontent.com',
+                   'github-releases.githubusercontent.com', 'github-production-release-asset-2e65be.s3.amazonaws.com')
+          $handler = [Net.Http.HttpClientHandler]::new()
+          $handler.AllowAutoRedirect = $false
+          $handler.UseCookies = $false
+          $client = [Net.Http.HttpClient]::new($handler)
+          $client.DefaultRequestHeaders.UserAgent.ParseAdd('PluginRuntime-Plugin-CI/1.0')
+          $deadline = [Threading.CancellationTokenSource]::new([TimeSpan]::FromMinutes(5))
+          try {
+            $url = [Uri]$expectedUrl
+            for ($hop = 0; $hop -le 5; $hop++) {
+              $hosts = if ($hop -eq 0) { 'github.com' } else { $cdn }
+              if ($url.Scheme -cne 'https' -or $url.Port -ne 443 -or $url.UserInfo -or $url.Fragment -or
+                  $url.OriginalString -match '\Ahttps://[^/?#]*@' -or $url.AbsoluteUri.Length -gt 8192 -or $url.IdnHost -cnotin $hosts) {
+                throw 'An SDK asset redirected outside the approved HTTPS hosts.'
+              }
+              $response = $client.GetAsync($url, [Net.Http.HttpCompletionOption]::ResponseHeadersRead,
+                $deadline.Token).GetAwaiter().GetResult()
+              try {
+                $status = [int]$response.StatusCode
+                if ($status -in 301,302,303,307,308) {
+                  if (-not $response.Headers.Location) { throw 'GitHub returned a redirect with no destination.' }
+                  $url = [Uri]::new($url, $response.Headers.Location)
+                  continue
+                }
+                if ($status -ne 200) { throw "SDK download returned HTTP $status." }
+                $stream = $response.Content.ReadAsStreamAsync($deadline.Token).GetAwaiter().GetResult()
+                $file = [IO.File]::Open($archive, [IO.FileMode]::CreateNew)
+                try {
+                  $buffer = [byte[]]::new(65536)
+                  while (($bytes = $stream.ReadAsync($buffer, 0, $buffer.Length, $deadline.Token).GetAwaiter().GetResult()) -gt 0) {
+                    if ($file.Length + $bytes -gt $asset.size) { throw 'SDK ZIP exceeded its advertised size.' }
+                    $file.Write($buffer, 0, $bytes)
+                  }
+                } finally {
+                  $file.Dispose()
+                  $stream.Dispose()
+                }
+                break
+              } finally {
+                $response.Dispose()
+              }
+            }
+          } finally {
+            $deadline.Dispose()
+            $client.Dispose()
+          }
+          if (-not (Test-Path -LiteralPath $archive -PathType Leaf) -or (Get-Item -LiteralPath $archive).Length -ne $asset.size -or
+              (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine $asset.digest.Substring(7)) {
+            throw 'The SDK ZIP does not match the immutable Release asset.'
+          }
+          $sdk = Join-Path $env:RUNNER_TEMP 'workbench-sdk'
+          [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sdk)
+          # The SDK archive can carry timestamps in the publisher's local time.
+          # Ninja must not see extracted package configs newer than its manifest.
+          $extractedAt = [DateTime]::UtcNow
+          foreach ($file in Get-ChildItem -LiteralPath $sdk -File -Recurse) {
+            if ($file.LastWriteTimeUtc -gt $extractedAt) { $file.LastWriteTimeUtc = $extractedAt }
+          }
+          $contract = Join-Path $sdk 'lib/cmake/PluginRuntime/WorkbenchHostReleaseContract.cmake'
+          $declared = 'set(WorkbenchHost_VERSION "' + $version + '")'
+          if (-not (Select-String -LiteralPath $contract -SimpleMatch $declared -Quiet)) {
+            throw 'The ZIP does not contain the Workbench SDK version identified by the Release tag.'
+          }
+          "PLUGIN_RUNTIME_WORKBENCH_SDK=$sdk" >> $env:GITHUB_ENV
+          "PLUGIN_RUNTIME_WORKBENCH_VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Install Qt 5.15.2
+        if: inputs.native
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $qt = Join-Path $env:RUNNER_TEMP 'plugin_runtime-qt'
+          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install aqtinstall.' }
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --outputdir $qt
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install Qt 5.15.2.' }
+          "PLUGIN_RUNTIME_QT5152_ROOT=$(Join-Path $qt '5.15.2/msvc2019_64')" >> $env:GITHUB_ENV
+
+      - name: Install the MSVC build shipped by the verified Workbench SDK
+        if: inputs.native
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = Join-Path $env:RUNNER_TEMP 'WorkbenchBuildTools'
+          $setup = Join-Path $env:PLUGIN_RUNTIME_WORKBENCH_SDK 'share/PluginRuntime/workbench/tools/install-release-msvc.ps1'
+          & $setup -Destination $vs
+          "PLUGIN_VS_ROOT=$vs" >> $env:GITHUB_ENV
+
+      - name: Build and verify the plugin
+        id: package
+        env:
+          PLUGIN_RUNTIME_PLUGIN_CACHE_NAME: ${{ inputs.cmake-cache-name }}
+          PLUGIN_RUNTIME_PLUGIN_CACHE_VALUE: ${{ inputs.cmake-cache-value }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $preset = $env:PLUGIN_RUNTIME_PLUGIN_PRESET
+          if ($preset -notmatch '\A[A-Za-z0-9_-]+\z') { throw 'Invalid plugin build preset.' }
+          $native = $env:PLUGIN_RUNTIME_NATIVE_PLUGIN -ieq 'true'
+          if ($native) {
+            $sdkInfo = Join-Path $env:PLUGIN_RUNTIME_WORKBENCH_SDK 'sdk-build.json'
+            $toolset = (Get-Content -LiteralPath $sdkInfo -Raw | ConvertFrom-Json).vcToolsVersion
+            if ($toolset -cnotmatch '\A14\.44\.\d+\z') { throw 'Invalid or unsupported SDK MSVC toolset.' }
+            $vs = $env:PLUGIN_VS_ROOT
+            Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+            Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments "-vcvars_ver=$toolset"
+            $compiler = Get-Command cl.exe -CommandType Application | Select-Object -First 1
+            $expectedCompiler = Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
+            if ($env:VCToolsVersion -ne $toolset -or $compiler.Source -ine $expectedCompiler) {
+              throw 'The plugin must be built with the fixed release compiler.'
+            }
+            $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:PLUGIN_RUNTIME_WORKBENCH_SDK/bin;$env:Path"
+          }
+
+          $configure = @('--preset', $preset)
+          $cacheName = $env:PLUGIN_RUNTIME_PLUGIN_CACHE_NAME
+          if ($cacheName) {
+            if ($cacheName -cnotmatch '\APLUGIN_RUNTIME_[A-Z0-9_]+\z') { throw 'Invalid plugin cache variable name.' }
+            $configure += "-D$($cacheName):STRING=$env:PLUGIN_RUNTIME_PLUGIN_CACHE_VALUE"
+          }
+          cmake @configure
+          if ($LASTEXITCODE -ne 0) { throw 'Plugin configuration failed.' }
+          cmake --build --preset $preset
+          if ($LASTEXITCODE -ne 0) { throw 'Plugin build failed.' }
+          if ($native) {
+            ctest --preset $preset
+            if ($LASTEXITCODE -ne 0) { throw 'Plugin tests failed.' }
+          }
+
+          $directory = if ($native) { "build/$preset/bin/system/packages" } else { "build/$preset/dist" }
+          $platform = if ($native) { 'windows-x64' } else { 'any' }
+          $archives = @(Get-ChildItem -LiteralPath $directory -File -Filter '*.pluginpkg')
+          if ($archives.Count -ne 1) { throw 'Expected exactly one extension package.' }
+          $manifest = Join-Path $directory 'plugin-release.json'
+          $descriptor = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+          if ($descriptor.schemaVersion -ne 1 -or $descriptor.workbenchVersion -cne $env:PLUGIN_RUNTIME_WORKBENCH_VERSION -or
+              $descriptor.platform -cne $platform -or $descriptor.asset.name -cne $archives[0].Name -or
+              (Get-FileHash -LiteralPath $archives[0].FullName -Algorithm SHA256).Hash -ine $descriptor.asset.sha256) {
+            throw 'The release descriptor does not identify the produced extension package and its SDK version.'
+          }
+          $output = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'plugin_runtime-plugin-artifacts')
+          Copy-Item -LiteralPath $archives[0].FullName, $manifest -Destination $output.FullName
+          "path=$($output.FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Upload release attachments
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: plugin-release-assets
+          path: ${{ steps.package.outputs.path }}
+          if-no-files-found: error
+          compression-level: 0

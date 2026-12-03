@@ -1,0 +1,8 @@
+{
+  "formatVersion": 1,
+  "kind": "desktop-layout",
+  "name": "Workshop Layout",
+  "publisher": "SDK example",
+  "categories": ["Desktop"],
+  "description": "A top-level window and navigation toolbar contributed to the active desktop."
+}

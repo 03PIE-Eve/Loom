@@ -1,0 +1,94 @@
+name: Windows platform release candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugin-versions:
+        description: Exact immutable release version for each default plugin role
+        required: true
+        type: string
+        default: '{"runtime-logs":"1.0.0","workspace-extensions":"1.0.0","desktop":"1.0.0"}'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for an interactive Windows desktop
+        shell: pwsh
+        run: |
+          $session = (Get-Process -Id $PID).SessionId
+          Write-Output "Hosted Windows session $session"
+          if ($session -eq 0 -or ![Environment]::UserInteractive) {
+            throw 'This runner cannot run the real desktop installer smoke.'
+          }
+
+      - name: Check out Runtime Logs at the selected release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 03PIE-Eve/Loom-Runtime-Logs
+          ref: refs/tags/v${{ fromJSON(inputs.plugin-versions)['runtime-logs'] }}
+          path: build/candidate-log-query
+          persist-credentials: false
+
+      - name: Install the MSVC build used by the published SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = Join-Path $env:RUNNER_TEMP 'WorkbenchBuildTools-17.14.26'
+          .\tools\install-release-msvc.ps1 -Destination $vs
+          "CANDIDATE_VS_ROOT=$vs" >> $env:GITHUB_ENV
+
+      - name: Install Qt and locate Inno Setup
+        shell: pwsh
+        run: |
+          $qt = Join-Path $env:RUNNER_TEMP 'qt'
+          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
+          if ($LASTEXITCODE) { throw 'Could not install aqtinstall.' }
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --outputdir $qt
+          if ($LASTEXITCODE) { throw 'Could not install Qt 5.15.2.' }
+          $root = Join-Path $qt '5.15.2/msvc2019_64'
+          if (!(Test-Path -LiteralPath (Join-Path $root 'plugins/imageformats/qwebp.dll'))) { throw 'Qt lacks the WebP plugin.' }
+          "PLUGIN_RUNTIME_QT5152_ROOT=$root" >> $env:GITHUB_ENV
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path -LiteralPath $iscc)) { throw 'Inno Setup 6 is required.' }
+          "PLUGIN_RUNTIME_ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Verify the platform candidate in a disposable standard account
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_PLUGIN_VERSIONS: ${{ inputs.plugin-versions }}
+        run: .\tools\test-hosted-platform-release.ps1 -PluginVersions $env:CANDIDATE_PLUGIN_VERSIONS
+
+      - name: Upload the verified release candidate
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: verified-platform-candidate
+          path: |
+            build/release-candidate-*/build/dist/*
+            build/release-candidate-*/verification.json
+            build/release-candidate-*/release-lock.json
+            build/release-candidate-*/ctest.xml
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Keep installer and desktop diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: platform-candidate-evidence
+          path: |
+            build/release-candidate-*/*-user-*.txt
+            build/release-candidate-*/fresh-install/
+            build/release-candidate-*/managed-upgrade/
+            build/release-candidate-*/rehearsal-evidence/
+            build/release-candidate-*/ctest.xml
+          if-no-files-found: warn

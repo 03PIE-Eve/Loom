@@ -1,0 +1,26 @@
+@PACKAGE_INIT@
+
+set_and_check(WorkbenchHost_PRIVATE_INCLUDE_DIR "@PACKAGE_plugin_runtime_workbench_private_includes@")
+set_and_check(WorkbenchHost_CMAKE_DIR "@PACKAGE_plugin_runtime_sdk_cmake_dir@")
+include("${WorkbenchHost_CMAKE_DIR}/WorkbenchHostReleaseContract.cmake")
+set_and_check(_workbench_plugin_runtime_bin "@PACKAGE_CMAKE_INSTALL_BINDIR@")
+string(TOUPPER "@CMAKE_BUILD_TYPE@" _workbench_config)
+if(TARGET PluginRuntime::Core)
+    get_target_property(_binary PluginRuntime::Core "IMPORTED_LOCATION_${_workbench_config}")
+    get_filename_component(_bin "${_binary}" DIRECTORY)
+    file(REAL_PATH "${_bin}" _bin)
+    file(REAL_PATH "${_workbench_plugin_runtime_bin}" _expected_bin)
+    string(TOLOWER "${_bin}" _bin)
+    string(TOLOWER "${_expected_bin}" _expected_bin)
+    if(NOT _bin STREQUAL _expected_bin)
+        set(WorkbenchHost_FOUND FALSE)
+        set(WorkbenchHost_NOT_FOUND_MESSAGE "PluginRuntime::Core already comes from a different SDK installation.")
+        return()
+    endif()
+endif()
+# find_package prefers a cached <Package>_DIR even when a PATHS argument uses NO_DEFAULT_PATH.
+set(PluginRuntime_DIR "${WorkbenchHost_CMAKE_DIR}")
+include(CMakeFindDependencyMacro)
+find_dependency(PluginRuntime @PLUGIN_RUNTIME_SDK_VERSION@ EXACT CONFIG COMPONENTS DesktopSdk
+    PATHS "${WorkbenchHost_CMAKE_DIR}" NO_DEFAULT_PATH)
+include("${CMAKE_CURRENT_LIST_DIR}/WorkbenchHostTargets.cmake")

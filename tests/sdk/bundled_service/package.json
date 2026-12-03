@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "kind": "service",
+  "name": "Service fixture",
+  "publisher": "Example",
+  "localizations": { "en": "l10n.en.json" }
+}

@@ -1,0 +1,142 @@
+cmake_minimum_required(VERSION 3.21)
+file(REAL_PATH "@CMAKE_CURRENT_BINARY_DIR@" test_dir)
+string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef suffix)
+set(scratch "${test_dir}/consumer-${suffix}")
+set(sdk "${scratch}/sdk")
+set(build "${scratch}/build")
+set(runtime "${scratch}/runtime")
+set(plugin_runtime_dir "${sdk}/@CMAKE_INSTALL_LIBDIR@/cmake/PluginRuntime")
+set(share "${sdk}/@CMAKE_INSTALL_DATADIR@/PluginRuntime")
+set(template "${share}/templates/qt-ui-plugin")
+if(EXISTS "${scratch}")
+    message(FATAL_ERROR "The SDK consumer test directory already exists: ${scratch}")
+endif()
+message(STATUS "SDK consumer test directory: ${scratch}")
+
+if(NOT EXISTS "${RUNTIME_ROOT}/system/packages/profile.json")
+    message(FATAL_ERROR "Set PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS to a composed prebuilt workbench runtime.")
+endif()
+file(COPY "${RUNTIME_ROOT}/system" "${TEST_EXE}" "${DESKTOP_TEST_EXE}" ${RUNTIME_FILES} DESTINATION "${runtime}")
+file(COPY "${OFFSCREEN_PLUGIN}" DESTINATION "${runtime}/platforms")
+function(run_consumer executable artifact workspace mode)
+    get_filename_component(name "${executable}" NAME)
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env "QT_QPA_PLATFORM=offscreen"
+        "PATH=${runtime};$ENV{SystemRoot}/System32;$ENV{SystemRoot}"
+        "QT_PLUGIN_PATH=${runtime}" "QT_QPA_PLATFORM_PLUGIN_PATH=${runtime}/platforms"
+        "${runtime}/${name}" "${artifact}" "${scratch}/${workspace}" "${mode}"
+        WORKING_DIRECTORY "${runtime}" COMMAND_ERROR_IS_FATAL ANY)
+endfunction()
+
+include("${CMAKE_CURRENT_LIST_DIR}/stage_consumer_sdk.cmake")
+stage_consumer_sdk("${sdk}")
+if(NOT EXISTS "${plugin_runtime_dir}/PluginRuntimeConfig.cmake" OR NOT EXISTS "${template}/CMakeLists.txt")
+    message(FATAL_ERROR "The staged SDK is missing its package config or Qt plugin template.")
+endif()
+
+foreach(document IN ITEMS sdk-consumer.md docs/sdk-consumer.md THIRD_PARTY_NOTICES.md)
+    file(READ "${share}/${document}" content)
+    get_filename_component(parent "${share}/${document}" DIRECTORY)
+    while(content MATCHES "\\]\\(([^)\n]+)\\)")
+        set(link "${CMAKE_MATCH_0}")
+        set(destination "${CMAKE_MATCH_1}")
+        string(REGEX REPLACE "#.*$" "" target_file "${destination}")
+        if(NOT destination MATCHES "^https?://" AND NOT target_file STREQUAL "" AND NOT EXISTS "${parent}/${target_file}")
+            message(FATAL_ERROR "${document} has a missing installed link: ${destination}")
+        endif()
+        string(REPLACE "${link}" "" content "${content}")
+    endwhile()
+endforeach()
+
+# 在外部工程检查边界长度的模块标识和与 CMake 布尔常量同名的插件标识、资源路径。
+set(consumer "${scratch}/consumer")
+file(COPY "${template}/" DESTINATION "${consumer}")
+file(READ "${consumer}/CMakeLists.txt" project)
+string(REPEAT "x" 127 tail)
+set(module_id "A${tail}")
+string(REPLACE "MODULE_ID org.example.pluginruntime.page" "MODULE_ID ${module_id}" project "${project}")
+string(REPLACE "PLUGIN_ID example.page" "PLUGIN_ID OFF" project "${project}")
+file(RENAME "${consumer}/README.md" "${consumer}/OFF")
+file(WRITE "${consumer}/0" "## 1.0.0\n\nInitial release.\n")
+string(REPLACE "README README.md" "README OFF CHANGELOG 0" project "${project}")
+file(WRITE "${consumer}/CMakeLists.txt" "${project}")
+execute_process(COMMAND "${CMAKE_COMMAND}" -S "${consumer}" -B "${build}" -G "${HOST_GENERATOR}"
+    "-DCMAKE_MAKE_PROGRAM=${HOST_MAKE_PROGRAM}" "-DCMAKE_CXX_COMPILER=${HOST_CXX_COMPILER}"
+    "-DCMAKE_BUILD_TYPE=${HOST_CONFIG}" "-DQt5_DIR=${HOST_QT_DIR}" "-DPluginRuntime_DIR=${plugin_runtime_dir}"
+    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${build}" --config "${HOST_CONFIG}"
+    COMMAND_ERROR_IS_FATAL ANY)
+set(manifest "${build}/module/external_page/module.json")
+file(READ "${manifest}" json)
+string(JSON actual_module GET "${json}" moduleId)
+string(JSON actual_plugin GET "${json}" plugins 0)
+if(NOT actual_module STREQUAL module_id OR NOT actual_plugin STREQUAL "OFF")
+    message(FATAL_ERROR "Consumer-specified IDs did not reach the module manifest.")
+endif()
+foreach(mode IN ITEMS create reopen)
+    run_consumer("${TEST_EXE}" "${manifest}" workspace "${mode}")
+endforeach()
+
+# Compile a complete provider against the staged Workbench SDK.
+set(desktop_build "${scratch}/desktop-build")
+execute_process(COMMAND "${CMAKE_COMMAND}" -S "@CMAKE_CURRENT_SOURCE_DIR@/desktop_provider" -B "${desktop_build}" -G "${HOST_GENERATOR}"
+    "-DCMAKE_MAKE_PROGRAM=${HOST_MAKE_PROGRAM}" "-DCMAKE_CXX_COMPILER=${HOST_CXX_COMPILER}"
+    "-DCMAKE_BUILD_TYPE=${HOST_CONFIG}" "-DQt5_DIR=${HOST_QT_DIR}" "-DWorkbenchHost_DIR=${plugin_runtime_dir}/../WorkbenchHost"
+    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${desktop_build}" --target external_desktop_package
+    COMMAND_ERROR_IS_FATAL ANY)
+foreach(mode IN ITEMS install safe selected selected)
+    run_consumer("${DESKTOP_TEST_EXE}" "${desktop_build}/external_desktop.pluginpkg" desktop-workspace "${mode}")
+endforeach()
+file(RENAME "${runtime}/system/packages/plugin_runtime_desktop.pluginpkg" "${scratch}/default-desktop.pluginpkg")
+run_consumer("${DESKTOP_TEST_EXE}" "${desktop_build}/external_desktop.pluginpkg" desktop-workspace selected)
+file(RENAME "${scratch}/default-desktop.pluginpkg" "${runtime}/system/packages/plugin_runtime_desktop.pluginpkg")
+foreach(mode IN ITEMS unacknowledged recovered)
+    run_consumer("${DESKTOP_TEST_EXE}" "${desktop_build}/external_desktop.pluginpkg" desktop-workspace "${mode}")
+endforeach()
+
+# A normal Qt factory with a valid image/manifest cannot impersonate the desktop contract.
+file(READ "${consumer}/package.json" descriptor)
+string(REPLACE "\"business\"" "\"desktop\"" descriptor "${descriptor}")
+string(JSON descriptor SET "${descriptor}" workbench "{\"version\":\"@PROJECT_VERSION@\",\"contract\":\"@PLUGIN_RUNTIME_BUNDLE_CONTRACT@\"}")
+file(WRITE "${consumer}/package.json" "${descriptor}")
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${build}" --target external_page_package COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${CMAKE_COMMAND}" -E tar tf "${build}/external_page.pluginpkg"
+    OUTPUT_VARIABLE page_entries COMMAND_ERROR_IS_FATAL ANY)
+string(REPLACE "\r" "" page_entries "${page_entries}")
+string(REPLACE "\n" ";" page_entries "${page_entries}")
+foreach(document IN ITEMS README.md CHANGELOG.md)
+    if(NOT document IN_LIST page_entries)
+        message(FATAL_ERROR "The external SDK package is missing ${document}: ${page_entries}")
+    endif()
+endforeach()
+foreach(mode IN ITEMS install incompatible recovered)
+    run_consumer("${DESKTOP_TEST_EXE}" "${build}/external_page.pluginpkg" desktop-workspace "${mode}")
+endforeach()
+
+# Catalog overrides in the isolated runtime survive independently of plugin builds.
+foreach(owner IN ITEMS startup desktop runtime-logs workspace-extensions)
+    set(catalog "${runtime}/system/${owner}/messages.en.json")
+    file(READ "${catalog}" messages)
+    string(JSON messages SET "${messages}" "test.catalogOwner" "\"${owner}\"")
+    file(WRITE "${catalog}" "${messages}\n")
+endforeach()
+set(ENV{PLUGIN_RUNTIME_TEST_EDITED_DESKTOP_CATALOG} 1)
+run_consumer("${DESKTOP_TEST_EXE}" "${desktop_build}/external_desktop.pluginpkg" desktop-workspace recovered)
+
+set(layout_build "${scratch}/layout-build")
+execute_process(COMMAND "${CMAKE_COMMAND}" -S "${share}/templates/desktop" -B "${layout_build}" -G "${HOST_GENERATOR}"
+    "-DCMAKE_MAKE_PROGRAM=${HOST_MAKE_PROGRAM}" "-DCMAKE_CXX_COMPILER=${HOST_CXX_COMPILER}"
+    "-DCMAKE_BUILD_TYPE=${HOST_CONFIG}" "-DQt5_DIR=${HOST_QT_DIR}" "-DPluginRuntime_DIR=${plugin_runtime_dir}"
+    COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${layout_build}" --target external_desktop_package
+    COMMAND_ERROR_IS_FATAL ANY)
+run_consumer("${DESKTOP_TEST_EXE}" "${layout_build}/external_desktop.pluginpkg" layout-workspace layout)
+
+file(RENAME "${runtime}/system/packages/plugin_runtime_desktop_logs.pluginpkg" "${scratch}/unavailable-logs.pluginpkg")
+run_consumer("${DESKTOP_TEST_EXE}" "${desktop_build}/external_desktop.pluginpkg" no-logs-workspace no-logs)
+
+file(REAL_PATH "${scratch}" actual_scratch)
+if(NOT actual_scratch STREQUAL scratch)
+    message(FATAL_ERROR "The SDK consumer test directory moved: ${scratch}")
+endif()
+file(REMOVE_RECURSE "${scratch}")

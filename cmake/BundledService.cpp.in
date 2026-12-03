@@ -1,0 +1,29 @@
+#include <plugin_runtime/module/qt_plugin.hpp>
+#include <QObject>
+
+namespace plugin_runtime::workbench {
+Task<void> @activation@(Context context);
+
+class BundledServiceInstance final : public QObject, public module::IQtInstanceV1 {
+    Q_OBJECT
+    Q_INTERFACES(plugin_runtime::module::IQtInstanceV1)
+public:
+    Task<void> activate(Context context) override { return @activation@(std::move(context)); }
+};
+
+class BundledServiceFactory final : public QObject, public module::IQtPluginV1 {
+    Q_OBJECT
+    Q_PLUGIN_METADATA(IID "org.pluginruntime.IQtPluginV1/1.0" FILE "service_metadata.json")
+    Q_INTERFACES(plugin_runtime::module::IQtPluginV1)
+public:
+    QStringList pluginIds() const override { return {QStringLiteral("@plugin_id@")}; }
+    QObject* create(const QString& id) override
+    {
+        return id == QLatin1String("@plugin_id@") ? new BundledServiceInstance : nullptr;
+    }
+};
+}
+
+#ifndef Q_MOC_RUN
+#include "service_factory.moc"
+#endif

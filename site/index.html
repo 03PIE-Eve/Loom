@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111211">
+  <meta name="description" content="Loom 是可组合原生应用运行平台。把页面、命令和运行日志接入同一个 Windows 工作区，使用 Plugin Runtime SDK 开发原生扩展。">
+  <title>Loom · 可组合原生应用运行平台</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/Loom-Mark-Black.svg">
+  <link rel="icon" type="image/svg+xml" href="./assets/Loom-Mark-White.svg" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./interactions.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="masthead"><div class="wrap header-row">
+      <a class="wordmark" href="#top" aria-label="Loom 首页"><img src="./assets/Loom-Mark-White.svg" width="42" height="21" alt=""><span lang="en">Loom</span></a>
+      <nav aria-label="主导航"><a href="#structure">双绳结构</a><a href="#workbench">工作台</a><a href="#developers">开发扩展</a></nav>
+      <a class="repo" href="https://github.com/03PIE-Eve/Loom">GitHub 源码</a>
+    </div></header>
+  <main id="main" tabindex="-1">
+  <div class="cover">
+    <section class="wrap hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="product-type">可组合原生应用运行平台</p>
+        <h1 id="hero-title" lang="en">Loom</h1>
+        <p class="hero-line">按工作区组合插件</p>
+        <p class="intro">把页面、命令和运行日志接入同一个 Windows 桌面。每个工作区单独保存插件实例与配置，重开即可继续使用。</p>
+        <div class="hero-actions">
+          <a class="button primary" href="https://github.com/03PIE-Eve/Loom/releases">下载 Windows 版</a>
+          <a class="quiet light-link" href="#workbench">了解工作台</a>
+        </div>
+      </div>
+      <figure class="master">
+        <div class="master-art">
+          <svg class="draft-grid" viewBox="260 -300 1018 600" aria-hidden="true" focusable="false">
+            <g class="datum"><path d="M260 0H1278 M660.32-300V300 M877.28-300V300"/><path d="M265-212.81H1273 M265 212.81H1273" stroke-dasharray="3 9"/></g>
+            <g class="compass"><circle cx="660.32" cy="0" r="212.81"/><circle cx="877.28" cy="0" r="212.81"/><circle cx="660.32" cy="0" r="131.52"/><circle cx="877.28" cy="0" r="131.52"/></g>
+            <g class="registration"><path d="M312-237h18m-9-9v18 M1208-237h18m-9-9v18 M312 237h18m-9-9v18 M1208 237h18m-9-9v18"/></g>
+          </svg>
+          <img class="master-mark" src="./assets/Loom-Mark-White.svg" width="859" height="428" alt="Loom 双绳横标，两个绳环交叉，四端开放。">
+        </div>
+        <figcaption><span>双绳母版</span><span lang="en">Loom Mark · v1.1</span></figcaption>
+      </figure>
+    </section>
+  </div>
+  <div class="spec-strip">
+    <dl class="wrap specs">
+      <div><dt>系统</dt><dd lang="en">Windows x64</dd></div>
+      <div><dt>扩展</dt><dd>C++ 与 Qt 原生插件</dd></div>
+      <div><dt>维护</dt><dd><a href="https://github.com/03PIE-Eve/Loom">项目仓库</a></dd></div>
+    </dl>
+  </div>
+  <section class="section wrap structure" id="structure" aria-labelledby="structure-title">
+    <div class="section-top">
+      <div><h2 id="structure-title">能力如何<br>织成应用</h2></div>
+      <p>蓝绳代表基础运行与服务组织，橙绳代表业务扩展。沿着两股绳线，可以看到 Loom 如何将各自维护的插件装配为一个工作区。</p>
+    </div>
+    <fieldset class="weave">
+      <legend class="sr-only">选择双绳结构解读步骤</legend>
+      <input class="step-input" type="radio" name="phase" id="phase-runtime" value="runtime">
+      <input class="step-input" type="radio" name="phase" id="phase-extend" value="extend">
+      <input class="step-input" type="radio" name="phase" id="phase-cross" value="cross" checked>
+      <input class="step-input" type="radio" name="phase" id="phase-finish" value="finish">
+      <div class="plot">
+        <div class="plot-head"><span>结构分解</span><span class="fig-label" lang="en">A + B</span></div>
+        <div class="rope-field" aria-hidden="true">
+          <svg class="guides" viewBox="339.3671 -213.8097 858.8657 427.6193" preserveAspectRatio="xMidYMid meet">
+            <g><path d="M300 0H1240 M660.32-240V240 M877.28-240V240"/><circle cx="660.32" cy="0" r="212.81"/><circle cx="877.28" cy="0" r="212.81"/></g>
+          </svg>
+          <svg class="strands" viewBox="339.3671 -213.8097 858.8657 427.6193" focusable="false">
+            <defs>
+              <mask id="reveal-a" maskUnits="userSpaceOnUse" x="339.3671" y="-213.8097" width="858.8657" height="427.6193">
+                <path class="trace trace-a" pathLength="100" d="M1182.1,-170.9 L1124.2,-113.2 L1077.4,-77.7 L1030.5,-55.3 L1005.7,-48.9 L980.0,-46.6 L957.2,-48.1 L926.0,-54.0 L871.5,-73.0 L813.8,-103.1 L747.2,-148.6 L712.1,-164.2 L666.8,-172.0 L621.0,-167.6 L591.8,-158.0 L564.8,-143.3 L546.6,-129.2 L525.4,-106.9 L508.5,-81.3 L496.5,-53.0 L489.7,-23.0 L488.2,0.0 L489.7,23.0 L496.5,53.0 L508.5,81.3 L525.4,106.9 L546.6,129.2 L564.8,143.3 L591.8,158.0 L621.0,167.6 L666.8,172.0 L712.1,164.2 L747.2,148.6 L813.8,103.1 L871.5,73.0 L926.0,54.0 L957.2,48.1 L980.0,46.6 L1005.7,48.9 L1030.5,55.3 L1077.4,77.7 L1124.2,113.2 L1182.1,170.9"/>
+              </mask>
+              <mask id="reveal-b" maskUnits="userSpaceOnUse" x="339.3671" y="-213.8097" width="858.8657" height="427.6193">
+                <path class="trace trace-b" pathLength="100" d="M355.5,-170.9 L413.4,-113.2 L460.2,-77.7 L507.1,-55.3 L531.9,-48.9 L557.6,-46.6 L580.4,-48.1 L611.6,-54.0 L666.1,-73.0 L723.8,-103.1 L790.4,-148.6 L825.5,-164.2 L870.8,-172.0 L916.6,-167.6 L945.8,-158.0 L972.8,-143.3 L991.0,-129.2 L1012.2,-106.9 L1029.1,-81.3 L1041.1,-53.0 L1047.9,-23.0 L1049.4,0.0 L1047.9,23.0 L1041.1,53.0 L1029.1,81.3 L1012.2,106.9 L991.0,129.2 L972.8,143.3 L945.8,158.0 L916.6,167.6 L870.8,172.0 L825.5,164.2 L790.4,148.6 L723.8,103.1 L666.1,73.0 L611.6,54.0 L580.4,48.1 L557.6,46.6 L531.9,48.9 L507.1,55.3 L460.2,77.7 L413.4,113.2 L355.5,170.9"/>
+              </mask>
+              <image id="strand-a" href="./assets/loom-runtime.svg" x="339.3671" y="-213.8097" width="858.8657" height="427.6193"/>
+              <image id="strand-b" href="./assets/loom-extension.svg" x="339.3671" y="-213.8097" width="858.8657" height="427.6193"/>
+            </defs>
+            <g class="ghost"><use href="#strand-a"/><use href="#strand-b"/></g>
+            <use href="#strand-a" mask="url(#reveal-a)"/>
+            <use href="#strand-b" mask="url(#reveal-b)"/>
+          </svg>
+          <img class="knot" src="./assets/Loom-Mark-Black.svg" width="859" height="428" alt="">
+        </div>
+        <div class="plot-foot"><span class="key"><i class="ink-a"></i> A · 运行能力</span><span class="key"><i class="ink-b"></i> B · 业务扩展</span></div>
+      </div>
+      <div class="weave-steps">
+        <label for="phase-runtime"><span class="phase-num">01</span><span><strong>起绳 · 运行</strong><small>宿主管理插件实例，按生命周期激活、停止和释放资源。</small></span></label>
+        <label for="phase-extend"><span class="phase-num">02</span><span><strong>穿入 · 接入</strong><small>扩展声明所需服务，把页面、命令或工具接入工作台。</small></span></label>
+        <label for="phase-cross"><span class="phase-num">03</span><span><strong>交织 · 服务契约</strong><small>交叉处保留间隙。插件通过明确的接口提供和使用服务，各自保持边界。</small></span></label>
+        <label for="phase-finish"><span class="phase-num">04</span><span><strong>成结 · 工作区</strong><small>一份配置组合所需实例。四个开放端点，代表可以继续接入新的能力。</small></span></label>
+        <button class="play" type="button" hidden>播放分解</button>
+      </div>
+    </fieldset>
+  </section>
+  <section class="bench" id="workbench" aria-labelledby="workbench-title">
+    <div class="wrap">
+      <div class="section-top">
+        <div><h2 id="workbench-title">进入工作台</h2></div>
+        <p>在同一窗口装配扩展、打开工作区和查看运行输出。重新打开工作区时，Loom 会加载该目录保存的配置。</p>
+      </div>
+      <div class="workspace-flow">
+        <article>
+          <h3>打开工作区</h3>
+          <p>选择工作区目录，在概览里启用需要的插件实例。</p>
+        </article>
+        <article>
+          <h3>检查扩展</h3>
+          <p>按 <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> 搜索扩展。从本地包或 GitHub 选择扩展，安装前检查版本、发布者和功能。</p>
+        </article>
+        <article>
+          <h3>查看运行输出</h3>
+          <p>在输出面板按通道和消息筛选。再次打开同一工作区，可以查阅历史记录。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+  <section class="section wrap developers" id="developers" aria-labelledby="developers-title">
+    <div><p class="section-id" lang="en">Plugin Runtime SDK</p><h2 id="developers-title">让你的扩展<br>接入 Loom</h2>
+      <p>用 C++ 和 Qt 在独立项目里开发插件。SDK 生成模块元数据，通过 CMake 将构件打包为 <code>.pluginpkg</code>。构建时使用与目标工作台匹配的 SDK。</p>
+      <div class="dev-links"><a class="quiet" href="https://github.com/03PIE-Eve/Loom/blob/main/docs/sdk-consumer.md">阅读 SDK 指南</a><a class="quiet" href="https://github.com/03PIE-Eve/Loom/tree/main/sdk/templates/qt-ui-plugin">打开 Qt 插件模板</a></div>
+    </div>
+    <div class="example">
+      <div class="code-head"><span lang="en">CMakeLists.txt</span><span>插件构建示例</span></div>
+      <pre><code><b>find_package</b>(PluginRuntime 0.3.0 EXACT CONFIG REQUIRED
+    COMPONENTS QtUiPluginSdk)
+
+<b>plugin_runtime_add_qt_ui_plugin</b>(external_page
+    SOURCE plugin.cpp
+    MODULE_ID org.example.page
+    PLUGIN_ID example.page
+    MODULE_VERSION 1.0.0)</code></pre>
+      <p>公共插件 SDK 0.3.0 · Qt 5.15.2 · MSVC x64</p>
+    </div>
+  </section>
+  </main>
+  <footer>
+    <div class="wrap footer-top">
+      <div><img class="footer-mark" src="./assets/Loom-Mark-White.svg" width="84" height="42" alt=""><h2 lang="en">Loom</h2></div>
+      <div class="footer-links"><a class="button primary" href="https://github.com/03PIE-Eve/Loom/releases">下载 Windows 版</a><a class="quiet light-link" href="https://github.com/03PIE-Eve/Loom/releases">版本说明与校验</a></div>
+    </div>
+    <div class="wrap footer-meta"><a href="https://github.com/03PIE-Eve/Loom/issues">问题反馈</a><a href="#top">回到页首</a></div>
+  </footer>
+</body>
+</html>

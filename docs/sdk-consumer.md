@@ -1,0 +1,157 @@
+# PluginRuntime 仓库外插件 SDK
+
+Loom 1.0.0 提供 PluginRuntime 0.3.0 SDK。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
+
+## 重建既有扩展
+
+用 `find_package(PluginRuntime 0.3.0 EXACT CONFIG REQUIRED COMPONENTS QtUiPluginSdk)` 引用新版 SDK，通过 `plugin_runtime_add_qt_ui_plugin` 生成 Qt metadata 和工厂 IID。C++ 头文件使用 `<plugin_runtime/...>`，命名空间使用 `plugin_runtime::`。对于 Native 模块，使用 `<plugin_runtime_abi/...>` 的声明重建并导出 `plugin_runtime_module_query_v1`、`plugin_runtime_query_v1` 和所实现的可选接口。构建助手生成与产物匹配的清单、SHA-256 和 `.pluginpkg`。第三方作者可沿用既有模块和插件 ID，已有工作区按这些 ID 关联实例。
+
+当前交付面向 Windows x64、匹配 MSVC、动态 CRT 与 Qt 5.15.2 的共享 C++ 插件。安装模板的 CMakeLists 指定生产该 SDK 的精确版本。插件和实际宿主使用兼容的同一组 Core/Qt/Ui 共享库，Qt 加载器检查实际 Core 身份和 metadata。
+
+第一方代码采用 [MIT 许可证](../LICENSE)。随源码使用的第三方依赖及其来源见[第三方声明](../THIRD_PARTY_NOTICES.md)。
+
+## 生成与安装
+
+在 x64 MSVC 开发终端中设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向匹配 Qt kit。下面使用 Release 预设。
+
+```powershell
+cmake --preset ela-msvc-release -DPLUGIN_RUNTIME_INSTALL_SDK=ON
+cmake --build --preset ela-msvc-release
+$sdkPrefix = Join-Path $PWD 'build/sdk-install'
+cmake --install build/ela-msvc-release --prefix $sdkPrefix
+```
+
+安装前缀可整体搬迁。消费者自行提供匹配的 Qt 开发套件。运行宿主时需要匹配的共享运行库。默认 Ela 桌面的控件库随其独立模块交付。
+
+## 外部消费
+
+复制安装前缀中的 `share/PluginRuntime/templates/qt-ui-plugin` 到仓库外目录。模板用 `find_package` 的 `EXACT` 模式加载生产者版本并调用 `plugin_runtime_add_qt_ui_plugin`。安装包导出 `PluginRuntime::Core`、`PluginRuntime::Qt`、`PluginRuntime::Ui`、`PluginRuntime::QtPluginSdk` 和 `PluginRuntime::QtUiPluginSdk`，常规 UI 插件链接最后一个目标。安装树保留完整的 SDK 头目录以兼容已有消费者。可见的 Loader、ModuleHost 和 Replacement 宿主声明由宿主装配使用，插件的受支持链接接口以导出目标为准。
+
+只使用运行时的工程可以请求 `Core` 组件。后台 Qt 插件请求 `QtPluginSdk`，用 `plugin_runtime_add_qt_plugin` 构建，用 `plugin_runtime_add_extension_package` 打包并在 `package.json` 中声明 `"kind": "service"`。此构建只查找 Qt Core。
+
+日常开发可以直接加载模板生成的 `module.json`。将 `$moduleManifest` 设置为生成文件的绝对路径，再从平台仓库运行。
+
+```powershell
+.\tools\desktop.ps1 -Action run -Preset ela-msvc-release -Workspace (Join-Path $PWD 'build/sdk-workspace') -ModuleManifest $moduleManifest
+```
+
+helper 接口为：
+
+```cmake
+plugin_runtime_add_qt_ui_plugin(my_plugin
+    SOURCE plugin.cpp
+    MODULE_ID org.example.my-plugin
+    PLUGIN_ID example.my-plugin
+    MODULE_VERSION 1.0.0
+    SOURCES implementation.cpp contract.hpp)
+```
+
+`SOURCE` 包含 QObject 工厂、`Q_PLUGIN_METADATA` 和 `<source-stem>.moc`。修改模板的 `PLUGIN_ID` 即可同步生成工厂使用的目标私有字符串宏 `PLUGIN_RUNTIME_QT_UI_PLUGIN_ID`、Qt metadata 与模块清单。两个 ID 都以 ASCII 字母开头，点分段至少一个字符，段内可使用 ASCII 字母、数字、下划线和连字符，最长 128 个字符。metadata 文件名为 `plugin_runtime_plugin_metadata.json`。助手用 SDK 版本填入工具链记录，链接完成后按实际 DLL 生成 `module.json`。输出位于本目标独立的 `module/<target>` 目录，加载器为 `qt-ui`，驻留策略为 `resident`。
+
+## 契约与资源
+
+### 制作离线扩展包
+
+在调用 `plugin_runtime_add_qt_ui_plugin` 后加入以下构建声明。`README` 指定详情介绍，`CHANGELOG` 指定版本变更记录，`ICON` 指定 PNG 图标，三项均可省略。
+
+```cmake
+plugin_runtime_add_extension_package(my_plugin PACKAGE_JSON package.json README README.md CHANGELOG CHANGELOG.md)
+```
+
+两份文档均使用 UTF-8 编码，每份最多 256 KiB，打包后位于包根目录的 `README.md` 或 `CHANGELOG.md`。工作台在确认安装前即可展示文档，安装后仍可离线阅读。修改已发布版本的说明文档时也需要递增版本号。
+
+`README.md` 用于产品介绍。介绍可先写用途，再列出功能和使用入口。提供多种语言时，在文件第一行使用 `<!-- plugin_runtime:readme-locales -->`，每段独立介绍以 `<!-- plugin_runtime:locale en -->`、`<!-- plugin_runtime:locale zh-cn -->` 等标记起始，首段为没有匹配语言时的默认介绍。详情在有多段可读介绍时提供选择器。仓库的构建与贡献说明可以留在独立的开发文档里。
+
+发布前在 `CHANGELOG.md` 增加例如 `## 0.3.4` 的版本标题和正文。插件的同步发布入口会核对成品包，再把这个版本的正文用于 GitHub Release。内置服务可通过最新 SDK 中 `plugin_runtime_add_bundled_service` 的 `README` 和 `CHANGELOG` 参数传入这两份文档。
+
+向已发布的 0.3.1 及更早支持离线包的工作台分发时，省略 `README` 和 `CHANGELOG` 并保留对应的安装包。那些读取器只接受包描述、模块清单、DLL 和可选 PNG 图标。SDK 的 `find_package` 版本约束描述插件接口兼容性，能否读取新增包成员取决于工作台。打包助手检查文档存在和长度，发布前可用目标工作台打开成品，预览名称、正文和变更记录并检查编码。
+
+下面是业务扩展的 `package.json`。模块 ID、插件 ID、模块版本和 DLL 的 SHA-256 都取自生成的 `module.json`。展示名称与发布者由作者填写，单行摘要 `description` 和默认实例配置 `defaultConfig` 可以省略。
+
+```json
+{
+  "formatVersion": 1,
+  "kind": "business",
+  "name": "项目面板",
+  "publisher": "示例团队",
+  "categories": ["工作区"],
+  "description": "为当前工作区提供项目面板。",
+  "defaultConfig": {}
+}
+```
+
+可选字段 `categories` 最多允许 32 个分类，每项最多 64 个字符。同名分类忽略大小写、保留首次出现的名称与顺序。`homepage` 使用网页 URL，`repository` 和 `bugs` 可以使用 URL 字符串或含 `url` 属性的对象。所有资源链接都须是无登录凭据的 HTTP 或 HTTPS 地址。`license` 可填写简短的许可证标识、SPDX 表达式或许可证网页地址。这些字段和 README 一起参与发布内容校验。
+
+在线更新使用 `updateSource`，其中 `repository` 是公开 GitHub 仓库的主页，`repositoryId` 是 GitHub API 返回的仓库数字 ID。用户确认安装时保存该来源。将 `.pluginpkg` 上传为正式 GitHub Release 附件，Release 标签使用 `v1.2.3` 或 `1.2.3`，版本与包内声明一致。工作台会核对仓库、附件 SHA-256、版本和模块身份。
+
+执行 `cmake --build build --target my_plugin_package`。将 `build/my_plugin.pluginpkg` 交给用户，在首页选择安装包，检查详情并确认安装。业务实例由工作区配置保存。更新时递增 CMake 的 `MODULE_VERSION`。平台会检查映像摘要和本机工具链兼容性。
+
+### 开发桌面布局扩展
+
+复制安装前缀中的 `share/PluginRuntime/templates/desktop`。模板使用 `find_package(PluginRuntime ... COMPONENTS DesktopSdk)`，链接 `PluginRuntime::DesktopSdk`，并在 `package.json` 中指定 `"kind": "desktop-layout"`。模板中的 `QMainWindow`、工具栏和顶级布局由布局扩展创建。工作区为其中一个拥有空布局的子控件。
+
+布局实例通过 `Context` 取得 `plugin_runtime::desktop::LayoutServiceV1`，在应用线程调用 `attach` 将顶层窗口交给当前桌面。窗口交付时须保持隐藏、没有父对象并关闭 `WA_DeleteOnClose`。桌面将当前工作区嵌入指定位置，负责窗口和原有服务。自定义导航可用 `invoke` 调用桌面动作。
+
+构建 `external_desktop_package` 并安装生成的扩展包，再为当前工作区创建布局扩展实例。
+
+### 开发完整桌面
+
+完整桌面使用匹配的 `WorkbenchHost` SDK，在 `package.json` 中声明 `"kind": "desktop"`，随包携带构建所用的工作台契约号。SDK 的 `desktop_contract.hpp` 声明 `DesktopBootstrap` 和 `DesktopView`。桌面通过启动结构读取工作区名称，以实例资源持有窗口，向 `DesktopBootstrap::window` 交付弱引用，并在同一激活代发布页面、命令、输出和通知服务。桌面可以额外发布 `LayoutServiceV1` 或 `StatusBarServiceV1`。
+
+在扩展详情中选定完整桌面，下一次启动验证新桌面的窗口和服务。可用 `workbench --safe-desktop` 单次进入默认桌面。
+
+### 为安装器提供插件包
+
+预装插件使用匹配的 `WorkbenchHost` SDK，在自己的仓库构建和测试。平台安装器接收 `.pluginpkg` 和发布锁。独立插件的 `plugin-release.json` 描述包版本、目标平台、工作台契约与附件摘要。所有插件共用的本地官方发布工具安装在 `share/PluginRuntime/workbench/tools`。 [默认插件装配和发布](https://github.com/03PIE-Eve/Loom/blob/main/docs/development.md#默认插件装配) · [Ela 桌面](https://github.com/03PIE-Eve/Loom-Desktop-Ela) · [运行日志](https://github.com/03PIE-Eve/Loom-Runtime-Logs) · [工作区扩展](https://github.com/03PIE-Eve/Loom-Workspace-Extensions)
+
+### 业务插件
+
+ModuleManager 是唯一动态模块入口。loader root 只做 factory，交给 QPluginLoader 管理；每次 `create` 返回新建、无 parent、处于应用线程的业务 QObject。业务对象的页面、服务、连接、任务与线程必须登记到本代 context，并在 cleanup 屏障内完成释放。不得手动删除 root、绕过失活代身份、保存服务借用中的裸引用或用未托管回调继续访问插件。页面通过 `ui.pages` 服务贡献，宿主内部窗口不成为 SDK 接口。
+
+每份业务包声明一个驻留 Qt UI 插件，同一工作区可以启用多个包的实例。宿主提供 `ui.pages`、`ui.commands`、`ui.output` 和 `qt.scheduler`，包括页面注册、命令、持久化输出和受管调度入口。
+
+通过 `<plugin_runtime/ui/status_bar.hpp>` 使用可选的 `ui.statusBar/v1` 服务。用激活代的 Context 消费服务并登记状态项。状态项支持文字、提示、语义图标、左右对齐、优先级以及同代的命令 ID。可以保存句柄并随业务状态调用 `update()`，或提前调用 `close()`。未提供该服务的桌面返回 `DependencyMissing`。安装 SDK 的 Qt UI 模板演示了可选登记。
+
+`plugin_runtime_ui.dll` 提供业务插件调用的通用服务接口。默认桌面实现及其 `ElaShell` 声明由 Ela 桌面仓库维护。宿主装配通过 Workbench SDK 的桌面与贡献后端契约连接具体实现。 [Ela 桌面仓库](https://github.com/03PIE-Eve/Loom-Desktop-Ela)
+
+配置、持久业务数据与热替换状态是三个独立契约；运行态快照不自动变成跨进程持久化。数据版本、插件版本、SDK/ABI、应用版本分别记录。Qt 插件只驻留；C ABI Native 物理卸载必须对准确新产物做独立资格、审查及明确采用。SDK、manifest、构建成功或模板不会扩大批准名单。
+
+## 分层诊断
+
+- 找不到 PluginRuntime：检查安装完整性、`PluginRuntime_DIR` 或 `CMAKE_PREFIX_PATH`；不要把仓库 build 路径伪装成安装前缀。
+- 平台、编译器、CRT、配置不匹配：使用与 producer 完全匹配的 x64 MSVC /MD（Debug 为 /MDd）和单配置 Debug/Release；SDK 配置会给出实际不匹配原因，不自动回退到另一配置。
+- 找不到 Qt。提供完整的 Qt 5.15.2 开发安装和 SDK 前缀，保证 CMake 能找到开发头与导入库。
+- metadata/manifest 或 Core 身份被拒：检查 plugin ID、模块版本、实际工具链以及宿主/插件是否使用同一共享库；不要修改宿主预检或填假摘要。
+- 依赖等待、实例失败、清理保留或业务保存错误：检查宿主 Module/Session 原诊断与插件业务数据契约。不要将配置成功等同于装载成功，或把业务错误改为新的 SDK 批准来源。
+
+启用 `PLUGIN_RUNTIME_INSTALL_SDK` 后，`ctest --preset ela-msvc-release -L sdk` 从阶段安装目录取得模板，在独立目录构建。回归用例 `sdk.installed_qt_consumer` 覆盖业务页面、桌面打包、真实外部窗口的启动与退出、恢复 Ela 和不兼容桌面的拒绝。
+
+## 插件本地化
+
+业务插件与外部桌面插件可在 `package.json` 中声明自己的文案。将 UTF-8 JSON 文件与清单放在同一级，由 `WriteExtensionPackage.cmake` 随包交付。下面是清单中的可选字段。
+
+```json
+{
+  "localizations": {
+    "en": "l10n.en.json",
+    "zh-cn": "l10n.zh-cn.json"
+  }
+}
+```
+
+声明该字段时必须包含 `en`。每份文件都是消息 ID 到文案的 JSON 对象，例如 `{"page.title":"My Page"}`。译文使用英文文件中已声明的消息 ID 和同样的格式参数。插件也可以由独立语言包按 `module.json` 中的模块 ID 提供译文。桌面优先用所选语言包的有效译文，其次是插件自带的对应语言，再回退到插件英文。
+
+插件激活时可从 `Context` 消费 `<plugin_runtime/ui/localization.hpp>` 定义的服务。使用模块 ID 读取本次运行的快照，可以将结果保留在插件实例中。
+
+```cpp
+const auto localized = context.consume<plugin_runtime::ui::LocalizationService>({plugin_runtime::ui::localizationService});
+if (!localized.hasValue()) return plugin_runtime::failedTask(localized.error());
+plugin_runtime::ui::Localization messages;
+const auto read = localized.value().withService([&] (const plugin_runtime::ui::LocalizationService& service) {
+    messages = service.forModule(QStringLiteral("org.example.my-plugin"));
+});
+if (!read.hasValue()) return plugin_runtime::failedTask(read.error());
+const auto pageTitle = messages.text(QStringLiteral("page.title"));
+```
+
+随附的工作区扩展插件负责发布此服务。插件若也支持其他嵌入宿主，可为服务不可用的场景提供自己的默认值。语言选择和同一插件包的替换在重启后应用于已驻留的模块。

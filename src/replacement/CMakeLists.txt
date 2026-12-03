@@ -1,0 +1,5 @@
+add_library(plugin_runtime_replacement STATIC operation.cpp preflight.cpp plan.cpp sources.cpp graph.cpp rebuild.cpp commit.cpp state.cpp)
+add_library(PluginRuntime::Replacement ALIAS plugin_runtime_replacement)
+target_link_libraries(plugin_runtime_replacement PUBLIC PluginRuntime::ConfigReplacement PluginRuntime::ModuleNative)
+target_link_libraries(plugin_runtime_replacement PRIVATE PluginRuntime::ModuleHost PluginRuntime::ModuleRequests)
+plugin_runtime_target_defaults(plugin_runtime_replacement)

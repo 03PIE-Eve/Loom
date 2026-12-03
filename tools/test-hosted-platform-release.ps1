@@ -1,0 +1,121 @@
+#Requires -Version 7.0
+# Called only on a disposable GitHub-hosted Windows job. The job checks out Runtime Logs under build/.
+param([Parameter(Mandatory)][string]$PluginVersions)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'platform-release-verification.ps1')
+Assert-PlatformReleaseSourceConfigured
+if ($env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or
+    $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or $env:GITHUB_REPOSITORY_ID -cne [string]$officialPlatformRelease.repositoryId -or
+    $env:GITHUB_REPOSITORY -ine $platformRepository) {
+    throw 'Use the manual candidate workflow in the official repository on a fresh hosted Windows runner.'
+}
+if ((Get-Process -Id $PID).SessionId -eq 0 -or ![Environment]::UserInteractive) {
+    throw 'The assigned runner has no interactive desktop. Use an isolated interactive Windows account for candidate verification.'
+}
+$headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+function Read-HostedEndpoint([string]$Endpoint) {
+    $result = Invoke-RestMethod -Uri "https://api.github.com/repos/$platformRepository$Endpoint" -Headers $headers -TimeoutSec 45 -MaximumRedirection 0
+    if ($Endpoint -match '[?]per_page=' -and $result -isnot [array]) { throw "Invalid release list $Endpoint." }
+    return $result
+}
+function Save-ReleaseAsset($Release, $Asset, [string]$Path) {
+    # Identity is already established by the SDK contract or installed product manifest. Use
+    # the actual asset name only to verify its transport URL on this immutable official tag.
+    $metadata = Get-PluginRuntimeGitHubAsset $Release $platformRepository $Release.tag_name $Asset.name (512MB)
+    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler.AllowAutoRedirect = $false
+    $handler.UseCookies = $false
+    $client = [Net.Http.HttpClient]::new($handler)
+    try {
+        $client.DefaultRequestHeaders.UserAgent.ParseAdd('Workbench-Release-Verification/1')
+        Save-PluginRuntimeGitHubAsset $client $metadata $Path
+    } finally { $client.Dispose() }
+}
+function Invoke-BuildTool([string]$Tool, [string[]]$Arguments) {
+    & $Tool @Arguments
+    if ($LASTEXITCODE) { throw "$Tool failed with exit code $LASTEXITCODE." }
+}
+$work = (New-Item -ItemType Directory -Path (Join-Path $root 'build/hosted-candidate')).FullName
+$source = [IO.File]::ReadAllText((Join-Path $root 'CMakeLists.txt'))
+$version = [regex]::Match($source, '(?m)^project\(PluginRuntime VERSION ([0-9]+\.[0-9]+\.[0-9]+) ').Groups[1].Value
+$contract = [regex]::Match($source, '(?m)^set\(PLUGIN_RUNTIME_BUNDLE_CONTRACT ([1-9][0-9]*)\)\r?$').Groups[1].Value
+if (!$version -or !$contract) { throw 'Missing candidate version or contract.' }
+$versionsFile = Join-Path $work 'versions.json'
+[IO.File]::WriteAllText($versionsFile,$PluginVersions)
+$packages = Join-Path $work 'official-plugins'
+. (Join-Path $PSScriptRoot 'prepare-default-plugins.ps1') -Versions $versionsFile -OutputDirectory $packages -WorkbenchContract $contract
+$baseline = Get-PlatformBaseline ${function:Read-HostedEndpoint}
+Assert-PlatformReleaseBaseline $baseline $baseline "v$version"
+$candidate = @{}
+if ($baseline) {
+    $previousRelease = Read-HostedEndpoint "/releases/tags/$($baseline.tag)"
+    $assets = @($previousRelease.assets | Where-Object { $_.size -eq $baseline.size -and $_.digest -ceq "sha256:$($baseline.sha256)" })
+    if ($assets.Count -ne 1 -or $previousRelease.immutable -ne $true -or $previousRelease.prerelease -ne $false -or
+        $previousRelease.draft -ne $false -or $previousRelease.tag_name -cne $baseline.tag) { throw 'Missing immutable official baseline.' }
+    $candidate.PreviousInstaller = Join-Path $work 'baseline-setup.exe'
+    Save-ReleaseAsset $previousRelease $assets[0] $candidate.PreviousInstaller
+}
+
+$sdkTag = "sdk-v$version"
+$sdk = Read-HostedEndpoint "/releases/tags/$sdkTag"
+$sdkAssets = @($sdk.assets | Where-Object name -ceq "Workbench-SDK-$version-windows-x64.zip")
+if ($sdk.tag_name -cne $sdkTag -or $sdk.draft -ne $false -or $sdk.prerelease -ne $false -or $sdk.immutable -ne $true -or
+    $sdkAssets.Count -ne 1) { throw 'Missing immutable Workbench SDK for this candidate.' }
+$zip = Join-Path $work 'sdk.zip'
+Save-ReleaseAsset $sdk $sdkAssets[0] $zip
+$env:PLUGIN_RUNTIME_WORKBENCH_SDK = Join-Path $work 'sdk'
+Expand-Archive -LiteralPath $zip -DestinationPath $env:PLUGIN_RUNTIME_WORKBENCH_SDK
+# ZIP timestamps carry the publisher's local wall time. A future CMake package
+# timestamp would keep Ninja's freshly generated manifest perpetually out of date.
+$extractedAt = [DateTime]::UtcNow
+foreach ($file in Get-ChildItem -LiteralPath $env:PLUGIN_RUNTIME_WORKBENCH_SDK -File -Recurse) {
+    if ($file.LastWriteTimeUtc -gt $extractedAt) { $file.LastWriteTimeUtc = $extractedAt }
+}
+$toolset = (Get-Content -Raw -LiteralPath (Join-Path $env:PLUGIN_RUNTIME_WORKBENCH_SDK 'sdk-build.json') | ConvertFrom-Json).vcToolsVersion
+if ($toolset -cnotmatch '\A14\.44\.\d+\z') { throw 'The SDK must identify its supported MSVC toolset.' }
+$vs = (Get-Item -LiteralPath $env:CANDIDATE_VS_ROOT -ErrorAction Stop).FullName
+Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments "-vcvars_ver=$toolset"
+$compiler = Get-Item -LiteralPath (Get-Command cl.exe -CommandType Application | Select-Object -First 1).Source
+$expectedCompiler = Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
+$sdkConfig = [IO.File]::ReadAllText((Join-Path $env:PLUGIN_RUNTIME_WORKBENCH_SDK 'lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake'))
+$sdkCompiler = [regex]::Match($sdkConfig,'(?m)^set\(PluginRuntime_SDK_COMPILER_VERSION "([0-9]+(?:\.[0-9]+){3})"\)\r?$').Groups[1].Value
+Write-Host "Selected $($compiler.FullName), file version $($compiler.VersionInfo.FileVersion), official PluginRuntime SDK $sdkCompiler."
+if ($env:VCToolsVersion -ne $toolset -or $compiler.FullName -ine [IO.Path]::GetFullPath($expectedCompiler) -or
+    !$sdkCompiler -or $compiler.VersionInfo.FileVersion -cne $sdkCompiler) {
+    throw 'The selected compiler must be the fixed installation and match the published SDK.'
+}
+$env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:PLUGIN_RUNTIME_WORKBENCH_SDK/bin;$env:Path"
+Copy-PluginRuntimeDefaultPluginReleases $versionsFile $packages $contract
+
+$logsRepo = Join-Path $root 'build/candidate-log-query'
+Push-Location -LiteralPath $logsRepo
+try {
+    $logsTag = 'v' + ($PluginVersions | ConvertFrom-Json).'runtime-logs'
+    $exactTag = git describe --tags --exact-match HEAD
+    if ($LASTEXITCODE -or $exactTag -cne $logsTag) { throw 'The log query checkout must match the immutable Run Logs release.' }
+    Invoke-BuildTool cmake @('--preset','msvc-release')
+    Invoke-BuildTool cmake @('--build','--preset','msvc-release','--target','plugin_runtime_log_query')
+} finally { Pop-Location }
+$query = Join-Path $logsRepo 'build/msvc-release/bin/plugin_runtime_log_query.exe'
+
+# GitHub runs Windows jobs as administrators with UAC disabled. Give the desktop worker a real
+# standard account and read access to the checkout, installer, release lock and query binary.
+$userName = 'WbSmoke' + [guid]::NewGuid().ToString('N').Substring(0,8)
+$password = ConvertTo-SecureString ('L!' + [guid]::NewGuid().ToString('N') + 'a9') -AsPlainText -Force
+$user = New-LocalUser -Name $userName -Password $password -AccountNeverExpires
+try {
+    if (!(Get-LocalGroupMember -SID 'S-1-5-32-545' | Where-Object { $_.Sid -eq $user.Sid })) {
+        Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
+    }
+    Start-Service seclogon
+    $acl = Get-Acl -LiteralPath $root
+    $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($user.Sid, 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+    Set-Acl -LiteralPath $root -AclObject $acl
+    $credential = [pscredential]::new("$env:COMPUTERNAME\$userName",$password)
+    $candidate.LogQuery = $query
+    $candidate.ReleaseLock = Join-Path $packages 'release-lock.json'
+    $candidate.SmokeCredential = $credential
+    & (Join-Path $PSScriptRoot 'test-platform-release-candidate.ps1') @candidate
+} finally { Remove-LocalUser -SID $user.Sid }

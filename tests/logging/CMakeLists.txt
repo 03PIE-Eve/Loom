@@ -1,0 +1,15 @@
+add_library(plugin_runtime_native_logging_fixture MODULE native_logging_fixture.c)
+target_include_directories(plugin_runtime_native_logging_fixture PRIVATE "${PROJECT_SOURCE_DIR}/sdk/include")
+target_compile_definitions(plugin_runtime_native_logging_fixture PRIVATE PLUGIN_RUNTIME_MODULE_EXPORTS PLUGIN_RUNTIME_ABI_EXPORTS)
+set_target_properties(plugin_runtime_native_logging_fixture PROPERTIES PREFIX "" C_STANDARD 11 C_STANDARD_REQUIRED ON)
+plugin_runtime_target_defaults(plugin_runtime_native_logging_fixture)
+
+add_executable(plugin_runtime_native_logging_tests native_logging.cpp)
+target_link_libraries(plugin_runtime_native_logging_tests PRIVATE PluginRuntime::ModuleHost PluginRuntime::ModuleNative Qt5::Core)
+plugin_runtime_target_defaults(plugin_runtime_native_logging_tests)
+add_dependencies(plugin_runtime_native_logging_tests plugin_runtime_native_logging_fixture)
+foreach(case IN ITEMS boundary publication)
+    add_test(NAME logging.l4_native_${case} COMMAND plugin_runtime_native_logging_tests
+        "${case}" "$<TARGET_FILE:plugin_runtime_native_logging_fixture>")
+    set_tests_properties(logging.l4_native_${case} PROPERTIES LABELS "logging;native;abi" TIMEOUT 20)
+endforeach()

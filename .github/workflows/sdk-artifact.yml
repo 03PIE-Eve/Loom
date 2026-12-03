@@ -1,0 +1,118 @@
+name: Workbench SDK artifact
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sdk-artifact.yml'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'app/**'
+      - 'cmake/**'
+      - 'contracts/**'
+      - 'packaging/distribution.json'
+      - 'sdk/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'third_party/**'
+      - 'tools/install-release-msvc.ps1'
+      - 'tools/platform-release-verification.ps1'
+      - 'tools/publish-platform-release.ps1'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/sdk-artifact.yml'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'app/**'
+      - 'cmake/**'
+      - 'contracts/**'
+      - 'packaging/distribution.json'
+      - 'sdk/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'third_party/**'
+      - 'tools/install-release-msvc.ps1'
+      - 'tools/platform-release-verification.ps1'
+      - 'tools/publish-platform-release.ps1'
+
+permissions:
+  contents: read
+
+jobs:
+  sdk:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Check out platform
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Qt 5.15.2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $qt = Join-Path $env:RUNNER_TEMP 'plugin_runtime-qt'
+          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install aqtinstall.' }
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --outputdir $qt
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install Qt 5.15.2.' }
+          "PLUGIN_RUNTIME_QT5152_ROOT=$(Join-Path $qt '5.15.2/msvc2019_64')" >> $env:GITHUB_ENV
+
+      - name: Install the fixed release MSVC build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = Join-Path $env:RUNNER_TEMP 'WorkbenchBuildTools-17.14.26'
+          .\tools\install-release-msvc.ps1 -Destination $vs
+          "SDK_VS_ROOT=$vs" >> $env:GITHUB_ENV
+
+      - name: Build and verify the installed SDK
+        id: archive
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = $env:SDK_VS_ROOT
+          Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
+          $compiler = Get-Command cl.exe -CommandType Application | Select-Object -First 1
+          $expectedCompiler = Join-Path $vs 'VC/Tools/MSVC/14.44.35207/bin/Hostx64/x64/cl.exe'
+          if ($env:VCToolsVersion -ne '14.44.35207' -or $compiler.Source -ine $expectedCompiler) {
+            throw 'The SDK must be built with the fixed release compiler.'
+          }
+
+          cmake --preset ela-msvc-release -DPLUGIN_RUNTIME_INSTALL_SDK=ON -DPLUGIN_RUNTIME_INSTALL_RUNTIME=OFF -DBUILD_TESTING=ON -DPLUGIN_RUNTIME_BUILD_EXAMPLES=OFF
+          if ($LASTEXITCODE -ne 0) { throw 'SDK configuration failed.' }
+          cmake --build --preset ela-msvc-release
+          if ($LASTEXITCODE -ne 0) { throw 'SDK build failed.' }
+          $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
+          ctest --preset ela-msvc-release -R '^(sdk\.(manifest_identity|workbench_prefix)|platform\.(offline_inspection|update_handoff|release_verification_report))$'
+          if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { return }
+
+          $install = Join-Path $env:RUNNER_TEMP 'plugin_runtime-sdk-install'
+          cmake --install build/ela-msvc-release --prefix $install
+          if ($LASTEXITCODE -ne 0) { throw 'SDK installation failed.' }
+
+          $contract = Join-Path $install 'lib/cmake/PluginRuntime/WorkbenchHostReleaseContract.cmake'
+          $declared = Select-String -LiteralPath $contract -Pattern '^set\(WorkbenchHost_VERSION "([0-9]+\.[0-9]+\.[0-9]+)"\)$'
+          if ($declared.Count -ne 1) {
+            throw 'The installed SDK must declare one Workbench version.'
+          }
+          $version = $declared.Matches[0].Groups[1].Value
+          @{ vcToolsVersion = $env:VCToolsVersion } | ConvertTo-Json |
+            Set-Content -LiteralPath (Join-Path $install 'sdk-build.json') -Encoding utf8
+          $name = "Workbench-SDK-$version-windows-x64"
+          $bundle = Join-Path $env:RUNNER_TEMP "$name.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($install, $bundle, [IO.Compression.CompressionLevel]::Optimal, $false)
+          "path=$bundle" >> $env:GITHUB_OUTPUT
+
+      - name: Upload SDK ZIP
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          path: ${{ steps.archive.outputs.path }}
+          if-no-files-found: error
+          archive: false
