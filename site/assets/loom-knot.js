@@ -7,7 +7,8 @@
   const poster = stage?.querySelector('img');
   if (!poster) return;
 
-  const replay = document.querySelector('[data-loom-replay]');
+  const hero = stage.closest('.hero');
+  const replay = hero.querySelector('[data-loom-replay]');
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const posterLabel = replay?.textContent.trim() || '重播动画';
   const skipLabel = '跳过动画';
@@ -240,7 +241,7 @@
     new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) settle();
       else if (!autoPlayed) play(false);
-    }, { threshold: 0.1 }).observe(stage);
+    }, { threshold: 0.1 }).observe(hero);
   } else if (!autoPlayed) {
     play(false);
   }
