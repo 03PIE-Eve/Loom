@@ -3,40 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1427">
-  <meta name="description" content="Loom 是可组合的 Windows 原生插件工作台。打开工作区、管理扩展并查看运行输出，也可以用 PluginRuntime SDK 开发自己的原生插件。">
+  <meta name="theme-color" content="#0b152b">
+  <meta name="description" content="Loom 是可组合的原生应用运行平台。将页面、命令、服务与运行日志接入同一个 Windows 工作台。">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Loom · 把工具织进一个工作台">
-  <meta property="og:description" content="可组合的 Windows 原生插件工作台。">
+  <meta property="og:description" content="可组合的原生应用运行平台。适用于 Windows x64。">
   <meta property="og:url" content="https://03pie-eve.github.io/Loom/">
   <meta property="og:image" content="https://03pie-eve.github.io/Loom/assets/workbench-overview.png">
   <title>Loom · 把工具织进一个工作台</title>
   <link rel="canonical" href="https://03pie-eve.github.io/Loom/">
-  <link rel="icon" href="./assets/Loom-Mark-Black.svg" type="image/svg+xml">
-  <link rel="icon" href="./assets/Loom-Mark-White.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="./assets/loom-mark-light.svg" type="image/svg+xml">
+  <link rel="icon" href="./assets/loom-mark-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="./styles.css">
   <script src="./interactions.js" defer></script>
+  <script src="./assets/loom-knot.js" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#main">跳到正文</a>
   <header class="masthead">
     <div class="wrap nav-row">
       <a class="wordmark" href="#top" aria-label="Loom 首页">
-        <img src="./assets/Loom-Mark-White.svg" width="42" height="21" alt="">
+        <img src="./assets/loom-mark-dark.svg" width="28" height="14" alt="">
         <span lang="en">Loom</span>
       </a>
-      <nav class="desktop-nav" aria-label="主导航">
+      <nav aria-label="主导航">
         <a href="#workbench">工作台</a>
         <a href="#structure">运行架构</a>
-        <a href="#developers">开发扩展</a>
+        <a href="#developers">开发者</a>
       </nav>
-      <a class="nav-download" href="#download">下载</a>
+      <a class="button nav-download" href="#download">下载</a>
       <details class="mobile-menu">
         <summary aria-label="网站菜单"><span aria-hidden="true"></span></summary>
-        <nav aria-label="移动导航">
+        <nav aria-label="移动端导航">
           <a href="#workbench">工作台</a>
           <a href="#structure">运行架构</a>
-          <a href="#developers">开发扩展</a>
+          <a href="#developers">开发者</a>
           <a href="#download">下载</a>
         </nav>
       </details>
@@ -45,167 +46,241 @@
 
   <main id="main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-logo" aria-hidden="true">
+        <img src="./assets/loom-mark-dark.svg" width="859" height="428" alt="">
+        <svg viewBox="0 0 859 428" focusable="false">
+          <use href="#loom-knot-animation" width="859" height="428"/>
+        </svg>
+      </div>
       <div class="wrap hero-layout">
         <div class="hero-copy">
-          <p class="eyebrow">可组合原生应用平台</p>
-          <h1 id="hero-title">把工具织进<span>一个工作台</span></h1>
-          <p class="hero-deck">把插件的页面、命令和运行输出接入同一个 Windows 桌面。按工作区保存实例和配置，下次打开时继续使用。</p>
-          <div class="actions">
-            <a class="button primary" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.0/Loom-1.0.0-windows-x64-setup.exe">下载 Windows 版</a>
-            <a class="text-link" href="#workbench">浏览工作台</a>
+          <p class="hero-brand"><span lang="en">Loom 1.0</span><span class="brand-divider" aria-hidden="true"></span><a href="#brand"><span lang="en">EVE</span> 出品</a></p>
+          <h1 id="hero-title"><span lang="en">Loom</span>把工具织进一个工作台</h1>
+          <p class="hero-deck">按需组合页面、命令、服务和运行日志。重开同一工作区，Loom 会恢复该目录的插件实例与配置。</p>
+          <div class="actions hero-actions">
+            <a class="button" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.0/Loom-1.0.0-windows-x64-setup.exe">下载 Windows 版</a>
           </div>
           <p class="release-meta" lang="en">Windows x64 · v1.0.0</p>
         </div>
+
         <figure class="hero-figure">
-          <a class="hero-product" href="./assets/workbench-overview.png" aria-label="查看 Loom 工作台截图原图">
-            <img src="./assets/workbench-overview.png" width="1440" height="900" fetchpriority="high"
-                 alt="Loom 在 Windows 上运行的工作台。左侧是导航，中间为概览和已安装扩展。">
-          </a>
-          <figcaption class="screen-caption">Windows 演示工作区 · 点按图片查看原图</figcaption>
+          <div class="hero-product">
+            <picture class="hero-product-image">
+              <source media="(max-width: 640px)" srcset="./assets/workbench-mobile.webp" width="720" height="850">
+              <img src="./assets/workbench.webp" width="1440" height="900" fetchpriority="high" alt="Loom 工作台示意，扩展列表与运行日志显示在同一个窗口。">
+            </picture>
+            <div class="hero-weave" aria-hidden="true">
+              <div class="animated-knot" data-loom-knot>
+                <img src="./assets/loom-mark-dark.svg" alt="" width="859" height="428">
+              </div>
+            </div>
+          </div>
+          <figcaption class="figure-tools">
+            <span>工作台界面示意 · <a class="text-link" href="./assets/workbench-overview.png">查看 Windows 实拍</a></span>
+            <button class="replay" type="button" data-loom-replay hidden>重播动画</button>
+          </figcaption>
         </figure>
       </div>
     </section>
 
-    <section class="section workbench" id="workbench" aria-labelledby="workbench-title">
+    <section class="workbench section" id="workbench" aria-labelledby="workbench-title">
       <div class="wrap">
-        <div class="chapter-heading">
-          <h2 id="workbench-title">工作台导览</h2>
-          <p>按工作区保留插件和运行记录。用概览管理扩展，在底部面板查阅输出。</p>
+        <div class="chapter-heading workbench-heading" data-reveal>
+          <p class="eyebrow">Windows 工作台</p>
+          <h2 id="workbench-title">一个工作台，按需扩展</h2>
         </div>
-
-        <div class="tour" data-tour>
-          <div class="tour-tabs" data-tour-tabs hidden>
-            <button id="tab-workspace" type="button" data-tour-tab>工作区</button>
-            <button id="tab-extensions" type="button" data-tour-tab>扩展</button>
-            <button id="tab-output" type="button" data-tour-tab>运行输出</button>
-          </div>
-
-          <article class="tour-panel" id="demo-workspace" data-tour-panel aria-labelledby="workspace-title">
-            <div class="tour-copy">
-              <h3 id="workspace-title">继续已有工作区</h3>
-              <p>用 <code>--workspace</code> 打开已有目录，恢复保存在 <code>session.yaml</code> 中的插件实例和配置。在「文件」菜单中可以查看当前工作区配置。</p>
-              <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/v1.0.0/docs/windows-installer.md">了解如何打开工作区</a>
-            </div>
-            <figure class="tour-figure tour-menu">
-              <a href="./assets/workbench-workspace.png" aria-label="查看工作区截图原图">
-                <img src="./assets/workbench-workspace.png" width="253" height="265" loading="lazy" decoding="async"
-                     alt="Loom 的文件菜单，突出显示工作区配置入口。">
-              </a>
-              <figcaption class="screen-caption">文件菜单中的工作区配置入口</figcaption>
-            </figure>
-          </article>
-
-          <article class="tour-panel" id="demo-extensions" data-tour-panel aria-labelledby="extensions-title">
-            <div class="tour-copy">
-              <h3 id="extensions-title">管理扩展</h3>
-              <p>从本地 <code>.pluginpkg</code> 或 GitHub Release 安装扩展。在详情中查看已安装的版本、来源和更新日志。</p>
-              <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/v1.0.0/docs/extensions.md">查看扩展安装说明</a>
-            </div>
-            <figure class="tour-figure">
-              <a href="./assets/workbench-extensions.png" aria-label="查看扩展管理截图原图">
-                <img src="./assets/workbench-extensions.png" width="640" height="462" loading="lazy" decoding="async"
-                     alt="Ela 桌面扩展详情窗口，显示已安装版本、工作区实例和更改日志入口。">
-              </a>
-              <figcaption class="screen-caption">Ela 桌面扩展详情</figcaption>
-            </figure>
-          </article>
-
-          <article class="tour-panel" id="demo-output" data-tour-panel aria-labelledby="output-title">
-            <div class="tour-copy">
-              <h3 id="output-title">查阅运行输出</h3>
-              <p>在底部输出面板选择来源和通道，用关键字筛选记录。再次打开同一工作区时，可查阅已有的运行归档。</p>
-              <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/v1.0.0/docs/runtime-logging.md">阅读运行日志指南</a>
-            </div>
-            <figure class="tour-figure">
-              <a href="./assets/workbench-output.png" aria-label="查看运行输出截图原图">
-                <img src="./assets/workbench-output.png" width="1440" height="900" loading="lazy" decoding="async"
-                     alt="Loom 底部输出面板展示运行日志及筛选控件。">
-              </a>
-              <figcaption class="screen-caption">底部输出面板</figcaption>
-            </figure>
-          </article>
+        <div class="demo-panels">
+            <article class="demo-panel" id="demo-workspace" aria-labelledby="demo-workspace-title" data-reveal data-motion-scene>
+              <div class="demo-copy">
+                <h3 id="demo-workspace-title">打开工作区</h3>
+                <p>用 <code>--workspace</code> 打开已有目录，恢复 <code>session.yaml</code> 中的插件实例与配置。</p>
+                <div class="demo-actions">
+                  <button class="demo-play" type="button" data-demo-play hidden aria-label="重播打开工作区演示">重播演示</button>
+                  <a class="demo-play" href="./assets/workbench-workspace.png">工作区配置入口实拍</a>
+                </div>
+              </div>
+              <div class="demo-visual">
+                <picture>
+                  <source media="(max-width: 640px)" srcset="./assets/workspace-demo-mobile.webp" width="750" height="750">
+                  <img src="./assets/workspace-demo.webp" width="1100" height="680" loading="lazy" decoding="async" alt="工作区概览示意，显示所选目录和已启用的插件。">
+                </picture>
+                <span class="demo-highlight" aria-hidden="true"></span>
+                <span class="demo-highlight demo-highlight-next" aria-hidden="true"></span>
+              </div>
+            </article>
+            <article class="demo-panel" id="demo-extensions" aria-labelledby="demo-extensions-title" data-reveal data-motion-scene>
+              <div class="demo-copy">
+                <h3 id="demo-extensions-title">按需安装扩展</h3>
+                <p>从「文件」菜单安装本地 <code>.pluginpkg</code> 或 GitHub 发布包，在扩展详情查看版本与发布者。</p>
+                <div class="demo-actions">
+                  <button class="demo-play" type="button" data-demo-play hidden aria-label="重播安装扩展演示">重播演示</button>
+                  <a class="demo-play" href="./assets/workbench-extensions.png">扩展详情实拍</a>
+                </div>
+              </div>
+              <div class="demo-visual">
+                <picture>
+                  <source media="(max-width: 640px)" srcset="./assets/extensions-demo-mobile.webp" width="750" height="750">
+                  <img src="./assets/extensions-demo.webp" width="1100" height="680" loading="lazy" decoding="async" alt="安装扩展示意，显示本地包与 GitHub 两个来源。">
+                </picture>
+                <span class="demo-highlight" aria-hidden="true"></span>
+                <span class="demo-highlight demo-highlight-next" aria-hidden="true"></span>
+              </div>
+            </article>
+            <article class="demo-panel" id="demo-logs" aria-labelledby="demo-logs-title" data-reveal data-motion-scene>
+              <div class="demo-copy">
+                <h3 id="demo-logs-title">筛选运行日志</h3>
+                <p>按来源和文本找出相关记录，也能回查同一工作区的历史输出。</p>
+                <div class="demo-actions">
+                  <button class="demo-play" type="button" data-demo-play hidden aria-label="重播筛选运行日志演示">重播演示</button>
+                  <a class="demo-play" href="./assets/workbench-output.png">运行输出实拍</a>
+                </div>
+              </div>
+              <div class="demo-visual">
+                <picture>
+                  <source media="(max-width: 640px)" srcset="./assets/logs-demo-mobile.webp" width="750" height="750">
+                  <img src="./assets/logs-demo.webp" width="1100" height="680" loading="lazy" decoding="async" alt="运行日志示意，显示来源筛选和消息搜索。">
+                </picture>
+                <span class="demo-highlight" aria-hidden="true"></span>
+                <span class="demo-highlight demo-highlight-next" aria-hidden="true"></span>
+              </div>
+            </article>
+            <article class="demo-panel runtime-panel" id="demo-runtime" aria-labelledby="demo-runtime-title" data-reveal data-motion-scene>
+              <div class="demo-copy">
+                <h3 id="demo-runtime-title">把能力接进工作台</h3>
+                <p>插件通过服务契约，把页面、命令和运行输出带到同一个界面。</p>
+                <a class="demo-play" href="#structure">查看运行架构</a>
+              </div>
+              <div class="runtime-scene" aria-hidden="true">
+                <div class="runtime-sources"><span>页面</span><span>命令</span><span>输出</span></div>
+                <div class="runtime-track"></div>
+                <div class="runtime-target"><img src="./assets/loom-mark-dark.svg" width="68" height="34" loading="lazy" alt=""><span>Loom 工作台</span></div>
+              </div>
+            </article>
+        </div>
+        <div class="figure-tools demo-tools">
+          <span>工作台界面示意</span>
+          <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/v1.0.0/docs/extensions.md">工作区与扩展文档</a>
         </div>
       </div>
     </section>
 
-    <section class="section structure" id="structure" aria-labelledby="structure-title">
+    <section class="structure section" id="structure" aria-labelledby="structure-title">
       <div class="wrap structure-grid">
-        <div class="chapter-heading">
-          <h2 id="structure-title">不同插件，<br>同一份工作区</h2>
-          <p>扩展贡献页面、命令和输出。PluginRuntime 管理插件实例、服务与生命周期，工作区记录实际使用的实例和配置。</p>
-          <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/v1.0.0/docs/architecture.md">查看平台架构</a>
+        <div class="chapter-heading" data-reveal>
+          <p class="eyebrow">运行架构</p>
+          <h2 id="structure-title">插件各有职责，<br>工作区负责组合。</h2>
+          <p class="section-deck">插件通过工作台服务契约贡献页面、命令与输出。Loom 的 Core 负责管理插件的生命周期与依赖。</p>
+          <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/v1.0.0/docs/architecture.md">深入了解平台架构</a>
         </div>
-        <figure class="composition" aria-label="插件通过工作台接口接入由 PluginRuntime 管理的工作区">
-          <div class="composition-entry"><strong>扩展</strong><small>页面 · 命令 · 输出</small></div>
-          <div class="composition-core">
-            <div class="knot" aria-hidden="true">
-              <img src="./assets/loom-runtime.svg" width="859" height="428" alt="" loading="lazy">
-              <img src="./assets/loom-extension.svg" width="859" height="428" alt="" loading="lazy">
+        <figure class="composition-map loom-composition" aria-describedby="composition-caption" data-reveal>
+          <div class="composition-diagram">
+            <ul class="composition-plugins" aria-label="扩展实例示例">
+              <li>
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3.3" y="4.2" width="13.4" height="11.6" rx="1.5"/><path d="M3.5 7.8h12.9m-8.7.1v7.7"/>
+                </svg>
+                <span>页面扩展</span>
+              </li>
+              <li>
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m4.2 6.2 3.7 3.8-3.7 3.8m5.7.1h5.9"/>
+                </svg>
+                <span>命令扩展</span>
+              </li>
+              <li>
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 6h12M4 10h8m-8 4h10"/>
+                </svg>
+                <span>输出扩展</span>
+              </li>
+            </ul>
+            <div class="composition-routes composition-inputs" aria-hidden="true">
+              <svg class="composition-wide" viewBox="0 0 60 224" preserveAspectRatio="none">
+                <path class="composition-link" pathLength="1" d="M0 34h9c23 0 16 78 40 78h11"/>
+                <path class="composition-link" pathLength="1" d="M0 112h60"/>
+                <path class="composition-link" pathLength="1" d="M0 190h9c23 0 16-78 40-78h11"/>
+              </svg>
+              <svg class="composition-narrow" viewBox="0 0 300 52" preserveAspectRatio="none">
+                <path class="composition-link" pathLength="1" d="M50 0v8c0 17 100 5 100 29v15"/>
+                <path class="composition-link" pathLength="1" d="M150 0v52"/>
+                <path class="composition-link" pathLength="1" d="M250 0v8c0 17-100 5-100 29v15"/>
+              </svg>
             </div>
-            <strong>PluginRuntime</strong>
-            <small>插件实例与服务契约</small>
+            <div class="composition-runtime">
+              <strong>工作台服务契约</strong>
+              <span>页面 · 命令 · 输出 · 通知</span>
+              <p><b lang="en">Core</b> 管理实例、生命周期和服务依赖</p>
+            </div>
+            <div class="composition-routes composition-output" aria-hidden="true">
+              <svg class="composition-wide" viewBox="0 0 60 224" preserveAspectRatio="none">
+                <path class="composition-link" pathLength="1" d="M0 112h60"/>
+              </svg>
+              <svg class="composition-narrow" viewBox="0 0 300 40" preserveAspectRatio="none">
+                <path class="composition-link" pathLength="1" d="M150 0v40"/>
+              </svg>
+            </div>
+            <div class="composition-workspace">
+              <img src="./assets/loom-mark-dark.svg" width="859" height="428" decoding="async" loading="lazy" alt="">
+              <strong>Loom 工作区</strong>
+              <span>实例与配置</span>
+              <code>session.yaml</code>
+            </div>
           </div>
-          <div class="composition-result"><strong>Loom 工作区</strong><code>session.yaml</code></div>
+          <figcaption id="composition-caption">独立扩展通过服务契约接入工作台。同一工作区保存需要加载的插件实例及其配置。</figcaption>
         </figure>
       </div>
     </section>
 
-    <section class="section developers" id="developers" aria-labelledby="developers-title">
+    <section class="developers section" id="developers" aria-labelledby="developers-title">
       <div class="wrap developer-grid">
-        <div class="chapter-heading">
+        <div class="chapter-heading" data-reveal>
           <p class="eyebrow" lang="en">PluginRuntime SDK</p>
-          <h2 id="developers-title">把自己的工具接进 Loom</h2>
-          <p>使用 Native C ABI 或 C++ 与 Qt SDK 开发插件，把构件打包成 <code>.pluginpkg</code>。构建时使用与目标工作台匹配的 SDK。</p>
+          <h2 id="developers-title">把自己的工具<br>接进 Loom</h2>
+          <p class="section-deck">用 Native C ABI 或 C++／Qt SDK 开发扩展。把构件打包为 <code>.pluginpkg</code>，再装入与 SDK 版本匹配的工作台。</p>
           <div class="actions">
-            <a class="button secondary" href="https://github.com/03PIE-Eve/Loom/releases/download/sdk-v1.0.0/Workbench-SDK-1.0.0-windows-x64.zip">下载 Windows x64 SDK</a>
+            <a class="button" href="https://github.com/03PIE-Eve/Loom/releases/download/sdk-v1.0.0/Workbench-SDK-1.0.0-windows-x64.zip">下载 Windows x64 SDK</a>
             <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/sdk-v1.0.0/docs/sdk-consumer.md">阅读 SDK 指南</a>
           </div>
         </div>
-        <figure class="code-card">
-          <figcaption>
-            <span lang="en">CMakeLists.txt</span>
-            <button class="copy-sdk" type="button" data-copy-sdk hidden>复制示例</button>
-          </figcaption>
-          <pre aria-label="Qt 插件 CMake 构建示例"><code id="sdk-example"><b>find_package</b>(
+        <figure class="code-card" data-reveal>
+          <figcaption><span lang="en">CMakeLists.txt</span><button class="copy-sdk" type="button" data-copy-sdk hidden>复制示例</button></figcaption>
+          <pre aria-label="Qt 插件 CMake 构建示例"><code id="sdk-example"><span>find_package</span>(
     PluginRuntime 0.3.0 EXACT
     CONFIG REQUIRED
     COMPONENTS QtUiPluginSdk
 )
 
-<b>plugin_runtime_add_qt_ui_plugin</b>(
+<span>plugin_runtime_add_qt_ui_plugin</span>(
     external_page
     SOURCE plugin.cpp
     MODULE_ID org.example.page
     PLUGIN_ID example.page
     MODULE_VERSION 1.0.0
 )</code></pre>
-          <div class="code-meta">
-            <span lang="en">SDK 0.3.0 · Qt 5.15.2 · MSVC x64</span>
-            <a href="https://github.com/03PIE-Eve/Loom/tree/sdk-v1.0.0/sdk/templates/qt-ui-plugin">Qt 插件模板</a>
-          </div>
+          <div class="code-meta"><p lang="en">SDK 0.3.0 · Qt 5.15.2 · MSVC x64</p><a href="https://github.com/03PIE-Eve/Loom/tree/sdk-v1.0.0/sdk/templates/qt-ui-plugin">打开 Qt 模板</a></div>
           <span class="sr-only" role="status" data-copy-status></span>
         </figure>
       </div>
     </section>
 
     <section class="download" id="download" aria-labelledby="download-title">
-      <div class="wrap download-content">
-        <img src="./assets/Loom-Mark-White.svg" width="74" height="37" alt="" loading="lazy">
-        <h2 id="download-title">打开你的第一个工作区</h2>
-        <p>适用于 Windows x64 · Loom v1.0.0</p>
+      <div class="wrap download-content" data-reveal>
+        <img src="./assets/loom-mark-dark.svg" width="92" height="46" alt="" loading="lazy">
+        <h2 id="download-title">打开你的第一个工作区。</h2>
+        <p>Loom 1.0.0 适用于 Windows x64。</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.0/Loom-1.0.0-windows-x64-setup.exe">下载 Windows 版</a>
-          <a class="text-link" href="https://github.com/03PIE-Eve/Loom/releases/tag/v1.0.0">发行说明与校验</a>
+          <a class="button" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.0/Loom-1.0.0-windows-x64-setup.exe">下载 Windows 版</a>
+          <a class="button button-outline" href="https://github.com/03PIE-Eve/Loom/releases/tag/v1.0.0">发行说明与校验</a>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="footer">
+  <footer class="footer" id="brand">
     <div class="wrap footer-row">
       <div class="footer-brand">
-        <img src="./assets/eve-mark.svg" width="40" height="40" loading="lazy" alt="">
-        <div><strong lang="en">EVE</strong><p>Loom 由 EVE 研发与维护</p></div>
+        <span class="eve-badge"><img src="./assets/eve-mark.svg" alt="" width="36" height="36" loading="lazy"></span>
+        <div><strong lang="en">EVE</strong><p>Loom 由 03pie 创立的 EVE 工作室研发与发布。</p></div>
       </div>
       <nav aria-label="项目链接">
         <a href="https://github.com/03PIE-Eve/Loom">GitHub 源码</a>

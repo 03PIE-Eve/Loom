@@ -1,4 +1,12 @@
 (() => {
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const masthead = document.querySelector('.masthead');
+  if (masthead) {
+    const updateMasthead = () => masthead.toggleAttribute('data-scrolled', window.scrollY > 104);
+    updateMasthead();
+    window.addEventListener('scroll', updateMasthead, { passive: true });
+  }
+
   const menu = document.querySelector('.mobile-menu');
   if (menu) {
     menu.addEventListener('click', (event) => {
@@ -11,79 +19,65 @@
     });
   }
 
-  const tour = document.querySelector('[data-tour]');
-  if (tour) {
-    const tabList = tour.querySelector('[data-tour-tabs]');
-    const tabs = Array.from(tour.querySelectorAll('[data-tour-tab]'));
-    const panels = Array.from(tour.querySelectorAll('[data-tour-panel]'));
-    tabList.setAttribute('role', 'tablist');
-    tabList.setAttribute('aria-label', '工作台导览');
-
-    const select = (index) => {
-      tabs.forEach((tab, position) => {
-        const active = position === index;
-        tab.setAttribute('aria-selected', String(active));
-        tab.tabIndex = active ? 0 : -1;
-        panels[position].hidden = !active;
-      });
-    };
-
-    tabs.forEach((tab, index) => {
-      const panel = panels[index];
-      tab.setAttribute('role', 'tab');
-      tab.setAttribute('aria-controls', panel.id);
-      panel.setAttribute('role', 'tabpanel');
-      panel.setAttribute('aria-labelledby', tab.id);
-      tab.addEventListener('click', () => select(index));
-      tab.addEventListener('keydown', (event) => {
-        let next;
-        switch (event.key) {
-          case 'ArrowLeft':
-            next = (index + tabs.length - 1) % tabs.length;
-            break;
-          case 'ArrowRight':
-            next = (index + 1) % tabs.length;
-            break;
-          case 'Home':
-            next = 0;
-            break;
-          case 'End':
-            next = tabs.length - 1;
-            break;
-          default:
-            return;
-        }
-        event.preventDefault();
-        select(next);
-        tabs[next].focus();
-      });
+  for (const play of document.querySelectorAll('[data-demo-play]')) {
+    const scene = play.closest('[data-motion-scene]');
+    if (!scene) continue;
+    const matchMotion = () => { play.hidden = motion.matches; };
+    matchMotion();
+    motion.addEventListener('change', matchMotion);
+    play.addEventListener('click', () => {
+      scene.removeAttribute('data-motion-visible');
+      requestAnimationFrame(() => requestAnimationFrame(() => scene.setAttribute('data-motion-visible', '')));
     });
-    select(0);
-    tabList.hidden = false;
+  }
+
+  if ('IntersectionObserver' in window) {
+    const running = new Set();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target;
+        observer.unobserve(element);
+        if (element.hasAttribute('data-motion-scene')) element.setAttribute('data-motion-visible', '');
+        if (motion.matches || typeof element.animate !== 'function') continue;
+
+        const animation = element.animate(
+          [{ opacity: 0.65, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 520, easing: 'cubic-bezier(0.2, 0.68, 0.28, 1)' }
+        );
+        running.add(animation);
+        animation.finished.then(() => running.delete(animation), () => running.delete(animation));
+      }
+    }, { rootMargin: '0px 0px -44px 0px', threshold: 0.1 });
+
+    for (const section of document.querySelectorAll('[data-reveal], [data-motion-scene]')) observer.observe(section);
+    motion.addEventListener('change', () => {
+      if (motion.matches) for (const animation of running) animation.cancel();
+    });
   }
 
   const copy = document.querySelector('[data-copy-sdk]');
-  const example = document.querySelector('#sdk-example');
+  const example = document.getElementById('sdk-example');
   const status = document.querySelector('[data-copy-status]');
   if (!copy || !example || !status) return;
 
-  let reset;
+  let resetFeedback;
   copy.hidden = false;
   copy.addEventListener('click', async () => {
-    clearTimeout(reset);
+    clearTimeout(resetFeedback);
     try {
       await navigator.clipboard.writeText(example.textContent);
       copy.textContent = '已复制';
-      status.textContent = '已复制 CMake 示例。';
+      status.textContent = '构建示例已复制到剪贴板。';
     } catch {
       const range = document.createRange();
       range.selectNodeContents(example);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      copy.textContent = '已选中示例';
-      status.textContent = '已选中 CMake 示例，可用系统快捷键复制。';
+      copy.textContent = '已选中，请手动复制';
+      status.textContent = '已选中构建示例，可用系统快捷键复制。';
     }
-    reset = setTimeout(() => { copy.textContent = '复制示例'; }, 2800);
+    resetFeedback = setTimeout(() => { copy.textContent = '复制示例'; }, 3200);
   });
 })();
