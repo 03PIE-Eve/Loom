@@ -187,6 +187,22 @@ button, input { font: inherit; }
   gap: clamp(1.6rem, 3vw, 2.65rem);
   padding-block: clamp(7.35rem, 10vw, 8.85rem) 2.2rem;
 }
+.hero-layout::before {
+  position: absolute;
+  z-index: -1;
+  top: clamp(3.9rem, 6.4vw, 6.75rem);
+  left: 50%;
+  width: min(67rem, 116vw);
+  aspect-ratio: 859 / 428;
+  content: "";
+  pointer-events: none;
+  background: url("./assets/loom-mark-dark.svg") center / contain no-repeat;
+  filter: blur(clamp(4px, .64vw, 10px));
+  mask-image: linear-gradient(#000 10%, #000 45%, #0008 70%, transparent 98%);
+  opacity: .17;
+  translate: -50% 0;
+  rotate: -10deg;
+}
 .hero-copy { min-width: 0; text-align: center; }
 .hero-brand {
   display: flex;
@@ -540,6 +556,7 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   .hero-actions, .release-meta { animation-delay: 255ms; }
   .hero-figure { animation: loom-enter 800ms 360ms cubic-bezier(.18, .72, .22, 1) both; }
   .hero::before { animation: loom-light 4000ms ease-out both; }
+  .hero-layout::before { animation: loom-logo-drift 4600ms ease-out both; }
   [data-motion-visible] .demo-visual { animation: loom-enter 540ms cubic-bezier(.18, .72, .22, 1) both; }
   [data-motion-visible] .demo-highlight { animation: demo-focus 1400ms 430ms ease-out both; }
   [data-motion-visible] .demo-highlight-next { animation-delay: 1770ms; }
@@ -553,6 +570,11 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   @keyframes loom-light {
     from { opacity: .52; transform: translate(-3%, 3%) scale(1.09); }
     to { opacity: 1; transform: none; }
+  }
+  @keyframes loom-logo-drift {
+    from { opacity: .04; transform: translateY(1.4rem) scale(.91); }
+    46% { opacity: .21; }
+    to { opacity: .17; transform: none; }
   }
   @keyframes demo-focus {
     0% { opacity: 0; transform: scale(.985); }
