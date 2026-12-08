@@ -18,7 +18,7 @@
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
-本机已验收的候选包保存在同级 `.verification/ai05-reminders-installed-1c95191b/`。LLM 为 `0.5.0`，Agent 和 Harness 为 `0.3.0`，Files 为 `0.2.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+本机已验收的候选包保存在同级 `.verification/ai05-calendar-installed-50e7f6e7/`。LLM 为 `0.6.0`，Agent 为 `0.3.0`，Harness 为 `0.4.0`，Files 为 `0.2.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
 ### 在桌面使用本机 WSL 模型
 
@@ -34,6 +34,7 @@
 10. 在输入框键入 `/loom.summary` 后按回车，或在 Agent 预设下拉中选择 **结构化摘要 (1.0.0)**。输入文字并发送。页面会显示所选版本和本轮范围，响应历史会记录实际激活的技能。若要装载本地文本技能，通过 Agent 实例的 `skillsDir` 选择可信的本地目录，按 Wuwe 格式为每个直接子目录编写 `skill.json`，声明指令文件的大小与 SHA-256。更新后重新启用该 Agent 实例并重新选择版本。[Wuwe 包格式](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/skills.md)
 11. 在文件右栏输入 **查找文件内容**。可搜索整个关联目录或文件树中选中的子目录。选择命中并点击 **打开匹配行**，Loom 核对摘要后定位原文。如果文件已经修改，重新查找可获取新摘要。预览和搜索均在本机完成，加入本轮后的发送许可仍由用户确认。
 12. 在已有会话中打开 **会话提醒**，填写标题、提示内容和首次本地时间，选择仅一次或每隔若干分钟。提醒到期后可在原会话的收件箱中查看。选择 **加入草稿** 可将提示用于后续问答。
+13. 使用新版 Harness 可安排每日、每周多日和五字段 Cron。选择时区后，界面显示规则和下一次发生时间。Cron 的五列依次为分钟、小时、日、月和星期，可填数字、列表、闭区间及步长。Windows 版按照 Qt 可用的 IANA 时区标识显示选项。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -62,9 +63,13 @@ Agent 测试通过 5/5，LLM 通过 29/29，固定五包的桌面安装测试 `1
 
 **AI-05 会话提醒。** dsh 将到期提醒和投递历史放在宿主调度服务，模型操作由会话 preset 开放。Loom 首段由 Harness 以契约 1.9 发布独立提醒服务，负责一次或固定间隔的定义、UTC 到期和待确认记录。LLM 按选定历史库的稳定身份收取提醒，将会话收件箱写入 SQLite 后才回传确认，首次接收时使用宿主铃铛通知。用户明确选用提醒正文时可将它加入当前草稿。普通会话历史及模型请求沿用现有入口。[dsh 的调度服务](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/schedule/schedule/src/index.ts)
 
-提醒身份由数据库内的随机种子与规范路径组成。另一路径的副本保留已收到的条目，但使用自己的待收范围。会话关闭和重启使用相同位置，收件箱按提醒 ID 与到期时刻幂等入库。Harness 合并停机期间错过的固定间隔，保留最新待收实例。日历与时区规则、Cron、模型创建日程和到期后运行已授权 Agent 工作流按独立用例验收。
+提醒身份由数据库内的随机种子与规范路径组成。另一路径的副本保留已收到的条目，但使用自己的待收范围。会话关闭和重启使用相同位置，收件箱按提醒 ID 与到期时刻幂等入库。Harness 合并停机期间错过的固定间隔，保留最新待收实例。
 
-Harness 的 `7eb0876` 和 LLM 的 `e2c85db` 分别通过 2/2 和 32/32。LLM 仓的安装测试 `2436b97` 在五个固定包上连续两轮通过 14/14。提醒用例跨进程验证了原库关闭后到期、同种子的异路径副本无法收取、原库只增加一条收件和一条铃铛通知、取消下一条日程、移除 Harness 后仍可打开收件箱并将内容加入草稿。模型 Run 与请求计数均为零。本批 LLM SHA-256 为 `C46D599F00E01C7FA79FCFC3AB661A266E14A5C0F13086F259207130E573E533`，Harness 为 `0DB21976FF60D135B63B0051F336E1237459BA084AC36D5400520391E07129DA`。当前候选目录下的 `tests/Testing/Temporary/LastTest.log` 与 `tests/artifacts/reminders-delivered.png` 分别记录完整测试和桌面提醒。
+Harness 的 `7eb0876` 和 LLM 的 `e2c85db` 分别通过 2/2 和 32/32。LLM 仓的安装测试 `2436b97` 在五个固定包上连续两轮通过 14/14。提醒用例跨进程验证了原库关闭后到期、同种子的异路径副本无法收取、原库只增加一条收件和一条铃铛通知、取消下一条日程、移除 Harness 后仍可打开收件箱并将内容加入草稿。模型 Run 与请求计数均为零。该批 LLM SHA-256 为 `C46D599F00E01C7FA79FCFC3AB661A266E14A5C0F13086F259207130E573E533`，Harness 为 `0DB21976FF60D135B63B0051F336E1237459BA084AC36D5400520391E07129DA`。记录位于同级 `.verification/ai05-reminders-installed-1c95191b/tests/`。
+
+**日历提醒验收。** Harness `0bf08ec` 与 LLM `9d8f3c3` 用可选的 Contracts 1.10 服务发布日历规则，保持原提醒端口的读取、取消与确认。五字段展开采用固定版本的 supertinycron，时区转换采用 Qt。春季缺失时刻跳过，秋季重复时刻选较早的 UTC 时刻，停机错过多次时合并为最近一次。涵盖日月周匹配、30 分钟夏令时重叠及跨世纪闰日。存量提醒仍可读，新增日历规则后存档使用格式 2，降回旧 Harness 需恢复升级前的提醒目录备份。[Cron 解析器](https://github.com/exander77/supertinycron/tree/cd1a408cfbcd539a7696d2985ee1cc9b81b5207e) · [dsh 规则](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/schedule/schedule/src/domain.ts)
+
+LLM 安装验收提交 `9a3d4f7` 的五包组合通过 **15/15**。同一个扩展目录从 Harness 0.3 升级到 0.4 后，真实时钟的 `Asia/Colombo` Cron 提醒在停机后恢复且只通知一次，下一日的同一时刻与周日程取消均跨启动保留。新版 LLM 配旧 Harness 继续使用基础提醒。当前 Windows Qt 数据可能只列出部分时区的有效别名，例如 `Asia/Katmandu`。LLM 包 SHA-256 为 `14F7550FE63CA2EB2AE2A35D6A5CBD67A1CCDDC2ECD64876BFB09B7F17805EB0`，Harness 为 `C2F3915F280BA3D06BC7E044D433BE161B2FA18A445267ED7C5C5EFE3DF4029B`。候选目录的 `tests/Testing/Temporary/LastTest.log` 与 `tests/artifacts/calendar-deliver.png` 保存验收和截图。模型创建日程和到期执行已授权的工作流仍按后续功能跟踪。
 
 ### AI-06 编排框架选型（2026-12-08）
 
