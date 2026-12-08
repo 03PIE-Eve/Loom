@@ -2,7 +2,9 @@
 
 **四个业务仓均已产出可安装包。LLM 单包已用 WSL 本机 vLLM 完成多轮问答。四包组合已用同一个真实模型走通资料审批、读取、引用和计划生成。**
 
-首期交付四个独立建仓和发布的 Windows x64 插件，包括 LLM、Agent、Harness 三个基础包和首个资料工具包。LLM 单装即可使用 dsh 风格的会话界面直接问答。Agent 和 Harness 就绪后，同一界面可发起增强任务，显示工具执行、审批、进度和产物。核实可用的 dsh 功能按实际的模型、运行时、系统权限和外部依赖逐项验收。[架构设计](ai-architecture.md#会话界面) · [功能清单](ai-dsh-capabilities.md)
+**下一阶段选定 Wuwe v1.0.0 作为 Agent 编排框架。** 先用它接管现有 Agent 的模型与工具回合，再用同一框架实现有依赖关系的多步工作流。下文 AI-06 是迁移计划，以上实测成绩属于迁移前的候选包。
+
+首期交付四个独立建仓和发布的 Windows x64 插件，包括 LLM、Agent、Harness 三个基础包和首个资料工具包。LLM 单装即可使用 dsh 风格的会话界面直接问答。Agent 和 Harness 就绪后，同一界面可发起增强任务，显示工具执行、审批、进度和产物。核实可用的 dsh 功能按实际的模型、运行时、系统权限和外部依赖逐项验收。本专项以四个成品包的接口和安装记录为实施基线。[架构提案](ai-architecture.md) · [功能清单](ai-dsh-capabilities.md)
 
 ## 项目与交付边界
 
@@ -32,11 +34,48 @@
 | --- | --- | --- | --- | --- |
 | AI-01 | LLM 单包问答 | 已验证的 SDK 模板 | 单包提供会话页、公开历史和流式模型网关。用重放及本机 vLLM 适配器验证多轮、停止、模型配置、用户给定材料和重启历史。 | 单包宿主重放、真实模型的会话控制器与传输测试已通过 |
 | AI-02 | 契约与基础三包 | AI-01 安装基础 | 由 LLM 仓发布版本化的 `LoomAiContracts`。三个业务仓仅用安装后的契约、SDK 与各自夹具构建，随后用成品在干净安装树验证逆序启用、单边缺失、版本不匹配、退役与重装。 | 独立构建、实际安装、逆序与退役已通过；不兼容的 Agent v2 不能接入 v1 路由，单包问答继续可用 |
-| AI-03 | Agent、Harness 与首个工具 | AI-02 的接口基线 | Agent 实现单 Agent 循环，模型请求复用 LLM 网关。Harness 处理授权、分派、取消及检查点。独立工具仓交付 `read_material`，验证按已知引用读取、拒绝、撤销、替换工具与交付结果。 | 四包重放和真实 vLLM 审批读取通过；检查点写入失败时读取正文的次数为零 |
+| AI-03 | Agent、Harness 与首个工具 | AI-02 的接口基线 | 模型请求经过 LLM 网关，Harness 处理授权、分派、取消及动作检查点，独立工具仓交付 `read_material`。用已有单 Agent 回合实现建立迁移对照。 | 迁移前四包重放和真实 vLLM 审批读取通过，检查点写入失败时读取正文次数为零 |
 | AI-04 | 会话内的增强交互 | AI-03 可分派任务 | LLM 页签用公开事件显示可折叠的工具过程、就地审批、引用预览与报告导出。关页重开、丢失通知及停用增强包后，均可从已提交的历史还原同一轮次。 | 安装测试已验证审批、交付、移除增强包后重开历史 |
-| AI-05 | dsh 可用能力逐项交付 | 对应接口和操作边界就绪 | 按清单交付提供方适配、工作区、Agent 工作流与调度、Harness 执行与独立工具。需要多套 Agent 能力组合时引入预设，验证它仅选用已就绪、已授权的能力。 | 部分交付，逐项进度见能力清单 |
+| AI-05 | dsh 可用能力逐项交付 | 按能力分别验收 | 工作区、模型适配、界面和独立工具可并行交付。Agent 工作流采用 AI-06 的 Wuwe 执行路径。Harness 管理定时触发和工具权限。 | 部分交付，逐项进度见能力清单 |
+| AI-06 | 用 Wuwe 接管 Agent 编排 | AI-02 契约、AI-03/04 四包回归基线 | 交付一个使用 Wuwe 的 Agent 包，先替换单 Agent 主循环，再验收可恢复的有向无环图（DAG）工作流。其余包可独立发布。 | 已选型，插件迁移与安装验收待实施 |
 
 AI-01 可独立验收和交付。AI-02 的模型、Agent 和 Harness 接口定型后，业务仓并行实现各自的假实现和真实实现。AI-03 与 AI-04 组合过关便可交付增强版本。AI-05 按功能清单逐项关闭，基础闭环完成后仍保留未验收能力的交付状态。
+
+### AI-06 编排框架选型（2026-12-08）
+
+要替换的是 Agent 收到模型结果后，决定是否调用工具、何时把结果送回模型、何时结束这一段代码。当前 `Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。继续沿用这条路径，就得为多步任务自行实现依赖排序、重试和恢复。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。
+
+| 候选 | 对 Loom 有决定作用的证据 | 决定 |
+| --- | --- | --- |
+| **Wuwe v1.0.0**（Apache-2.0，C++20） | `llm_agent_runner` 接受自定义 `llm_client` 和动态工具提供者，负责模型调用、解析工具请求、回填结果及继续回合。同一项目的 `plan_runner` 支持依赖调度和带存储的恢复，有 Windows x64 发行物。 | 选用。固定标签对应的源码提交 `109c00f00e144bcff9ad38ab64b19502bec7fcd4`，仅 Agent 私有目标采用 C++20。[运行器源码](https://github.com/lkimuk/Wuwe/blob/v1.0.0/include/wuwe/agent/llm/llm_agent_runner.h#L188-L224) · [计划执行](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/planning.md) · [发行版](https://github.com/lkimuk/Wuwe/releases/tag/v1.0.0) · [许可证](https://github.com/lkimuk/Wuwe/blob/v1.0.0/LICENSE) |
+| AMD GAIA C++ SDK | C++17 和 Windows 符合现有栈，但 Agent 的模型调用是私有方法，并持有具体的 `LemonadeClient`。仅配置 vLLM 地址会引入绕开 Loom 资料授权的模型请求路径。 | 接入现有网关需要改动更深，优先选用有公开注入点的框架。[GAIA Agent 源码](https://github.com/amd/gaia/blob/v0.27.2/cpp/include/gaia/agent.h) |
+| LangChain Agent / LangGraph（Python） | `create_agent` 已提供模型与工具循环，LangGraph 提供中断和恢复。若采用 Python 方案，桌面交付还要部署解释器、跨进程传输模型增量和审批、管理工作进程的启停。 | 当前原生插件优先使用进程内编排，以上运行时成本不进入本期。[Agent 运行方式](https://docs.langchain.com/oss/python/langchain/agents) · [持久执行](https://docs.langchain.com/oss/python/langgraph/durable-execution) |
+
+**本机选型验证。** 使用 Loom 对应的 x64 MSVC 19.44、动态 CRT 和上述提交的源码，在隔离目录编译并运行了两个 C++20 用例。第一个向 `llm_agent_runner` 注入合成模型和工具，观测到两次模型调用、一次工具执行，第二次模型调用收到了工具结果。第二个先声明“摘要”、再声明“读取”，指定摘要依赖读取，`plan_runner` 实际按“读取 → 摘要”完成两步。两个用例均未访问模型服务。上游 Windows SDK 整包下载遇到限流，完整成品链接、宿主装载和 WSL vLLM 联调列入以下阶段。
+
+#### 四个插件如何接入
+
+| 归属 | 框架接手的行为与 Loom 保留的职责 |
+| --- | --- |
+| **Agent** | 对外保留 `AgentPort` 和预设。对内由 `llm_agent_runner` 推进回合，向它提供模型适配器和本轮获准展示的工具描述。动态工具提供者把请求交给 Harness。Loom 的 RunId、动作 ID、模型的工具调用 ID 和工具代次分别关联。后续由 Wuwe Planning 执行步骤依赖与重试。 |
+| **LLM** | 持有唯一会话页、公开历史、用户选定的上下文及端点许可。Agent 的模型适配器通过 `ModelPort::generate` 访问同一个网关，转发真实流式增量。仅安装 LLM，或缺少任一增强包时，直接问答仍走现有网关。真实验收使用本机 WSL vLLM。 |
+| **Harness** | `HarnessPort::tools/execute/answer` 继续负责实际可用工具、一次动作审批、代次校验、执行前落盘及取消。Agent 转交界面决定，审批只出现一次。工作流恢复时，动作是否已经执行由 Harness 的持久记录判定。 |
+| **资料工具及后续工具** | 独立安装和升级，由 Harness 按当前代次调用。首个切换用例只开放 `read_material`。工具无需引入 Wuwe。 |
+
+适配器使用框架的 `run_async`，在框架工作线程与 Qt 所属线程间传递请求和结果。模型、工具服务及公开回调在契约指定的所属线程执行。等待审批时 Qt 事件循环仍可处理“拒绝”和“停止”。Agent 持有独立的运行、工具执行器和在途调用租约，退役完成以实际任务和回调排空为准。Wuwe 的工具超时可以先返回，后台任务稍后才结束。[异步运行与取消](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/agent-runtime.md#executors-and-scheduling)
+
+模型网关已校验每一条后续消息的调用 ID、工具结果顺序、快照原文、引用和端点。适配器只传本轮已核准的字段，返回纯文本工具结果时保留正文，引用单独关联。框架会给缺失的调用 ID 补值，也可按预算截断工具结果。因此进入框架前校验原始调用 ID，正文经投影截断或无法与快照核对时，在下一次模型发送前结束并报告原因。模型上下文仍由 LLM 组装。[回合源码](https://github.com/lkimuk/Wuwe/blob/v1.0.0/include/wuwe/agent/llm/llm_agent_runner.h#L634-L651) · [工具输出投影](https://github.com/lkimuk/Wuwe/blob/v1.0.0/src/agent/llm/tool_output_projection.cpp)
+
+#### 迁移顺序与完成条件
+
+| 顺序 | 主责与改动 | 通过条件 |
+| --- | --- | --- |
+| 1. 可分发的 Agent DLL | Agent 仓以现有 `msvc-release` 预设私有静态链接 Wuwe，匹配 SDK 的 x64 MSVC 和动态 CRT。记录源码、依赖版本与许可证。关闭此次编排不使用的 Tika/JRE 安装项，核查 CPR、curl、SQLite 等实际链接依赖。 | 在干净的 Loom 安装树装入按现有规则生成的单 DLL `.pluginpkg`。公开契约保持 C++17，其他三个插件用各自已有的 SDK、契约和依赖独立构建。[Wuwe 打包选项](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/packaging.md) · [Loom 包校验](../src/extensions/package.cpp) |
+| 2. 替换真实 Agent 主循环 | 先迁移“只分析消息”和“读取所选资料”。模型适配器实现流式、失败和取消，工具提供者把执行委托给 Harness。使用同一批重放夹具比较迁移前后的公开结果。 | 首次请求无资料正文，批准一次后恰好读取一次并可定位引用。拒绝、旧代工具、执行前落盘失败均为零读取且无后续模型调用。覆盖同轮多工具请求、原始 ID 缺失或重复、长文本和 Unicode，以及现有每 Run 最多 16 次模型调用、每次响应最多 16 个工具请求的边界。 |
+| 3. 切换发布路径 | LLM 仓的安装组合测试更换为新的 Agent 成品。测试通过后，Agent 默认入口切换至 Wuwe，删除旧回合推进分支及其专用轮询，保留端口、预设和退役适配。 | 仅装 LLM、缺任一增强包、装齐四包三类组合均通过。用 WSL 的 `qwen35-4b` 验证流式、审批、引用和历史重开。在模型输出、等待审批、工具超时后分别取消或停用，公开终态只有一个，旧回调排空后方可卸载。记录新包摘要和联调结果。若阻塞切换，发布仍使用已验证的上一版包。 |
+| 4. 可恢复的多步工作流 | Agent 用 `plan_runner` 和 `plan_store` 保存步骤依赖、游标和状态。Harness 已落盘记录动作，当前公开接口遇到重复动作会返回冲突。本阶段增加兼容的收据查询能力，支持跨重启核对执行结果。LLM 将执行进度显示在原页签。“制定计划”的原有勾选继续作为用户的会话记录，执行工具须另行获准。 | 用“批准读取合成资料 → 根据资料生成摘要”验证依赖顺序。在动作落盘前、动作执行后但步骤完成前分别中断并重启。已确认完成的动作复用可核对的结果，状态不明的动作等待核对或标记中断，自动重复执行次数为零。验证拒绝、撤销和步骤取消。 |
+
+阶段 3 交付框架驱动的单 Agent 版本，阶段 4 单独验收工作流。后续新增 Agent 预设、委派或流程先复用 Wuwe 现有能力，再实现 Loom 特有的服务适配和界面。工作区、会话检索及其他 dsh 能力继续按原清单跟踪。[dsh 功能清单](ai-dsh-capabilities.md)
 
 ### 首个编码工作项 AI-01
 
