@@ -16,6 +16,7 @@
 | 在会话中执行和审批 | Agent 的 Wuwe 运行器推进模型与工具回合，Harness 确认本次动作、记录检查点、控制取消，资料工具执行 `read_material`。LLM 页签显示过程、审批和结果。 | 目标管理和调度 |
 | 委派本轮文字给审阅子 Agent | 选择「委派文字审阅」后，Wuwe 分派一个子任务。LLM 只将本轮文字和固定角色说明发送到选定模型，父会话记录子任务进度及报告。安装态已验证旧会话正文、附件和工具均未进入子请求，停用增强插件后历史仍可重开。 | 更多角色、独立子会话导航、并行团队和共享任务板 |
 | 显式选择文本技能 | Agent 用 Wuwe 发现、解析并激活内置或可信本地目录中的文本技能。用户通过 `/技能名` 或预设下拉选择。LLM 只发送核实的技能指令和本轮文字，可在重开会话后查看技能和结果。 | 模型按任务提出技能、技能依赖工具和知识源 |
+| 创建会话提醒 | LLM 会话页可安排一次或固定间隔的提醒并取消。Harness 持久保存到期次序，LLM 先写入本地收件箱再确认投递。已验证重启、取消和复制历史隔离，未启用 Harness 时仍可阅读已有提醒。 | 日历时区与 Cron、模型管理日程、到期运行授权工作流 |
 | 执行资料摘要工作流 | 四包就绪后，在同一页签选择「读取资料并生成摘要」。Wuwe 先执行获准读取，再调用 LLM 生成摘要。强制结束宿主后，从原任务重试可核对收据、复用已完成读取，历史保留两步的公开进度与引用。拒绝和收据无法核对均已实测。 | 更多工作流模板和执行视图 |
 | 制定计划和勾选待办 | Agent 声明“制定计划”预设，LLM 用本机模型生成结构化步骤。会话中可标记完成、重开查看，分支复制当时的进度。勾选属于用户记录，报告保留模型生成的原文。 | 外部任务队列和到时提醒 |
 | 管理插件和查看历史 | 宿主原有扩展管理器安装各个独立包。安装用例覆盖不同装配顺序和增强包退役，移除增强包后仍能重开已保存的会话。 | 可选的外部协议、语言服务、浏览器与终端、远端执行及实验组合，详见下表 |
@@ -30,7 +31,7 @@
 | 工作区配置和实例 | 「文件 → 工作区配置」可审阅、应用并保存当前 `session.yaml`，查看期望与运行状态和磁盘冲突。用 `workbench.exe --workspace <目录>` 选择本次启动的工作区。LLM 单独保存 AI 会话分组，工作区目录须由用户在该分组中选择。 [启动配置](extensions.md#安装与工作区) · [配置入口与状态](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/configuration.cpp#L105-L156) |
 | 页面、命令和桌面设置 | `Ctrl+P` 搜索页面，`Ctrl+Shift+P` 打开命令面板。AI 页及打开命令使用宿主的页面与命令注册，复用页签、导航和宿主外观设置。Agent Skills、会话命令和全文搜索需要各自的业务入口。 [Ela 桌面快捷键](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/workbench.cpp#L735-L789) · [插件 SDK](sdk-consumer.md#业务插件) |
 | 运行输出与故障诊断 | `Ctrl+J` 打开输出和问题，可查看宿主装载、配置与实例诊断。Run Logs 按宿主工作区归档。会话里的模型用量、审批和引用已有公开历史，AI 诊断接入宿主输出时仍需定义事件范围和脱敏。 [输出与问题入口](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/workbench.cpp#L709-L745) · [运行归档](https://github.com/03PIE-Eve/Loom-Runtime-Logs/blob/c0e064888b4815dc748f039f8af058ca3bed1006/README.md#L19-L27) |
-| 通知历史 | 宿主已有状态栏铃铛、通知历史和插件通知接口。AI 到时提醒仍需持久任务定义、调度、取消和恢复，再用该界面投递。 [通知入口](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/workbench.cpp#L838-L847) · [通知接口](../sdk/include/plugin_runtime/ui/notifications.hpp) |
+| 通知历史 | 宿主状态栏铃铛显示收到的会话提醒。LLM 同时维护持久收件箱，关闭并重启后仍可查看正文。 [通知入口](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/workbench.cpp#L838-L847) · [通知接口](../sdk/include/plugin_runtime/ui/notifications.hpp) |
 
 ## 如何判定可用
 

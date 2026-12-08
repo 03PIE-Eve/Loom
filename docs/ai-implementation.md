@@ -18,7 +18,7 @@
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
-本机已验收的候选包保存在同级 `.verification/ai05-file-search-installed-2cc677f3/`。LLM 为 `0.4.0`，Agent 为 `0.3.0`，Harness 和 Files 为 `0.2.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+本机已验收的候选包保存在同级 `.verification/ai05-reminders-installed-1c95191b/`。LLM 为 `0.5.0`，Agent 和 Harness 为 `0.3.0`，Files 为 `0.2.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
 ### 在桌面使用本机 WSL 模型
 
@@ -33,6 +33,7 @@
 9. 选择 Agent 预设 **委派文字审阅**，将要审阅的段落粘贴到输入框并发送。原页签显示子任务开始、完成和审阅报告。子任务只收到固定角色说明和本轮输入。移除增强插件后，原会话仍能重开查看报告。
 10. 在输入框键入 `/loom.summary` 后按回车，或在 Agent 预设下拉中选择 **结构化摘要 (1.0.0)**。输入文字并发送。页面会显示所选版本和本轮范围，响应历史会记录实际激活的技能。若要装载本地文本技能，通过 Agent 实例的 `skillsDir` 选择可信的本地目录，按 Wuwe 格式为每个直接子目录编写 `skill.json`，声明指令文件的大小与 SHA-256。更新后重新启用该 Agent 实例并重新选择版本。[Wuwe 包格式](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/skills.md)
 11. 在文件右栏输入 **查找文件内容**。可搜索整个关联目录或文件树中选中的子目录。选择命中并点击 **打开匹配行**，Loom 核对摘要后定位原文。如果文件已经修改，重新查找可获取新摘要。预览和搜索均在本机完成，加入本轮后的发送许可仍由用户确认。
+12. 在已有会话中打开 **会话提醒**，填写标题、提示内容和首次本地时间，选择仅一次或每隔若干分钟。提醒到期后可在原会话的收件箱中查看。选择 **加入草稿** 可将提示用于后续问答。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -53,11 +54,17 @@ AI-01 可独立验收和交付。AI-02 的模型、Agent 和 Harness 接口定�
 
 Files 的发布预设测试通过 2/2，LLM 测试通过 25/25。安装测试 `1856222` 在同批候选包上通过 9/9。在单独的 Files 用例中，仅装 LLM 先回答一次，加装 Files 后只发送一次获准的文件。浏览、重新打开和切换目录期间，回环记录中的模型调用为零。隔离目录 `.verification/ai05-files-installed-f3355d1a/` 保存已验收的五个包、`tests/Testing/Temporary/LastTest.log` 及 `tests/artifacts/` 截图。该组合的 Files SHA-256 为 `2F589279DA115CA1A2F49FEDA165D47F2E82ECD293BCD09E18109D2ABBD24071`，LLM 为 `C4AD4852610566CF6559E72E1B73688D6CE71B4781E1100E004850B4429490E9`，其余三个包见下文阶段 4。
 
-**AI-05 工作区内容查找验收。** Files `02c998b` 通过 Contracts 1.8 提供可选服务。最多检查 5,000 个目录项、读取 32 MiB、遍历 32 层并返回 100 条匹配。LLM `ae1c272` 在文件右栏显示文件、行号及节录，打开时复核文件 SHA-256。安装测试 `f3af91d` 通过 13/13，覆盖同名文件、子目录范围、变更后的拒绝、旧包继续浏览，以及 Files 0.1.0 在同一工作区升级到 0.2.0 后重开。请求审计确认只有用户批准的新版文件进入 vLLM。Files 包 SHA-256 为 `5A7FF63DB30E05772F07BC38586F0FB65DC906D436EADA87A5CDF33059E0F74A`，LLM 包为 `7ADCCB535ACBC67CFE03AAA7478C6A8B0680C9B1880ADE9231B7B6BB673E898A`。安装记录位于候选目录的 `tests/Testing/Temporary/LastTest.log`，实测截图含 `tests/artifacts/search-scoped-line.png`。
+**AI-05 工作区内容查找验收。** Files `02c998b` 通过 Contracts 1.8 提供可选服务。最多检查 5,000 个目录项、读取 32 MiB、遍历 32 层并返回 100 条匹配。LLM `ae1c272` 在文件右栏显示文件、行号及节录，打开时复核文件 SHA-256。安装测试 `f3af91d` 通过 13/13，覆盖同名文件、子目录范围、变更后的拒绝、旧包继续浏览，以及 Files 0.1.0 在同一工作区升级到 0.2.0 后重开。请求审计确认只有用户批准的新版文件进入 vLLM。Files 包 SHA-256 为 `5A7FF63DB30E05772F07BC38586F0FB65DC906D436EADA87A5CDF33059E0F74A`，当时的 LLM 包为 `7ADCCB535ACBC67CFE03AAA7478C6A8B0680C9B1880ADE9231B7B6BB673E898A`。该批次记录位于同级 `.verification/ai05-file-search-installed-2cc677f3/tests/`，实测截图含 `artifacts/search-scoped-line.png`。
 
 **AI-05 文本技能验收。** Agent `d3107dd` 将 Wuwe 1.0.0 的目录加载、注册、版本及依赖解析、激活编入自身 DLL。LLM `a30b195` 以 Contracts 1.7 的独立模型接口核对当轮选择和实际指令摘要，使用 WSL vLLM 发送所选文本指令与本轮输入。会话历史、附件及工具不进入这一路径。外部目录在 Agent 实例启用时读取。工具或知识依赖、非文本资源与无效的资源摘要均会让对应包不可选。技能发现和手动激活已验收，模型主动选择技能仍在能力清单中。[Wuwe Skills](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/skills.md)
 
 Agent 测试通过 5/5，LLM 通过 29/29，固定五包的桌面安装测试 `154528c` 通过 12/12。实际模型调用核对了外部技能和内置技能的指令、普通问答及技能退出。冷启动保留已生成报告，撤掉外部技能目录后原技能不能再次启用。LLM 0.3.0 包的 SHA-256 为 `93E2BEB0A06E660C4B16BBA5E4C6D81808B0BE264ACE242CC9846C272AAEF291`，Agent 0.3.0 为 `D5144191B86BB0FE6A404261AA0F62A22B2C427257ECDF1D55AA94BEFE4B5F77`，其余三个包沿用下文的升级组合。日志位于候选目录的 `tests/Testing/Temporary/LastTest.log`，实测界面见 `tests/artifacts/skills-summary-report.png`。
+
+**AI-05 会话提醒。** dsh 将到期提醒和投递历史放在宿主调度服务，模型操作由会话 preset 开放。Loom 首段由 Harness 以契约 1.9 发布独立提醒服务，负责一次或固定间隔的定义、UTC 到期和待确认记录。LLM 按选定历史库的稳定身份收取提醒，将会话收件箱写入 SQLite 后才回传确认，首次接收时使用宿主铃铛通知。用户明确选用提醒正文时可将它加入当前草稿。普通会话历史及模型请求沿用现有入口。[dsh 的调度服务](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/schedule/schedule/src/index.ts)
+
+提醒身份由数据库内的随机种子与规范路径组成。另一路径的副本保留已收到的条目，但使用自己的待收范围。会话关闭和重启使用相同位置，收件箱按提醒 ID 与到期时刻幂等入库。Harness 合并停机期间错过的固定间隔，保留最新待收实例。日历与时区规则、Cron、模型创建日程和到期后运行已授权 Agent 工作流按独立用例验收。
+
+Harness 的 `7eb0876` 和 LLM 的 `e2c85db` 分别通过 2/2 和 32/32。LLM 仓的安装测试 `2436b97` 在五个固定包上连续两轮通过 14/14。提醒用例跨进程验证了原库关闭后到期、同种子的异路径副本无法收取、原库只增加一条收件和一条铃铛通知、取消下一条日程、移除 Harness 后仍可打开收件箱并将内容加入草稿。模型 Run 与请求计数均为零。本批 LLM SHA-256 为 `C46D599F00E01C7FA79FCFC3AB661A266E14A5C0F13086F259207130E573E533`，Harness 为 `0DB21976FF60D135B63B0051F336E1237459BA084AC36D5400520391E07129DA`。当前候选目录下的 `tests/Testing/Temporary/LastTest.log` 与 `tests/artifacts/reminders-delivered.png` 分别记录完整测试和桌面提醒。
 
 ### AI-06 编排框架选型（2026-12-08）
 
