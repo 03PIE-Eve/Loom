@@ -34,6 +34,7 @@ flowchart TD
     C --> R
     R -->|模型请求| M
     R -->|工具动作| E
+    E -.->|按批准的单次读取取快照| S
     E --> T["Loom-AI-Tool-Materials 等工具包"]
 ```
 
@@ -51,6 +52,7 @@ LLM 仓单独发布 `LoomAiContracts` CMake 组件，供四个仓库使用已安
 | Agent → LLM 模型服务 | LLM 网关持有模型适配器、端点凭据和取消源。直接问答调用同一网关。 | 本次运行和尝试标识、已授权的上下文、本次可见的工具描述 → 临时流式片段、模型回复或工具请求、用量及终止原因。模型提出工具请求时，由 Agent 决定下一步。 |
 | LLM 的连接子实例 → Agent 任务服务 | Agent 编排任务并汇总执行更新，LLM 会话服务提交公开事件。 | 目标、固定模式、RunId、资料引用与本轮授权 → 受理回执、进展、待审批动作、结果与引用。UI 答复审批时沿原 Run 转交 Harness。 |
 | Agent → Harness 执行服务 | Harness 发布就绪工具目录，核验调用、记录检查点并调度。 | 工具描述与绑定代次、RunId、动作 ID、参数及授权范围 → 待审批、结果或拒绝原因。 |
+| Harness → LLM 本轮资料服务 | LLM 持有受理时的不可变正文，Harness 管理本次执行和检查点。 | 申请绑定 Run 和动作的单次票据，显示本地核实的范围，用户批准并记录分派后凭票取得快照。取消、拒绝或换代时作废。 |
 | Harness 的工具连接 → 资料工具 | 资料工具实现读取，Harness 管理这次调用的授权和生命周期。 | 通过校验的资料 ID 与本次只读快照 → 读取内容、来源标识和摘要。工具取得的是当次获准的资料，历史数据库仍归 LLM。 |
 
 ### 可选装配与退役
@@ -63,6 +65,8 @@ LLM 仓单独发布 `LoomAiContracts` CMake 组件，供四个仓库使用已安
 ## 3. 一次任务如何运行
 
 ### 会话界面
+
+**预设与输入范围。** 可用预设和它们接受的资料由 Agent 的版本化服务声明。LLM 编辑器根据声明决定是否附带草稿中的材料，模型网关按受理时的范围校验调用。旧版 Agent 的默认资料策略保留；未知预设缺少资料声明时仅能接收文字。“制定计划”使用单独的模型接口生成结构化步骤，和普通问答、资料读取沿用各自的契约。这样独立增加策略时，编辑器无需硬编码每个预设的名称。
 
 dsh Desktop 加载与 Web 共享的客户端。Loom 沿用这一客户端的会话布局。左侧用于新建会话和查看当前工作区的历史，中央按轮次展示用户消息、可折叠的工具过程及助手回复，底部保留输入、添加文本或 Markdown、发送与停止。Loom 以一个普通页签承载这些区域。[dsh Desktop](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/apps/desktop/README.zh.md#L35) · [消息流](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-chat/src/client/chat/ChatFlow.tsx#L12) · [过程折叠](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx#L10)
 
@@ -81,7 +85,9 @@ dsh Desktop 加载与 Web 共享的客户端。Loom 沿用这一客户端的会�
 | 在直接问答中附上《设计稿.md》，问“请总结这份稿件” | LLM 固定用户所选内容和端点发送许可，以消息附件交给模型网关。Agent、Harness、工具包均可缺席。 | 一条用户消息、附件、流式回复和可重开的最终回答。该轮工具调用数为零。 |
 | 在 Agent 模式给出设计稿和评审纪要的引用，请它“按需核对稿件中的结论，标明依据” | LLM 为选定快照分配任务内 `MaterialId`。Agent 先收到目标和可用引用，模型可提议读取其中一份。Harness 核验读取范围和代次，资料工具返回该快照的内容。Agent 将获准发送的内容交给同一模型网关。 | 本轮实际发生的读取、必要的审批、带引用的回答或报告。用户可核对当时使用的版本，原文件后来的编辑不影响该引用。 |
 
-本轮只能引用已选材料时，“到整个工作区找相关文档”需要另行装配发现工具，或请用户补选材料。LLM 会话服务在受理增强任务时同时固定给模型的引用清单和给执行方的只读快照集合。后者经 Agent 随任务转给 Harness，按 `RunId`、`MaterialId` 和摘要匹配，保留到本轮所有在途工具调用结束。Harness 只把本次读取获准的快照交给资料工具，工具无需打开 LLM 数据库或重新访问磁盘原件。
+本轮只能引用已选材料时，“到整个工作区找相关文档”需要另行装配发现工具，或请用户补选材料。LLM 在受理时固定引用、摘要及不可变正文。Agent 收到任务内引用。Harness 在用户批准指定动作并成功写入分派检查点后，才通过本轮资料服务取得快照并交给工具。工具无需打开 LLM 数据库或重新访问原文件。
+
+**分仓审核决定。** 最初的 `RunInput.snapshots` 随任务把正文经过 Agent 转给 Harness，审批只能约束工具分派，无法约束 Agent 提前看到资料。让 Harness 重读原文件又会使审批对象随文件编辑而变化。采用 LLM 提供的可选资料服务，以独立服务键扩展已发布的契约，保留 v1 类型布局。Agent 提交路径移除原始字节，Harness 按 Run、资料引用、摘要和当前服务绑定核验本次读取。缺少兼容绑定或运行已终止时关闭对应读取入口，直接问答仍可用。可信插件共享进程，该契约约束正常调用顺序；进程级隔离属于执行环境设计。
 
 读取许可和向指定模型端点发送的许可分别记录。工具结果带回来源 ID，Agent 在后续模型输入中保留其关联。网关在每次发送前核验本轮资料和端点授权。要求本地处理而当前没有合适端点时，页面提示原因并保留输入。
 
@@ -113,7 +119,9 @@ sequenceDiagram
             W->>A: 答复指定审批
             A->>H: 转交答复
         end
-        H->>T: 重新校验授权与代次，写入检查点后分派
+        H->>W: 核验授权与代次，写入检查点，按引用取得快照
+        W-->>H: 本轮获准的不可变快照
+        H->>T: 分派本次读取
         T-->>H: 快照内容与引用
         H-->>A: 已完成的读取结果
         A->>G: 用获准外发的内容生成回答
@@ -144,7 +152,7 @@ UI 展示的任务状态取自最近一次 Run，同时保留以前每次运行�
 
 ## 4. 从 dsh 借鉴的运行机制
 
-**直接问答与 Agent 共用模型适配器。** dsh 的 `prepareCall` 取得具体注册项并冻结解析后的配置。Loom 在同一模型网关执行两条路径的端点授权、凭据解析、适配、流式解析、取消和用量计量。一次在途请求保留原适配器、取消源和接收者，模型设置变更在下次准备调用时生效，重试使用新的尝试 ID。首期用同一个重放适配器验证两种调用者，真实 DeepSeek 适配器复用同一入口。[dsh 调用准备与分派](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/llm/llm/src/index.ts#L956-L1010)
+**直接问答与 Agent 共用模型适配器。** dsh 的 `prepareCall` 取得具体注册项并冻结解析后的配置。Loom 在同一模型网关执行两条路径的端点授权、凭据解析、适配、流式解析、取消和用量计量。一次在途请求保留原适配器、取消源和接收者，模型设置变更在下次准备调用时生效，重试使用新的尝试 ID。首期用同一个重放适配器验证两种调用者，真实适配器通过同一入口连接 WSL 内的本机 vLLM。[dsh 调用准备与分派](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/llm/llm/src/index.ts#L956-L1010)
 
 **工具描述可以冻结，授权可以撤回。** dsh 为模型请求保存工具描述；执行时先处理审批和 guard，再按当前作用域解析实际工具。Loom 额外把工具注册代次纳入调用凭据。若同名工具已被替换，Harness 结束旧调用，下一轮重新向模型提供描述。这样可以同时处理“模型看到了什么”和“此刻允许执行什么”。[dsh 请求工具描述](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/core/agent-loop/src/agent.ts#L626-L650) · [审批与 guard](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/core/tools/src/index.ts#L1512-L1543) · [执行前解析](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/core/tools/src/index.ts#L1584-L1592)
 
