@@ -10,11 +10,22 @@
 | 整理会话与回看交付 | LLM 会话侧栏支持按标题查找、重命名、置顶、归档、恢复。从已完成回答可建立分支、预览报告、导出 Markdown、查看本轮引用。`Ctrl+F` 按消息目录跳转并查找当前会话的公开文本。模型返回用量时会话显示输入和输出 Token。 | 工作区文件浏览、改动审阅和诊断视图 |
 | 输入命令、指定本轮资料 | `/` 可新建会话、查找会话、选择文件或打开模型设置。`@` 可选择本地文档，或从当前会话的已完成回答划取精确片段。LLM 校验端点许可，仅发送选中的节录与当轮问题。四包就绪时，Agent 可另行提议读取所选资料。 | 图片、语音、工作区目录发现与全文检索 |
 | 选择本机模型 | 在模型设置中刷新列表，Loom 读取同一回环服务的 `/v1/models`，实测显示 `qwen35-4b`。用户也可手填标识，刷新失败保留原选择。 | 其他协议和提供方各自独立验收 |
-| 在会话中执行和审批 | Agent 持有回合和预设，Harness 确认本次动作、记录检查点、控制取消，资料工具执行 `read_material`。LLM 页签显示过程、审批和结果。 | 目标管理、委派、压缩、工作流和调度 |
+| 压缩长会话 | LLM 单包的「会话摘要」和 `/compact` 可选择已完成的问答范围，在用户确认的本机模型生成摘要。预览并应用后，下一轮用摘要替代对应前缀。模型或端点变化时使用完整历史，也可手动恢复。 | 模型预算驱动的自动压缩、图像回卸和大型工具结果溢写 |
+| 在会话中执行和审批 | Agent 持有回合和预设，Harness 确认本次动作、记录检查点、控制取消，资料工具执行 `read_material`。LLM 页签显示过程、审批和结果。 | 目标管理、委派、工作流和调度 |
 | 制定计划和勾选待办 | Agent 声明“制定计划”预设，LLM 用本机模型生成结构化步骤。会话中可标记完成、重开查看，分支复制当时的进度。勾选属于用户记录，报告保留模型生成的原文。 | 工作流执行、步骤依赖、外部任务队列和到时提醒 |
 | 管理插件和查看历史 | 宿主原有扩展管理器安装各个独立包。安装用例覆盖不同装配顺序和增强包退役，移除增强包后仍能重开已保存的会话。 | 可选的外部协议、语言服务、浏览器与终端、远端执行及实验组合，详见下表 |
 
 以下分组保留 dsh 源码入口、默认或条件装配及 Loom 归属，作为后续独立包验收的范围。[实施进度与用例](ai-implementation.md#工作项及完成条件)
+
+### 可复用的 Loom 宿主能力
+
+| 用户入口 | 已有能力与 AI-05 接入条件 |
+| --- | --- |
+| 扩展搜索、安装和启停 | `Ctrl+Shift+X` 打开扩展视图。用户可查找已安装包，核对本地包或 GitHub Release 包的发布者、版本和 SHA-256，更新、停用当前工作区实例、卸载或补装缺失声明。可直接用于分仓 AI 包。按外部市场索引发现扩展仍需接入。 [Ela 扩展操作](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/docs/workbench.md#L40-L69) · [审查后安装](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/workspace_extensions.cpp#L229-L236) |
+| 工作区配置和实例 | 「文件 → 工作区配置」可审阅、应用并保存当前 `session.yaml`，查看期望与运行状态和磁盘冲突。用 `workbench.exe --workspace <目录>` 选择本次启动的工作区。AI 会话的工作区分组和切换仍需实现工作区与会话的关联。 [启动配置](extensions.md#安装与工作区) · [配置入口与状态](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/configuration.cpp#L105-L156) |
+| 页面、命令和桌面设置 | `Ctrl+P` 搜索页面，`Ctrl+Shift+P` 打开命令面板。AI 页及打开命令使用宿主的页面与命令注册，复用页签、导航和宿主外观设置。Agent Skills、会话命令和全文搜索需要各自的业务入口。 [Ela 桌面快捷键](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/workbench.cpp#L735-L789) · [插件 SDK](sdk-consumer.md#业务插件) |
+| 运行输出与故障诊断 | `Ctrl+J` 打开输出和问题，可查看宿主装载、配置与实例诊断。Run Logs 按宿主工作区归档。会话里的模型用量、审批和引用已有公开历史，AI 诊断接入宿主输出时仍需定义事件范围和脱敏。 [输出与问题入口](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/workbench.cpp#L709-L745) · [运行归档](https://github.com/03PIE-Eve/Loom-Runtime-Logs/blob/c0e064888b4815dc748f039f8af058ca3bed1006/README.md#L19-L27) |
+| 通知历史 | 宿主已有状态栏铃铛、通知历史和插件通知接口。AI 到时提醒仍需持久任务定义、调度、取消和恢复，再用该界面投递。 [通知入口](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/59fdfe460a074841fe40a01d1e5f33740b6d8dda/workbench.cpp#L838-L847) · [通知接口](../sdk/include/plugin_runtime/ui/notifications.hpp) |
 
 ## 如何判定可用
 

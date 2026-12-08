@@ -22,6 +22,7 @@
 3. 在页签的模型设置中选择 **本机 vLLM**，填写 `http://127.0.0.1:8000/v1/chat/completions`，点击 **刷新列表** 选择模型并保存。在底部输入问题，后续可直接追问或停止生成。
 4. 需要资料审批时，再从另外三个仓的 `build/msvc-release/` 安装 Agent、Harness、Tool-Materials 包。在同一页签切换到 Agent，选择 **读取所选资料**，添加文件，确认本轮发送范围。模型提出读取动作后，页签显示文件名、资料标识和摘要，批准后才取出正文。
 5. 选择 **制定计划** 可以用自然语言生成待办清单。勾选状态保存在该会话；切回直接问答即可继续聊天。
+6. 长会话可以打开 **会话摘要** 或输入 `/compact`。界面显示将要发送的问答、接收模型和端点。先生成并预览，再选择是否应用。原始回答仍可查看，随时可以恢复完整历史。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -97,9 +98,9 @@ ctest --preset msvc-release --no-tests=error
 | LLM 仓的 `loom_ai.live_vllm` | Qt 会话控制器通过 `http://127.0.0.1:8000/v1/chat/completions` 访问 WSL 的 `qwen35-4b`。两轮均返回合成校验词，第三轮取消，关闭控制器后打开同一 SQLite 库读到两个完成和一个取消。 |
 | LLM 仓的 `wire.vllm_live` | 真实传输接收 SSE 增量并回读合成测试材料，用临时输入检验本轮端点授权。 |
 | LLM 仓 `tests/integration` 的 `ai.installed_four_packages` | 宿主装配探针使用发行树中的 Ela 和扩展管理器，以真实四包测试仅装 LLM、补齐依赖、审批读取、禁用增强包和新进程恢复历史。宿主探针和正式桌面主程序使用不同入口，分别登记。 |
-| LLM 仓的安装版真机用例 | `ai.installed_llm_vllm` 在仅装 LLM 时完成真实回答。`ai.installed_four_packages_vllm_tool` 验证批准后才能取得合成文档中的校验码，回答带来源。`ai.installed_four_packages_vllm_plan` 通过正式页签生成三步计划，勾选一项后新进程重开仍为 1/3，原始 Markdown 相同。安装组合在下列候选包上共 4/4 通过，测试提交为 LLM 仓的 `6682f84`。 |
-| 正式桌面主入口 | 用独立发行数据身份构建 Release `workbench.exe`，在隔离工作区实测单包对话及四包 Agent 模式。主入口截图对应较早的候选包，后续候选包按下列摘要进行安装测试。 |
-| 更新的 LLM 预设测试 | 17 项通过，覆盖真实 vLLM、目录刷新、断流与取消、历史并发和重开、`/` 命令、`@` 节录范围、审批目标替换、计划结构、勾选进度、历史库 v4→v5、会话内定位等。Agent、Harness、资料工具三个独立仓的契约测试分别通过。 |
+| LLM 仓的安装版真机用例 | 仅装 LLM 完成真实问答。四包装配后从获批的合成文档取得校验码并显示引用，生成三步计划后重开仍保留勾选状态和原始 Markdown。单包摘要用例验证了预览、应用、新进程恢复和恢复完整历史。下列候选包通过全部 5 项安装测试，测试提交为 LLM 仓的 `0f905e0`。 |
+| 正式桌面主入口 | 用独立发行数据身份构建 Release `workbench.exe`，在隔离工作区实测单包对话及四包 Agent 模式。LLM 包 `2F5E1E76…` 在正式主程序连接 WSL 的 `qwen35-4b`，回答算式并报告 26 个输入、3 个输出 Token。后续候选包使用同一 SDK 和独立的安装验证入口。 |
+| 更新的 LLM 预设测试 | 22 项通过，覆盖真实 vLLM、模型目录、单轮资料范围、审批目标替换、计划与勾选进度、会话内定位，以及 SQLite v5→v6 摘要迁移、选择性替换历史、拒绝历史发送、切换模型及恢复原文。Agent、Harness、资料工具三个独立仓的契约测试分别通过。 |
 | 独立交付的起始提交 | LLM 契约 `633bb97`、本地问答及会话页 `8f95095`；Agent 回合 `bc4ed20`、预设 `1b3463f`；Harness 动作审批 `9836cbf`；资料工具快照读取 `75f836a`。哈希均属于相应业务仓。 |
 
 LLM 仓启用真机用例时，在 CMake 配置阶段传入 `-DLOOM_AI_LIVE_VLLM_TESTS=ON`，随后运行 `ctest --preset msvc-release -L live --output-on-failure`。服务地址与模型名可以由 `LOOM_AI_VLLM_ENDPOINT`、`LOOM_AI_VLLM_MODEL` 指定。真实用例只使用合成输入。安装组合测试的额外参数见 LLM 仓 `tests/integration/README.md`。
@@ -108,7 +109,7 @@ LLM 仓启用真机用例时，在 CMake 配置阶段传入 `-DLOOM_AI_LIVE_VLLM
 
 | 插件 | 源码提交 | .pluginpkg SHA-256 |
 | --- | --- | --- |
-| LLM | `02674a2` | `2F5E1E76B9F781B84CB2919B7F68E59507441A8888FB7B50659E96B0AFFD936B` |
+| LLM | `c768982` | `6C8AC42AE317C4748E4D6D053E08671535F9994F3E8879E7942499AAD8155947` |
 | Agent | `14ba1a2` | `3009BC406CCEA43318609DD818C080D9606FEF04B0866358FC980C7BFA94A8DE` |
 | Harness | `58fe5c2` | `79ABE69FF1569D62E1082BDA054FE8665B1384DF3AFBC8E5AFD0DFE2463A8007` |
 | 资料工具 | `75f836a` | `409415659512E3B7DAC02CFD460C968FF8C10805EB8E138378C222DFD1D40981` |
