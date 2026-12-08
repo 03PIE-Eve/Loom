@@ -1,6 +1,6 @@
 # Loom AI 分仓实施专项
 
-**四个业务仓均已产出可安装包。LLM 单包已用 WSL 本机 vLLM 完成多轮问答。四包组合已用同一个真实模型走通资料审批、读取、引用和计划生成。**
+**目前有五个独立可安装包。** 首批四包是 LLM、Agent、Harness 和资料工具。第五个可选包提供工作区文件浏览。LLM 单装已用 WSL 本机 vLLM 完成多轮问答，四包组合使用同一个模型走通资料审批、读取、引用和计划生成。
 
 **Agent 编排框架选用原生 C++ 的 Wuwe v1.0.0。** `llm_agent_runner` 驱动模型与工具回合，`plan_runner` 驱动「读取资料并生成摘要」。四个成品包已在本机 WSL vLLM 上完成安装验收。工作流在批准读取后强制退出，重开同一任务时复用已核实的读取结果。
 
@@ -14,6 +14,7 @@
 | `Loom-AI-Agent` | `service`，使用 `QtPluginSdk` | `loom.ai.agent` |
 | `Loom-AI-Harness` | `service`，使用 `QtPluginSdk` | `loom.ai.harness` |
 | `Loom-AI-Tool-Materials` | 独立发布的首个工具服务包，使用 `QtPluginSdk` | `loom.ai.tool.materials` |
+| `Loom-AI-Tool-Files` | AI-05 可选文件服务，使用 `QtPluginSdk`。向 LLM 界面提供用户发起的目录浏览和文本预览 | `loom.ai.tool.files` |
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
@@ -26,6 +27,7 @@
 5. 选择 **制定计划** 可以用自然语言生成待办清单。勾选状态保存在该会话；切回直接问答即可继续聊天。
 6. 长会话可以打开 **会话摘要** 或输入 `/compact`。界面显示将要发送的问答、接收模型和端点。先生成并预览，再选择是否应用。原始回答仍可查看，随时可以恢复完整历史。
 7. 在 Agent 模式选择 **读取资料并生成摘要**，选一份资料并确认本轮端点。批准读取后，时间线依次显示读取和摘要两步。若任务中断，从原任务重试可核对上一次读取的收据。无法核对时，界面提示中断原因。
+8. 需要浏览工作目录时，加装 Files 包。在侧栏选一个命名工作区，打开 **浏览工作区文件**，选择目录。在右栏展开文件树、预览文本，点击 **加入本轮资料** 并确认发送后，所选内容才进入模型请求。LLM 加 Files 即可使用此入口。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -41,6 +43,10 @@
 | AI-06 | 用 Wuwe 接管 Agent 编排 | AI-02 契约、AI-03/04 四包回归基线 | 交付一个使用 Wuwe 的 Agent 包，先替换单 Agent 主循环，再验收可恢复的有向无环图（DAG）工作流。其余包可独立发布。 | 模型与工具回合、两步工作流和进程中断恢复已交付。四包安装测试通过 8/8，退役测试覆盖范围见阶段记录。 |
 
 AI-01 可独立验收和交付。AI-02 的模型、Agent 和 Harness 接口定型后，业务仓并行实现各自的假实现和真实实现。AI-03 与 AI-04 组合过关便可交付增强版本。AI-05 按功能清单逐项关闭，基础闭环完成后仍保留未验收能力的交付状态。
+
+**AI-05 工作区文件验收。** Files `0f4866a` 使用独立安装的契约 1.5；LLM `44fe304` 按工作区保存根目录身份，按需获取直接子项，预览后再按原始字节的 SHA-256 核对附件。每个目录最多返回 512 项，单份文本最大 4 MiB。服务回归在本地 NTFS 上验证了目录替换、联接点、硬链接、取消、停用和重挂。UNC 路径支持取决于共享能否提供稳定身份和规范路径，实际 SMB 共享尚待验证。
+
+Files 的发布预设测试通过 2/2，LLM 测试通过 25/25。安装测试 `1856222` 在同批候选包上通过 9/9。在单独的 Files 用例中，仅装 LLM 先回答一次，加装 Files 后只发送一次获准的文件。浏览、重新打开和切换目录期间，回环记录中的模型调用为零。隔离目录 `.verification/ai05-files-installed-f3355d1a/` 保存已验收的五个包、`tests/Testing/Temporary/LastTest.log` 及 `tests/artifacts/` 截图。该组合的 Files SHA-256 为 `2F589279DA115CA1A2F49FEDA165D47F2E82ECD293BCD09E18109D2ABBD24071`，LLM 为 `C4AD4852610566CF6559E72E1B73688D6CE71B4781E1100E004850B4429490E9`，其余三个包见下文阶段 4。
 
 ### AI-06 编排框架选型（2026-12-08）
 
