@@ -18,7 +18,7 @@
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
-本机已验收的候选包保存在同级 `.verification/ai05-calendar-installed-50e7f6e7/`。LLM 为 `0.6.0`，Agent 为 `0.3.0`，Harness 为 `0.4.0`，Files 为 `0.2.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+本机已验收的候选包保存在同级 `.verification/ai05-workspace-review-installed-a3ba3942/`。LLM 为 `0.7.0`，Agent 为 `0.3.0`，Harness 为 `0.4.0`，Files 为 `0.3.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
 ### 在桌面使用本机 WSL 模型
 
@@ -35,6 +35,7 @@
 11. 在文件右栏输入 **查找文件内容**。可搜索整个关联目录或文件树中选中的子目录。选择命中并点击 **打开匹配行**，Loom 核对摘要后定位原文。如果文件已经修改，重新查找可获取新摘要。预览和搜索均在本机完成，加入本轮后的发送许可仍由用户确认。
 12. 在已有会话中打开 **会话提醒**，填写标题、提示内容和首次本地时间，选择仅一次或每隔若干分钟。提醒到期后可在原会话的收件箱中查看。选择 **加入草稿** 可将提示用于后续问答。
 13. 使用新版 Harness 可安排每日、每周多日和五字段 Cron。选择时区后，界面显示规则和下一次发生时间。Cron 的五列依次为分钟、小时、日、月和星期，可填数字、列表、闭区间及步长。Windows 版按照 Qt 可用的 IANA 时区标识显示选项。
+14. 为会话所在工作区关联目录，并在发送前勾选 **记录本轮文件变更**。回合完成后，从消息末尾打开 **审阅本轮文件变更**，右栏显示观察到的新增、修改、删除及逐行差异。重新打开工作台时可查阅持久清单和采集时间，差异正文仅在本次打开期间可查看。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -69,7 +70,11 @@ Harness 的 `7eb0876` 和 LLM 的 `e2c85db` 分别通过 2/2 和 32/32。LLM 仓
 
 **日历提醒验收。** Harness `0bf08ec` 与 LLM `9d8f3c3` 用可选的 Contracts 1.10 服务发布日历规则，保持原提醒端口的读取、取消与确认。五字段展开采用固定版本的 supertinycron，时区转换采用 Qt。春季缺失时刻跳过，秋季重复时刻选较早的 UTC 时刻，停机错过多次时合并为最近一次。涵盖日月周匹配、30 分钟夏令时重叠及跨世纪闰日。存量提醒仍可读，新增日历规则后存档使用格式 2，降回旧 Harness 需恢复升级前的提醒目录备份。[Cron 解析器](https://github.com/exander77/supertinycron/tree/cd1a408cfbcd539a7696d2985ee1cc9b81b5207e) · [dsh 规则](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/schedule/schedule/src/domain.ts)
 
-LLM 安装验收提交 `9a3d4f7` 的五包组合通过 **15/15**。同一个扩展目录从 Harness 0.3 升级到 0.4 后，真实时钟的 `Asia/Colombo` Cron 提醒在停机后恢复且只通知一次，下一日的同一时刻与周日程取消均跨启动保留。新版 LLM 配旧 Harness 继续使用基础提醒。当前 Windows Qt 数据可能只列出部分时区的有效别名，例如 `Asia/Katmandu`。LLM 包 SHA-256 为 `14F7550FE63CA2EB2AE2A35D6A5CBD67A1CCDDC2ECD64876BFB09B7F17805EB0`，Harness 为 `C2F3915F280BA3D06BC7E044D433BE161B2FA18A445267ED7C5C5EFE3DF4029B`。候选目录的 `tests/Testing/Temporary/LastTest.log` 与 `tests/artifacts/calendar-deliver.png` 保存验收和截图。模型创建日程和到期执行已授权的工作流仍按后续功能跟踪。
+LLM 安装验收提交 `9a3d4f7` 的五包组合通过 **15/15**。同一个扩展目录从 Harness 0.3 升级到 0.4 后，真实时钟的 `Asia/Colombo` Cron 提醒在停机后恢复且只通知一次，下一日的同一时刻与周日程取消均跨启动保留。新版 LLM 配旧 Harness 继续使用基础提醒。当前 Windows Qt 数据可能只列出部分时区的有效别名，例如 `Asia/Katmandu`。该批 LLM 包 SHA-256 为 `14F7550FE63CA2EB2AE2A35D6A5CBD67A1CCDDC2ECD64876BFB09B7F17805EB0`，Harness 为 `C2F3915F280BA3D06BC7E044D433BE161B2FA18A445267ED7C5C5EFE3DF4029B`。同级 `.verification/ai05-calendar-installed-50e7f6e7/tests/` 保存验收日志和截图。模型创建日程和到期执行已授权的工作流仍按后续功能跟踪。
+
+**AI-05 轮次文件审阅验收。** LLM 按用户本轮选择，在模型调用前和结束后让 Files 捕获同一关联目录。Files `e643912` 以 Contracts 1.11 发布可选审阅服务，只在本地处理已核验的 UTF-8 文件，按固定提交的 Google Diff Match Patch 算法比较逻辑行。两次捕获之间可能有其他程序改动文件，界面显示观察时间和覆盖状态。每次捕获最多 512 项、8 MiB，每文件最多 256 KiB，展示的每文件逐行差异最多 240 行。路径出现在持久摘要中时为安全的相对路径。完整差异为有界的内存数据，新进程可以回看已保存的清单。[dsh 改动记录](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/deliverables/workspace-changes/README.zh.md) · [差异库源码](https://github.com/google/diff-match-patch/tree/62f2e689f498f9c92dbc588c58750addec9b1654/cpp)
+
+LLM `feebcbb` 与历史提交 `17e4306` 通过 36/36，Files Release 三组测试连续三轮通过，启用 AddressSanitizer 的构建也通过 3/3。LLM 仓验收提交 `4089895` 的五包安装组合连续两轮通过 **16/16**。真实问答期间改变指定合成文件，已核对三种变更、正确行号和增删计数。重开后仍显示本轮清单，未勾选的下一轮不会继续采集。实际 vLLM 请求未含文件正文或路径。该批 LLM 包 SHA-256 为 `7421669A4F499276104575B981BDCCABA16B313421AF18F7E7287E4CEBDF3084`，Files 为 `B93C01A327DC06F6AE456EC28EFA8E5C2929A55F03296286D00B7C1AF5197415`。候选目录的 `tests/Testing/Temporary/LastTest.log` 与 `tests/artifacts/review-local-diff.png` 分别保存验收和实测界面。
 
 ### AI-06 编排框架选型（2026-12-08）
 
