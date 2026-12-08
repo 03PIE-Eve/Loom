@@ -51,6 +51,8 @@ AI-01 可独立验收和交付。AI-02 的模型、Agent 和 Harness 接口定�
 | **Wuwe v1.0.0**（Apache-2.0，C++20） | `llm_agent_runner` 接受自定义 `llm_client` 和动态工具提供者，负责模型调用、解析工具请求、回填结果及继续回合。同一项目的 `plan_runner` 支持依赖调度和带存储的恢复，有 Windows x64 发行物。 | 选用。固定标签对应的源码提交 `109c00f00e144bcff9ad38ab64b19502bec7fcd4`，仅 Agent 私有目标采用 C++20。[运行器源码](https://github.com/lkimuk/Wuwe/blob/v1.0.0/include/wuwe/agent/llm/llm_agent_runner.h#L188-L224) · [计划执行](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/planning.md) · [发行版](https://github.com/lkimuk/Wuwe/releases/tag/v1.0.0) · [许可证](https://github.com/lkimuk/Wuwe/blob/v1.0.0/LICENSE) |
 | AMD GAIA C++ SDK | C++17 和 Windows 符合现有栈，但 Agent 的模型调用是私有方法，并持有具体的 `LemonadeClient`。仅配置 vLLM 地址会引入绕开 Loom 资料授权的模型请求路径。 | 接入现有网关需要改动更深，优先选用有公开注入点的框架。[GAIA Agent 源码](https://github.com/amd/gaia/blob/v0.27.2/cpp/include/gaia/agent.h) |
 | LangChain Agent / LangGraph（Python） | `create_agent` 已提供模型与工具循环，LangGraph 提供中断和恢复。若采用 Python 方案，桌面交付还要部署解释器、跨进程传输模型增量和审批、管理工作进程的启停。 | 当前原生插件优先使用进程内编排，以上运行时成本不进入本期。[Agent 运行方式](https://docs.langchain.com/oss/python/langchain/agents) · [持久执行](https://docs.langchain.com/oss/python/langgraph/durable-execution) |
+| OpenAI Agents SDK | Python 的 `Runner` 能推进模型、工具及 Agent 交接，模型提供方可以替换。TypeScript 也提供编排和交接接口。 | 能满足回合编排需求。在 Loom 桌面的 Python 或 TypeScript 方案需要随包管理额外运行时，并将审批、取消和模型网关连接到该运行时。当前原生 Agent DLL 已验证能够直接消费上述服务。[Python Runner](https://openai.github.io/openai-agents-python/running_agents/) · [模型适配](https://openai.github.io/openai-agents-python/models/) · [TypeScript SDK](https://openai.github.io/openai-agents-js/) |
+| Google Agent Development Kit（ADK） | 内置顺序、并行和循环工作流。官方列有 Python、TypeScript、Go、Java、Kotlin 入口。 | 如果将来要把 Agent 部署为独立服务，可以重新评估。当前桌面安装方式更适合能以相同工具链编入现有插件的 Wuwe。[工作流与语言入口](https://adk.dev/agents/workflow-agents/) |
 
 **本机选型验证。** 使用 Loom 对应的 x64 MSVC 19.44、动态 CRT 和上述提交的源码，在隔离目录编译并运行了两个 C++20 用例。第一个向 `llm_agent_runner` 注入合成模型和工具，观测到两次模型调用、一次工具执行，第二次模型调用收到了工具结果。第二个先声明“摘要”、再声明“读取”，指定摘要依赖读取，`plan_runner` 实际按“读取 → 摘要”完成两步。两个用例均未访问模型服务。上游 Windows SDK 整包下载遇到限流，完整成品链接、宿主装载和 WSL vLLM 联调列入以下阶段。
 
@@ -77,6 +79,8 @@ Agent 在自己的后台任务调用 `llm_agent_runner::complete`，Wuwe 使用�
 | 4. 可恢复的多步工作流 | Agent 用 `plan_runner` 和 `plan_store` 保存步骤依赖、游标和状态。Harness 已落盘记录动作，当前公开接口遇到重复动作会返回冲突。本阶段增加兼容的收据查询能力，支持跨重启核对执行结果。LLM 将执行进度显示在原页签。“制定计划”的原有勾选继续作为用户的会话记录，执行工具须另行获准。 | 用“批准读取合成资料 → 根据资料生成摘要”验证依赖顺序。在动作落盘前、动作执行后但步骤完成前分别中断并重启。已确认完成的动作复用可核对的结果，状态不明的动作等待核对或标记中断，自动重复执行次数为零。验证拒绝、撤销和步骤取消。 |
 
 阶段 3 交付框架驱动的单 Agent 版本，阶段 4 单独验收工作流。后续新增 Agent 预设、委派或流程先复用 Wuwe 现有能力，再实现 Loom 特有的服务适配和界面。工作区、会话检索及其他 dsh 能力继续按原清单跟踪。[dsh 功能清单](ai-dsh-capabilities.md)
+
+**后续子 Agent 委派。** 用同一个已锁定的 Wuwe 源码包和 MSVC 预设，向 `agent_registry` 注册两个合成角色，实际调用 `team_runtime::run`。框架按所需能力选择了审阅者。重复完成的子任务、无匹配能力和已取消三种请求均未再执行角色，总执行数为一。该独立用例只验证框架选型。产品接入时，LLM 需为子任务确认可见输入、模型端点和父 Run，Agent 负责取消传播，Harness 继续控制每一项工具调用。首个验收场景是从当前会话选一段文字交给审阅子 Agent，观察其进度和结果，并验证其无法取得未选附件。多 Agent 界面按 AI-05 单独跟踪。[Wuwe 多 Agent 运行机制](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/multi-agent.md)
 
 **阶段 1–3 验收记录。** Agent 提交 `5a6a603` 以固定上游源码离线构建编排库，将它静态编入独立 DLL。安装包含第三方许可证，导入表只有 Loom、Qt、Windows 与动态 C++ 运行库。两个 Agent 测试入口验证了真实框架回合、动作 ID、正文投影、取消及依赖退役。该包的 SHA-256 为 `B779FDEB80B176BE0784A19FA5B4CB5982259BBDB2E177B809C7DA3A9D57F139`。
 
