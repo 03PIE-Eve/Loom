@@ -208,10 +208,6 @@ button, input { font: inherit; }
 .hero:has([data-loom-knot] > svg) .hero-logo svg { visibility: visible; }
 .hero-copy { min-width: 0; text-align: center; }
 .hero-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .66rem;
   color: #dcecff;
   font-size: .93rem;
   font-weight: 680;
@@ -219,7 +215,6 @@ button, input { font: inherit; }
 }
 .hero-brand a { color: #c2d1eb; text-decoration: none; }
 .hero-brand a:hover { color: #fff; text-decoration: underline; }
-.brand-divider { width: 1px; height: .84em; background: #8098bb; }
 h1, h2, h3 { font-weight: 720; text-wrap: balance; }
 h1 {
   margin: .31em auto 0;
@@ -340,7 +335,7 @@ h1 span { display: block; font-size: 1.3em; color: #f4f7ff; letter-spacing: -.06
 
 .workbench { background: #0d1119; color: var(--white); }
 .workbench-heading { max-width: 55rem; margin-inline: auto; text-align: center; }
-.workbench .eyebrow, .developers .eyebrow, .download .eyebrow { color: #a6bfe9; }
+.developers .eyebrow { color: #a6bfe9; }
 .demo-panels {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -474,8 +469,6 @@ h1 span { display: block; font-size: 1.3em; color: #f4f7ff; letter-spacing: -.06
 }
 .structure-grid { display: grid; gap: clamp(1.5rem, 4vw, 2.8rem); }
 .structure .chapter-heading { max-width: 42rem; }
-.structure .eyebrow { color: #a9c6ff; }
-.structure .section-deck { color: var(--pale); }
 .structure .text-link { color: #c1d7ff; text-decoration-color: #7898c7; margin-top: .54rem; }
 
 .developers { background: #0d1119; color: var(--white); }
@@ -769,15 +762,6 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   font-family: ui-monospace, Consolas, monospace;
   font-weight: 500;
   font-size: .72rem;
-}
-
-.composition-map figcaption {
-  padding: .85rem clamp(1rem, 5.25cqi, 3rem) .95rem;
-  border-top: 1px solid #445379;
-  color: var(--composition-text);
-  line-height: 1.55;
-  font-size: .79rem;
-  text-align: start;
 }
 
 @container loom-composition (max-width: 31.5rem) {
