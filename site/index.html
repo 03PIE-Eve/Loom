@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b152b">
-  <meta name="description" content="Loom 是可扩展的 Windows 原生工作台。">
+  <meta name="description" content="Loom 是能按需扩展的工作台，支持接入 Agent 与工具插件。">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Loom · 把工具织进一个工作台">
-  <meta property="og:description" content="可扩展的 Windows 原生工作台。">
+  <meta property="og:title" content="Loom · Build like water, my friend.">
+  <meta property="og:description" content="让工作台随需求生长。">
   <meta property="og:url" content="https://03pie-eve.github.io/Loom/">
   <meta property="og:image" content="https://03pie-eve.github.io/Loom/assets/workbench-overview.png">
-  <title>Loom · 把工具织进一个工作台</title>
+  <title>Loom · Build like water, my friend.</title>
   <link rel="canonical" href="https://03pie-eve.github.io/Loom/">
   <link rel="icon" href="./assets/loom-mark-light.svg" type="image/svg+xml">
   <link rel="icon" href="./assets/loom-mark-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
@@ -55,12 +55,13 @@
       <div class="wrap hero-layout">
         <div class="hero-copy">
           <p class="hero-brand"><a href="#brand"><span lang="en">EVE</span> 出品</a></p>
-          <h1 id="hero-title"><span lang="en">Loom</span>把工具织进一个工作台</h1>
-          <p class="hero-deck">可扩展的 Windows 原生工作台。</p>
+          <h1 id="hero-title" class="water-title" lang="en">Build like water, my friend.</h1>
+          <p class="hero-deck water-deck">让工作台随需求生长。</p>
+          <p class="water-note">按需接入工具、服务与 Agent。</p>
           <div class="actions hero-actions">
-            <a class="button" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.0/Loom-1.0.0-windows-x64-setup.exe">下载 Windows 版</a>
+            <a class="button" href="#download">下载 Loom</a>
+            <a class="water-link" href="#vision">了解理念 <span aria-hidden="true">↓</span></a>
           </div>
-          <p class="release-meta" lang="en">Windows x64 · v1.0.0</p>
         </div>
 
         <figure class="hero-figure">
@@ -83,10 +84,31 @@
       </div>
     </section>
 
+    <section class="water-vision section" id="vision" aria-labelledby="vision-title">
+      <div class="wrap">
+        <div class="water-intro" data-reveal>
+          <p class="eyebrow">Loom 的理念</p>
+          <h2 id="vision-title">有能力，就调用。<br>缺能力，就创建。</h2>
+          <p>Loom 把工具、服务与 Agent 接入同一个工作台。我们希望 Agent 能把一次性的需求变成可复用的插件，让工作台随着任务不断扩展。</p>
+        </div>
+        <ol class="water-principles" aria-label="平台的三个方向" role="list" data-reveal>
+          <li><span aria-hidden="true">01</span><div><h3>自组织</h3><p>按任务选择、组合已有插件。</p></div></li>
+          <li><span aria-hidden="true">02</span><div><h3>自适应</h3><p>需求变了就调整组合；能力不够，就创建插件。</p></div></li>
+          <li><span aria-hidden="true">03</span><div><h3>自执行</h3><p>在授权范围内调用插件，完成任务。</p></div></li>
+        </ol>
+        <div class="water-release" data-reveal>
+          <p><strong>现在</strong><span>按需接入 Agent，调用已接入的工具插件。</span></p>
+          <p><strong>愿景</strong><span>Agent 按需求编写和测试新插件，经确认后接入工作区。</span></p>
+          <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/main/docs/ai-implementation.md#公开发布">查看已发布的 AI 扩展</a>
+        </div>
+      </div>
+    </section>
+
     <section class="workbench section" id="workbench" aria-labelledby="workbench-title">
       <div class="wrap">
         <div class="chapter-heading workbench-heading" data-reveal>
-          <h2 id="workbench-title">工作台</h2>
+          <p class="eyebrow workbench-kicker">现在可用</p>
+          <h2 id="workbench-title">一个工作台，按需扩展。</h2>
         </div>
         <div class="demo-panels">
             <article class="demo-panel" id="demo-workspace" aria-labelledby="demo-workspace-title" data-reveal data-motion-scene>
@@ -160,7 +182,7 @@
             </article>
         </div>
         <div class="figure-tools demo-tools">
-          <span>Windows 实拍</span>
+          <span>工作台实拍</span>
           <a class="text-link" href="https://github.com/03PIE-Eve/Loom/blob/v1.0.0/docs/extensions.md">工作台指南</a>
         </div>
       </div>
