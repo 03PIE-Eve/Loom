@@ -24,9 +24,9 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.14.1` | `33c2728` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.14.1) |
-| Agent | `0.7.0` | `79382cb` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.7.0) |
-| Harness | `0.6.0` | `7ce0713` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.6.0) |
+| LLM | `0.15.0` | `6243c45` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.15.0) |
+| Agent | `0.8.0` | `218ce33` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.8.0) |
+| Harness | `0.7.0` | `fe01183` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.7.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
 
@@ -37,7 +37,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 ### 在桌面使用本机 WSL 模型
 
 1. 启动 WSL 中已有的 vLLM 服务。在 Windows 上用 `Invoke-RestMethod http://127.0.0.1:8000/v1/models` 查看服务列出的模型标识；本机验收返回 `qwen35-4b`。
-2. 从 LLM 的发布页下载 `loom_ai_llm.pluginpkg`，在 Loom 扩展管理器安装并启用。用 LLM 0.14.1 首次打开 **AI** 页签时，当前工作区的默认历史会自动打开。已有历史可用 **选择其他任务历史…** 保存路径，重启后加载；显式 `historyDir` 优先。
+2. 从 LLM 的发布页下载 `loom_ai_llm.pluginpkg`，在 Loom 扩展管理器安装并启用。从 LLM 0.14.1 起，首次打开 **AI** 页签时会自动打开当前工作区的默认历史。已有历史可用 **选择其他任务历史…** 保存路径，重启后加载；显式 `historyDir` 优先。
 3. 在页签的模型设置中选择 **本机 vLLM**，填写 `http://127.0.0.1:8000/v1/chat/completions`，点击 **刷新列表** 选择模型并保存。在底部输入问题，后续可直接追问或停止生成。
 4. 需要资料审批时，从对应发布页下载并安装 Agent、Harness 和 Materials 包。在同一页签切换到 Agent，选择 **读取所选资料**，添加文件，确认本轮发送范围。模型提出读取动作后，页签显示文件名、资料标识和摘要，批准后才取出正文。
 5. 选择 **制定计划** 可以用自然语言生成待办清单。勾选状态保存在该会话；切回直接问答即可继续聊天。
@@ -55,6 +55,8 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 17. 安装 LLM 和 Agent 后，在会话中输入 `/goal` 或打开 **目标**。填写文本目标并设置最多工作轮数，核对模型和端点后点击 **保存并开始**。上一轮报告写入会话后才可能启动下一轮。可通过目标窗口暂停和恢复，重开后用 **恢复执行** 继续此前的目标。
 18. 安装 Agent、Harness 和 Files 后，在已关联目录的工作区内选择 Agent 预设 **查找工作区内容**。右栏可选整个目录或子目录。确认范围和本机模型后输入问题，模型提出查询时会话会显示审批。批准后匹配节录才进入后续请求。在回答下打开本轮匹配，可在右栏核对原文和行号。
 19. 在工作区右栏的查找方式中选择 **路径通配** 或 **正文正则**。如需限制正则查找的文件，可填写 `*.{cpp,hpp}` 一类的路径筛选。路径通配结果可直接打开文件，正则结果可打开命中行并定位具体范围。
+
+20. 使用 LLM 0.15、Agent 0.8、Harness 0.7 和 Files 0.6，在「查找工作区内容」中批准查询后，模型可再提出读取本轮结果中的一个文件。核对审批卡上的路径、节录上限和接收端点后，再确认是否读取并发送。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -122,6 +124,16 @@ Files Release 7/7 连续通过三轮，LLM Release 35/35。用 dsh 锁定的 Mic
 **AI-05 Agent 通配与正则验收。** Contracts 1.17（`6021843`）增加类型化查询和授权端口。Agent `79382cb` 由 Wuwe 驱动字面查询、路径通配和正文正则，单个回合最多派发一个。Harness `7ce0713` 与旧字面工具共用审批和原子回执，向模型最多交付 20 条、4 KiB。LLM `3f29766` 用原始模型调用 ID、范围摘要和结果 SHA-256 核对续调，`f628543` 在会话中恢复文件路径或经复核的 UTF-16 匹配范围。旧 Files 组合继续使用字面工具。
 
 Agent Release 8/8、Harness 4/4、LLM 35/35。五包安装验收 `f6735e1` 在 100.39 秒内通过 **22/22**，其中 17 项使用本机 WSL vLLM。新用例核对了真实模型的通配与正则调用、拒绝后零查询和零续调、选中子目录与文件筛选、继续回答时原始调用 ID 和工具正文的 SHA-256、冷启动重新打开结果及原件变更后拒绝旧命中。保留 Files 0.4 的字面路径回归及 Files 0.4 到 0.5 的手动查询升级用例。候选目录保存 `tests/Testing/Temporary/LastTest.log` 和 `tests/artifacts/agent-query-regex-utf16.png`。LLM SHA-256 为 `03C167D89D6C035874AD9F474D26768E0DF5AC7BA62C0EEA3575C74FD9EE0957`，Agent 为 `1C1E785E655E2900B14BB64CE87C5041A3081DF68E63CA204E34F29C7F282430`，Harness 为 `C8126A70E94510A136769F59236AC84E4149717CA12D31B68BD6F58E50354577`。Files 沿用上一批验收包，资料工具 SHA-256 为 `409415659512E3B7DAC02CFD460C968FF8C10805EB8E138378C222DFD1D40981`。
+
+**AI-05 Agent 同轮读取已发现文件。** LLM 0.15.0、Agent 0.8.0、Harness 0.7.0 使用 Contracts 1.19，搭配 Files 0.6.0。模型可在一次已批准的检索后提出读取其中一个文件。Harness 单独审批并保存读取检查点和回执，使用 Files 原生服务完成受限读取。LLM 复核相对路径、文件与节录摘要后，向本轮模型发送最多 4 KiB 的 UTF-8 节录。路径通配的审批针对该路径当前核验的文件。 [检索与读取设计](ai-workspace-agent-search.md#同轮按需读取已发现的文件)
+
+LLM Release 36/36、Harness 5/5、Agent 8/8。使用已发布的四包组合，本机 WSL `qwen35-4b` 安装用例通过 1/1（6.55 秒），实际产生三次模型请求、两次独立审批和两份匹配的 Harness 回执，获准节录仅进入最后一次请求。冷启动重开后可核对会话卡片，无额外模型请求。旧版 Agent 和 Harness 搭配新版 LLM、Files 0.6 的通配与正则冷启动预览用例也通过 1/1（9.52 秒）。同级 `.verification/ai05-workspace-read-stage/` 保存安装验收和截图。
+
+公开下载核对的 SHA-256 如下。
+
+- LLM `C48C45388B116302EA5707364587C529A3BAD13C130737D70DBDE5308538CDCA`。
+- Agent `F4C1D3A106DA8D2CD4F2FA37EF58ACFB384AC69A84EAD4A57BD7D9D1208A7C93`。
+- Harness `45D707D69C36589505370E3DD2C1ED5D686BD94CFD2FFA295EAE9673BCCCC87A`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
