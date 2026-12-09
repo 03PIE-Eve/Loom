@@ -18,7 +18,7 @@
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
-本机已验收的候选包保存在同级 `.verification/ai05-agent-search-installed-5ea172c9/`。LLM 为 `0.11.0`，Agent 为 `0.6.0`，Harness 为 `0.5.0`，Files 为 `0.4.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+本机已验收的候选包保存在同级 `.verification/ai05-workspace-query-installed-6a7c324e/`。LLM 为 `0.12.0`，Agent 为 `0.6.0`，Harness 为 `0.5.0`，Files 为 `0.5.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
 ### 在桌面使用本机 WSL 模型
 
@@ -40,6 +40,7 @@
 16. 在工作区文件树选中图片或 PDF 可在右栏预览，支持适应窗口、原始渲染比例和 PDF 翻页。PDF 已修改时，用 **重新读取首页** 打开新版本。在 `.md` 或 `.markdown` 文件中可勾选 **格式化 Markdown**，取消勾选即可回到原文。
 17. 安装 LLM 和 Agent 后，在会话中输入 `/goal` 或打开 **目标**。填写文本目标并设置最多工作轮数，核对模型和端点后点击 **保存并开始**。上一轮报告写入会话后才可能启动下一轮。可通过目标窗口暂停和恢复，重开后用 **恢复执行** 继续此前的目标。
 18. 安装 Agent、Harness 和 Files 后，在已关联目录的工作区内选择 Agent 预设 **查找工作区内容**。右栏可选整个目录或子目录。确认范围和本机模型后输入问题，模型提出查询时会话会显示审批。批准后匹配节录才进入后续请求。在回答下打开本轮匹配，可在右栏核对原文和行号。
+19. 在工作区右栏的查找方式中选择 **路径通配** 或 **正文正则**。如需限制正则查找的文件，可填写 `*.{cpp,hpp}` 一类的路径筛选。路径通配结果可直接打开文件，正则结果可打开命中行并定位具体范围。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -96,7 +97,11 @@ Agent Release 通过 7/7，LLM Release 非 live 通过 34/34。安装验收 `705
 
 **AI-05 Agent 工作区检索。** Agent `421f3bc` 通过 Wuwe 运行 `search_workspace_text`，把原始模型调用 ID 和本地动作 ID 一起交给 Harness。Harness `2a81ef0` 使用现有审批、取消与落盘流程，按授权范围调用 Files，保存可核对的结果摘要。LLM 的 `cfbdabb` 和 `a3ea03f` 在 Contracts 1.15（`f3a9ee2`）上实现端点授权、一次性查询许可、工具结果复核和会话命中记录。Files 0.4 继续提供同一原生搜索服务。每个检索回合允许一条字面查询，后续模型请求最多收到 20 条、4 KiB 的结果。历史命中记录只保存查询、相对路径、行号和摘要等元数据。 [Agent 工作区检索设计](ai-workspace-agent-search.md)
 
-Agent Release 通过 8/8，Harness 通过 4/4，LLM Release 非 live 通过 35/35。安装验收 `123a52e` 使用冻结五包通过 **20/20**。本机 WSL `qwen35-4b` 返回的原始调用 ID 与 Harness 收据一致，批准后的模型请求只包含选中子目录的匹配，正文 SHA-256 与收据一致。拒绝用例没有目录权限取用或后续模型调用。重启保留命中，打开可定位原文，文件替换后旧摘要会拒绝预览。旧 Harness 仍可提供原有 Agent 预设。该批 LLM SHA-256 为 `93B1DAEE8626276BD77157F08FC07B732F49CF7E6245FBE27EE794BB2CD4C362`，Agent 为 `CDB46CCF1A52358BF9BA6B76D3C240B20A38797C390E5B26308F0031F18AF4B0`，Harness 为 `BAEE2F70B04E11B490EC12175540CFC0DA3A5EE78861A28BC8B5F21DE0D173EF`。候选目录保存验收日志及 `tests/artifacts/agent-search-verified-line.png`。
+Agent Release 通过 8/8，Harness 通过 4/4，LLM Release 非 live 通过 35/35。安装验收 `123a52e` 使用冻结五包通过 **20/20**。本机 WSL `qwen35-4b` 返回的原始调用 ID 与 Harness 收据一致，批准后的模型请求只包含选中子目录的匹配，正文 SHA-256 与收据一致。拒绝用例没有目录权限取用或后续模型调用。重启保留命中，打开可定位原文，文件替换后旧摘要会拒绝预览。旧 Harness 仍可提供原有 Agent 预设。该批 LLM SHA-256 为 `93B1DAEE8626276BD77157F08FC07B732F49CF7E6245FBE27EE794BB2CD4C362`，Agent 为 `CDB46CCF1A52358BF9BA6B76D3C240B20A38797C390E5B26308F0031F18AF4B0`，Harness 为 `BAEE2F70B04E11B490EC12175540CFC0DA3A5EE78861A28BC8B5F21DE0D173EF`。同级 `.verification/ai05-agent-search-installed-5ea172c9/` 保存该批包、验收日志及 `tests/artifacts/agent-search-verified-line.png`。
+
+**AI-05 工作区通配与正则检索。** Files 0.5 通过 Contracts 1.16（`507573d`）提供可选查询端口。Files 的 `46a84d4`、`bb64cf6` 和 `dbe08a9` 将 ripgrep 同源匹配库静态编入 Windows DLL，用原生句柄遍历授权目录。路径通配支持递归和花括号分支，按文件修改时间排列。正文正则支持路径筛选和授权目录内的忽略规则，命中可按原文件 SHA-256 和 UTF-16 列范围重开。LLM `a859f6b` 提供右栏入口，旧 Files 继续支持字面查找。Contracts 1.15 的既有公共头文件逐字节相同。Agent 调用这两种查询的接入按后续阶段验收。 [工作区检索设计](ai-workspace-agent-search.md)
+
+Files Release 7/7 连续通过三轮，LLM Release 35/35。用 dsh 锁定的 Microsoft Windows ripgrep 发行件对照了路径排序、递归与花括号通配、ignore 规则、include 优先级和 Unicode 范围。冻结五包安装用例 `0ab645e` 通过 **21/21**。专项使用同一个工作区从 Files 0.4 升到 0.5，验证右栏范围、零宽匹配、文件替换后拒绝旧命中及冷启动重查。模型回环代理和 SQLite 审计分别确认该用例零模型请求与零会话材料。该批 LLM SHA-256 为 `7985F78B3CAF7B63A15422B03142B964609F13E3FB7CA619AB70B71A3B81C6D3`，Files 为 `CD2FDD4205A6889F8B8319CC4E6DF81C2E3475F35ECED1C3F75F0DDD6FFD9ACB`。候选目录保存五包及验收日志，右栏实测见 `tests/artifacts/workspace-pattern-regex.png`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
