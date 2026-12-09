@@ -18,7 +18,7 @@
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
-本机已验收的候选包保存在同级 `.verification/ai05-media-installed-474e079d/`。LLM 为 `0.9.0`，Agent 为 `0.4.0`，Harness 为 `0.4.0`，Files 为 `0.4.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+本机已验收的候选包保存在同级 `.verification/ai05-goal-installed-fff4a51c/`。LLM 为 `0.10.0`，Agent 为 `0.5.0`，Harness 为 `0.4.0`，Files 为 `0.4.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
 ### 在桌面使用本机 WSL 模型
 
@@ -38,6 +38,7 @@
 14. 为会话所在工作区关联目录，并在发送前勾选 **记录本轮文件变更**。回合完成后，从消息末尾打开 **审阅本轮文件变更**，右栏显示观察到的新增、修改、删除及逐行差异。重新打开工作台时可查阅持久清单和采集时间，差异正文仅在本次打开期间可查看。
 15. 在 Agent 预设中选择 **自动选择技能** 后输入本轮任务。模型可从已展示的文本技能中选择一个确切版本，也可直接回答。会话记录实际选中的版本及激活结果。手动技能入口仍见第 10 步。
 16. 在工作区文件树选中图片或 PDF 可在右栏预览，支持适应窗口、原始渲染比例和 PDF 翻页。PDF 已修改时，用 **重新读取首页** 打开新版本。在 `.md` 或 `.markdown` 文件中可勾选 **格式化 Markdown**，取消勾选即可回到原文。
+17. 安装 LLM 和 Agent 后，在会话中输入 `/goal` 或打开 **目标**。填写文本目标并设置最多工作轮数，核对模型和端点后点击 **保存并开始**。上一轮报告写入会话后才可能启动下一轮。可通过目标窗口暂停和恢复，重开后用 **恢复执行** 继续此前的目标。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -86,7 +87,11 @@ LLM `feebcbb` 与历史提交 `17e4306` 通过 36/36，Files Release 三组测�
 
 **AI-05 工作区文件预览。** Files 0.4 由独立的 Contracts 1.13 `WorkspaceMediaPort` 提供 PNG、JPEG、BMP、GIF、WebP 的首帧和 PDF 单页，LLM 0.9 在已有的工作区右栏显示。图片复用 Qt 解码器，PDF 复用 Windows.Data.Pdf。原档最多 16 MiB，PDF 最多 1,000 页，渲染长边最多 1,600 像素，返回的 PNG 最多 12 MiB。翻页核对原文件 SHA-256，工作区切换和插件退役会使旧预览失效。Markdown 使用 Qt 在本地排版，原文仍可查找及手动加入本轮。格式化视图关闭链接导航，嵌入图片显示空白占位。[dsh 文件预览](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-sidebar-documentpreview/README.zh.md) · [Windows PDF 渲染 API](https://learn.microsoft.com/en-us/uwp/api/windows.data.pdf.pdfpage.rendertostreamasync?view=winrt-26100)
 
-LLM `4862080` 的 Release 非 live 测试通过 31/31，Files `2247eef` 的 Release 和 AddressSanitizer 测试均通过 5/5。安装验收提交 `5e43658` 在冻结五包上通过 **18/18**，用原安装目录从 Files 0.3.0 升到 0.4.0。测试读取窗口实际显示的颜色，核对 PNG 原始尺寸、PDF 各页、源文件修改后的失效提示及冷启动重开。实际 WSL vLLM 仅收到明确发出的两条普通问答，SQLite 没有保存任何预览资料。Contracts `d209cd3` 增加一个头文件，原 1.12 公共头文件逐字节相同。该批 LLM SHA-256 为 `69435D81018C5F264B8D8450BFCFC463F9E55044EF0E574D31EC8EB839D454A7`，Files 为 `734885E7989735740725E851D214B239C4763073EDA388A6E7C5471871B0CE37`。候选目录含五包摘要、`tests/Testing/Temporary/LastTest.log`，以及 `tests/artifacts/media-pdf-page2.png` 和 `tests/artifacts/media-local-markdown.png`。
+LLM `4862080` 的 Release 非 live 测试通过 31/31，Files `2247eef` 的 Release 和 AddressSanitizer 测试均通过 5/5。安装验收提交 `5e43658` 在冻结五包上通过 **18/18**，用原安装目录从 Files 0.3.0 升到 0.4.0。测试读取窗口实际显示的颜色，核对 PNG 原始尺寸、PDF 各页、源文件修改后的失效提示及冷启动重开。实际 WSL vLLM 仅收到明确发出的两条普通问答，SQLite 没有保存任何预览资料。Contracts `d209cd3` 增加一个头文件，原 1.12 公共头文件逐字节相同。该批 LLM SHA-256 为 `69435D81018C5F264B8D8450BFCFC463F9E55044EF0E574D31EC8EB839D454A7`，Files 为 `734885E7989735740725E851D214B239C4763073EDA388A6E7C5471871B0CE37`。同级 `.verification/ai05-media-installed-474e079d/` 保存五包、验收日志和截图。
+
+**AI-05 会话目标验收。** Agent `a1afc24` 使用 Wuwe 执行 Contracts 1.14（`440f3fa`）准入的工作轮。LLM 的 `323176a` 核对模型报告，`7e3f1fe` 原子保存目标、轮号和所属 Run，`969f9fc` 在会话中接入 `/goal`、取消及恢复。首批目标为文本任务，安装 LLM 和 Agent 即可运行。普通问答仍可独立使用，默认上下文和会话压缩仅使用普通会话轮次。模型直接管理目标及调用外部工具按后续能力跟踪。[会话目标设计](ai-goal-rounds.md)
+
+Agent Release 通过 7/7，LLM Release 非 live 通过 34/34。安装验收 `7052096` 通过 **19/19**。本机 WSL `qwen35-4b` 实测同一会话自动推进两轮，审计确认第二轮收到第一轮已提交的原报告，普通追问未带入目标内容。另一用例在第二份真实模型响应交给宿主前强制关闭进程，重启后保留第一轮报告且未自动调用模型，用户恢复后用新的第三轮完成目标。还验证了旧版 Agent 与 LLM 单包的普通问答。该批 LLM SHA-256 为 `21261772BD734A089E700627F0A47EE979F7270DF67C5A267239747D4A9A57E1`，Agent 为 `8DEB9D0B6C2610738669CE2270188EED1A048102833097B6974BC8AD6EAA0852`。候选目录的 `tests/Testing/Temporary/LastTest.log` 与 `tests/artifacts/goal-resume-confirm.png` 分别记录验收过程和恢复界面。
 
 ### AI-06 编排框架选型（2026-12-08）
 
