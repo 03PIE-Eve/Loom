@@ -14,11 +14,11 @@
 | `Loom-AI-Agent` | `service`，使用 `QtPluginSdk` | `loom.ai.agent` |
 | `Loom-AI-Harness` | `service`，使用 `QtPluginSdk` | `loom.ai.harness` |
 | `Loom-AI-Tool-Materials` | 独立发布的首个工具服务包，使用 `QtPluginSdk` | `loom.ai.tool.materials` |
-| `Loom-AI-Tool-Files` | AI-05 可选文件服务，使用 `QtPluginSdk`。向 LLM 界面提供目录浏览、文本预览及用户发起的内容查找 | `loom.ai.tool.files` |
+| `Loom-AI-Tool-Files` | AI-05 可选文件服务，使用 `QtPluginSdk`。向 LLM 界面提供目录浏览、内容查找、变更审阅及本地文件预览 | `loom.ai.tool.files` |
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
-本机已验收的候选包保存在同级 `.verification/ai05-skill-routing-installed-4248a4a3/`。LLM 为 `0.8.0`，Agent 为 `0.4.0`，Harness 为 `0.4.0`，Files 为 `0.3.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+本机已验收的候选包保存在同级 `.verification/ai05-media-installed-474e079d/`。LLM 为 `0.9.0`，Agent 为 `0.4.0`，Harness 为 `0.4.0`，Files 为 `0.4.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
 ### 在桌面使用本机 WSL 模型
 
@@ -37,6 +37,7 @@
 13. 使用新版 Harness 可安排每日、每周多日和五字段 Cron。选择时区后，界面显示规则和下一次发生时间。Cron 的五列依次为分钟、小时、日、月和星期，可填数字、列表、闭区间及步长。Windows 版按照 Qt 可用的 IANA 时区标识显示选项。
 14. 为会话所在工作区关联目录，并在发送前勾选 **记录本轮文件变更**。回合完成后，从消息末尾打开 **审阅本轮文件变更**，右栏显示观察到的新增、修改、删除及逐行差异。重新打开工作台时可查阅持久清单和采集时间，差异正文仅在本次打开期间可查看。
 15. 在 Agent 预设中选择 **自动选择技能** 后输入本轮任务。模型可从已展示的文本技能中选择一个确切版本，也可直接回答。会话记录实际选中的版本及激活结果。手动技能入口仍见第 10 步。
+16. 在工作区文件树选中图片或 PDF 可在右栏预览，支持适应窗口、原始渲染比例和 PDF 翻页。PDF 已修改时，用 **重新读取首页** 打开新版本。在 `.md` 或 `.markdown` 文件中可勾选 **格式化 Markdown**，取消勾选即可回到原文。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -65,7 +66,7 @@ Agent 测试通过 5/5，LLM 通过 29/29，固定五包的桌面安装测试 `1
 
 **AI-05 自动选择技能验收。** Agent `3b9994b` 让 Wuwe 的 `llm_agent_runner` 驱动一次技能选择或直接回答，选定版本由 Wuwe 的注册表、解析器和激活器核实。LLM `e1c293a` 通过独立的 Contracts 1.12 `SkillRoutingPort`（`6c97f8b`）核对本轮端点、版本及指令摘要。选择请求包含本轮文字与技能目录，应用请求包含核实后的指令与本轮文字。此预设的技能只提供文本指令，支持工具及知识依赖的技能仍待单独验收。[dsh 技能调用](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/skill/tool-skill/src/index.ts#L74-L149) · [Wuwe Skills](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/skills.md)
 
-Agent 测试通过 6/6，LLM 通过 38/38，LLM 仓安装验收提交 `29b6551` 的五包组合连续两轮通过 **17/17**。本机 WSL vLLM 的 `qwen35-4b` 实际选中 `test.postmark@2.0.0`、应用该版本指令，并在普通问题中直接回答。安装用例还覆盖拒绝单次响应提出两个技能、核对私有资料未进入请求、重启后恢复技能记录。Agent 0.4.0 的包 SHA-256 为 `95B03687D7408674C0F25E25940E25DE206B71D07F4FFA3DDAFAB9B5BF5D6E7B`，LLM 0.8.0 为 `D874BA0424A8434093694B8F167B4BFB859C6365979A035800F043BC6DD9FA32`。候选目录保存 `tests/Testing/Temporary/LastTest.log` 和 `tests/artifacts/skill-routing-selected.png`。
+Agent 测试通过 6/6，LLM 通过 38/38，LLM 仓安装验收提交 `29b6551` 的五包组合连续两轮通过 **17/17**。本机 WSL vLLM 的 `qwen35-4b` 实际选中 `test.postmark@2.0.0`、应用该版本指令，并在普通问题中直接回答。安装用例还覆盖拒绝单次响应提出两个技能、核对私有资料未进入请求、重启后恢复技能记录。Agent 0.4.0 的包 SHA-256 为 `95B03687D7408674C0F25E25940E25DE206B71D07F4FFA3DDAFAB9B5BF5D6E7B`，LLM 0.8.0 为 `D874BA0424A8434093694B8F167B4BFB859C6365979A035800F043BC6DD9FA32`。该批日志及截图位于同级 `.verification/ai05-skill-routing-installed-4248a4a3/tests/`。
 
 **AI-05 会话提醒。** dsh 将到期提醒和投递历史放在宿主调度服务，模型操作由会话 preset 开放。Loom 首段由 Harness 以契约 1.9 发布独立提醒服务，负责一次或固定间隔的定义、UTC 到期和待确认记录。LLM 按选定历史库的稳定身份收取提醒，将会话收件箱写入 SQLite 后才回传确认，首次接收时使用宿主铃铛通知。用户明确选用提醒正文时可将它加入当前草稿。普通会话历史及模型请求沿用现有入口。[dsh 的调度服务](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/schedule/schedule/src/index.ts)
 
@@ -80,6 +81,10 @@ LLM 安装验收提交 `9a3d4f7` 的五包组合通过 **15/15**。同一个扩�
 **AI-05 轮次文件审阅验收。** LLM 按用户本轮选择，在模型调用前和结束后让 Files 捕获同一关联目录。Files `e643912` 以 Contracts 1.11 发布可选审阅服务，只在本地处理已核验的 UTF-8 文件，按固定提交的 Google Diff Match Patch 算法比较逻辑行。两次捕获之间可能有其他程序改动文件，界面显示观察时间和覆盖状态。每次捕获最多 512 项、8 MiB，每文件最多 256 KiB，展示的每文件逐行差异最多 240 行。路径出现在持久摘要中时为安全的相对路径。完整差异为有界的内存数据，新进程可以回看已保存的清单。[dsh 改动记录](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/deliverables/workspace-changes/README.zh.md) · [差异库源码](https://github.com/google/diff-match-patch/tree/62f2e689f498f9c92dbc588c58750addec9b1654/cpp)
 
 LLM `feebcbb` 与历史提交 `17e4306` 通过 36/36，Files Release 三组测试连续三轮通过，启用 AddressSanitizer 的构建也通过 3/3。LLM 仓验收提交 `4089895` 的五包安装组合连续两轮通过 **16/16**。真实问答期间改变指定合成文件，已核对三种变更、正确行号和增删计数。重开后仍显示本轮清单，未勾选的下一轮不会继续采集。实际 vLLM 请求未含文件正文或路径。该批 LLM 包 SHA-256 为 `7421669A4F499276104575B981BDCCABA16B313421AF18F7E7287E4CEBDF3084`，Files 为 `B93C01A327DC06F6AE456EC28EFA8E5C2929A55F03296286D00B7C1AF5197415`。候选目录的 `tests/Testing/Temporary/LastTest.log` 与 `tests/artifacts/review-local-diff.png` 分别保存验收和实测界面。
+
+**AI-05 工作区文件预览。** Files 0.4 由独立的 Contracts 1.13 `WorkspaceMediaPort` 提供 PNG、JPEG、BMP、GIF、WebP 的首帧和 PDF 单页，LLM 0.9 在已有的工作区右栏显示。图片复用 Qt 解码器，PDF 复用 Windows.Data.Pdf。原档最多 16 MiB，PDF 最多 1,000 页，渲染长边最多 1,600 像素，返回的 PNG 最多 12 MiB。翻页核对原文件 SHA-256，工作区切换和插件退役会使旧预览失效。Markdown 使用 Qt 在本地排版，原文仍可查找及手动加入本轮。格式化视图关闭链接导航，嵌入图片显示空白占位。[dsh 文件预览](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-sidebar-documentpreview/README.zh.md) · [Windows PDF 渲染 API](https://learn.microsoft.com/en-us/uwp/api/windows.data.pdf.pdfpage.rendertostreamasync?view=winrt-26100)
+
+LLM `4862080` 的 Release 非 live 测试通过 31/31，Files `2247eef` 的 Release 和 AddressSanitizer 测试均通过 5/5。安装验收提交 `5e43658` 在冻结五包上通过 **18/18**，用原安装目录从 Files 0.3.0 升到 0.4.0。测试读取窗口实际显示的颜色，核对 PNG 原始尺寸、PDF 各页、源文件修改后的失效提示及冷启动重开。实际 WSL vLLM 仅收到明确发出的两条普通问答，SQLite 没有保存任何预览资料。Contracts `d209cd3` 增加一个头文件，原 1.12 公共头文件逐字节相同。该批 LLM SHA-256 为 `69435D81018C5F264B8D8450BFCFC463F9E55044EF0E574D31EC8EB839D454A7`，Files 为 `734885E7989735740725E851D214B239C4763073EDA388A6E7C5471871B0CE37`。候选目录含五包摘要、`tests/Testing/Temporary/LastTest.log`，以及 `tests/artifacts/media-pdf-page2.png` 和 `tests/artifacts/media-local-markdown.png`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
