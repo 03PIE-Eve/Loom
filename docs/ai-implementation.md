@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.14.0` | `6361254` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.14.0) |
+| LLM | `0.14.1` | `33c2728` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.14.1) |
 | Agent | `0.7.0` | `79382cb` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.7.0) |
 | Harness | `0.6.0` | `7ce0713` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.6.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -32,10 +32,12 @@
 
 Files 0.6 提供工作区浏览、查找和预览部件，LLM 0.14 将它挂载到会话右栏。历史验收目录 `.verification/ai05-agent-query-installed-92823c53/` 保留了 LLM 0.13 和 Files 0.5 的安装组合，供兼容性回归使用。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
+LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证了 Files 0.5 和 0.6 在同一份会话历史上的升级及回退。单装验收覆盖首次发送、工作区隔离、冷启动恢复与显式路径优先。公开安装包 SHA-256 为 `E25714B53CC24CBBAC5B7D8BBA890DA5674145D4398B52349FE8F8761FBC4174`。
+
 ### 在桌面使用本机 WSL 模型
 
 1. 启动 WSL 中已有的 vLLM 服务。在 Windows 上用 `Invoke-RestMethod http://127.0.0.1:8000/v1/models` 查看服务列出的模型标识；本机验收返回 `qwen35-4b`。
-2. 从 LLM 的发布页下载 `loom_ai_llm.pluginpkg`，在 Loom 扩展管理器安装并启用。用 LLM 0.14.0 首次打开 **AI** 页签时，点击 **打开任务历史…**，选择存放历史的目录，即可输入消息。
+2. 从 LLM 的发布页下载 `loom_ai_llm.pluginpkg`，在 Loom 扩展管理器安装并启用。用 LLM 0.14.1 首次打开 **AI** 页签时，当前工作区的默认历史会自动打开。已有历史可用 **选择其他任务历史…** 保存路径，重启后加载；显式 `historyDir` 优先。
 3. 在页签的模型设置中选择 **本机 vLLM**，填写 `http://127.0.0.1:8000/v1/chat/completions`，点击 **刷新列表** 选择模型并保存。在底部输入问题，后续可直接追问或停止生成。
 4. 需要资料审批时，从对应发布页下载并安装 Agent、Harness 和 Materials 包。在同一页签切换到 Agent，选择 **读取所选资料**，添加文件，确认本轮发送范围。模型提出读取动作后，页签显示文件名、资料标识和摘要，批准后才取出正文。
 5. 选择 **制定计划** 可以用自然语言生成待办清单。勾选状态保存在该会话；切回直接问答即可继续聊天。
