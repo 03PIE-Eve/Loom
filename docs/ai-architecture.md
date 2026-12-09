@@ -1,6 +1,8 @@
 # Loom AI 架构设计
 
-**首批规划的四个独立插件是 LLM、Agent、Harness 和资料工具。** LLM 拥有 dsh 风格的会话界面，单装即可选择模型、多轮问答、停止生成和回看历史。Agent 与 Harness 同时就绪后，同一界面可进入 Agent 模式。装入资料工具后，Agent 才能按授权读取指定材料。四个插件分别建仓、构建、安装、测试和发布。
+**Loom AI 由 LLM、Agent、Harness、Materials 和 Files 五个独立发布的插件组成。** LLM 拥有 dsh 风格的会话界面，单装即可选择模型、多轮问答、停止生成和回看历史。Agent 与 Harness 同时就绪后，同一界面可进入 Agent 模式。Materials 提供获准资料的读取，Files 提供工作区浏览、搜索和预览。各插件分别建仓、构建、安装、测试和发布。[实施进度与发布版本](ai-implementation.md#公开发布)
+
+Task Provider 协议和多执行器的前期验证方案见 [Task Provider 设计草案](ai-task-provider-design.md)。
 
 源码基线为 Loom `2535054`、dsh `687f282` 和工作区扩展仓 `7c0048d`。从 dsh 源码核实可用的能力逐项列入交付清单，按依赖和验收顺序实施。首版使用 C++17、Qt 5.15.2 和安装树 SDK。AI 业务接口定义于独立契约包，平台仓维护通用运行时、SDK、样例和夹具。[dsh 功能清单](ai-dsh-capabilities.md) · [平台架构](architecture.md) · [SDK 消费指南](sdk-consumer.md)
 
@@ -36,6 +38,7 @@ flowchart TD
     R -->|工具动作| E
     E -.->|按批准的单次读取取快照| S
     E --> T["Loom-AI-Tool-Materials 等工具包"]
+    UI -.->|挂载工作区部件| F["Files 插件"]
 ```
 
 | 组件 | 数据和资源归属 | 对外提供的行为 |
@@ -44,8 +47,9 @@ flowchart TD
 | `Loom-AI-Agent`，Qt 后台服务包 | Agent 上下文、规划、动作选择、子 Agent、工作流与结束判据 | 发布 Agent 任务入口。消费模型和执行服务，决定下一步推理、调用工具或交付。 |
 | `Loom-AI-Harness`，Qt 后台服务包 | 工具目录及其绑定代次、权限、执行环境、动作检查点及私有执行记录 | 在实际分派点校验授权，调度工具，将结果交还 Agent。取消后关闭准入并等待在途动作收敛。Harness 可以独立加载和测试。 |
 | `Loom-AI-Tool-Materials`，Qt 后台服务包 | `read_material` 的参数、结果和快照读取实现 | 按本次调用获准的资料 ID 读取不可变快照，返回内容与引用。工具参数只接受已知引用。目录发现或全文检索需另行接入对应能力。 |
+| `Loom-AI-Tool-Files`，可选文件插件 | 工作区文件浏览、只读搜索、预览和导入本轮资料的界面及服务 | 通过版本化接口提供工作区部件，由 LLM 挂载到会话右栏。内容进入模型请求沿用 LLM 的本轮资料授权。 |
 
-LLM 仓单独发布 `LoomAiContracts` CMake 组件，供四个仓库使用已安装的公共类型、服务键及异步调用契约。它是构建依赖。各仓的 CI 用 SDK 和契约发布物解析跨仓依赖，可以只检出本仓源码。业务 DLL、私有头文件、数据库表和 Qt 页面类均由各自仓库持有。实际装配测试使用兼容的 MSVC、Qt、配置、动态 CRT 和契约版本。Qt 包运行于可信工作台进程，工具操作的隔离由 Harness 对实际执行环境实施。[SDK 兼容性](sdk-consumer.md) · [独立包验收](ai-implementation.md#验收用例)
+LLM 仓维护 `LoomAiContracts` CMake 组件，各插件仓使用已安装的公共类型、服务键及异步调用契约。它是构建依赖。各仓的 CI 用 SDK 和契约发布物解析跨仓依赖，可以只检出本仓源码。业务 DLL、私有头文件、数据库表和 Qt 页面类均由各自仓库持有。实际装配测试使用兼容的 MSVC、Qt、配置、动态 CRT 和契约版本。Qt 包运行于可信工作台进程，工具操作的隔离由 Harness 对实际执行环境实施。[SDK 兼容性](sdk-consumer.md) · [独立包验收](ai-implementation.md#验收用例)
 
 | 跨仓调用 | 由哪个插件定义运行行为 | 双方交换什么 |
 | --- | --- | --- |
