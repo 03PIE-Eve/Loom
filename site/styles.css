@@ -794,3 +794,39 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
     }
   }
 }
+
+/* Build like water: original Loom palette, one editorial chapter. */
+.hero .water-title { max-width: 17ch; font-size: clamp(2.3rem, 6.2vw, 5.9rem); line-height: 1.02; font-weight: 750; letter-spacing: -.06em; text-wrap: balance; }
+.hero .water-deck { color: #e1ecff; font-size: clamp(1.06rem, 2vw, 1.3rem); font-weight: 550; letter-spacing: .02em; }
+.water-link { display: inline-flex; align-items: center; gap: .32em; padding: 0 .35rem; min-height: 2.95rem; color: #d9e8ff; font-size: .92rem; font-weight: 640; text-underline-offset: .22em; text-decoration: none; }
+.water-link:hover { text-decoration: underline; }
+.water-link span { color: #a9c5f4; }
+.water-vision { color: var(--white); background: #0d1119; padding-block: clamp(3rem, 7vw, 6rem) 0; }
+.water-vision > .wrap { padding-block: clamp(2.4rem, 5.3vw, 5.3rem); border-block: 1px solid #889cc43b; }
+.water-intro { display: grid; justify-items: center; text-align: center; }
+.water-intro .eyebrow, .workbench-kicker { color: #a9c3ed; }
+.water-intro h2 { margin: .34rem auto .82rem; font-size: clamp(2.18rem, 5.45vw, 4.6rem); line-height: 1.12; letter-spacing: -.05em; }
+.water-intro > p:last-child { max-width: 43rem; color: #c1cee3; font-size: clamp(1rem, 1.65vw, 1.14rem); line-height: 1.75; text-wrap: pretty; }
+.water-principles { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 0 clamp(.75rem, 3vw, 3.2rem); max-width: 57rem; padding: 0; margin: clamp(1.9rem, 5vw, 3.75rem) auto 0; list-style: none; }
+.water-principles::before { content: ""; position: absolute; inset: .9rem 16% auto; z-index: -1; height: 1px; background: linear-gradient(90deg,#83aeef,#617ba7 54%,#e3a785); opacity: .55; }
+.water-principles li { min-width: 0; display: grid; justify-items: center; gap: .65rem; text-align: center; }
+.water-principles li > span { display: grid; place-items: center; width: 1.82rem; height: 1.82rem; border: 1px solid #6386bc; border-radius: 50%; background: #182741; color: #c2d8fd; font: 650 .7rem/1 ui-monospace,monospace; }
+.water-principles li:last-child > span { color: #facba8; border-color: #a47761; background: #32241f; }
+.water-principles h3 { font-size: clamp(1rem, 2vw, 1.3rem); }
+.water-principles p { margin: .18rem auto 0; color: #becce4; line-height: 1.55; font-size: .91rem; }
+.water-release { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem clamp(1rem, 4vw, 3rem); max-width: 57rem; margin: clamp(1.75rem,4vw,3.15rem) auto 0; padding-top: .95rem; border-top: 1px solid #889cc43b; }
+.water-release p { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: .48rem; color: #bdcce5; font-size: .88rem; line-height: 1.65; }
+.water-release p strong { color: #dbe9ff; }
+.water-release .text-link { min-height: 2.75rem; color: #d1e1fc; font-size: .89rem; justify-self: start; }
+.water-vision :focus-visible { outline-color: #a9cbff; }
+@media (max-width: 560px) {
+  .hero .water-title { max-width: 12ch; }
+  .water-intro { justify-items: start; text-align: left; }
+  .water-intro h2 { margin-inline: 0; }
+  .water-principles { grid-template-columns: minmax(0,1fr); gap: .9rem; }
+  .water-principles::before { inset: .9rem auto .9rem .9rem; width: 1px; height: auto; background: linear-gradient(#83aeef,#617ba7 54%,#e3a785); }
+  .water-principles li { grid-template-columns: 1.82rem minmax(0,1fr); align-items: start; justify-items: start; gap: .68rem; text-align: left; }
+  .water-release { grid-template-columns: minmax(0,1fr); }
+}
+
+.hero .water-note { margin-top: .42rem; color: #c8d7f1; font-size: .92rem; line-height: 1.55; }
