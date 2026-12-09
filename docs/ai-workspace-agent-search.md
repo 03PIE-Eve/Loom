@@ -22,3 +22,15 @@
 - 用回放和工具替身核对审批拒绝、写检查点失败、伪造原始调用 ID、相同参数的两个调用、篡改工具结果、替换根及工具退役。核对分派数、模型实际调用数和取消后的终态。真实安装再回归仅装 LLM、旧 Harness 或旧 Agent、移除 Files 和 `read_material` 原路径。
 
 dsh 的路径通配、正则和文件类型过滤、大结果交付、独立 `read` 与其他文件操作仍按功能清单逐项验证。 [dsh Glob](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/fs/tool-fs-search/src/glob.ts) · [dsh Grep](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/fs/tool-fs-search/src/grep.ts)
+
+## 路径通配与正则检索设计
+
+dsh 的 Glob 支持递归路径和文件名通配，包含隐藏项并按修改时间排序，装配时排除指定版本控制目录。Grep 使用 ripgrep 默认正则引擎，支持一个 `include` 通配并遵循 ripgrep 的忽略规则。dsh 锁定的 Windows x64 二进制为 Microsoft `v15.0.1`，使用上游 ripgrep `15.0.0` 源码。新匹配代码的差分验收以这个发布行为为基线。 [dsh Glob 参数](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/fs/tool-fs-search/src/glob.ts) · [dsh Grep 参数](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/fs/tool-fs-search/src/grep.ts) · [Windows 二进制锁](https://github.com/microsoft/vscode-ripgrep/blob/v1.18.0/binaries.lock.json#L42-L45) · [上游版本](https://github.com/microsoft/ripgrep-prebuilt/blob/v15.0.1/config.json#L1-L5)
+
+Files 复用 `selected`、`entries` 和 `Chain::within` 的 Windows 句柄遍历。直接启动 ripgrep 进程会另开一条基于路径的文件读取链，原有身份与重解析点校验无法覆盖该进程。Qt 通配函数提供基础 `*`、`?`、字符集合，`{ts,tsx}` 等语义还需要补实现。采用与 ripgrep 同源的匹配库方案，通过 C ABI 将经过复核的相对路径或 UTF-8 行交给 Files 私有静态库。C++ 继续拥有目录读取、文件句柄、工作区身份和取消。发布包需锁定全量 Cargo 依赖并核对 Windows MSVC 成品的导入表。 [ripgrep 匹配器](https://github.com/BurntSushi/ripgrep/blob/15.2.0/crates/grep-regex/src/matcher.rs) · [通配规则](https://github.com/BurntSushi/ripgrep/blob/15.2.0/crates/ignore/src/overrides.rs) · [Qt 通配](https://doc.qt.io/archives/qt-5.15/qregularexpression.html#wildcardToRegularExpression)
+
+Windows x64 探针已用 Rust 1.94.1 和 MSVC 19.44 `/MD` 静态链接 `grep-regex 0.1.14`、`grep-matcher 0.1.9`、`ignore 0.4.29`，依赖锁固定 `globset 0.4.19`。C++ 测试程序核对了多字节字符后的正则区间、零宽匹配、非法表达式、花括号和递归通配，以及内存忽略规则的重新纳入。导入表仅列 Windows 和 MSVC 运行库。探针及日志位于同级 `.verification/workspace-pattern-probe/`，Files 服务接入尚待验收。 [ripgrep 15.2.0 依赖锁](https://github.com/BurntSushi/ripgrep/blob/15.2.0/Cargo.lock#L136-L244)
+
+扩展能力走版本化可选端口。Glob 返回查到的相对文件名和句柄读取的修改时间，以当前预算内确定的顺序呈现，路径结果类型与文本命中独立。Grep 复用原始字节摘要和行扫描，将匹配器返回的 UTF-8 字节区间映射为文本预览用的 UTF-16 列。预览按原文件摘要复核，按原始行的列区间定位，可覆盖锚定和零宽匹配。`.gitignore`、`.ignore` 和 `.rgignore` 由 C++ 在已授权树内逐层安全读取，传入 `GitignoreBuilder`，保持同一目录中的规则优先级。用户选择的目录同时限定可读取的忽略文件范围。 [忽略规则构建器](https://github.com/BurntSushi/ripgrep/blob/15.2.0/crates/ignore/src/gitignore.rs) · [规则优先级](https://github.com/BurntSushi/ripgrep/blob/15.2.0/crates/ignore/src/walk.rs#L423-L453)
+
+先用 Files 独立测试验证递归与扩展名通配、隐藏项与版本控制目录、忽略规则、行首匹配、零宽匹配、UTF-8 列、根替换和取消。随后沿用已交付的 Wuwe、Harness 审批和收据，分别验证按文件名定位、按正则查找正文、模型工具缺失时的旧版行为及冷启动复核。大量命中的行号和溢出结果交付另行验收。
