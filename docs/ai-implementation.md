@@ -24,9 +24,9 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.17.0` | `77c1c9e` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.17.0) |
+| LLM | `0.18.0` | `88589cf` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.18.0) |
 | Agent | `0.8.0` | `218ce33` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.8.0) |
-| Harness | `0.9.0` | `6db559e` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.9.0) |
+| Harness | `0.10.0` | `3d4aac3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.10.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
 
@@ -60,7 +60,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 
 21. 使用 LLM 0.16、Harness 0.8、Agent 0.8 和 Files 0.6，点击回答下的 **本轮工作区匹配** 查看同一次检索返回的更多本地命中。可选中匹配查看节录并打开对应文件或原文行。
 
-22. 使用 LLM 0.17、Harness 0.9、Agent 0.8 和 Materials 0.1，在已有会话打开 **定时摘要**。选择一份 UTF-8 文本，填写摘要指令、执行时间和许可到期时间，核对资料快照及本机模型后确认预约。可在列表撤销预约。Loom 重启后补处理仍有效、尚未运行的预约。
+22. 使用 LLM 0.18、Harness 0.10、Agent 0.8 和 Materials 0.1，在已有会话打开 **定时摘要**。选择 UTF-8 文本并填写指令。可选一次、每日、每周或 Cron。周期预约需核对时区、有效期、执行上限、资料快照及本机模型。可在原会话撤销已有预约。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -158,6 +158,15 @@ Harness 原生测试 5/5，LLM 干净构建原生测试 36/36。12 个既有安�
 
 - LLM `91D4EAE583EED3AEB3970FE0C01775A267680EEA38308FB6C05AA07F8A1F65A1`。
 - Harness `EB4EA1DA24EC25E09DC507F91389CF4F36E3B71A23CC9F068E08D926120E0737`。
+
+**AI-05 周期执行资料摘要。** Contracts 1.22 增加可选的周期工作流日历端口。Harness 0.10.0 支持每日、每周与 Cron 规则，按精确 UTC 时刻维护待确认投递。LLM 0.18.0 在原历史保存冻结快照、接收模型、许可有效期与可用次数。每次到期独立登记，获得 Harness 持久确认后才发起原有 Wuwe 摘要。[周期预约设计](ai-scheduled-workflows.md#周期性预约)
+
+Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、两项预约安装用例和两个新旧包组合均通过。实际本机 WSL `qwen35-4b` 在宿主重启后处理了两个相邻 UTC Cron 时刻，各产生一个独立 Run、读取收据及到期确认。核对了实际请求均使用批准时的快照，第三个时刻未发起模型请求。验收日志保存于同级 `.verification/ai05-recurring-workflow-stage/`。
+
+公开下载核对的 SHA-256 如下。
+
+- LLM `316D8CAC62BC23E7AD3D5B25A485D299333497DFF01E4DB2A2B374F39A2E6796`。
+- Harness `9C24B215DE48E31B714F86079E2A3E9AF1E33E582F05B1D4878D695C3DD71E8E`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
