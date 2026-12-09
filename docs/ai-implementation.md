@@ -24,9 +24,9 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.16.0` | `4445ba1` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.16.0) |
+| LLM | `0.17.0` | `77c1c9e` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.17.0) |
 | Agent | `0.8.0` | `218ce33` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.8.0) |
-| Harness | `0.8.0` | `3264787` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.8.0) |
+| Harness | `0.9.0` | `6db559e` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.9.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
 
@@ -59,6 +59,8 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 20. 使用 LLM 0.15、Agent 0.8、Harness 0.7 和 Files 0.6，在「查找工作区内容」中批准查询后，模型可再提出读取本轮结果中的一个文件。核对审批卡上的路径、节录上限和接收端点后，再确认是否读取并发送。
 
 21. 使用 LLM 0.16、Harness 0.8、Agent 0.8 和 Files 0.6，点击回答下的 **本轮工作区匹配** 查看同一次检索返回的更多本地命中。可选中匹配查看节录并打开对应文件或原文行。
+
+22. 使用 LLM 0.17、Harness 0.9、Agent 0.8 和 Materials 0.1，在已有会话打开 **定时摘要**。选择一份 UTF-8 文本，填写摘要指令、执行时间和许可到期时间，核对资料快照及本机模型后确认预约。可在列表撤销预约。Loom 重启后补处理仍有效、尚未运行的预约。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -147,6 +149,15 @@ Harness 原生测试 5/5、LLM 36/36。11 个既有安装场景通过，新场�
 
 - LLM `66301CE1257EFAA91C33898934EB03652531FCB2E9B222A6CD04B9519A8DC1E9`。
 - Harness `706EF43E060277A51B7244207C7A390C43C12F6AB3D3F8C56C27D04769EE74DD`。
+
+**AI-05 定时执行资料摘要。** Contracts 1.21 新增可选的一次性定时投递端口。Harness 0.9.0 复用计时、原子快照和到期确认，预约与普通提醒分别保存。LLM 0.17.0 保存原会话的批准、固定模型路线和资料快照，到期取得确认后调用既有 Wuwe 资料摘要工作流。Agent 0.8.0 和 Materials 0.1.0 使用原有成品。 [定时摘要设计](ai-scheduled-workflows.md)
+
+Harness 原生测试 5/5，LLM 干净构建原生测试 36/36。12 个既有安装场景及新增定时安装验收均通过。新增用例使用本机 WSL `qwen35-4b`，在宿主关闭期间到期，重开后在 AI 页尚未打开时发出恰好一次摘要请求。实际请求读取确认时的快照，原文件随后修改也未影响内容。核对了一条 Run、一份匹配读取收据和一次持久投递确认。撤销的预约和再次冷启动产生零模型请求。证据与界面截图保存于同级 `.verification/ai05-scheduled-workflow-stage/`。
+
+公开下载核对的 SHA-256 如下。
+
+- LLM `91D4EAE583EED3AEB3970FE0C01775A267680EEA38308FB6C05AA07F8A1F65A1`。
+- Harness `EB4EA1DA24EC25E09DC507F91389CF4F36E3B71A23CC9F068E08D926120E0737`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
