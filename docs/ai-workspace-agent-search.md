@@ -21,7 +21,7 @@
 - 在两个临时子目录写入相同查询词、不同校验词，用户只选其中一个。使用真实 Windows 安装和 WSL vLLM `qwen35-4b`，检查第一条请求只开放查询工具，实际模型产生调用。确认前 Files 没有收到搜索调用。确认后核对 `dispatching` 与完成收据，以及第二条真实请求中同一原始 `tool_call_id` 和获准子目录的结果。另一个校验词、绝对路径及未授权文档不进入请求。回答应引用正确文件及行号，点击右栏命中后能复核文件，替换文件后旧命中被拒绝。
 - 用回放和工具替身核对审批拒绝、写检查点失败、伪造原始调用 ID、相同参数的两个调用、篡改工具结果、替换根及工具退役。核对分派数、模型实际调用数和取消后的终态。真实安装再回归仅装 LLM、旧 Harness 或旧 Agent、移除 Files 和 `read_material` 原路径。
 
-dsh 的路径通配、正则和文件类型过滤、大结果交付、独立 `read` 与其他文件操作仍按功能清单逐项验证。 [dsh Glob](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/fs/tool-fs-search/src/glob.ts) · [dsh Grep](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/fs/tool-fs-search/src/grep.ts)
+dsh 的路径通配、正则和路径筛选采用下节的可选端口。大结果交付、独立 `read` 与其他文件操作由功能清单继续跟踪。 [dsh Glob](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/fs/tool-fs-search/src/glob.ts) · [dsh Grep](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/fs/tool-fs-search/src/grep.ts)
 
 ## 路径通配与正则检索设计
 
@@ -29,10 +29,12 @@ dsh 的 Glob 支持递归路径和文件名通配，包含隐藏项并按修改�
 
 Files 复用 `selected`、`entries` 和 `Chain::within` 的 Windows 句柄遍历。直接启动 ripgrep 进程会另开一条基于路径的文件读取链，原有身份与重解析点校验无法覆盖该进程。Qt 通配函数提供基础 `*`、`?`、字符集合，`{ts,tsx}` 等语义还需要补实现。采用与 ripgrep 同源的匹配库方案，通过 C ABI 将经过复核的相对路径或 UTF-8 行交给 Files 私有静态库。C++ 继续拥有目录读取、文件句柄、工作区身份和取消。发布包需锁定全量 Cargo 依赖并核对 Windows MSVC 成品的导入表。 [ripgrep 匹配器](https://github.com/BurntSushi/ripgrep/blob/15.2.0/crates/grep-regex/src/matcher.rs) · [通配规则](https://github.com/BurntSushi/ripgrep/blob/15.2.0/crates/ignore/src/overrides.rs) · [Qt 通配](https://doc.qt.io/archives/qt-5.15/qregularexpression.html#wildcardToRegularExpression)
 
-Windows x64 探针已用 Rust 1.94.1 和 MSVC 19.44 `/MD` 静态链接 `grep-regex 0.1.14`、`grep-matcher 0.1.9`、`ignore 0.4.29`，依赖锁固定 `globset 0.4.19`。C++ 测试程序核对了多字节字符后的正则区间、零宽匹配、非法表达式、花括号和递归通配，以及内存忽略规则的重新纳入。导入表仅列 Windows 和 MSVC 运行库。探针及日志位于同级 `.verification/workspace-pattern-probe/`，Files 服务接入尚待验收。 [ripgrep 15.2.0 依赖锁](https://github.com/BurntSushi/ripgrep/blob/15.2.0/Cargo.lock#L136-L244)
+Windows x64 探针已用 Rust 1.94.1 和 MSVC 19.44 `/MD` 静态链接 `grep-regex 0.1.14`、`grep-matcher 0.1.9`、`ignore 0.4.29`，依赖锁固定 `globset 0.4.19`。C++ 测试程序核对了多字节字符后的正则区间、零宽匹配、非法表达式、花括号和递归通配，以及内存忽略规则的重新纳入。导入表仅列 Windows 和 MSVC 运行库。探针及日志位于同级 `.verification/workspace-pattern-probe/`。Files 0.5 的原生差分、旧版升级和右栏安装案例见实施专项。 [ripgrep 15.2.0 依赖锁](https://github.com/BurntSushi/ripgrep/blob/15.2.0/Cargo.lock#L136-L244) · [工作区安装验收](ai-implementation.md)
 
 扩展能力走版本化可选端口。Glob 返回查到的相对文件名和句柄读取的修改时间，以当前预算内确定的顺序呈现，路径结果类型与文本命中独立。Grep 复用原始字节摘要和行扫描，将匹配器返回的 UTF-8 字节区间映射为文本预览用的 UTF-16 列。预览按原文件摘要复核，按原始行的列区间定位，可覆盖锚定和零宽匹配。`.gitignore`、`.ignore` 和 `.rgignore` 由 C++ 在已授权树内逐层安全读取，传入 `GitignoreBuilder`，保持同一目录中的规则优先级。用户选择的目录同时限定可读取的忽略文件范围。 [忽略规则构建器](https://github.com/BurntSushi/ripgrep/blob/15.2.0/crates/ignore/src/gitignore.rs) · [规则优先级](https://github.com/BurntSushi/ripgrep/blob/15.2.0/crates/ignore/src/walk.rs#L423-L453)
 
 Agent 使用现有「查找工作区内容」预设。扩展组合就绪时，首条模型请求可选择字面检索、路径通配或正则检索，同一回合只受理一个动作。旧字面端口的 `query` 是一段精确文本，复用该字段编码其他模式会改变旧调用的参数和收据含义。新增端口传入类型化查询、原始调用 ID 及本地动作 ID，并沿用当前审批、范围摘要、原子检查点和工具续调验证。界面明确显示检索模式、表达式和可选文件过滤。路径结果用于选择原有预览入口，正则结果用原文件摘要与匹配列复核。模型只收到获准发布的有界投影，搜索历史保存可复核的结果元数据。
+
+会话准入后、启动 Agent 前，LLM 记录可选 Files 查询服务的绑定。模型提出的工具及参数须与本轮公布的目录匹配。LLM 核对 Harness 收据后允许发起一次续调，直到续调成功结算才允许保存结果卡；停用相关服务时，在审批取用、接收收据、发起续调和发布回答处复核绑定。
 
 先用 Files 独立测试验证递归与扩展名通配、隐藏项与版本控制目录、忽略规则、行首匹配、零宽匹配、UTF-8 列、根替换和取消。随后沿用已交付的 Wuwe、Harness 审批和收据，分别验证按文件名定位、按正则查找正文、模型工具缺失时的旧版行为及冷启动复核。大量命中的行号和溢出结果交付另行验收。

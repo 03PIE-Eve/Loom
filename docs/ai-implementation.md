@@ -18,7 +18,7 @@
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
-本机已验收的候选包保存在同级 `.verification/ai05-workspace-query-installed-6a7c324e/`。LLM 为 `0.12.0`，Agent 为 `0.6.0`，Harness 为 `0.5.0`，Files 为 `0.5.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+本机已验收的候选包保存在同级 `.verification/ai05-agent-query-installed-92823c53/`。LLM 为 `0.13.0`，Agent 为 `0.7.0`，Harness 为 `0.6.0`，Files 为 `0.5.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
 ### 在桌面使用本机 WSL 模型
 
@@ -99,9 +99,13 @@ Agent Release 通过 7/7，LLM Release 非 live 通过 34/34。安装验收 `705
 
 Agent Release 通过 8/8，Harness 通过 4/4，LLM Release 非 live 通过 35/35。安装验收 `123a52e` 使用冻结五包通过 **20/20**。本机 WSL `qwen35-4b` 返回的原始调用 ID 与 Harness 收据一致，批准后的模型请求只包含选中子目录的匹配，正文 SHA-256 与收据一致。拒绝用例没有目录权限取用或后续模型调用。重启保留命中，打开可定位原文，文件替换后旧摘要会拒绝预览。旧 Harness 仍可提供原有 Agent 预设。该批 LLM SHA-256 为 `93B1DAEE8626276BD77157F08FC07B732F49CF7E6245FBE27EE794BB2CD4C362`，Agent 为 `CDB46CCF1A52358BF9BA6B76D3C240B20A38797C390E5B26308F0031F18AF4B0`，Harness 为 `BAEE2F70B04E11B490EC12175540CFC0DA3A5EE78861A28BC8B5F21DE0D173EF`。同级 `.verification/ai05-agent-search-installed-5ea172c9/` 保存该批包、验收日志及 `tests/artifacts/agent-search-verified-line.png`。
 
-**AI-05 工作区通配与正则检索。** Files 0.5 通过 Contracts 1.16（`507573d`）提供可选查询端口。Files 的 `46a84d4`、`bb64cf6` 和 `dbe08a9` 将 ripgrep 同源匹配库静态编入 Windows DLL，用原生句柄遍历授权目录。路径通配支持递归和花括号分支，按文件修改时间排列。正文正则支持路径筛选和授权目录内的忽略规则，命中可按原文件 SHA-256 和 UTF-16 列范围重开。LLM `a859f6b` 提供右栏入口，旧 Files 继续支持字面查找。Contracts 1.15 的既有公共头文件逐字节相同。Agent 调用这两种查询的接入按后续阶段验收。 [工作区检索设计](ai-workspace-agent-search.md)
+**AI-05 工作区通配与正则检索。** Files 0.5 通过 Contracts 1.16（`507573d`）提供可选查询端口。Files 的 `46a84d4`、`bb64cf6` 和 `dbe08a9` 将 ripgrep 同源匹配库静态编入 Windows DLL，用原生句柄遍历授权目录。路径通配支持递归和花括号分支，按文件修改时间排列。正文正则支持路径筛选和授权目录内的忽略规则，命中可按原文件 SHA-256 和 UTF-16 列范围重开。LLM `a859f6b` 提供右栏入口，旧 Files 继续支持字面查找。Contracts 1.15 的既有公共头文件逐字节相同。 [工作区检索设计](ai-workspace-agent-search.md)
 
 Files Release 7/7 连续通过三轮，LLM Release 35/35。用 dsh 锁定的 Microsoft Windows ripgrep 发行件对照了路径排序、递归与花括号通配、ignore 规则、include 优先级和 Unicode 范围。冻结五包安装用例 `0ab645e` 通过 **21/21**。专项使用同一个工作区从 Files 0.4 升到 0.5，验证右栏范围、零宽匹配、文件替换后拒绝旧命中及冷启动重查。模型回环代理和 SQLite 审计分别确认该用例零模型请求与零会话材料。该批 LLM SHA-256 为 `7985F78B3CAF7B63A15422B03142B964609F13E3FB7CA619AB70B71A3B81C6D3`，Files 为 `CD2FDD4205A6889F8B8319CC4E6DF81C2E3475F35ECED1C3F75F0DDD6FFD9ACB`。候选目录保存五包及验收日志，右栏实测见 `tests/artifacts/workspace-pattern-regex.png`。
+
+**AI-05 Agent 通配与正则验收。** Contracts 1.17（`6021843`）增加类型化查询和授权端口。Agent `79382cb` 由 Wuwe 驱动字面查询、路径通配和正文正则，单个回合最多派发一个。Harness `7ce0713` 与旧字面工具共用审批和原子回执，向模型最多交付 20 条、4 KiB。LLM `3f29766` 用原始模型调用 ID、范围摘要和结果 SHA-256 核对续调，`f628543` 在会话中恢复文件路径或经复核的 UTF-16 匹配范围。旧 Files 组合继续使用字面工具。
+
+Agent Release 8/8、Harness 4/4、LLM 35/35。五包安装验收 `f6735e1` 在 100.39 秒内通过 **22/22**，其中 17 项使用本机 WSL vLLM。新用例核对了真实模型的通配与正则调用、拒绝后零查询和零续调、选中子目录与文件筛选、继续回答时原始调用 ID 和工具正文的 SHA-256、冷启动重新打开结果及原件变更后拒绝旧命中。保留 Files 0.4 的字面路径回归及 Files 0.4 到 0.5 的手动查询升级用例。候选目录保存 `tests/Testing/Temporary/LastTest.log` 和 `tests/artifacts/agent-query-regex-utf16.png`。LLM SHA-256 为 `03C167D89D6C035874AD9F474D26768E0DF5AC7BA62C0EEA3575C74FD9EE0957`，Agent 为 `1C1E785E655E2900B14BB64CE87C5041A3081DF68E63CA204E34F29C7F282430`，Harness 为 `C8126A70E94510A136769F59236AC84E4149717CA12D31B68BD6F58E50354577`。Files 沿用上一批验收包，资料工具 SHA-256 为 `409415659512E3B7DAC02CFD460C968FF8C10805EB8E138378C222DFD1D40981`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
