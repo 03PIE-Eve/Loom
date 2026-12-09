@@ -18,14 +18,26 @@
 
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
-本机已验收的候选包保存在同级 `.verification/ai05-agent-query-installed-92823c53/`。LLM 为 `0.13.0`，Agent 为 `0.7.0`，Harness 为 `0.6.0`，Files 为 `0.5.0`，资料工具为 `0.1.0`。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+### 公开发布
+
+五个插件在 GitHub 的 `03PIE-Eve` 名下独立开发和发布。各仓从审核后的 `main` 创建版本标签，安装包由对应的 GitHub Release 提供。下列版本已核对远端提交、发布标签和公开下载包的 SHA-256。
+
+| 插件 | 已发布版本 | 提交 | 安装包 |
+| --- | --- | --- | --- |
+| LLM | `0.14.0` | `6361254` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.14.0) |
+| Agent | `0.7.0` | `79382cb` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.7.0) |
+| Harness | `0.6.0` | `7ce0713` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.6.0) |
+| Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
+| Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
+
+Files 0.6 提供工作区浏览、查找和预览部件，LLM 0.14 将它挂载到会话右栏。历史验收目录 `.verification/ai05-agent-query-installed-92823c53/` 保留了 LLM 0.13 和 Files 0.5 的安装组合，供兼容性回归使用。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
 
 ### 在桌面使用本机 WSL 模型
 
 1. 启动 WSL 中已有的 vLLM 服务。在 Windows 上用 `Invoke-RestMethod http://127.0.0.1:8000/v1/models` 查看服务列出的模型标识；本机验收返回 `qwen35-4b`。
-2. 打开 Loom 的扩展管理器，安装并启用上面候选目录中的 `loom_ai_llm.pluginpkg`。打开 **AI** 页签，首次使用时选择存放会话历史的目录。
+2. 从 LLM 的发布页下载 `loom_ai_llm.pluginpkg`，在 Loom 扩展管理器安装并启用。用 LLM 0.14.0 首次打开 **AI** 页签时，点击 **打开任务历史…**，选择存放历史的目录，即可输入消息。
 3. 在页签的模型设置中选择 **本机 vLLM**，填写 `http://127.0.0.1:8000/v1/chat/completions`，点击 **刷新列表** 选择模型并保存。在底部输入问题，后续可直接追问或停止生成。
-4. 需要资料审批时，再从同一候选目录安装 Agent、Harness、Tool-Materials 包。在同一页签切换到 Agent，选择 **读取所选资料**，添加文件，确认本轮发送范围。模型提出读取动作后，页签显示文件名、资料标识和摘要，批准后才取出正文。
+4. 需要资料审批时，从对应发布页下载并安装 Agent、Harness 和 Materials 包。在同一页签切换到 Agent，选择 **读取所选资料**，添加文件，确认本轮发送范围。模型提出读取动作后，页签显示文件名、资料标识和摘要，批准后才取出正文。
 5. 选择 **制定计划** 可以用自然语言生成待办清单。勾选状态保存在该会话；切回直接问答即可继续聊天。
 6. 长会话可以打开 **会话摘要** 或输入 `/compact`。界面显示将要发送的问答、接收模型和端点。先生成并预览，再选择是否应用。原始回答仍可查看，随时可以恢复完整历史。
 7. 在 Agent 模式选择 **读取资料并生成摘要**，选一份资料并确认本轮端点。批准读取后，时间线依次显示读取和摘要两步。若任务中断，从原任务重试可核对上一次读取的收据。无法核对时，界面提示中断原因。
@@ -56,6 +68,8 @@
 | AI-06 | 用 Wuwe 接管 Agent 编排 | AI-02 契约、AI-03/04 四包回归基线 | 交付一个使用 Wuwe 的 Agent 包，先替换单 Agent 主循环，再验收可恢复的有向无环图（DAG）工作流。其余包可独立发布。 | 四个迁移阶段已验收。已验证回合驱动、工作流恢复、超时和退役。扩展到首个子 Agent 后，含旧版升级的安装测试通过 11/11。 |
 
 AI-01 可独立验收和交付。AI-02 的模型、Agent 和 Harness 接口定型后，业务仓并行实现各自的假实现和真实实现。AI-03 与 AI-04 组合过关便可交付增强版本。AI-05 按功能清单逐项关闭，基础闭环完成后仍保留未验收能力的交付状态。
+
+**Files 本期与后续扩展。** 本期以已验收的只读能力为交付范围，包括目录浏览、文本读取、检索、图片和 PDF 预览，以及文本变更审阅。CSV、TSV 可按 UTF-8 原文查看。CSV、TSV 表格视图、HTML 和 Office 专用预览、文件写入及编辑列为 Files 后续扩展，本期验收以现有只读能力为准。Files 负责后续专用预览，LLM 会话页提供右栏挂载入口。模型发起的文件写入和编辑由 Harness 负责动作授权和分派。[功能清单](ai-dsh-capabilities.md#loom-阶段实测)
 
 会话目标按独立工作轮准入，工作轮由 Wuwe 执行，LLM 保存同一会话的目标与报告。设计和验收条件见[会话目标与跨轮续跑](ai-goal-rounds.md)。
 
