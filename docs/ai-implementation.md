@@ -1,0 +1,283 @@
+# Loom AI 分仓实施专项
+
+**目前有五个独立可安装包。** 首批四包是 LLM、Agent、Harness 和资料工具。第五个可选包提供工作区文件浏览和内容查找。LLM 单装已用 WSL 本机 vLLM 完成多轮问答，四包组合使用同一个模型走通资料审批、读取、引用和计划生成。
+
+**Agent 编排框架选用原生 C++ 的 Wuwe v1.0.0。** `llm_agent_runner` 驱动模型调用、工具请求与后续回合，同一个运行器也驱动「自动选择技能」。`plan_runner` 调度可恢复的「读取资料并生成摘要」，`team_runtime` 将本轮文字交给审阅子 Agent。框架只在独立的 Agent 插件内链接。LLM 拥有模型连接和会话界面，单独安装即可多轮问答。Harness 拥有动作授权、审计和工具执行分派。[框架选型与边界](#ai-06-编排框架选型2026-12-08)
+
+首期交付四个独立建仓和发布的 Windows x64 插件，包括 LLM、Agent、Harness 三个基础包和首个资料工具包。LLM 单装即可使用 dsh 风格的会话界面直接问答。Agent 和 Harness 就绪后，同一界面可发起增强任务，显示工具执行、审批、进度和产物。核实可用的 dsh 功能按实际的模型、运行时、系统权限和外部依赖逐项验收。本专项以四个成品包的接口和安装记录为实施基线。[架构提案](ai-architecture.md) · [功能清单](ai-dsh-capabilities.md)
+
+## 项目与交付边界
+
+| 仓库 | 包类型 | 首个版本的插件身份 |
+| --- | --- | --- |
+| `Loom-AI-LLM` | `business`，使用 `QtUiPluginSdk`，提供 AI 工作台页签 | `loom.ai.llm` |
+| `Loom-AI-Agent` | `service`，使用 `QtPluginSdk` | `loom.ai.agent` |
+| `Loom-AI-Harness` | `service`，使用 `QtPluginSdk` | `loom.ai.harness` |
+| `Loom-AI-Tool-Materials` | 独立发布的首个工具服务包，使用 `QtPluginSdk` | `loom.ai.tool.materials` |
+| `Loom-AI-Tool-Files` | AI-05 可选文件服务，使用 `QtPluginSdk`。向 LLM 界面提供目录浏览、内容查找、变更审阅及本地文件预览 | `loom.ai.tool.files` |
+
+各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
+
+### 公开发布
+
+五个插件在 GitHub 的 `03PIE-Eve` 名下独立开发和发布。各仓从审核后的 `main` 创建版本标签，安装包由对应的 GitHub Release 提供。下列版本已核对远端提交、发布标签和公开下载包的 SHA-256。
+
+| 插件 | 已发布版本 | 提交 | 安装包 |
+| --- | --- | --- | --- |
+| LLM | `0.14.0` | `6361254` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.14.0) |
+| Agent | `0.7.0` | `79382cb` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.7.0) |
+| Harness | `0.6.0` | `7ce0713` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.6.0) |
+| Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
+| Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
+
+Files 0.6 提供工作区浏览、查找和预览部件，LLM 0.14 将它挂载到会话右栏。历史验收目录 `.verification/ai05-agent-query-installed-92823c53/` 保留了 LLM 0.13 和 Files 0.5 的安装组合，供兼容性回归使用。同一模块 ID 和版本在安装目录中绑定发布指纹，升级时安装递增版本的成品。接口契约与 Wuwe 使用各自的版本号。
+
+### 在桌面使用本机 WSL 模型
+
+1. 启动 WSL 中已有的 vLLM 服务。在 Windows 上用 `Invoke-RestMethod http://127.0.0.1:8000/v1/models` 查看服务列出的模型标识；本机验收返回 `qwen35-4b`。
+2. 从 LLM 的发布页下载 `loom_ai_llm.pluginpkg`，在 Loom 扩展管理器安装并启用。用 LLM 0.14.0 首次打开 **AI** 页签时，点击 **打开任务历史…**，选择存放历史的目录，即可输入消息。
+3. 在页签的模型设置中选择 **本机 vLLM**，填写 `http://127.0.0.1:8000/v1/chat/completions`，点击 **刷新列表** 选择模型并保存。在底部输入问题，后续可直接追问或停止生成。
+4. 需要资料审批时，从对应发布页下载并安装 Agent、Harness 和 Materials 包。在同一页签切换到 Agent，选择 **读取所选资料**，添加文件，确认本轮发送范围。模型提出读取动作后，页签显示文件名、资料标识和摘要，批准后才取出正文。
+5. 选择 **制定计划** 可以用自然语言生成待办清单。勾选状态保存在该会话；切回直接问答即可继续聊天。
+6. 长会话可以打开 **会话摘要** 或输入 `/compact`。界面显示将要发送的问答、接收模型和端点。先生成并预览，再选择是否应用。原始回答仍可查看，随时可以恢复完整历史。
+7. 在 Agent 模式选择 **读取资料并生成摘要**，选一份资料并确认本轮端点。批准读取后，时间线依次显示读取和摘要两步。若任务中断，从原任务重试可核对上一次读取的收据。无法核对时，界面提示中断原因。
+8. 需要浏览工作目录时，加装 Files 包。在侧栏选一个命名工作区，打开 **浏览工作区文件**，选择目录。在右栏展开文件树、预览文本，点击 **加入本轮资料** 并确认发送后，所选内容才进入模型请求。LLM 加 Files 即可使用此入口。
+9. 选择 Agent 预设 **委派文字审阅**，将要审阅的段落粘贴到输入框并发送。原页签显示子任务开始、完成和审阅报告。子任务只收到固定角色说明和本轮输入。移除增强插件后，原会话仍能重开查看报告。
+10. 在输入框键入 `/loom.summary` 后按回车，或在 Agent 预设下拉中选择 **结构化摘要 (1.0.0)**。输入文字并发送。页面会显示所选版本和本轮范围，响应历史会记录实际激活的技能。若要装载本地文本技能，通过 Agent 实例的 `skillsDir` 选择可信的本地目录，按 Wuwe 格式为每个直接子目录编写 `skill.json`，声明指令文件的大小与 SHA-256。更新后重新启用该 Agent 实例并重新选择版本。[Wuwe 包格式](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/skills.md)
+11. 在文件右栏输入 **查找文件内容**。可搜索整个关联目录或文件树中选中的子目录。选择命中并点击 **打开匹配行**，Loom 核对摘要后定位原文。如果文件已经修改，重新查找可获取新摘要。预览和搜索均在本机完成，加入本轮后的发送许可仍由用户确认。
+12. 在已有会话中打开 **会话提醒**，填写标题、提示内容和首次本地时间，选择仅一次或每隔若干分钟。提醒到期后可在原会话的收件箱中查看。选择 **加入草稿** 可将提示用于后续问答。
+13. 使用新版 Harness 可安排每日、每周多日和五字段 Cron。选择时区后，界面显示规则和下一次发生时间。Cron 的五列依次为分钟、小时、日、月和星期，可填数字、列表、闭区间及步长。Windows 版按照 Qt 可用的 IANA 时区标识显示选项。
+14. 为会话所在工作区关联目录，并在发送前勾选 **记录本轮文件变更**。回合完成后，从消息末尾打开 **审阅本轮文件变更**，右栏显示观察到的新增、修改、删除及逐行差异。重新打开工作台时可查阅持久清单和采集时间，差异正文仅在本次打开期间可查看。
+15. 在 Agent 预设中选择 **自动选择技能** 后输入本轮任务。模型可从已展示的文本技能中选择一个确切版本，也可直接回答。会话记录实际选中的版本及激活结果。手动技能入口仍见第 10 步。
+16. 在工作区文件树选中图片或 PDF 可在右栏预览，支持适应窗口、原始渲染比例和 PDF 翻页。PDF 已修改时，用 **重新读取首页** 打开新版本。在 `.md` 或 `.markdown` 文件中可勾选 **格式化 Markdown**，取消勾选即可回到原文。
+17. 安装 LLM 和 Agent 后，在会话中输入 `/goal` 或打开 **目标**。填写文本目标并设置最多工作轮数，核对模型和端点后点击 **保存并开始**。上一轮报告写入会话后才可能启动下一轮。可通过目标窗口暂停和恢复，重开后用 **恢复执行** 继续此前的目标。
+18. 安装 Agent、Harness 和 Files 后，在已关联目录的工作区内选择 Agent 预设 **查找工作区内容**。右栏可选整个目录或子目录。确认范围和本机模型后输入问题，模型提出查询时会话会显示审批。批准后匹配节录才进入后续请求。在回答下打开本轮匹配，可在右栏核对原文和行号。
+19. 在工作区右栏的查找方式中选择 **路径通配** 或 **正文正则**。如需限制正则查找的文件，可填写 `*.{cpp,hpp}` 一类的路径筛选。路径通配结果可直接打开文件，正则结果可打开命中行并定位具体范围。
+
+本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
+
+## 工作项及完成条件
+
+| 编号 | 工作项 | 依赖 | 交付与完成条件 | 状态 |
+| --- | --- | --- | --- | --- |
+| AI-01 | LLM 单包问答 | 已验证的 SDK 模板 | 单包提供会话页、公开历史和流式模型网关。用重放及本机 vLLM 适配器验证多轮、停止、模型配置、用户给定材料和重启历史。 | 单包宿主重放、真实模型的会话控制器与传输测试已通过 |
+| AI-02 | 契约与基础三包 | AI-01 安装基础 | 由 LLM 仓发布版本化的 `LoomAiContracts`。三个业务仓仅用安装后的契约、SDK 与各自夹具构建，随后用成品在干净安装树验证逆序启用、单边缺失、版本不匹配、退役与重装。 | 独立构建、实际安装、逆序与退役已通过；不兼容的 Agent v2 不能接入 v1 路由，单包问答继续可用 |
+| AI-03 | Agent、Harness 与首个工具 | AI-02 的接口基线 | 模型请求经过 LLM 网关，Harness 处理授权、分派、取消及动作检查点，独立工具仓交付 `read_material`。用已有单 Agent 回合实现建立迁移对照。 | 迁移前四包重放和真实 vLLM 审批读取通过，检查点写入失败时读取正文次数为零 |
+| AI-04 | 会话内的增强交互 | AI-03 可分派任务 | LLM 页签用公开事件显示可折叠的工具过程、就地审批、引用预览与报告导出。关页重开、丢失通知及停用增强包后，均可从已提交的历史还原同一轮次。 | 安装测试已验证审批、交付、移除增强包后重开历史 |
+| AI-05 | dsh 可用能力逐项交付 | 按能力分别验收 | 工作区、模型适配、界面和独立工具可并行交付。Agent 工作流采用 AI-06 的 Wuwe 执行路径。Harness 管理定时触发和工具权限。 | 部分交付，逐项进度见能力清单 |
+| AI-06 | 用 Wuwe 接管 Agent 编排 | AI-02 契约、AI-03/04 四包回归基线 | 交付一个使用 Wuwe 的 Agent 包，先替换单 Agent 主循环，再验收可恢复的有向无环图（DAG）工作流。其余包可独立发布。 | 四个迁移阶段已验收。已验证回合驱动、工作流恢复、超时和退役。扩展到首个子 Agent 后，含旧版升级的安装测试通过 11/11。 |
+
+AI-01 可独立验收和交付。AI-02 的模型、Agent 和 Harness 接口定型后，业务仓并行实现各自的假实现和真实实现。AI-03 与 AI-04 组合过关便可交付增强版本。AI-05 按功能清单逐项关闭，基础闭环完成后仍保留未验收能力的交付状态。
+
+**Files 本期与后续扩展。** 本期以已验收的只读能力为交付范围，包括目录浏览、文本读取、检索、图片和 PDF 预览，以及文本变更审阅。CSV、TSV 可按 UTF-8 原文查看。CSV、TSV 表格视图、HTML 和 Office 专用预览、文件写入及编辑列为 Files 后续扩展，本期验收以现有只读能力为准。Files 负责后续专用预览，LLM 会话页提供右栏挂载入口。模型发起的文件写入和编辑由 Harness 负责动作授权和分派。[功能清单](ai-dsh-capabilities.md#loom-阶段实测)
+
+会话目标按独立工作轮准入，工作轮由 Wuwe 执行，LLM 保存同一会话的目标与报告。设计和验收条件见[会话目标与跨轮续跑](ai-goal-rounds.md)。
+
+**AI-05 工作区文件验收。** Files `0f4866a` 使用独立安装的契约 1.5；LLM `44fe304` 按工作区保存根目录身份，按需获取直接子项，预览后再按原始字节的 SHA-256 核对附件。每个目录最多返回 512 项，单份文本最大 4 MiB。服务回归在本地 NTFS 上验证了目录替换、联接点、硬链接、取消、停用和重挂。UNC 路径支持取决于共享能否提供稳定身份和规范路径，实际 SMB 共享尚待验证。
+
+Files 的发布预设测试通过 2/2，LLM 测试通过 25/25。安装测试 `1856222` 在同批候选包上通过 9/9。在单独的 Files 用例中，仅装 LLM 先回答一次，加装 Files 后只发送一次获准的文件。浏览、重新打开和切换目录期间，回环记录中的模型调用为零。隔离目录 `.verification/ai05-files-installed-f3355d1a/` 保存已验收的五个包、`tests/Testing/Temporary/LastTest.log` 及 `tests/artifacts/` 截图。该组合的 Files SHA-256 为 `2F589279DA115CA1A2F49FEDA165D47F2E82ECD293BCD09E18109D2ABBD24071`，LLM 为 `C4AD4852610566CF6559E72E1B73688D6CE71B4781E1100E004850B4429490E9`，其余三个包见下文阶段 4。
+
+**AI-05 工作区内容查找验收。** Files `02c998b` 通过 Contracts 1.8 提供可选服务。最多检查 5,000 个目录项、读取 32 MiB、遍历 32 层并返回 100 条匹配。LLM `ae1c272` 在文件右栏显示文件、行号及节录，打开时复核文件 SHA-256。安装测试 `f3af91d` 通过 13/13，覆盖同名文件、子目录范围、变更后的拒绝、旧包继续浏览，以及 Files 0.1.0 在同一工作区升级到 0.2.0 后重开。请求审计确认只有用户批准的新版文件进入 vLLM。Files 包 SHA-256 为 `5A7FF63DB30E05772F07BC38586F0FB65DC906D436EADA87A5CDF33059E0F74A`，当时的 LLM 包为 `7ADCCB535ACBC67CFE03AAA7478C6A8B0680C9B1880ADE9231B7B6BB673E898A`。该批次记录位于同级 `.verification/ai05-file-search-installed-2cc677f3/tests/`，实测截图含 `artifacts/search-scoped-line.png`。
+
+**AI-05 手动文本技能验收。** Agent `d3107dd` 将 Wuwe 1.0.0 的目录加载、注册、版本及依赖解析、激活编入自身 DLL。LLM `a30b195` 以 Contracts 1.7 的独立模型接口核对当轮选择和实际指令摘要，使用 WSL vLLM 发送所选文本指令与本轮输入。会话历史、附件及工具不进入这一路径。外部目录在 Agent 实例启用时读取。工具或知识依赖、非文本资源与无效的资源摘要均会让对应包不可选。[Wuwe Skills](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/skills.md)
+
+Agent 测试通过 5/5，LLM 通过 29/29，固定五包的桌面安装测试 `154528c` 通过 12/12。实际模型调用核对了外部技能和内置技能的指令、普通问答及技能退出。冷启动保留已生成报告，撤掉外部技能目录后原技能不能再次启用。LLM 0.3.0 包的 SHA-256 为 `93E2BEB0A06E660C4B16BBA5E4C6D81808B0BE264ACE242CC9846C272AAEF291`，Agent 0.3.0 为 `D5144191B86BB0FE6A404261AA0F62A22B2C427257ECDF1D55AA94BEFE4B5F77`，其余三个包沿用下文的升级组合。日志位于候选目录的 `tests/Testing/Temporary/LastTest.log`，实测界面见 `tests/artifacts/skills-summary-report.png`。
+
+**AI-05 自动选择技能验收。** Agent `3b9994b` 让 Wuwe 的 `llm_agent_runner` 驱动一次技能选择或直接回答，选定版本由 Wuwe 的注册表、解析器和激活器核实。LLM `e1c293a` 通过独立的 Contracts 1.12 `SkillRoutingPort`（`6c97f8b`）核对本轮端点、版本及指令摘要。选择请求包含本轮文字与技能目录，应用请求包含核实后的指令与本轮文字。此预设的技能只提供文本指令，支持工具及知识依赖的技能仍待单独验收。[dsh 技能调用](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/skill/tool-skill/src/index.ts#L74-L149) · [Wuwe Skills](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/skills.md)
+
+Agent 测试通过 6/6，LLM 通过 38/38，LLM 仓安装验收提交 `29b6551` 的五包组合连续两轮通过 **17/17**。本机 WSL vLLM 的 `qwen35-4b` 实际选中 `test.postmark@2.0.0`、应用该版本指令，并在普通问题中直接回答。安装用例还覆盖拒绝单次响应提出两个技能、核对私有资料未进入请求、重启后恢复技能记录。Agent 0.4.0 的包 SHA-256 为 `95B03687D7408674C0F25E25940E25DE206B71D07F4FFA3DDAFAB9B5BF5D6E7B`，LLM 0.8.0 为 `D874BA0424A8434093694B8F167B4BFB859C6365979A035800F043BC6DD9FA32`。该批日志及截图位于同级 `.verification/ai05-skill-routing-installed-4248a4a3/tests/`。
+
+**AI-05 会话提醒。** dsh 将到期提醒和投递历史放在宿主调度服务，模型操作由会话 preset 开放。Loom 首段由 Harness 以契约 1.9 发布独立提醒服务，负责一次或固定间隔的定义、UTC 到期和待确认记录。LLM 按选定历史库的稳定身份收取提醒，将会话收件箱写入 SQLite 后才回传确认，首次接收时使用宿主铃铛通知。用户明确选用提醒正文时可将它加入当前草稿。普通会话历史及模型请求沿用现有入口。[dsh 的调度服务](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/schedule/schedule/src/index.ts)
+
+提醒身份由数据库内的随机种子与规范路径组成。另一路径的副本保留已收到的条目，但使用自己的待收范围。会话关闭和重启使用相同位置，收件箱按提醒 ID 与到期时刻幂等入库。Harness 合并停机期间错过的固定间隔，保留最新待收实例。
+
+Harness 的 `7eb0876` 和 LLM 的 `e2c85db` 分别通过 2/2 和 32/32。LLM 仓的安装测试 `2436b97` 在五个固定包上连续两轮通过 14/14。提醒用例跨进程验证了原库关闭后到期、同种子的异路径副本无法收取、原库只增加一条收件和一条铃铛通知、取消下一条日程、移除 Harness 后仍可打开收件箱并将内容加入草稿。模型 Run 与请求计数均为零。该批 LLM SHA-256 为 `C46D599F00E01C7FA79FCFC3AB661A266E14A5C0F13086F259207130E573E533`，Harness 为 `0DB21976FF60D135B63B0051F336E1237459BA084AC36D5400520391E07129DA`。记录位于同级 `.verification/ai05-reminders-installed-1c95191b/tests/`。
+
+**日历提醒验收。** Harness `0bf08ec` 与 LLM `9d8f3c3` 用可选的 Contracts 1.10 服务发布日历规则，保持原提醒端口的读取、取消与确认。五字段展开采用固定版本的 supertinycron，时区转换采用 Qt。春季缺失时刻跳过，秋季重复时刻选较早的 UTC 时刻，停机错过多次时合并为最近一次。涵盖日月周匹配、30 分钟夏令时重叠及跨世纪闰日。存量提醒仍可读，新增日历规则后存档使用格式 2，降回旧 Harness 需恢复升级前的提醒目录备份。[Cron 解析器](https://github.com/exander77/supertinycron/tree/cd1a408cfbcd539a7696d2985ee1cc9b81b5207e) · [dsh 规则](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/schedule/schedule/src/domain.ts)
+
+LLM 安装验收提交 `9a3d4f7` 的五包组合通过 **15/15**。同一个扩展目录从 Harness 0.3 升级到 0.4 后，真实时钟的 `Asia/Colombo` Cron 提醒在停机后恢复且只通知一次，下一日的同一时刻与周日程取消均跨启动保留。新版 LLM 配旧 Harness 继续使用基础提醒。当前 Windows Qt 数据可能只列出部分时区的有效别名，例如 `Asia/Katmandu`。该批 LLM 包 SHA-256 为 `14F7550FE63CA2EB2AE2A35D6A5CBD67A1CCDDC2ECD64876BFB09B7F17805EB0`，Harness 为 `C2F3915F280BA3D06BC7E044D433BE161B2FA18A445267ED7C5C5EFE3DF4029B`。同级 `.verification/ai05-calendar-installed-50e7f6e7/tests/` 保存验收日志和截图。模型创建日程和到期执行已授权的工作流仍按后续功能跟踪。
+
+**AI-05 轮次文件审阅验收。** LLM 按用户本轮选择，在模型调用前和结束后让 Files 捕获同一关联目录。Files `e643912` 以 Contracts 1.11 发布可选审阅服务，只在本地处理已核验的 UTF-8 文件，按固定提交的 Google Diff Match Patch 算法比较逻辑行。两次捕获之间可能有其他程序改动文件，界面显示观察时间和覆盖状态。每次捕获最多 512 项、8 MiB，每文件最多 256 KiB，展示的每文件逐行差异最多 240 行。路径出现在持久摘要中时为安全的相对路径。完整差异为有界的内存数据，新进程可以回看已保存的清单。[dsh 改动记录](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/deliverables/workspace-changes/README.zh.md) · [差异库源码](https://github.com/google/diff-match-patch/tree/62f2e689f498f9c92dbc588c58750addec9b1654/cpp)
+
+LLM `feebcbb` 与历史提交 `17e4306` 通过 36/36，Files Release 三组测试连续三轮通过，启用 AddressSanitizer 的构建也通过 3/3。LLM 仓验收提交 `4089895` 的五包安装组合连续两轮通过 **16/16**。真实问答期间改变指定合成文件，已核对三种变更、正确行号和增删计数。重开后仍显示本轮清单，未勾选的下一轮不会继续采集。实际 vLLM 请求未含文件正文或路径。该批 LLM 包 SHA-256 为 `7421669A4F499276104575B981BDCCABA16B313421AF18F7E7287E4CEBDF3084`，Files 为 `B93C01A327DC06F6AE456EC28EFA8E5C2929A55F03296286D00B7C1AF5197415`。候选目录的 `tests/Testing/Temporary/LastTest.log` 与 `tests/artifacts/review-local-diff.png` 分别保存验收和实测界面。
+
+**AI-05 工作区文件预览。** Files 0.4 由独立的 Contracts 1.13 `WorkspaceMediaPort` 提供 PNG、JPEG、BMP、GIF、WebP 的首帧和 PDF 单页，LLM 0.9 在已有的工作区右栏显示。图片复用 Qt 解码器，PDF 复用 Windows.Data.Pdf。原档最多 16 MiB，PDF 最多 1,000 页，渲染长边最多 1,600 像素，返回的 PNG 最多 12 MiB。翻页核对原文件 SHA-256，工作区切换和插件退役会使旧预览失效。Markdown 使用 Qt 在本地排版，原文仍可查找及手动加入本轮。格式化视图关闭链接导航，嵌入图片显示空白占位。[dsh 文件预览](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-sidebar-documentpreview/README.zh.md) · [Windows PDF 渲染 API](https://learn.microsoft.com/en-us/uwp/api/windows.data.pdf.pdfpage.rendertostreamasync?view=winrt-26100)
+
+LLM `4862080` 的 Release 非 live 测试通过 31/31，Files `2247eef` 的 Release 和 AddressSanitizer 测试均通过 5/5。安装验收提交 `5e43658` 在冻结五包上通过 **18/18**，用原安装目录从 Files 0.3.0 升到 0.4.0。测试读取窗口实际显示的颜色，核对 PNG 原始尺寸、PDF 各页、源文件修改后的失效提示及冷启动重开。实际 WSL vLLM 仅收到明确发出的两条普通问答，SQLite 没有保存任何预览资料。Contracts `d209cd3` 增加一个头文件，原 1.12 公共头文件逐字节相同。该批 LLM SHA-256 为 `69435D81018C5F264B8D8450BFCFC463F9E55044EF0E574D31EC8EB839D454A7`，Files 为 `734885E7989735740725E851D214B239C4763073EDA388A6E7C5471871B0CE37`。同级 `.verification/ai05-media-installed-474e079d/` 保存五包、验收日志和截图。
+
+**AI-05 会话目标验收。** Agent `a1afc24` 使用 Wuwe 执行 Contracts 1.14（`440f3fa`）准入的工作轮。LLM 的 `323176a` 核对模型报告，`7e3f1fe` 原子保存目标、轮号和所属 Run，`969f9fc` 在会话中接入 `/goal`、取消及恢复。首批目标为文本任务，安装 LLM 和 Agent 即可运行。普通问答仍可独立使用，默认上下文和会话压缩仅使用普通会话轮次。模型直接管理目标及调用外部工具按后续能力跟踪。[会话目标设计](ai-goal-rounds.md)
+
+Agent Release 通过 7/7，LLM Release 非 live 通过 34/34。安装验收 `7052096` 通过 **19/19**。本机 WSL `qwen35-4b` 实测同一会话自动推进两轮，审计确认第二轮收到第一轮已提交的原报告，普通追问未带入目标内容。另一用例在第二份真实模型响应交给宿主前强制关闭进程，重启后保留第一轮报告且未自动调用模型，用户恢复后用新的第三轮完成目标。还验证了旧版 Agent 与 LLM 单包的普通问答。该批 LLM SHA-256 为 `21261772BD734A089E700627F0A47EE979F7270DF67C5A267239747D4A9A57E1`，Agent 为 `8DEB9D0B6C2610738669CE2270188EED1A048102833097B6974BC8AD6EAA0852`。同级 `.verification/ai05-goal-installed-fff4a51c/` 保存五包、验收日志和 `tests/artifacts/goal-resume-confirm.png`。
+
+**AI-05 Agent 工作区检索。** Agent `421f3bc` 通过 Wuwe 运行 `search_workspace_text`，把原始模型调用 ID 和本地动作 ID 一起交给 Harness。Harness `2a81ef0` 使用现有审批、取消与落盘流程，按授权范围调用 Files，保存可核对的结果摘要。LLM 的 `cfbdabb` 和 `a3ea03f` 在 Contracts 1.15（`f3a9ee2`）上实现端点授权、一次性查询许可、工具结果复核和会话命中记录。Files 0.4 继续提供同一原生搜索服务。每个检索回合允许一条字面查询，后续模型请求最多收到 20 条、4 KiB 的结果。历史命中记录只保存查询、相对路径、行号和摘要等元数据。 [Agent 工作区检索设计](ai-workspace-agent-search.md)
+
+Agent Release 通过 8/8，Harness 通过 4/4，LLM Release 非 live 通过 35/35。安装验收 `123a52e` 使用冻结五包通过 **20/20**。本机 WSL `qwen35-4b` 返回的原始调用 ID 与 Harness 收据一致，批准后的模型请求只包含选中子目录的匹配，正文 SHA-256 与收据一致。拒绝用例没有目录权限取用或后续模型调用。重启保留命中，打开可定位原文，文件替换后旧摘要会拒绝预览。旧 Harness 仍可提供原有 Agent 预设。该批 LLM SHA-256 为 `93B1DAEE8626276BD77157F08FC07B732F49CF7E6245FBE27EE794BB2CD4C362`，Agent 为 `CDB46CCF1A52358BF9BA6B76D3C240B20A38797C390E5B26308F0031F18AF4B0`，Harness 为 `BAEE2F70B04E11B490EC12175540CFC0DA3A5EE78861A28BC8B5F21DE0D173EF`。同级 `.verification/ai05-agent-search-installed-5ea172c9/` 保存该批包、验收日志及 `tests/artifacts/agent-search-verified-line.png`。
+
+**AI-05 工作区通配与正则检索。** Files 0.5 通过 Contracts 1.16（`507573d`）提供可选查询端口。Files 的 `46a84d4`、`bb64cf6` 和 `dbe08a9` 将 ripgrep 同源匹配库静态编入 Windows DLL，用原生句柄遍历授权目录。路径通配支持递归和花括号分支，按文件修改时间排列。正文正则支持路径筛选和授权目录内的忽略规则，命中可按原文件 SHA-256 和 UTF-16 列范围重开。LLM `a859f6b` 提供右栏入口，旧 Files 继续支持字面查找。Contracts 1.15 的既有公共头文件逐字节相同。 [工作区检索设计](ai-workspace-agent-search.md)
+
+Files Release 7/7 连续通过三轮，LLM Release 35/35。用 dsh 锁定的 Microsoft Windows ripgrep 发行件对照了路径排序、递归与花括号通配、ignore 规则、include 优先级和 Unicode 范围。冻结五包安装用例 `0ab645e` 通过 **21/21**。专项使用同一个工作区从 Files 0.4 升到 0.5，验证右栏范围、零宽匹配、文件替换后拒绝旧命中及冷启动重查。模型回环代理和 SQLite 审计分别确认该用例零模型请求与零会话材料。该批 LLM SHA-256 为 `7985F78B3CAF7B63A15422B03142B964609F13E3FB7CA619AB70B71A3B81C6D3`，Files 为 `CD2FDD4205A6889F8B8319CC4E6DF81C2E3475F35ECED1C3F75F0DDD6FFD9ACB`。候选目录保存五包及验收日志，右栏实测见 `tests/artifacts/workspace-pattern-regex.png`。
+
+**AI-05 Agent 通配与正则验收。** Contracts 1.17（`6021843`）增加类型化查询和授权端口。Agent `79382cb` 由 Wuwe 驱动字面查询、路径通配和正文正则，单个回合最多派发一个。Harness `7ce0713` 与旧字面工具共用审批和原子回执，向模型最多交付 20 条、4 KiB。LLM `3f29766` 用原始模型调用 ID、范围摘要和结果 SHA-256 核对续调，`f628543` 在会话中恢复文件路径或经复核的 UTF-16 匹配范围。旧 Files 组合继续使用字面工具。
+
+Agent Release 8/8、Harness 4/4、LLM 35/35。五包安装验收 `f6735e1` 在 100.39 秒内通过 **22/22**，其中 17 项使用本机 WSL vLLM。新用例核对了真实模型的通配与正则调用、拒绝后零查询和零续调、选中子目录与文件筛选、继续回答时原始调用 ID 和工具正文的 SHA-256、冷启动重新打开结果及原件变更后拒绝旧命中。保留 Files 0.4 的字面路径回归及 Files 0.4 到 0.5 的手动查询升级用例。候选目录保存 `tests/Testing/Temporary/LastTest.log` 和 `tests/artifacts/agent-query-regex-utf16.png`。LLM SHA-256 为 `03C167D89D6C035874AD9F474D26768E0DF5AC7BA62C0EEA3575C74FD9EE0957`，Agent 为 `1C1E785E655E2900B14BB64CE87C5041A3081DF68E63CA204E34F29C7F282430`，Harness 为 `C8126A70E94510A136769F59236AC84E4149717CA12D31B68BD6F58E50354577`。Files 沿用上一批验收包，资料工具 SHA-256 为 `409415659512E3B7DAC02CFD460C968FF8C10805EB8E138378C222DFD1D40981`。
+
+### AI-06 编排框架选型（2026-12-08）
+
+编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
+
+| 候选 | 对 Loom 有决定作用的证据 | 决定 |
+| --- | --- | --- |
+| **Wuwe v1.0.0**（Apache-2.0，C++20） | `llm_agent_runner` 接受自定义 `llm_client` 和动态工具提供者，负责模型调用、解析工具请求、回填结果及继续回合。同一项目的 `plan_runner` 支持依赖调度和带存储的恢复，有 Windows x64 发行物。 | 选用。固定标签对应的源码提交 `109c00f00e144bcff9ad38ab64b19502bec7fcd4`，仅 Agent 私有目标采用 C++20。[运行器源码](https://github.com/lkimuk/Wuwe/blob/v1.0.0/include/wuwe/agent/llm/llm_agent_runner.h#L188-L224) · [计划执行](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/planning.md) · [发行版](https://github.com/lkimuk/Wuwe/releases/tag/v1.0.0) · [许可证](https://github.com/lkimuk/Wuwe/blob/v1.0.0/LICENSE) |
+| AMD GAIA C++ SDK | C++17 和 Windows 符合现有栈，但 Agent 的模型调用是私有方法，并持有具体的 `LemonadeClient`。仅配置 vLLM 地址会引入绕开 Loom 资料授权的模型请求路径。 | 接入现有网关需要改动更深，优先选用有公开注入点的框架。[GAIA Agent 源码](https://github.com/amd/gaia/blob/v0.27.2/cpp/include/gaia/agent.h) |
+| LangChain Agent / LangGraph（Python） | `create_agent` 已提供模型与工具循环，LangGraph 提供中断和恢复。若采用 Python 方案，桌面交付还要部署解释器、跨进程传输模型增量和审批、管理工作进程的启停。 | 当前原生插件优先使用进程内编排，以上运行时成本不进入本期。[Agent 运行方式](https://docs.langchain.com/oss/python/langchain/agents) · [持久执行](https://docs.langchain.com/oss/python/langgraph/durable-execution) |
+| OpenAI Agents SDK | Python 的 `Runner` 能推进模型、工具及 Agent 交接，模型提供方可以替换。TypeScript 也提供编排和交接接口。 | 能满足回合编排需求。在 Loom 桌面的 Python 或 TypeScript 方案需要随包管理额外运行时，并将审批、取消和模型网关连接到该运行时。当前原生 Agent DLL 已验证能够直接消费上述服务。[Python Runner](https://openai.github.io/openai-agents-python/running_agents/) · [模型适配](https://openai.github.io/openai-agents-python/models/) · [TypeScript SDK](https://openai.github.io/openai-agents-js/) |
+| Google Agent Development Kit（ADK） | 内置顺序、并行和循环工作流。官方列有 Python、TypeScript、Go、Java、Kotlin 入口。 | 如果将来要把 Agent 部署为独立服务，可以重新评估。当前桌面安装方式更适合能以相同工具链编入现有插件的 Wuwe。[工作流与语言入口](https://adk.dev/agents/workflow-agents/) |
+
+**本机选型验证。** 使用 Loom 对应的 x64 MSVC 19.44、动态 CRT 和上述提交的源码，在隔离目录编译并运行了两个 C++20 用例。第一个向 `llm_agent_runner` 注入合成模型和工具，观测到两次模型调用、一次工具执行，第二次模型调用收到了工具结果。第二个先声明“摘要”、再声明“读取”，指定摘要依赖读取，`plan_runner` 实际按“读取 → 摘要”完成两步。两个用例均未访问模型服务。上游 Windows SDK 整包下载遇到限流，完整成品链接、宿主装载和 WSL vLLM 联调列入以下阶段。
+
+#### 四个插件如何接入
+
+```mermaid
+flowchart LR
+    UI["LLM 插件 · 会话页"] -->|直接问答| G["LLM 插件 · 模型网关"]
+    UI -->|Agent 模式| A["Agent 插件 · Wuwe 编排"]
+    A -->|回合推理、摘要、子任务审阅| G
+    G --> M["WSL vLLM · qwen35-4b"]
+    A -->|申请工具动作| H["Harness 插件 · 审批与收据"]
+    H -->|批准后读取| T["资料工具插件"]
+    UI -.->|用户主动浏览| F["可选 Files 插件"]
+```
+
+| 归属 | 框架接手的行为与 Loom 保留的职责 |
+| --- | --- |
+| **Agent** | 对外保留 `AgentPort` 和预设。对内由 `llm_agent_runner` 推进回合，向它提供模型适配器和本轮获准展示的工具描述。动态工具提供者把请求交给 Harness。Loom 的 RunId、动作 ID、模型的工具调用 ID 和工具代次分别关联。Wuwe Planning 调度读取和摘要，Agent 按原任务保存检查点。Wuwe Multi-Agent 按所需能力把文字审阅交给子角色。 |
+| **LLM** | 持有唯一会话页、公开历史、用户选定的上下文及端点许可。Agent 的模型适配器通过 `ModelPort::generate` 访问同一个网关，转发真实流式增量。仅安装 LLM，或缺少任一增强包时，直接问答仍走现有网关。真实验收使用本机 WSL vLLM。 |
+| **Harness** | `HarnessPort::tools/execute/answer` 继续负责实际可用工具、一次动作审批、代次校验、执行前落盘及取消。Agent 转交界面决定，审批只出现一次。工作流恢复时，动作是否已经执行由 Harness 的持久记录判定。 |
+| **资料工具及后续工具** | 独立安装和升级，由 Harness 按当前代次调用。首个切换用例只开放 `read_material`。工具无需引入 Wuwe。 |
+
+Agent 在自己的后台任务调用 `llm_agent_runner::complete`，Wuwe 使用该 Run 持有的工具执行器和调度器。已有后台任务承担运行线程，无须再排入框架的默认线程池。模型、工具服务及公开回调在契约指定的 Qt 所属线程执行。等待审批时 Qt 事件循环仍可处理“拒绝”和“停止”。退役等待已受理的服务调用及执行线程退出。Wuwe 的工具超时可以先返回，后台任务稍后才结束。[异步运行与取消](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/agent-runtime.md#executors-and-scheduling)
+
+模型网关已校验每一条后续消息的调用 ID、工具结果顺序、快照原文、引用和端点。适配器只传本轮已核准的字段，返回纯文本工具结果时保留正文，引用单独关联。框架会给缺失的调用 ID 补值，也可按预算截断工具结果。因此进入框架前校验原始调用 ID，正文经投影截断或无法与快照核对时，在下一次模型发送前结束并报告原因。模型上下文仍由 LLM 组装。[回合源码](https://github.com/lkimuk/Wuwe/blob/v1.0.0/include/wuwe/agent/llm/llm_agent_runner.h#L634-L651) · [工具输出投影](https://github.com/lkimuk/Wuwe/blob/v1.0.0/src/agent/llm/tool_output_projection.cpp)
+
+#### 迁移顺序与完成条件
+
+| 顺序 | 主责与改动 | 通过条件 |
+| --- | --- | --- |
+| 1. 可分发的 Agent DLL | Agent 仓以现有 `msvc-release` 预设私有静态链接 Wuwe，匹配 SDK 的 x64 MSVC 和动态 CRT。记录源码、依赖版本与许可证。关闭此次编排不使用的 Tika/JRE 安装项，核查 CPR、curl、SQLite 等实际链接依赖。 | 在干净的 Loom 安装树装入按现有规则生成的单 DLL `.pluginpkg`。公开契约保持 C++17，其他三个插件用各自已有的 SDK、契约和依赖独立构建。[Wuwe 打包选项](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/packaging.md) · [Loom 包校验](../src/extensions/package.cpp) |
+| 2. 替换真实 Agent 主循环 | 先迁移“只分析消息”和“读取所选资料”。模型适配器实现流式、失败和取消，工具提供者把执行委托给 Harness。使用同一批重放夹具比较迁移前后的公开结果。 | 首次请求无资料正文，批准一次后恰好读取一次并可定位引用。拒绝、旧代工具、执行前落盘失败均为零读取且无后续模型调用。覆盖同轮多工具请求、原始 ID 缺失或重复、长文本和 Unicode，以及现有每 Run 最多 16 次模型调用、每次响应最多 16 个工具请求的边界。 |
+| 3. 切换发布路径 | LLM 仓的安装组合测试更换为新的 Agent 成品。测试通过后，Agent 默认入口切换至 Wuwe，删除旧回合推进分支及其专用轮询，保留端口、预设和退役适配。 | 仅装 LLM、缺任一增强包、装齐四包三类组合均通过。用 WSL 的 `qwen35-4b` 验证流式、审批、引用和历史重开。在模型输出、等待审批、工具超时后分别取消或停用，公开终态只有一个，旧回调排空后方可卸载。记录新包摘要和联调结果。若阻塞切换，发布仍使用已验证的上一版包。 |
+| 4. 可恢复的多步工作流 | Agent 用 `plan_runner` 和 `plan_store` 保存步骤依赖、游标和状态。Harness 已落盘记录动作，当前公开接口遇到重复动作会返回冲突。本阶段增加兼容的收据查询能力，支持跨重启核对执行结果。LLM 将执行进度显示在原页签。“制定计划”的原有勾选继续作为用户的会话记录，执行工具须另行获准。 | 用“批准读取合成资料 → 根据资料生成摘要”验证依赖顺序。在动作落盘前、动作执行后但步骤完成前分别中断并重启。已确认完成的动作复用可核对的结果，状态不明的动作等待核对或标记中断，自动重复执行次数为零。验证拒绝、撤销和步骤取消。 |
+
+阶段 3 交付框架驱动的单 Agent 版本，阶段 4 单独验收工作流。后续新增 Agent 预设、委派或流程先复用 Wuwe 现有能力，再实现 Loom 特有的服务适配和界面。工作区、会话检索及其他 dsh 能力继续按原清单跟踪。[dsh 功能清单](ai-dsh-capabilities.md)
+
+**子 Agent 委派。** 选型时用同一固定源码包和 MSVC 预设，向 `agent_registry` 注册两个合成角色，`team_runtime::run` 按所需能力选中了审阅者。重复完成的子任务、无匹配能力和已取消的请求均未再次分派。产品首个预设只注册一个文字审阅角色。Wuwe 产生的开始、完成事件关联同一子任务，LLM 用父 Run 核对授权并保存报告。契约 1.6 把子模型请求限制为固定角色与用户本轮输入。安装测试核对了实际请求中的完整消息，并在仅保留 LLM 的新进程中恢复了父子标识及同一份报告。并行团队与共享任务板按 AI-05 单独验收。[Wuwe 多 Agent 运行机制](https://github.com/lkimuk/Wuwe/blob/v1.0.0/docs/multi-agent.md)
+
+**阶段 1–3 验收记录。** Agent 提交 `5a6a603` 以固定上游源码离线构建编排库，将它静态编入独立 DLL。安装包含第三方许可证，导入表只有 Loom、Qt、Windows 与动态 C++ 运行库。两个 Agent 测试入口验证了真实框架回合、动作 ID、正文投影、取消及依赖退役。该包的 SHA-256 为 `B779FDEB80B176BE0784A19FA5B4CB5982259BBDB2E177B809C7DA3A9D57F139`。
+
+同一个 Agent 包配 LLM `ee8c095` 的安装测试通过 6/6，配独立重建的前一版本 LLM `0f905e0` 通过其原有 5/5。两套组合均实际连接 WSL `qwen35-4b`，覆盖直接问答、四包审批读取、计划及摘要。新版 LLM 包的 SHA-256 为 `50E2A6F6D34869D2D071ACB6A6AAE825EE16915AB7F7EC13FC1ED9306EDED5A8`，还验证了工作区和会话原文搜索在冷启动后可用。以上验收使用 Harness `58fe5c2` 和资料工具 `75f836a`。
+
+**阶段 4 验收记录。** Agent 的 Wuwe 计划按依赖执行「读取 → 摘要」。契约 1.4 增加可选的收据查询和受授权工作流入口。Harness 从自己的持久记录核实动作，LLM 复核原任务、许可、端点、资料及摘要，Agent 才能恢复读取步骤。旧组合仍可用直接问答和原有预设。仅安装新版 Agent 不会启用需要新版 LLM 和 Harness 的工作流。
+
+| 已验收的四个成品 | 业务实现提交 | 安装包 SHA-256 |
+| --- | --- | --- |
+| LLM | `eb6410d` | `3373E4DD872D39DAEFD4864C85C9BB175F390C5751015F111CE8B5B324D7E5F0` |
+| Agent | `da43ffb` | `9B65AC56335EA9E61783B97F109E61075BE03754D3E178CAF38ED71C4FE9ADD3` |
+| Harness | `c70619b` | `8CB14D0A405E18E634D6C40C2F24069F02B7869B9738D5C087DEA2CAB3CFE744` |
+| 资料工具 | `75f836a` | `409415659512E3B7DAC02CFD460C968FF8C10805EB8E138378C222DFD1D40981` |
+
+LLM 测试通过 24/24，Agent 测试通过 3/3。LLM 仓提交 `c0646b4` 提供可重复运行的安装验收。四包测试通过 8/8，含真实 vLLM 的摘要与历史重开。另一个用例在 Harness 写好读取收据、首次生成摘要时强制退出宿主，使用相同任务跨三个 Run 验证恢复。收据损坏时模型请求和工具分派均为零，恢复原收据后完成摘要，总计一次批准、一次工具读取。Agent 的子进程测试另覆盖动作落盘前和动作已发生但尚无可核对收据的中断。安装记录保存在同级 `.verification/ai06-accepted-1a0359ea/build/Testing/Temporary/LastTest.log`。
+
+Agent 测试提交 `ab79258` 补验两条退役路径。模型输出第一段后停用 Agent，后续增量不会出现在页面。下游测试工具显式设置 250 毫秒 Wuwe 期限，框架已报告超时且丢弃迟到结果时，后台执行仍在清理。宿主一直等待模型服务和工具线程退出，未启动下一次模型调用。生产资料审批继续等待用户决定。SDK 将该 DLL 标为常驻；此处验收的是服务退役和任务排空，最终 DLL 映射由宿主管理。
+
+#### 0.2.0 候选与升级验收
+
+| 插件 | 版本 | 业务提交 | 实际安装包 SHA-256 |
+| --- | --- | --- | --- |
+| LLM | 0.2.0 | `83b1051` | `77F6688E37BF0FAC39B6C45FE2BC1C25702E6CC33D36C40DAE22123C62C15376` |
+| Agent | 0.2.0 | `1a090d1` | `55C95811C45335A8490AF59F2D264A7813E1F917A752A4490109391C236A22AD` |
+| Harness | 0.2.0 | `d24f8a7` | `D59D00A82BB46AC9EC30FEE3CE07CB1BBD23CCC2C1724863C41A21DE16FA68A3` |
+| 资料工具 | 0.1.0 | `75f836a` | `409415659512E3B7DAC02CFD460C968FF8C10805EB8E138378C222DFD1D40981` |
+| Files | 0.1.0 | `0f4866a` | `2F589279DA115CA1A2F49FEDA165D47F2E82ECD293BCD09E18109D2ABBD24071` |
+
+LLM 预设测试通过 27/27，Agent 通过 4/4。LLM 仓验收提交 `49f6bda` 核对实际发给本机模型的委派请求，`995b775` 验证原地升级。由同一套测试源码和上表的固定包重新构建，安装测试共 **11/11** 通过。升级用例在旧版建立会话并完成实际审批读取，保留同一扩展目录与历史，依次安装新版 Harness、Agent、LLM。第三个进程打开原会话，核对旧回答与引用的资料结果，再审批完成一次新的读取。`.verification/ai05-delegated-installed-ea9b70ee/complete/Testing/Temporary/LastTest.log` 保存完整记录，`complete/artifacts/delegated-review.png` 为桌面实测截图。
+
+### 首个编码工作项 AI-01
+
+1. 创建同级仓 `Loom-AI-LLM`。以安装树的 `qt-ui-plugin` 模板建立 `msvc-release`，由 `PLUGIN_RUNTIME_WORKBENCH_SDK` 和 `PLUGIN_RUNTIME_QT5152_ROOT` 定位 SDK 与 Qt。
+2. 按 owner Context 注册一个 AI 工作台页签和打开命令。把提供方选择、端点与资料发送授权、流式调用和取消放在 LLM 网关内。页面用同一调用路径接入重放和本机 vLLM，构建 `loom_ai_llm_package`。CTest 覆盖安装包和清单身份、DLL 摘要、停止与失败后再次发送。
+3. 在只有 LLM 包的验收工作区通过扩展管理器安装实际 `.pluginpkg`。验证会话从打开、发送到重启恢复。禁用 LLM 时确认页签和命令撤销。可用 `--module` 缩短开发迭代。[业务插件生命周期](sdk-consumer.md#业务插件) · [工作区安装](extensions.md#安装与工作区)
+
+## 验收用例
+
+资料用例使用内容已知的 Markdown 文件。直接问答时，用户粘贴正文或选定文件并允许发送，LLM 将本轮输入快照保存在自己的任务库。增强用例的初始模型消息只含任务内已知的 `MaterialId` 和描述，原始快照由 LLM 持有。Agent 提议读取后，Harness 先向用户请求本次动作许可，取得经授权的快照再分派 `read_material`。Agent 将取得的内容提交给 LLM 网关时，网关再核验指定端点的发送许可。用户要求“找出工作区里所有相关文档”时，只有接入并授权相应发现工具，Agent 才能自行搜索。
+
+| 用例 | 操作 | 必须观察到的结果 |
+| --- | --- | --- |
+| 缺依赖仍可问答 | 依次测试 LLM 单装、LLM 加 Agent、LLM 加 Harness | LLM 页面和模型设置可打开，历史可读，流式问答、追问与停止可用。增强入口按当前依赖状态显示。 |
+| 用户给定材料，直接回答 | 仅安装 LLM，发送“根据这份设计稿列出未提供依据的结论”。分别粘贴正文、选定文件并确认允许发送。用重放适配器核对请求。 | 两种提交均带有对应的固定内容，回复关联本轮提交。Agent 与工具分派次数均为零。去掉材料发送许可后，端点没有收到该材料。 |
+| Agent 按需读取 | 三个基础包加资料工具。首条模型请求仅提供引用与描述，要求按需分析材料，再要求查找未给出引用的其他资料。 | 重放适配器确认首条模型请求没有正文。Harness 核验授权与工具代次后分派读取，获准快照的内容才出现在后续模型请求中，答复可定位引用。若仅有 `read_material`，第二项需求提示补充资料或启用发现工具。 |
+| 统一模型调用 | 用同一重放适配器分别从直接问答和 Agent 发起请求。在流输出期间更改模型配置，随后发起新调用。 | 两个入口均调用 LLM 网关校验端点与资料发送许可，并记录实际模型。已发出的请求使用准备时的配置，新调用采用新配置。取消后该次流不再追加到下一次答复。 |
+| 三包装配与工具替换 | 以不同顺序启用三个包，停用或升级任一增强包，再恢复。独立启停资料工具。 | 增强路由随服务就绪出现。退役等待已接受的 Run 结算，直接问答继续。工具描述随真实能力变化。重新装配后开启新的受管执行。 |
+| 在途工具发生替换 | 保留一次已生成、尚未分派的工具请求，停用资料包，安装同名工具的新版本，再提交旧请求。 | Harness 拒绝旧代请求，两代工具均未执行该次读取。刷新可用工具后，新请求只能分派到已就绪的新代。 |
+| 任务受理与重复提交 | 同键同内容提交两次，再以同键提交其他内容 | 前两次得到同一 TaskId，第三次得到冲突。恢复读取时，按游标补读能得到完整且不重复的公开事件。 |
+| 连续会话与历史重开 | 在一个会话发送分析任务，打开报告后继续追问，随后切换会话并重启工作台 | 每次追问有自己的 TaskId，重试保持原 TaskId 并生成新 RunId。同一会话同时只有一个未结束的 Run。追问按本轮授权使用先前已提交的公开内容。重开时按顺序显示原消息、工具过程及报告。 |
+| 公开事件补读 | 完成就地审批后记录页面游标并关页。工具完成时重复投递同一条公开更新，丢弃一次界面通知。在报告交付后停用 Agent、Harness 并重开页面。 | LLM 从公开历史按游标补齐本轮事实，每个更新只出现一次。已提交的审批、工具结果与报告仍可见，页面无须打开 Harness 私有日志。 |
+| 报告持久化 | 运行使用固定资料和重放回复的任务。关闭工作台后用原数据目录启动 | 已完成状态和报告同时可见，引用可定位到选定的资料快照。导出失败后仍能查看报告并重新导出。 |
+| 锁与故障恢复 | 两个实例尝试打开同一个任务库；模拟运行中异常退出 | 只有一个写入者。新进程取得写锁后保留原 Run 及已提交的事实，将无法续跑的 Run 标记为中断。显式重试产生新 RunId。 |
+| 授权与资料 | 重放一个未获授权的资料读取，再重放一次不在允许范围内的模型发送；执行前撤回一次工具调用授权 | 越权的工具或网络分派次数为零。选定快照的内容和摘要在原件编辑后仍一致。要求本地处理的任务不会路由到远端适配器。 |
+| 流中断与检查点 | 模拟中途断流和检查点写入失败 | 失败尝试的草稿从界面结算，重试使用新尝试 ID。检查点失败后未分派后续外部调用。 |
+| 取消与退役 | 分别在完成提交前后请求取消。关页重开，再分别在回调在途时停用增强包与 LLM。 | 一个 Run 只产生一个终态。关闭页面只解除订阅。停用增强包后保留页面和公开库，受影响的 Run 结算后可直接追问。停用 LLM 后撤销页面与命令，旧代回调无法写入新代任务，排空后释放任务库写锁。 |
+| 真实模型联调 | 在隔离环境连接 WSL 已启动的本地 vLLM，允许向显示的回环端点发送一份合成测试资料 | 可观察流式进度，报告引用资料并可重开导出。记录准确的端点、模型、日期与候选包摘要，验收输出仅含公开状态及脱敏诊断。 |
+| Agent 预设（AI-05） | 对包含某个工具的 Agent 预设，分别在工具就绪、工具缺失、读取许可撤回时发起请求。 | 工具就绪且获授权时可执行，缺失时报告不可用，权限撤回时拒绝读取。LLM 单包问答和 AI-03 的闭环可在没有预设配置的环境完成。 |
+
+## 构建、测试与验收记录
+
+平台使用已初始化的 x64 MSVC 终端。需要从平台源码生成安装 SDK 时，在平台仓执行下列命令。要运行实际装配测试，在第一条命令中添加 `-DPLUGIN_RUNTIME_TEST_PLUGIN_ASSETS=<完整运行树>`，再从 `ctest -N` 的结果确认 `sdk.installed_qt_consumer` 和 `platform.staged_bundles` 已注册。平台测试覆盖装配底座，AI 页面及任务流程由业务项目验收。 [开发环境](development.md) · [平台测试矩阵](testing.md)
+
+```powershell
+cmake --preset ela-msvc-release -DPLUGIN_RUNTIME_INSTALL_SDK=ON
+cmake --build --preset ela-msvc-release
+$sdkPrefix = Join-Path $PWD 'build/sdk-install'
+cmake --install build/ela-msvc-release --prefix $sdkPrefix
+ctest --preset ela-msvc-release -N -L 'sdk|integration'
+ctest --preset ela-msvc-release -L 'sdk|integration' --no-tests=error
+```
+
+以下命令在业务仓根目录运行。预设从环境读取已安装 SDK 和匹配 Qt 的绝对路径，测试使用与 SDK 一致的 x64 MSVC 和动态 CRT。
+
+```powershell
+cmake --preset msvc-release
+cmake --build --preset msvc-release
+cmake --build --preset msvc-release --target loom_ai_llm_package
+ctest --preset msvc-release --no-tests=error
+```
+
+上面以 LLM 仓为例。其他仓各自提供 `msvc-release` 和对应的包目标。三包及工具的验收记录包含各源码提交、SDK 与契约版本、MSVC 完整版本、实际宿主版本、包摘要及测试结果。交付物按独立包发布。跨包安装验收采用成品组合，能力清单记录每项是否通过、所需条件和相应验收证据。
+
+### 本机候选包实测（2026-12-08）
+
+| 测试入口 | 已观察到的结果 |
+| --- | --- |
+| LLM 仓的 `loom_ai.live_vllm` | Qt 会话控制器通过 `http://127.0.0.1:8000/v1/chat/completions` 访问 WSL 的 `qwen35-4b`。两轮均返回合成校验词，第三轮取消，关闭控制器后打开同一 SQLite 库读到两个完成和一个取消。 |
+| LLM 仓的 `wire.vllm_live` | 真实传输接收 SSE 增量并回读合成测试材料，用临时输入检验本轮端点授权。 |
+| LLM 仓 `tests/integration` 的 `ai.installed_four_packages` | 宿主装配探针使用发行树中的 Ela 和扩展管理器，以真实四包测试仅装 LLM、补齐依赖、审批读取、禁用增强包和新进程恢复历史。宿主探针和正式桌面主程序使用不同入口，分别登记。 |
+| LLM 仓的安装版真机用例 | 仅装 LLM 完成真实问答。四包装配后从获批的合成文档取得校验码并显示引用，生成三步计划后重开仍保留勾选状态和原始 Markdown。单包摘要用例验证了预览、应用、新进程恢复和恢复完整历史。下列候选包通过全部 5 项安装测试，测试提交为 LLM 仓的 `0f905e0`。 |
+| 正式桌面主入口 | 用独立发行数据身份构建 Release `workbench.exe`，在隔离工作区实测单包对话及四包 Agent 模式。LLM 包 `2F5E1E76…` 在正式主程序连接 WSL 的 `qwen35-4b`，回答算式并报告 26 个输入、3 个输出 Token。后续候选包使用同一 SDK 和独立的安装验证入口。 |
+| 更新的 LLM 预设测试 | 22 项通过，覆盖真实 vLLM、模型目录、单轮资料范围、审批目标替换、计划与勾选进度、会话内定位，以及 SQLite v5→v6 摘要迁移、选择性替换历史、拒绝历史发送、切换模型及恢复原文。Agent、Harness、资料工具三个独立仓的契约测试分别通过。 |
+| 独立交付的起始提交 | LLM 契约 `633bb97`、本地问答及会话页 `8f95095`；Agent 回合 `bc4ed20`、预设 `1b3463f`；Harness 动作审批 `9836cbf`；资料工具快照读取 `75f836a`。哈希均属于相应业务仓。 |
+
+LLM 仓启用真机用例时，在 CMake 配置阶段传入 `-DLOOM_AI_LIVE_VLLM_TESTS=ON`，随后运行 `ctest --preset msvc-release -L live --output-on-failure`。服务地址与模型名可以由 `LOOM_AI_VLLM_ENDPOINT`、`LOOM_AI_VLLM_MODEL` 指定。真实用例只使用合成输入。安装组合测试的额外参数见 LLM 仓 `tests/integration/README.md`。
+
+以下摘要标识通过本次分仓构建的 Windows x64 候选包。宿主安装前审核包内容，测试从实际文件读取摘要，以便区分同名的本地构建。
+
+| 插件 | 源码提交 | .pluginpkg SHA-256 |
+| --- | --- | --- |
+| LLM | `c768982` | `6C8AC42AE317C4748E4D6D053E08671535F9994F3E8879E7942499AAD8155947` |
+| Agent | `14ba1a2` | `3009BC406CCEA43318609DD818C080D9606FEF04B0866358FC980C7BFA94A8DE` |
+| Harness | `58fe5c2` | `79ABE69FF1569D62E1082BDA054FE8665B1384DF3AFBC8E5AFD0DFE2463A8007` |
+| 资料工具 | `75f836a` | `409415659512E3B7DAC02CFD460C968FF8C10805EB8E138378C222DFD1D40981` |
+
+### 已验证的起点
+
+- 本机 `ela-msvc-release` 环境检查通过。安装 SDK 为 PluginRuntime 0.3.0，CMake 实际识别的 x64 MSVC 为 19.44.35222.0，Qt 为 5.15.2。
+- 从本机安装树复制官方业务页模板，在临时目录使用 Release 预设完成配置、编译和打包。生成的 `external_page.pluginpkg` 包含 `package.json`、`module.json`、`external_page.dll` 和 `README.md`。此记录是业务插件开发前的 SDK 基线。四个业务仓随后分别完成了候选包构建及安装测试。
