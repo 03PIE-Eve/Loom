@@ -24,9 +24,9 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.15.0` | `6243c45` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.15.0) |
+| LLM | `0.16.0` | `4445ba1` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.16.0) |
 | Agent | `0.8.0` | `218ce33` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.8.0) |
-| Harness | `0.7.0` | `fe01183` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.7.0) |
+| Harness | `0.8.0` | `3264787` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.8.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
 
@@ -57,6 +57,8 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 19. 在工作区右栏的查找方式中选择 **路径通配** 或 **正文正则**。如需限制正则查找的文件，可填写 `*.{cpp,hpp}` 一类的路径筛选。路径通配结果可直接打开文件，正则结果可打开命中行并定位具体范围。
 
 20. 使用 LLM 0.15、Agent 0.8、Harness 0.7 和 Files 0.6，在「查找工作区内容」中批准查询后，模型可再提出读取本轮结果中的一个文件。核对审批卡上的路径、节录上限和接收端点后，再确认是否读取并发送。
+
+21. 使用 LLM 0.16、Harness 0.8、Agent 0.8 和 Files 0.6，点击回答下的 **本轮工作区匹配** 查看同一次检索返回的更多本地命中。可选中匹配查看节录并打开对应文件或原文行。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -134,6 +136,15 @@ LLM Release 36/36、Harness 5/5、Agent 8/8。使用已发布的四包组合，�
 - LLM `C48C45388B116302EA5707364587C529A3BAD13C130737D70DBDE5308538CDCA`。
 - Agent `F4C1D3A106DA8D2CD4F2FA37EF58ACFB384AC69A84EAD4A57BD7D9D1208A7C93`。
 - Harness `45D707D69C36589505370E3DD2C1ED5D686BD94CFD2FFA295EAE9673BCCCC87A`。
+
+**AI-05 大型工作区检索结果。** Contracts 1.20 新增可选只读服务。Harness 0.8.0 以私有产物保留 Files 返回的最多 100 条命中，模型续调继续使用最多 20 条、4 KiB 的投影。LLM 0.16.0 在原会话里用历史归属、工作区范围及摘要核对产物，再复用结果卡和 Files 预览入口。Agent 0.8.0 和 Files 0.6.0 沿用现有包。 [设计](ai-workspace-agent-search.md#大型工作区检索结果交付)
+
+Harness 原生测试 5/5、LLM 36/36。11 个既有安装场景通过，新场景在真实本机 WSL `qwen35-4b` 上通过 1/1（14.15 秒）。会话卡取回同批 24 条，模型只收到其中 20 条。本轮两次独立审批和三次请求的正文、动作回执与摘要均已核对。重开、切换到 Harness 0.7.0、装回 0.8.0 全程零模型请求。恢复后可打开模型未收到的匹配，源文件改变时旧摘要拒绝预览。证据保存于同级 `.verification/ai05-workspace-search-artifact-stage/`。
+
+公开下载核对的 SHA-256 如下。
+
+- LLM `66301CE1257EFAA91C33898934EB03652531FCB2E9B222A6CD04B9519A8DC1E9`。
+- Harness `706EF43E060277A51B7244207C7A390C43C12F6AB3D3F8C56C27D04769EE74DD`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
