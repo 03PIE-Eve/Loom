@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.33.0` | `2b8f0fc` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.33.0) |
+| LLM | `0.34.0` | `da587ac` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.34.0) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -65,7 +65,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 23. 使用 LLM 0.19 和已启用视觉的本机 vLLM，在模型设置勾选「模型支持图片输入」。选择直接问答并添加一张 PNG 或 JPEG，核对收件模型和端点后发送。历史保留图片文件名，普通追问可使用获准的问答文字。
 24. 在原会话打开「会话提醒」。可以手动编辑，也可在三包升级后选择「用文字管理…」，核对本机模型和请求范围后提出查询、新建、修改或取消。新建、修改和取消需要分别确认显示的提案。指定单次时间时可勾选「指定单次触发时间（UTC）」。
 25. 纯文本直接问答可在模型设置选择「自动压缩长对话上下文」。仅在使用同一个本机 vLLM 模型和标准回环地址的会话中处理。使用「会话摘要」查看或恢复原有上下文。
-26. 在完成「委派文字审阅」后，从回答或「委派审阅」目录打开子会话。窗口显示该次审阅的问题、模型与报告，可预览、导出 Markdown 并返回父会话。仅安装 LLM 时也能打开已保存的审阅。
+26. 在完成「委派文字审阅」后，从回答或页头「子会话」目录打开只读审阅。会话区域显示该次任务、模型与报告，可从子页目录切换同一父会话的审阅、导出 Markdown，或点击父会话名称定位原回答。仅安装 LLM 时也能打开已保存的审阅。
 27. 完成「制定计划」或「读取资料并生成摘要」后，从页头打开「交付物」。选中条目可以定位原回答，或预览和导出 Markdown。仅安装 LLM 的工作区也能查看已保存的报告。
 28. 打开已有会话后，从页头点击「会话统计」。窗口显示任务、运行、完成运行、模型调用和 Token 用量。模型未报告用量时显示「未报告」。从历史建立分支时，原任务和运行会随分支继承，模型用量按实际发生的会话计数。
 29. 从历史消息打开已发送图片的预览。原文件移动或删除后，仍可在原会话查看其快照。切换会话、工作区或归档范围时会关闭预览。
@@ -248,6 +248,12 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 LLM 0.33.0 完成 AI-05A 的 A-01。默认顺序取每个会话最后一次提交的真实提问。重新提问更新顺序，重试、定时任务和目标续跑保留提问顺序。仅复制历史的分支使用会话创建顺序。手动移动只改变当前筛选、分组和置顶范围内的可见位置。平铺独立保存，工作区分组与工作区树共用各工作区内的顺序。 [DSH 会话排序](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-workspace/README.zh.md#L28-L36)
 
 原生 40/40、安装 20/20，其中 12 项安装回归使用本机 WSL vLLM。排序单包用例从现有 SQLite v10 历史验证排序、筛选、归档、冷启动及恢复默认，模型请求数为零，SQLite 内容和结构一致。原生用例覆盖并发改名和拖动、排序模式的异步切换。公开包 SHA-256 为 `865A1D21FBFB0B753ED176BA598B0B5BEC59ADF214ECE436DA9472F234885060`，证据位于同级 `.verification/ai05-session-order-stage/`。 [LLM 0.33.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.33.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/22)
+
+### 子会话导航验收
+
+LLM 0.34.0 完成 AI-05A 的 A-02。子会话沿用父会话、父 Run、子记录三项归属校验。在原会话区域查看同一父会话的各份只读审阅。返回按原 Run 定位回答，保留父会话草稿与查找文字。切换会话、工作区、归档范围或失去当前记录时关闭子页及其导出预览。 [DSH 子会话目录与面包屑](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-subagent/README.zh.md#L22-L35)
+
+原生 40/40、安装 20/20，其中 12 项安装测试使用本机 WSL vLLM。专项安装用例核对现场从审阅回答打开、仅装 LLM 冷启动从目录打开、两次返回命中的 SQLite 原父 Run 与 Markdown 导出的一致性。模型记录只包含原问答与委派审阅两次调用，浏览、返回和导出均在本地完成。公开包 SHA-256 为 `FC2BF7C1F9B8F8D2235754532576CD991BE55B1DDC82746E616170C2EF328584`，日志和验收截图位于同级 `.verification/ai05-child-navigation-stage/`。 [LLM 0.34.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.34.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/23)
 
 ### AI-06 编排框架选型（2026-12-08）
 
