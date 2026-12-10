@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.32.0` | `a432428` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.32.0) |
+| LLM | `0.33.0` | `2b8f0fc` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.33.0) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -75,6 +75,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 33. 使用 LLM 0.30.0 时，在「模型与凭据」中启用默认关闭的「自动生成首轮会话标题」，然后在新会话发送直接问答。首轮回答成功后，Loom 用同一本机 vLLM 模型和地址，根据首条问题的开头生成标题。生成失败时沿用从问题提取的标题，手动改名优先。仅安装 LLM 即可使用。
 34. 使用 LLM 0.31.0 时，从会话侧栏打开「搜索会话内容」，勾选「使用本地全文索引」，即可按相关度查看当前工作区和归档范围内的提问及已完成回答。该选项默认关闭，按历史目录保存。较短的查询或索引不可用时使用字面匹配，点击结果可定位原问答。
 35. 使用 LLM 0.32.0 时，在侧栏的「会话视图」中切换平铺、按工作区或按工作区树。视图和折叠状态按历史目录保存。点击内容搜索命中后，目录会展开所属分组并定位原消息。会话菜单可复制会话 ID。
+36. 使用 LLM 0.33.0 时，侧栏默认按「最近提问」排序。拖动同组且置顶状态一致的会话，或从会话菜单选择「上移」「下移」，可进入手动排序。平铺和各工作区分别保存手动顺序，切回「最近提问」会重置手动顺序。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -241,6 +242,12 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 **AI-05A 会话目录视图。** LLM 0.32.0 可在平铺、工作区分组与工作区树之间切换。工作区树按已登记目录的路径组件选取最近的已登记祖先。视图偏好按历史目录保存。三种呈现都使用原会话 ID、筛选和行操作。点击搜索命中后，按当前工作区及归档范围打开会话，展开相关分组并定位原消息。 [DSH 工作区层级](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-workspace/README.zh.md#L34-L45)
 
 原生 39/39、安装 19/19。单包用例覆盖三种视图、父子目录及同前缀目录、置顶、工作区与归档范围、冷启动折叠恢复、搜索定位及会话移动。该用例的模型请求数为零。原生 UI 用例另核对手动展开后的选中样式与切换会话后的滚动定位。公开包 SHA-256 为 `95AED339F38CCF636F613A6C5AC4AC646CEB2FD3AD1E997178142762C91C503B`。验收日志位于同级 `.verification/ai05-session-catalog-stage/`。 [LLM 0.32.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.32.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/21)
+
+### 会话排序验收
+
+LLM 0.33.0 完成 AI-05A 的 A-01。默认顺序取每个会话最后一次提交的真实提问。重新提问更新顺序，重试、定时任务和目标续跑保留提问顺序。仅复制历史的分支使用会话创建顺序。手动移动只改变当前筛选、分组和置顶范围内的可见位置。平铺独立保存，工作区分组与工作区树共用各工作区内的顺序。 [DSH 会话排序](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-workspace/README.zh.md#L28-L36)
+
+原生 40/40、安装 20/20，其中 12 项安装回归使用本机 WSL vLLM。排序单包用例从现有 SQLite v10 历史验证排序、筛选、归档、冷启动及恢复默认，模型请求数为零，SQLite 内容和结构一致。原生用例覆盖并发改名和拖动、排序模式的异步切换。公开包 SHA-256 为 `865A1D21FBFB0B753ED176BA598B0B5BEC59ADF214ECE436DA9472F234885060`，证据位于同级 `.verification/ai05-session-order-stage/`。 [LLM 0.33.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.33.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/22)
 
 ### AI-06 编排框架选型（2026-12-08）
 
