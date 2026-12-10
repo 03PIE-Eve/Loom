@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.29.0` | `3b28d99` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.29.0) |
+| LLM | `0.30.0` | `0ad420f` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.30.0) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -71,7 +71,8 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 29. 从历史消息打开已发送图片的预览。原文件移动或删除后，仍可在原会话查看其快照。切换会话、工作区或归档范围时会关闭预览。
 30. 在「会话统计」中选择「查看诊断…」，预览最近 100 次运行的脱敏记录。选择保存路径后可导出同一份 JSON。报告保留运行状态、重试、审批与工具失败标记和已记录用量。
 31. 使用同一本机模型和地址发送纯文本追问时，如果原会话有图片或资料，选择「包含历史」可启用对获准问答文字的自动压缩。已有图片和资料仍可在原历史中查看。「仅发送本轮」只提交新问题。
-32. 使用 LLM 0.29.0发送含文本资料或 PNG、JPEG 图片的直接问答时，启用「自动压缩长对话上下文」并确认附件授权。同一本机服务使用同一份获准快照计量和回答。选择「仅发送本轮」时仍核对本轮完整输入的预算。服务无法计量时保留草稿和已选附件，可关闭自动压缩后重新确认发送。
+32. 使用 LLM 0.29.0 发送含文本资料或 PNG、JPEG 图片的直接问答时，启用「自动压缩长对话上下文」并确认附件授权。同一本机服务使用同一份获准快照计量和回答。选择「仅发送本轮」时仍核对本轮完整输入的预算。服务无法计量时保留草稿和已选附件，可关闭自动压缩后重新确认发送。
+33. 使用 LLM 0.30.0 时，在「模型与凭据」中启用默认关闭的「自动生成首轮会话标题」，然后在新会话发送直接问答。首轮回答成功后，Loom 用同一本机 vLLM 模型和地址，根据首条问题的开头生成标题。生成失败时沿用从问题提取的标题，手动改名优先。仅安装 LLM 即可使用。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -223,9 +224,13 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 
 原生测试 38/38。安装验收包含离线请求审计、本机 WSL `qwen35-4b` 的实际 4,096 Token 预算与增量压缩，以及其余 15 项安装回归。离线用例核对取消、仅发送本轮、明确包含历史和重开，确保旧附件数据留在原历史库。公开包 SHA-256 为 `26051E340BBBE5B8657330AC7D08FD1C276C2B80B1A5F9CF648B7ACE0D27AC8A`，日志在同级 `.verification/ai05-authorized-history-compaction-stage/`。[LLM 0.28.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.28.0)
 
-**AI-05A 本轮获准附件的预算与压缩。** LLM 0.29.0将本轮已批准的文本资料或 PNG、JPEG 图片固化为快照。在支持附件计量的本机 vLLM 服务上，首次预算核对、压缩后的复核和最终回答使用同一份快照。摘要请求只包含较早获准的问答文字。服务无法计量完整输入时，发送流程停在入库前，保留草稿和已选附件。
+**AI-05A 本轮获准附件的预算与压缩。** LLM 0.29.0 将本轮已批准的文本资料或 PNG、JPEG 图片固化为快照。在支持附件计量的本机 vLLM 服务上，首次预算核对、压缩后的复核和最终回答使用同一份快照。摘要请求只包含较早获准的问答文字。服务无法计量完整输入时，发送流程停在入库前，保留草稿和已选附件。
 
 原生测试 38/38。离线安装审计覆盖文本资料和 PNG 的仅发送本轮、明确包含历史、关闭确认、首次计量请求到达时替换源文件，以及服务无法计量后保留草稿。用本机 WSL `qwen35-4b` 核对一份合成文本附件，`/tokenize` 返回的 Token 数与最终回答报告的输入用量均为 52。用同一模型临时启用图片输入后，合成 PNG 的两项计数均为 99。试验结束后，原文本配置恢复并通过问答检查。真实本机文本压缩和其余 15 项安装回归通过。公开包 SHA-256 为 `DD84B1B9C1011014FABE3CE5529DC6BE3225285A9FBF9099E2655B3C9E458B6F`。日志在同级 `.verification/ai05-current-attachment-budget-stage/`。 [LLM 0.29.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.29.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/18)
+
+**AI-05A 首轮自动标题。** LLM 0.30.0 按模型 ID 和回环地址保存启用设置。新会话的首次直接问答成功后，标题请求只使用最多 1,024 个 UTF-16 单元的首条提问和固定标题指令。写入前复核原会话、首轮运行和授权状态，已保存的标题随本地会话历史重开。
+
+原生 38/38、安装 17/17。单包离线验收核对设置默认关闭、首条问题的截取与附件隔离、无效结果回退、手动改名、取消和冷启动恢复。本机 WSL `qwen35-4b` 的安装验收核对一次真实标题请求及持久化。构建和验收使用独立 SDK 目录。公开包 SHA-256 为 `72CB72CDAF04F14316A8EFF1FD5F913E4219CE892D865D98CB1628A4B453D785`，日志位于同级 `.verification/ai05-first-turn-title-stage/`。 [LLM 0.30.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.30.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/19)
 
 ### AI-06 编排框架选型（2026-12-08）
 
