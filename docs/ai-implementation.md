@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.18.0` | `88589cf` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.18.0) |
+| LLM | `0.19.0` | `c29403f` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.19.0) |
 | Agent | `0.8.0` | `218ce33` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.8.0) |
 | Harness | `0.10.0` | `3d4aac3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.10.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -61,6 +61,8 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 21. 使用 LLM 0.16、Harness 0.8、Agent 0.8 和 Files 0.6，点击回答下的 **本轮工作区匹配** 查看同一次检索返回的更多本地命中。可选中匹配查看节录并打开对应文件或原文行。
 
 22. 使用 LLM 0.18、Harness 0.10、Agent 0.8 和 Materials 0.1，在已有会话打开 **定时摘要**。选择 UTF-8 文本并填写指令。可选一次、每日、每周或 Cron。周期预约需核对时区、有效期、执行上限、资料快照及本机模型。可在原会话撤销已有预约。
+
+23. 使用 LLM 0.19 和已启用视觉的本机 vLLM，在模型设置勾选「模型支持图片输入」。选择直接问答并添加一张 PNG 或 JPEG，核对收件模型和端点后发送。历史保留图片文件名，普通追问可使用获准的问答文字。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -167,6 +169,10 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 
 - LLM `316D8CAC62BC23E7AD3D5B25A485D299333497DFF01E4DB2A2B374F39A2E6796`。
 - Harness `9C24B215DE48E31B714F86079E2A3E9AF1E33E582F05B1D4878D695C3DD71E8E`。
+
+**AI-05 直接问答图片附件。** LLM 0.19.0 可单包提供 PNG 和 JPEG 输入。许可绑定选择时的来源摘要和确切模型路线。历史保存重新编码后的独立图片快照，支持显式重试，兼容原来的 v10 历史库。
+
+原生回归 36/36，既有安装回归 12/12，图片安装验收离线和真实模型各通过 1 项。本机 WSL `qwen35-4b` 识别实际安装包发送的合成双色 PNG，追问只使用文本。已核对替换源文件后须重新确认，以及删掉源文件并重启后的历史显示。公开下载 SHA-256 为 `CD9175C4491D87F55FA94B12745C54EC68744C1F8BD5422ED7316A3827BE1925`。
 
 ### AI-06 编排框架选型（2026-12-08）
 

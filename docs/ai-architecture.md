@@ -138,6 +138,8 @@ sequenceDiagram
 
 若用户拒绝审批、资料已撤回或同名工具已换代，Harness 向 Agent 返回具体原因，页面显示该次动作的结果。Agent 可以依据已有材料回答，或请用户另行授权。模型凭据按端点在用户凭据存储中保管，任务库只保存引用。已有工作区扩展的凭据实现专用于 GitHub 登录。[现有凭据实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/github_account.cpp#L57-L102)
 
+**直接问答的图片附件。** LLM 在本机 vLLM 模型设置中记录支持图片的确切模型和端点。用户在直接问答附上一张 PNG 或 JPEG 并确认本轮发送范围。Loom 在选择时记录文件摘要，发送前核对原字节，对尺寸做上限检查并重新编码像素。发送的请求只在当前用户消息中提供内嵌图片，图片源路径和附加元数据留在本机。任务库将图片快照与工具资料分开保存，普通追问与摘要只使用获准的问答文字。显式重试需要原模型、原端点、同一快照和新的确认。Files 保有工作区文件预览。 [vLLM 图片输入格式](https://docs.vllm.ai/en/latest/features/multimodal_inputs/)
+
 ### 会话提交、进度与历史
 
 工作台会话组织连续多轮的公开消息。`TaskId` 标识一轮用户委托，`RunId` 标识该任务的一次分派。首版在同一会话追问时创建新 Task，显式重试沿用原 Task 并创建新 Run。每个会话同时只接受一个未结束的 Run。新一轮按本次授权使用先前已提交的公开内容。模型正在生成的草稿和工具私有记录留在对应的执行范围内。[dsh 连续会话测试](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/apps/web/tests/chat-continuous-conversation.e2e.ts#L220)
