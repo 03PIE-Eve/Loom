@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.21.0` | `94ee8e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.21.0) |
+| LLM | `0.23.0` | `c870a9e` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.23.0) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -65,6 +65,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 23. 使用 LLM 0.19 和已启用视觉的本机 vLLM，在模型设置勾选「模型支持图片输入」。选择直接问答并添加一张 PNG 或 JPEG，核对收件模型和端点后发送。历史保留图片文件名，普通追问可使用获准的问答文字。
 24. 在原会话打开「会话提醒」。可以手动编辑，也可在三包升级后选择「用文字管理…」，核对本机模型和请求范围后提出查询、新建、修改或取消。新建、修改和取消需要分别确认显示的提案。指定单次时间时可勾选「指定单次触发时间（UTC）」。
 25. 纯文本直接问答可在模型设置选择「自动压缩长对话上下文」。仅在使用同一个本机 vLLM 模型和标准回环地址的会话中处理。使用「会话摘要」查看或恢复原有上下文。
+26. 在完成「委派文字审阅」后，从回答或「委派审阅」目录打开子会话。窗口显示该次审阅的问题、模型与报告，可预览、导出 Markdown 并返回父会话。仅安装 LLM 时也能打开已保存的审阅。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -191,6 +192,10 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 **AI-05 按模型预算自动压缩上下文。** LLM 0.21.0 单包可在模型设置启用自动压缩。确认当前标准回环 vLLM 地址与模型后，网关发送同一份待用文本消息到 `/tokenize`，读取实际 Token 数和上下文上限。接近上限时采用与 dsh 相同的完整轮次边界思路，保留最近完整问答和本轮问题，分批压缩较早问答。二次压缩只发送已有摘要与新覆盖的问答。自动摘要的同意范围绑定模型、地址与确切文本，旧摘要和原始前缀均在提交事务内复核。大段历史无法在三次压缩内腾出空间时，原草稿保留。 [dsh 压缩触发与重试](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/compaction/compaction-basic/src/index.ts#L158-L230)
 
 原生测试 36/36，既有安装回归 12/12，新增离线和本机 WSL `qwen35-4b` 的 4,096 Token 实测各通过 1 项。实测覆盖预算内直接问答、首次压缩、重开零请求、重开后复用及第二次增量压缩，离线测试另核对取消后保留草稿与原摘要记录。原始问答在 SQLite 和会话界面均可回看。公开包 SHA-256 为 `AEF7000E4FC549DC5FCB27D039E4D073EBA58EEC62102E782B483E715D0DF53F`，日志在同级 `.verification/ai05-auto-compaction-stage/`。
+
+**AI-05 独立审阅子会话。** LLM 0.23.0 将已完成并归属于当前会话的委派结果投影到只读子会话。分支只展示分叉点及之前复制的审阅，打开和导出使用该分支自己的记录。刷新保持当前报告，切换会话或工作区关闭旧报告。[dsh 子会话](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-subagent/README.zh.md#L12-L29)
+
+原生测试 38/38，既有安装回归 12/12，本机 WSL `qwen35-4b` 的子会话安装验收 1/1。实测核对一次父会话问答和一次审阅请求，重开进程前移除 Agent 和 Harness，随后从目录打开报告并导出相同 Markdown 字节。公开包 SHA-256 为 `9428AAE9640517A876F39AC1E3E46CA89945617E0D68C2428975E54857AA60F8`，日志在同级 `.verification/ai05-delegated-review-navigation-stage/`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
