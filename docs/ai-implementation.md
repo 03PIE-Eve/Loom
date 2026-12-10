@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.34.0` | `da587ac` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.34.0) |
+| LLM | `0.35.0` | `cde5807` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.35.0) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -76,6 +76,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 34. 使用 LLM 0.31.0 时，从会话侧栏打开「搜索会话内容」，勾选「使用本地全文索引」，即可按相关度查看当前工作区和归档范围内的提问及已完成回答。该选项默认关闭，按历史目录保存。较短的查询或索引不可用时使用字面匹配，点击结果可定位原问答。
 35. 使用 LLM 0.32.0 时，在侧栏的「会话视图」中切换平铺、按工作区或按工作区树。视图和折叠状态按历史目录保存。点击内容搜索命中后，目录会展开所属分组并定位原消息。会话菜单可复制会话 ID。
 36. 使用 LLM 0.33.0 时，侧栏默认按「最近提问」排序。拖动同组且置顶状态一致的会话，或从会话菜单选择「上移」「下移」，可进入手动排序。平铺和各工作区分别保存手动顺序，切回「最近提问」会重置手动顺序。
+37. 使用 LLM 0.35.0 和 Files 0.6.0 时，关联工作区根目录后在输入框键入 `@`，用 Tab 或行尾箭头继续浏览，用 Enter 或点击插入带尾随斜杠的相对目录。含空格时自动加引号。发送前复核已选目录，失效时保留草稿。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -254,6 +255,12 @@ LLM 0.33.0 完成 AI-05A 的 A-01。默认顺序取每个会话最后一次提�
 LLM 0.34.0 完成 AI-05A 的 A-02。子会话沿用父会话、父 Run、子记录三项归属校验。在原会话区域查看同一父会话的各份只读审阅。返回按原 Run 定位回答，保留父会话草稿与查找文字。切换会话、工作区、归档范围或失去当前记录时关闭子页及其导出预览。 [DSH 子会话目录与面包屑](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-subagent/README.zh.md#L22-L35)
 
 原生 40/40、安装 20/20，其中 12 项安装测试使用本机 WSL vLLM。专项安装用例核对现场从审阅回答打开、仅装 LLM 冷启动从目录打开、两次返回命中的 SQLite 原父 Run 与 Markdown 导出的一致性。模型记录只包含原问答与委派审阅两次调用，浏览、返回和导出均在本地完成。公开包 SHA-256 为 `FC2BF7C1F9B8F8D2235754532576CD991BE55B1DDC82746E616170C2EF328584`，日志和验收截图位于同级 `.verification/ai05-child-navigation-stage/`。 [LLM 0.34.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.34.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/23)
+
+### 目录引用验收
+
+LLM 0.35.0 完成 AI-05A 的 A-03。补全通过 Files 公共目录接口按级发现名称，选中后插入带尾随斜杠的相对路径。快速切换候选、会话或工作区时取消旧查找。发送前复核相对目录和登记的根目录身份，已发送的相对引用作为普通文字保存到会话历史。文件内容仍需在原有工具中获得许可后读取。 [DSH 目录引用](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-reference/README.zh.md#L26-L45)
+
+原生 40/40、安装 21/21，其中 12 项使用本机 WSL vLLM。独立安装场景核对双工作区、键盘和鼠标逐级浏览、明确发送、冷启动、子目录删除与原路径根目录替换。回环测试只接收单装 LLM 的普通问答与已选目录的明确发送，消息和历史记录中只有相对引用。公开 Files 0.6.0 与验收包的 SHA-256 一致，为 `EF09FE064EB262A40C262FA092B0CBF2AC1EA5C5BE76F487F4DDB88577871015`。LLM 包 SHA-256 为 `1522265F1EA5EDED073916EE2C0BBC45B50E8369799E3D76ECE2183E8E6F9E71`，日志和截图位于同级 `.verification/ai05-directory-reference-stage/`。 [LLM 0.35.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.35.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/24)
 
 ### AI-06 编排框架选型（2026-12-08）
 
