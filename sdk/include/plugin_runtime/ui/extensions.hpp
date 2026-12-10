@@ -16,7 +16,10 @@
 
 namespace plugin_runtime::ui {
 enum class ExtensionKind { Business, Desktop, Language, Service };
-enum class ExtensionAction { Install, Uninstall, UseDesktop, Enable, AddInstance, Configure, Disable, ShowLogs, Restart, Update };
+enum class ExtensionAction {
+    Install, Uninstall, UseDesktop, Enable, AddInstance, Configure, Disable, ShowLogs, Restart, Update,
+    UninstallAndRemoveWorkspaceConfig
+};
 enum class ExtensionEnablement { Unspecified, Disabled, Enabled, Mixed };
 
 struct ExtensionRelease {

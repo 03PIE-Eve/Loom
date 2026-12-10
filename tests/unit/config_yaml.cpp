@@ -355,7 +355,48 @@ void moduleManifestLimits()
     policy.maximumInputBytes = 0;
     CHECK(!setModuleManifest(source, "m", manifest, policy).hasValue());
 }
-/** @brief 每个行为独立登记，测试实际链接的 LibYAML C 库。 */
+void removeConfiguration()
+{
+    const auto source = parseConfiguration(
+        "formatVersion: 1\nmodules: {owned: {manifest: module.json}, other: {manifest: module.json}}\n"
+        "plugins:\n"
+        "- {id: first, plugin: test.owned, module: owned, disabled: true}\n"
+        "- id: parent\n"
+        "  plugin: test.parent\n"
+        "  children:\n"
+        "  - {id: nested, plugin: test.owned, module: owned}\n"
+        "  - {id: keep, plugin: test.owned, module: other, config: {number: 9223372036854775807}}\n").value();
+    const auto removed = removeConfigurationEntries(source, "test.owned", "owned").value();
+    CHECK(removed.structure().entries().count("first") == 0);
+    CHECK(removed.structure().entries().count("parent/nested") == 0);
+    CHECK(removed.structure().entries().at("parent/keep").config == "{\"number\":9223372036854775807}");
+    CHECK(removed.structure().modules().count("owned") == 0);
+    CHECK(removed.structure().modules().count("other") == 1);
+    CHECK(source.structure().entries().count("first") == 1);
+    CHECK(!removeConfigurationEntries(source, "test.parent", "builtin").hasValue());
+
+    const auto mixed = parseConfiguration(
+        "formatVersion: 1\nmodules: {owned: {manifest: module.json}}\n"
+        "plugins:\n"
+        "- id: parent\n"
+        "  plugin: test.owned\n"
+        "  module: owned\n"
+        "  children:\n"
+        "  - {id: managedByOther, plugin: test.other}\n").value();
+    const auto conflict = removeConfigurationEntries(mixed, "test.owned", "owned");
+    CHECK(!conflict.hasValue() && conflict.error().entryPath == "parent");
+
+    const auto shared = parseConfiguration(
+        "formatVersion: 1\nmodules: {owned: {manifest: module.json}}\n"
+        "plugins:\n"
+        "- {id: remove, plugin: test.owned, module: owned}\n"
+        "- {id: preserve, plugin: test.other, module: owned}\n").value();
+    const auto oneRemoved = removeConfigurationEntries(shared, "test.owned", "owned").value();
+    CHECK(oneRemoved.structure().entries().count("remove") == 0);
+    CHECK(oneRemoved.structure().entries().count("preserve") == 1);
+    CHECK(oneRemoved.structure().modules().count("owned") == 1);
+}
+
 int main(int argc, char** argv)
 {
     try {
@@ -369,6 +410,7 @@ int main(int argc, char** argv)
         else if (name == "roundtrip") roundtrip();
         else if (name == "schemas") schemas();
         else if (name == "dependencies") dependencies();
+        else if (name == "remove_configuration") removeConfiguration();
         else if (name == "module_manifest")
             moduleManifest();
         else if (name == "module_manifest_rejected")
