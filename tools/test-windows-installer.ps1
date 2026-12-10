@@ -155,12 +155,40 @@ function Uninstall-TestProduct {
     Wait-UninstallCloneExit
 }
 
+function Enable-UninstallAutomation {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    if ('LoomInstallerSmokeButtons' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class LoomInstallerSmokeButtons {
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr child, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessage(IntPtr window, uint message, IntPtr command, IntPtr control);
+
+    public static bool Click(int controlHandle, int dialogHandle, int processId) {
+        var control = new IntPtr(controlHandle);
+        var dialog = new IntPtr(dialogHandle);
+        uint owner;
+        const uint rootWindow = 2;
+        const uint buttonClick = 0x00f5;
+        if (control == IntPtr.Zero || dialog == IntPtr.Zero || GetAncestor(control, rootWindow) != dialog ||
+            GetWindowThreadProcessId(control, out owner) == 0 || owner != (uint)processId) return false;
+        return PostMessage(control, buttonClick, IntPtr.Zero, IntPtr.Zero);
+    }
+}
+'@
+}
+
 # 每次只查找本次启动的卸载进程及其临时克隆窗口。
 function Invoke-UninstallButton([Collections.Generic.HashSet[int]]$ProcessTree, [string[]]$Names) {
     $automationRoot = [System.Windows.Automation.AutomationElement]::RootElement
-    $buttonCondition = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::Button)
     $deadline = [Diagnostics.Stopwatch]::StartNew()
     $labels = [Collections.Generic.HashSet[string]]::new()
     do {
@@ -175,14 +203,23 @@ function Invoke-UninstallButton([Collections.Generic.HashSet[int]]$ProcessTree, 
             $owner = [System.Windows.Automation.PropertyCondition]::new(
                 [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $processId)
             foreach ($window in $automationRoot.FindAll([System.Windows.Automation.TreeScope]::Children, $owner)) {
-                foreach ($button in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)) {
+                foreach ($control in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                        [System.Windows.Automation.Condition]::TrueCondition)) {
                     try {
-                        $caption = $button.Current.Name.Replace('&','') -replace '\s*[(（][A-Za-z][)）]$',''
+                        $role = $control.Current.ControlType
+                        if ($role -ne [System.Windows.Automation.ControlType]::Button -and
+                            $role -ne [System.Windows.Automation.ControlType]::Pane) { continue }
+                        $caption = $control.Current.Name.Replace('&','') -replace '\s*[(（][A-Za-z][)）]$',''
                         [void]$labels.Add($caption)
-                        if ($button.Current.IsEnabled -and $caption -in $Names) {
-                            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                        if (!$control.Current.IsEnabled -or $caption -notin $Names) { continue }
+                        $invoke = $null
+                        if ($control.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$invoke)) {
+                            $invoke.Invoke()
                             return
                         }
+                        # Inno 的样式任务对话框把命令按钮暴露为 Pane。
+                        if ([LoomInstallerSmokeButtons]::Click($control.Current.NativeWindowHandle,
+                            $window.Current.NativeWindowHandle, $processId)) { return }
                     } catch [System.Windows.Automation.ElementNotAvailableException] { continue }
                 }
             }
@@ -413,7 +450,7 @@ try {
         if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "卸载更改了工作区文件：$($file.Path)" }
     }
     if ($VerifyConfigurationRemoval) {
-        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        Enable-UninstallAutomation
         $uninstallNeeded = $true
         Install-Release $setup 'configuration-uninstall-install' -FirstInstall
         $externalConfig = Join-Path $evidence 'unregistered/session.yaml'
