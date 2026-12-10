@@ -109,6 +109,7 @@ Result<QtModuleInspection> inspectQtModule(const std::string& root, const std::s
     auto checked = detail::verifyQtMetadata(artifact, reader);
     if (!checked.hasValue())
         return Output::failure(checked.error());
-    return Output::success({artifact, qtToolchain()});
+    const auto dataUninstall = reader.metaData().value("pluginRuntimeDataUninstall").toArray();
+    return Output::success({artifact, qtToolchain(), dataUninstall == QJsonArray{QStringLiteral("v1")}});
 }
 } // namespace plugin_runtime::module

@@ -4,12 +4,12 @@ include("${CMAKE_CURRENT_LIST_DIR}/ModuleIdentity.cmake")
 
 # One QObject factory translation unit; optional implementation sources remain ordinary C++.
 function(plugin_runtime_add_qt_ui_plugin target)
-    cmake_parse_arguments(PARSE_ARGV 1 plugin "" "SOURCE;MODULE_ID;PLUGIN_ID;MODULE_VERSION" "SOURCES")
+    cmake_parse_arguments(PARSE_ARGV 1 plugin "DATA_UNINSTALL" "SOURCE;MODULE_ID;PLUGIN_ID;MODULE_VERSION" "SOURCES")
     _plugin_runtime_configure_qt_plugin("${target}" QtUiPluginSdk)
 endfunction()
 
 function(plugin_runtime_add_qt_plugin target)
-    cmake_parse_arguments(PARSE_ARGV 1 plugin "" "SOURCE;MODULE_ID;PLUGIN_ID;MODULE_VERSION" "SOURCES")
+    cmake_parse_arguments(PARSE_ARGV 1 plugin "DATA_UNINSTALL" "SOURCE;MODULE_ID;PLUGIN_ID;MODULE_VERSION" "SOURCES")
     _plugin_runtime_configure_qt_plugin("${target}" QtPluginSdk)
 endfunction()
 
@@ -46,8 +46,12 @@ function(_plugin_runtime_configure_qt_plugin target component)
     foreach(path IN LISTS sdk_includes)
         list(APPEND moc_contracts "${path}/plugin_runtime/module/qt_plugin.hpp" "${path}/plugin_runtime/module/qt_state_plugin.hpp")
     endforeach()
+    set(moc_metadata)
+    if(plugin_DATA_UNINSTALL)
+        list(APPEND moc_metadata "-MpluginRuntimeDataUninstall=v1")
+    endif()
     add_custom_command(OUTPUT "${directory}/${stem}.moc"
-        COMMAND Qt5::moc ${moc_includes} "${source}" -o "${directory}/${stem}.moc"
+        COMMAND Qt5::moc ${moc_includes} ${moc_metadata} "${source}" -o "${directory}/${stem}.moc"
         DEPENDS "${source}" ${plugin_SOURCES} ${moc_contracts} "${directory}/plugin_runtime_plugin_metadata.json" VERBATIM)
     add_library(${target} MODULE "${source}" ${plugin_SOURCES} "${directory}/${stem}.moc")
     target_compile_definitions(${target} PRIVATE "PLUGIN_RUNTIME_QT_UI_PLUGIN_ID=\"${plugin_PLUGIN_ID}\"")

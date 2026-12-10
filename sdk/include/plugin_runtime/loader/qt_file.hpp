@@ -12,4 +12,10 @@ Result<ConfigurationFileSnapshot> readConfigurationFile(const QString& path, Con
 /** @brief 持同路径协作锁比较磁盘基线，以 QSaveFile 提交有效候选；不运行事件循环，不允许直接覆盖回退。 */
 Result<ConfigurationFileCommit> commitConfigurationFile(const QString& path, const ValidatedCandidate& target,
     const ConfigurationFileVersion& expected, ConfigurationFileLimits limits = {});
+/** @brief 对已解析的离线工作区做同样的文件比较交换。只保障结构和磁盘版本，不验证运行时架构。 */
+Result<ConfigurationFileCommit> commitParsedConfigurationFile(const QString& path, const ParsedConfiguration& target,
+    const ConfigurationFileVersion& expected, ConfigurationFileLimits limits = {});
+/** @brief 同路径恢复通过结构校验的原始快照。保留原字节，并在磁盘版本变化时返回冲突。 */
+Result<ConfigurationFileCommit> restoreConfigurationFile(const ConfigurationFileVersion& expected,
+    const ConfigurationFileSnapshot& original, ConfigurationFileLimits limits = {});
 } // namespace plugin_runtime::loader

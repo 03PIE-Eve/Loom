@@ -110,10 +110,10 @@ public:
     std::string mode;
     Promise<void> startGate, cleanupGate;
 };
-class BusinessFactory final : public QObject, public IQtPluginV1 {
+class BusinessFactory final : public QObject, public IQtPluginV1, public IQtPluginDataUninstallV1 {
     Q_OBJECT
     Q_PLUGIN_METADATA(IID "org.pluginruntime.IQtPluginV1/1.0" FILE "qt_metadata.json")
-    Q_INTERFACES(plugin_runtime::module::IQtPluginV1)
+    Q_INTERFACES(plugin_runtime::module::IQtPluginV1 plugin_runtime::module::IQtPluginDataUninstallV1)
 public:
     BusinessFactory()
     {
@@ -135,6 +135,13 @@ public:
         if (mode == "bad_catalog")
             return {"org.pluginruntime.qt.page", "org.pluginruntime.qt.page"};
         return {"org.pluginruntime.qt.settings", "org.pluginruntime.qt.page"};
+    }
+    Result<void> deleteLocalData(const QString& plugin, const QStringList& configurations) override
+    {
+        if (plugin != "org.pluginruntime.qt.page" || configurations.size() != 1 || configurations.front() != "{}")
+            return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "unexpected fixture uninstall input"));
+        QCoreApplication::instance()->setProperty("fixture.localDataDeleted", true);
+        return Result<void>::success();
     }
     QObject* create(const QString& plugin) override
     {

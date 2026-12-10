@@ -36,6 +36,57 @@ function Invoke-BuildTool([string]$Tool, [string[]]$Arguments) {
     & $Tool @Arguments
     if ($LASTEXITCODE) { throw "$Tool failed with exit code $LASTEXITCODE." }
 }
+function Install-HostedSdk([string]$Version, [string]$Contract, [string]$Destination) {
+    if ($Version.Length -gt 64 -or $Version -cnotmatch '\A(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}\z') {
+        throw 'Expected a stable Workbench SDK version.'
+    }
+    $tag = "sdk-v$Version"
+    $release = Read-HostedEndpoint "/releases/tags/$tag"
+    $assets = @($release.assets | Where-Object name -ceq "Workbench-SDK-$Version-windows-x64.zip")
+    if ($release.tag_name -cne $tag -or $release.draft -ne $false -or $release.prerelease -ne $false -or
+        $release.immutable -ne $true -or $assets.Count -ne 1) { throw "Missing immutable Workbench SDK $tag." }
+    $zip = "$Destination.zip"
+    Save-ReleaseAsset $release $assets[0] $zip
+    Expand-Archive -LiteralPath $zip -DestinationPath $Destination
+    # ZIP timestamps carry the publisher's local wall time. Preserve a stable Ninja baseline.
+    $extractedAt = [DateTime]::UtcNow
+    foreach ($file in Get-ChildItem -LiteralPath $Destination -File -Recurse) {
+        if ($file.LastWriteTimeUtc -gt $extractedAt) { $file.LastWriteTimeUtc = $extractedAt }
+    }
+    $cmake = Join-Path $Destination 'lib/cmake/PluginRuntime'
+    $declaration = [IO.File]::ReadAllText((Join-Path $cmake 'WorkbenchHostReleaseContract.cmake'))
+    $sdkVersion = [regex]::Matches($declaration, '(?m)^set\(WorkbenchHost_VERSION "([^"\r\n]+)"\)\r?$')
+    $sdkContract = [regex]::Matches($declaration, '(?m)^set\(WorkbenchHost_BUNDLE_CONTRACT "([^"\r\n]+)"\)\r?$')
+    if ($sdkVersion.Count -ne 1 -or $sdkVersion[0].Groups[1].Value -cne $Version -or
+        $sdkContract.Count -ne 1 -or $sdkContract[0].Groups[1].Value -cne $Contract) {
+        throw "Workbench SDK $tag does not declare the required version and bundle contract."
+    }
+    $toolset = (Get-Content -Raw -LiteralPath (Join-Path $Destination 'sdk-build.json') | ConvertFrom-Json).vcToolsVersion
+    $sdkConfig = [IO.File]::ReadAllText((Join-Path $cmake 'PluginRuntimeConfig.cmake'))
+    $compiler = [regex]::Matches($sdkConfig, '(?m)^set\(PluginRuntime_SDK_COMPILER_VERSION "([0-9]+(?:\.[0-9]+){3})"\)\r?$')
+    if ($toolset -cnotmatch '\A14\.44\.\d+\z' -or $compiler.Count -ne 1) {
+        throw "Workbench SDK $tag does not identify the supported MSVC toolset and exact compiler."
+    }
+    return [pscustomobject]@{ Path = $Destination; Toolset = $toolset; Compiler = $compiler[0].Groups[1].Value }
+}
+function Read-LogQuerySdkVersion([string]$PackagePath, [string]$Contract) {
+    $package = [IO.Compression.ZipFile]::OpenRead($PackagePath)
+    try {
+        $members = @($package.Entries | Where-Object FullName -ceq 'package.json')
+        if ($members.Count -ne 1 -or $members[0].Length -lt 1 -or $members[0].Length -gt 64KB) {
+            throw 'The pinned Runtime Logs archive must contain one bounded package descriptor.'
+        }
+        $reader = [IO.StreamReader]::new($members[0].Open(), [Text.UTF8Encoding]::new($false, $true))
+        try { $metadata = $reader.ReadToEnd() | ConvertFrom-Json }
+        finally { $reader.Dispose() }
+        $version = $metadata.workbench.version
+        if ($metadata.workbench.contract -cne $Contract -or $version -isnot [string] -or $version.Length -gt 64 -or
+            $version -cnotmatch '\A(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}\z') {
+            throw 'The pinned Runtime Logs archive must identify a Workbench SDK for this bundle contract.'
+        }
+        return $version
+    } finally { $package.Dispose() }
+}
 $work = (New-Item -ItemType Directory -Path (Join-Path $root 'build/hosted-candidate')).FullName
 $source = [IO.File]::ReadAllText((Join-Path $root 'CMakeLists.txt'))
 $version = [regex]::Match($source, '(?m)^project\(PluginRuntime VERSION ([0-9]+\.[0-9]+\.[0-9]+) ').Groups[1].Value
@@ -57,47 +108,47 @@ if ($baseline) {
     Save-ReleaseAsset $previousRelease $assets[0] $candidate.PreviousInstaller
 }
 
-$sdkTag = "sdk-v$version"
-$sdk = Read-HostedEndpoint "/releases/tags/$sdkTag"
-$sdkAssets = @($sdk.assets | Where-Object name -ceq "Workbench-SDK-$version-windows-x64.zip")
-if ($sdk.tag_name -cne $sdkTag -or $sdk.draft -ne $false -or $sdk.prerelease -ne $false -or $sdk.immutable -ne $true -or
-    $sdkAssets.Count -ne 1) { throw 'Missing immutable Workbench SDK for this candidate.' }
-$zip = Join-Path $work 'sdk.zip'
-Save-ReleaseAsset $sdk $sdkAssets[0] $zip
-$env:PLUGIN_RUNTIME_WORKBENCH_SDK = Join-Path $work 'sdk'
-Expand-Archive -LiteralPath $zip -DestinationPath $env:PLUGIN_RUNTIME_WORKBENCH_SDK
-# ZIP timestamps carry the publisher's local wall time. A future CMake package
-# timestamp would keep Ninja's freshly generated manifest perpetually out of date.
-$extractedAt = [DateTime]::UtcNow
-foreach ($file in Get-ChildItem -LiteralPath $env:PLUGIN_RUNTIME_WORKBENCH_SDK -File -Recurse) {
-    if ($file.LastWriteTimeUtc -gt $extractedAt) { $file.LastWriteTimeUtc = $extractedAt }
-}
-$toolset = (Get-Content -Raw -LiteralPath (Join-Path $env:PLUGIN_RUNTIME_WORKBENCH_SDK 'sdk-build.json') | ConvertFrom-Json).vcToolsVersion
-if ($toolset -cnotmatch '\A14\.44\.\d+\z') { throw 'The SDK must identify its supported MSVC toolset.' }
+$candidateSdk = Install-HostedSdk $version $contract (Join-Path $work 'sdk')
+$env:PLUGIN_RUNTIME_WORKBENCH_SDK = $candidateSdk.Path
+$toolset = $candidateSdk.Toolset
 $vs = (Get-Item -LiteralPath $env:CANDIDATE_VS_ROOT -ErrorAction Stop).FullName
 Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
 Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments "-vcvars_ver=$toolset"
 $compiler = Get-Item -LiteralPath (Get-Command cl.exe -CommandType Application | Select-Object -First 1).Source
 $expectedCompiler = Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
-$sdkConfig = [IO.File]::ReadAllText((Join-Path $env:PLUGIN_RUNTIME_WORKBENCH_SDK 'lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake'))
-$sdkCompiler = [regex]::Match($sdkConfig,'(?m)^set\(PluginRuntime_SDK_COMPILER_VERSION "([0-9]+(?:\.[0-9]+){3})"\)\r?$').Groups[1].Value
-Write-Host "Selected $($compiler.FullName), file version $($compiler.VersionInfo.FileVersion), official PluginRuntime SDK $sdkCompiler."
+Write-Host "Selected $($compiler.FullName), file version $($compiler.VersionInfo.FileVersion), official PluginRuntime SDK $($candidateSdk.Compiler)."
 if ($env:VCToolsVersion -ne $toolset -or $compiler.FullName -ine [IO.Path]::GetFullPath($expectedCompiler) -or
-    !$sdkCompiler -or $compiler.VersionInfo.FileVersion -cne $sdkCompiler) {
+    $compiler.VersionInfo.FileVersion -cne $candidateSdk.Compiler) {
     throw 'The selected compiler must be the fixed installation and match the published SDK.'
 }
 $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:PLUGIN_RUNTIME_WORKBENCH_SDK/bin;$env:Path"
-Copy-PluginRuntimeDefaultPluginReleases $versionsFile $packages $contract
+$releaseLock = Copy-PluginRuntimeDefaultPluginReleases $versionsFile $packages $contract
+
+$locked = Get-Content -Raw -LiteralPath $releaseLock | ConvertFrom-Json
+$logs = @($locked.bundles | Where-Object role -ceq 'runtime-logs')
+if ($logs.Count -ne 1) { throw 'The release lock must name the pinned Runtime Logs package.' }
+$logsVersion = Read-LogQuerySdkVersion (Join-Path $packages $logs[0].archive) $contract
+$logsSdk = $candidateSdk
+if ($logsVersion -cne $version) {
+    $logsSdk = Install-HostedSdk $logsVersion $contract (Join-Path $work 'logs-sdk')
+    if ($logsSdk.Toolset -cne $candidateSdk.Toolset -or $logsSdk.Compiler -cne $candidateSdk.Compiler) {
+        throw 'The Runtime Logs SDK must use the same fixed toolset and compiler as the candidate.'
+    }
+}
 
 $logsRepo = Join-Path $root 'build/candidate-log-query'
 Push-Location -LiteralPath $logsRepo
 try {
-    $logsTag = 'v' + ($PluginVersions | ConvertFrom-Json).'runtime-logs'
+    $logsTag = 'v' + $logs[0].version
     $exactTag = git describe --tags --exact-match HEAD
     if ($LASTEXITCODE -or $exactTag -cne $logsTag) { throw 'The log query checkout must match the immutable Run Logs release.' }
+    $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $logsSdk.Path
     Invoke-BuildTool cmake @('--preset','msvc-release')
     Invoke-BuildTool cmake @('--build','--preset','msvc-release','--target','plugin_runtime_log_query')
-} finally { Pop-Location }
+} finally {
+    $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $candidateSdk.Path
+    Pop-Location
+}
 $query = Join-Path $logsRepo 'build/msvc-release/bin/plugin_runtime_log_query.exe'
 
 # GitHub runs Windows jobs as administrators with UAC disabled. Give the desktop worker a real
@@ -115,7 +166,7 @@ try {
     Set-Acl -LiteralPath $root -AclObject $acl
     $credential = [pscredential]::new("$env:COMPUTERNAME\$userName",$password)
     $candidate.LogQuery = $query
-    $candidate.ReleaseLock = Join-Path $packages 'release-lock.json'
+    $candidate.ReleaseLock = $releaseLock
     $candidate.SmokeCredential = $credential
     & (Join-Path $PSScriptRoot 'test-platform-release-candidate.ps1') @candidate
 } finally { Remove-LocalUser -SID $user.Sid }

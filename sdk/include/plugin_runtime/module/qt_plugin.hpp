@@ -34,6 +34,18 @@ public:
     virtual QStringList pluginIds() const = 0;
     virtual QObject* create(const QString& pluginId) = 0;
 };
+
+/** @brief 可选工厂接口。仅在显式彻底卸载时，且宿主已停止该插件实例后调用。
+ * 配置是已审阅工作区实例的只读 JSON 对象。方法须同步且可安全重试，只处理插件
+ * 自有的数据。不得创建实例、处理事件循环、删除/转移 root 或保留借用的参数。
+ * 找不到已清理的数据是成功。遇到无法安全归属或仍在使用的数据时应返回失败。
+ */
+class IQtPluginDataUninstallV1 {
+public:
+    virtual ~IQtPluginDataUninstallV1() = default;
+    virtual plugin_runtime::Result<void> deleteLocalData(const QString& pluginId, const QStringList& configurations) = 0;
+};
 } // namespace plugin_runtime::module
+Q_DECLARE_INTERFACE(plugin_runtime::module::IQtPluginDataUninstallV1, "org.pluginruntime.IQtPluginDataUninstallV1/1.0")
 Q_DECLARE_INTERFACE(plugin_runtime::module::IQtPluginV1, "org.pluginruntime.IQtPluginV1/1.0")
 Q_DECLARE_INTERFACE(plugin_runtime::module::IQtInstanceV1, "org.pluginruntime.IQtInstanceV1/1.0")

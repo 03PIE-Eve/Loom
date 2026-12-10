@@ -16,6 +16,13 @@ namespace plugin_runtime::loader { class ConfigurationSession; }
 namespace plugin_runtime::workbench {
 inline constexpr char workspaceInputsKey[] = "workbench.host.extensions.inputs.v6";
 inline constexpr char workspaceSessionKey[] = "workbench.host.extensions.session.v3";
+inline constexpr char workspaceDataUninstallKey[] = "workbench.host.extensions.data-uninstall.v1";
+
+/** Optional host-owned access to verified packaged Qt factory callbacks. */
+struct WorkspacePluginDataUninstall {
+    std::function<Result<bool>(const extensions::Package&)> canDeleteLocalData;
+    std::function<Result<void>(const extensions::Package&, const QStringList&)> deleteLocalData;
+};
 
 struct LoadedWorkspaceRuntime {
     Runtime runtime;

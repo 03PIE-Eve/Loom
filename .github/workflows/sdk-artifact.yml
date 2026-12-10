@@ -88,7 +88,7 @@ jobs:
           cmake --build --preset ela-msvc-release
           if ($LASTEXITCODE -ne 0) { throw 'SDK build failed.' }
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
-          ctest --preset ela-msvc-release -R '^(sdk\.(manifest_identity|workbench_prefix)|platform\.(offline_inspection|update_handoff|release_verification_report))$'
+          ctest --preset ela-msvc-release -R '^(sdk\.(manifest_identity|workbench_prefix)|platform\.(configuration_cleanup|offline_inspection|update_handoff|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_runtime_data_uninstall)$'
           if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { return }
 
