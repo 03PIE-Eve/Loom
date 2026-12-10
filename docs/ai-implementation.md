@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.35.0` | `cde5807` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.35.0) |
+| LLM | `0.36.0` | `a42ba39` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.36.0) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -261,6 +261,12 @@ LLM 0.34.0 完成 AI-05A 的 A-02。子会话沿用父会话、父 Run、子记�
 LLM 0.35.0 完成 AI-05A 的 A-03。补全通过 Files 公共目录接口按级发现名称，选中后插入带尾随斜杠的相对路径。快速切换候选、会话或工作区时取消旧查找。发送前复核相对目录和登记的根目录身份，已发送的相对引用作为普通文字保存到会话历史。文件内容仍需在原有工具中获得许可后读取。 [DSH 目录引用](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-reference/README.zh.md#L26-L45)
 
 原生 40/40、安装 21/21，其中 12 项使用本机 WSL vLLM。独立安装场景核对双工作区、键盘和鼠标逐级浏览、明确发送、冷启动、子目录删除与原路径根目录替换。回环测试只接收单装 LLM 的普通问答与已选目录的明确发送，消息和历史记录中只有相对引用。公开 Files 0.6.0 与验收包的 SHA-256 一致，为 `EF09FE064EB262A40C262FA092B0CBF2AC1EA5C5BE76F487F4DDB88577871015`。LLM 包 SHA-256 为 `1522265F1EA5EDED073916EE2C0BBC45B50E8369799E3D76ECE2183E8E6F9E71`，日志和截图位于同级 `.verification/ai05-directory-reference-stage/`。 [LLM 0.35.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.35.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/24)
+
+### Agent 上下文计量验收
+
+LLM 0.36.0 交付 A-04 的计量和冻结生成服务。Contracts 1.24 新增可选 `AgentContextPort`，27 个已有公开头文件的内容在统一行尾后相同。可由 Agent 选择省略较早的完整问答，LLM 保留最近一组、当前问题和审批后的完整工具续轮。模型路由及许可变化后，旧凭据失效。支持路由中的超限结果提供计量值，生成凭据仅在还有输出容量时发放且仅可使用一次。旧 Agent 和直接问答沿用原有入口。 [公共计量接口](https://github.com/03PIE-Eve/Loom-AI-LLM/blob/v0.36.0/contracts/include/loom_ai/agent_context.hpp)
+
+原生 40/40、安装 22/22，其中 12 项安装回归使用本机 WSL vLLM。现有 Agent 源码使用 Contracts 1.24 独立构建和测试 9/9。安装专项使用实际 LLM 插件和测试 Agent，核对所有者批准、计量与冻结生成的消息和工具、超限、错误和重复凭据以及 Replay 回退。本机 `qwen35-4b` 合成请求的 `/tokenize` 和生成输入用量分别一致为首步 288、工具续轮 342，模型上下文窗口为 4096。公开包 SHA-256 为 `40595B6072FB201B0EEC13F4DB0797F0DECD0FC3E5175C0E1B32333E0D7924F9`，日志位于同级 `.verification/ai05-agent-context-stage/`，本机两步计量记录在 `.verification/ai05-agent-context-preflight/`。历史图像和通用工具产物引用以及 Wuwe 的实际裁剪接入继续按对应工作包验收。 [LLM 0.36.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.36.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/25)
 
 ### AI-06 编排框架选型（2026-12-08）
 
