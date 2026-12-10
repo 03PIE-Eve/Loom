@@ -24,9 +24,9 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.19.0` | `c29403f` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.19.0) |
-| Agent | `0.8.0` | `218ce33` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.8.0) |
-| Harness | `0.10.0` | `3d4aac3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.10.0) |
+| LLM | `0.20.0` | `86c4d3d` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.20.0) |
+| Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
+| Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
 
@@ -63,6 +63,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 22. 使用 LLM 0.18、Harness 0.10、Agent 0.8 和 Materials 0.1，在已有会话打开 **定时摘要**。选择 UTF-8 文本并填写指令。可选一次、每日、每周或 Cron。周期预约需核对时区、有效期、执行上限、资料快照及本机模型。可在原会话撤销已有预约。
 
 23. 使用 LLM 0.19 和已启用视觉的本机 vLLM，在模型设置勾选「模型支持图片输入」。选择直接问答并添加一张 PNG 或 JPEG，核对收件模型和端点后发送。历史保留图片文件名，普通追问可使用获准的问答文字。
+24. 在原会话打开「会话提醒」。可以手动编辑，也可在三包升级后选择「用文字管理…」，核对本机模型和请求范围后提出查询、新建、修改或取消。新建、修改和取消需要分别确认显示的提案。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -173,6 +174,14 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 **AI-05 直接问答图片附件。** LLM 0.19.0 可单包提供 PNG 和 JPEG 输入。许可绑定选择时的来源摘要和确切模型路线。历史保存重新编码后的独立图片快照，支持显式重试，兼容原来的 v10 历史库。
 
 原生回归 36/36，既有安装回归 12/12，图片安装验收离线和真实模型各通过 1 项。本机 WSL `qwen35-4b` 识别实际安装包发送的合成双色 PNG，追问只使用文本。已核对替换源文件后须重新确认，以及删掉源文件并重启后的历史显示。公开下载 SHA-256 为 `CD9175C4491D87F55FA94B12745C54EC68744C1F8BD5422ED7316A3827BE1925`。
+
+**AI-05 会话提醒管理。** LLM 0.20.0 提供原会话的手动编辑和文字入口，Agent 0.9.0 用 Wuwe 生成一次结构化提案，Harness 0.11.0 核对原始提醒快照后持久提交。Contracts 1.23 增加两个可选服务，原有 25 个公共头文件逐字节一致。旧 Agent 可继续手动编辑，旧 Harness 可继续使用原有提醒入口。[会话提醒设计](ai-scheduled-workflows.md#会话提醒管理)
+
+原生测试 50/50，既有安装回归 12/12，新增安装场景离线和真实模型各通过 1 项。本机 `qwen35-4b` 完成五次提案，验收覆盖查询、批准新建、修改和取消、拒绝提案、保留用户明确指定的 UTC 时间、重启恢复和逐个旧包回退。证据保存在同级 `.verification/ai05-reminder-management-stage/`。公开下载核对的 SHA-256 如下。
+
+- LLM `2A5FDBE1A3D6762B2B7ABA6C12FA110D7CD43C5B107728713A4A06550C3E4BE8`。
+- Agent `64285B5E05F489851F6038DFF0953CFD103B776CA2E357046BC03F6534F7023A`。
+- Harness `1E7EF56965A3BA6B1EEDA273A3CDF7BC4F8D5E3797CA3D1A2F7EC8AB6593EC72`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
