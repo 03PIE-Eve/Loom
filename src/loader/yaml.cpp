@@ -568,7 +568,57 @@ Result<ParsedConfiguration> addConfigurationEntry(const ParsedConfiguration& sou
 {
     return changeEntryConfiguration(source, {}, id, plugin, configuration, limits, module);
 }
-/** @brief 定位模块声明而非替换文本，其他配置值继续沿原树保留。 */
+namespace {
+
+void removeOwnedEntries(Node& list, const std::string& plugin, const std::string& moduleAlias,
+                        const std::string& parent, bool& removed, bool& moduleInUse)
+{
+    for (auto it = list.sequence.begin(); it != list.sequence.end();) {
+        auto& node = **it;
+        const auto& id = node.mapping.at("id")->scalar;
+        const auto path = parent.empty() ? id : parent + "/" + id;
+        const auto module = node.mapping.find("module");
+        const bool usesAlias = module != node.mapping.end() && module->second->scalar == moduleAlias;
+        const bool owned = usesAlias && node.mapping.at("plugin")->scalar == plugin;
+        const auto children = node.mapping.find("children");
+        if (children != node.mapping.end()) {
+            removeOwnedEntries(*children->second, plugin, moduleAlias, path, removed, moduleInUse);
+            if (owned && !children->second->sequence.empty())
+                fail("cannot remove an extension instance containing another plugin", node.source, path);
+        }
+        if (owned) {
+            it = list.sequence.erase(it);
+            removed = true;
+        } else {
+            moduleInUse = moduleInUse || usesAlias;
+            ++it;
+        }
+    }
+}
+
+} // namespace
+
+Result<ParsedConfiguration> removeConfigurationEntries(const ParsedConfiguration& source, const std::string& plugin,
+                                                        const std::string& moduleAlias, YamlLimits limits)
+{
+    if (!source.isValid() || plugin.empty() || moduleAlias == "builtin" || !source.structure().modules().count(moduleAlias))
+        return Result<ParsedConfiguration>::failure(makeError(ErrorCode::InvalidArgument, "unknown external module or plugin"));
+    try {
+        limits.maximumInputBytes = limits.maximumNormalizedBytes;
+        if (source.normalizedYaml().size() > limits.maximumInputBytes)
+            fail("normalized text byte limit exceeded", {});
+        auto root = readTree(source.normalizedYaml(), limits);
+        bool removed = false, moduleInUse = false;
+        removeOwnedEntries(*root->mapping.at("plugins"), plugin, moduleAlias, {}, removed, moduleInUse);
+        if (removed && !moduleInUse) root->mapping.at("modules")->mapping.erase(moduleAlias);
+        std::string normalized;
+        encode(*root, normalized, limits.maximumNormalizedBytes);
+        return parseConfiguration(normalized, limits);
+    } catch (const ParseFailure& failure) {
+        return Result<ParsedConfiguration>::failure(failure.error);
+    }
+}
+
 Result<ParsedConfiguration> setModuleManifest(const ParsedConfiguration& source, const std::string& alias,
                                               const std::string& manifest, YamlLimits limits)
 {

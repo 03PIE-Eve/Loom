@@ -69,7 +69,8 @@ public:
     /** 仅接受与用户确认时完全一致的包字节。返回不可覆盖的模块清单路径。 */
     Result<Package> install(const QString& file, const QString& expectedPackageHash, const QString& expectedModuleId = {},
                             std::optional<QString> expectedInstalledHash = std::nullopt,
-                            std::optional<UpdateSource> downloadedFrom = std::nullopt);
+                            std::optional<UpdateSource> downloadedFrom = std::nullopt,
+                            std::optional<QString> verifiedLegacyHash = std::nullopt);
     Result<void> installDefault(const QString& file, const QString& sha256);
     Result<void> remove(const QString& moduleId, const QString& expectedPackageHash);
     Result<Language> selectedLanguage() const;
@@ -79,7 +80,7 @@ public:
 private:
     Result<Package> installPackage(const QString& file, const QString& expectedPackageHash,
                                    const QString& expectedModuleId, std::optional<QString> expectedInstalledHash,
-                                   std::optional<UpdateSource> downloadedFrom, bool seed);
+                                   std::optional<UpdateSource> downloadedFrom, std::optional<QString> verifiedLegacyHash, bool seed);
     QString root_;
 };
 }

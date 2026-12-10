@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.20.1` | `20ee5c6` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.20.1) |
+| LLM | `0.20.2` | `0b52396` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.20.2) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -184,6 +184,8 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 - Harness `1E7EF56965A3BA6B1EEDA273A3CDF7BC4F8D5E3797CA3D1A2F7EC8AB6593EC72`。
 
 **AI-05 会话提醒精确触发时间。** LLM 0.20.1 使用独立的可选 UTC 日期时间字段，替换 0.20.0 从自由文本提取时间并覆盖模型值的方式。装包回归分别核对用户选择的确切时间和正文带日期时保留的相对触发时间。原生 36/36，既有安装回归 12/12，新增离线及本机 `qwen35-4b` 安装场景各 1/1。证据在同级 `.verification/ai05-reminder-exact-time-stage/`。公开包 SHA-256 为 `6FDBE50F623E6F0D566425CED6683329754BDD0ED2B13F20A46C6B7B03F3E841`。
+
+**LLM 0.20.2 更新来源。** 发布包声明 03PIE-Eve 仓库及数字 ID，GitHub Release 同时提供匹配归档摘要的 `plugin-release.json`。用公开版 0.19.0 和旧宿主验收覆盖安装，重开后保留原会话与工具读取。原生测试 36/36，公开归档 SHA-256 为 `097A1FFDE3636A4DF10BC4588F2A006CE9723D17D1D75023580FB422B1BBC90C`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
