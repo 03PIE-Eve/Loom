@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.23.0` | `c870a9e` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.23.0) |
+| LLM | `0.24.0` | `7e40f28` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.24.0) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -66,6 +66,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 24. 在原会话打开「会话提醒」。可以手动编辑，也可在三包升级后选择「用文字管理…」，核对本机模型和请求范围后提出查询、新建、修改或取消。新建、修改和取消需要分别确认显示的提案。指定单次时间时可勾选「指定单次触发时间（UTC）」。
 25. 纯文本直接问答可在模型设置选择「自动压缩长对话上下文」。仅在使用同一个本机 vLLM 模型和标准回环地址的会话中处理。使用「会话摘要」查看或恢复原有上下文。
 26. 在完成「委派文字审阅」后，从回答或「委派审阅」目录打开子会话。窗口显示该次审阅的问题、模型与报告，可预览、导出 Markdown 并返回父会话。仅安装 LLM 时也能打开已保存的审阅。
+27. 完成「制定计划」或「读取资料并生成摘要」后，从页头打开「交付物」。选中条目可以定位原回答，或预览和导出 Markdown。仅安装 LLM 的工作区也能查看已保存的报告。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -196,6 +197,10 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 **AI-05 独立审阅子会话。** LLM 0.23.0 将已完成并归属于当前会话的委派结果投影到只读子会话。分支只展示分叉点及之前复制的审阅，打开和导出使用该分支自己的记录。刷新保持当前报告，切换会话或工作区关闭旧报告。[dsh 子会话](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-subagent/README.zh.md#L12-L29)
 
 原生测试 38/38，既有安装回归 12/12，本机 WSL `qwen35-4b` 的子会话安装验收 1/1。实测核对一次父会话问答和一次审阅请求，重开进程前移除 Agent 和 Harness，随后从目录打开报告并导出相同 Markdown 字节。公开包 SHA-256 为 `9428AAE9640517A876F39AC1E3E46CA89945617E0D68C2428975E54857AA60F8`，日志在同级 `.verification/ai05-delegated-review-navigation-stage/`。
+
+**AI-05 会话交付物目录。** LLM 0.24.0 在当前会话列出已提交的计划和资料摘要，包含定时摘要。每项绑定原回答的运行 ID，使用同一 Markdown 预览与导出，保留引用名称和标识。分支从自己的历史展示条目，预览随会话和工作区切换关闭。[dsh 交付物界面](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-deliverables/README.zh.md#L28-L39)
+
+原生测试 38/38，安装验收 14/14。本机 WSL `qwen35-4b` 实测覆盖普通问答、仅安装 LLM 后重开计划，以及从定时资料摘要定位、导出和重开。定时场景整段只有一次获准的模型调用。公开包 SHA-256 为 `56EFC91F6048FDADA0485F33C0E12BC9C7C835648F9753671C47782C54A091A7`，日志在同级 `.verification/ai05-session-deliverables-stage/`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
