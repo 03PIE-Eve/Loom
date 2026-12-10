@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.24.0` | `7e40f28` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.24.0) |
+| LLM | `0.25.0` | `5075bec` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.25.0) |
 | Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -67,6 +67,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 25. 纯文本直接问答可在模型设置选择「自动压缩长对话上下文」。仅在使用同一个本机 vLLM 模型和标准回环地址的会话中处理。使用「会话摘要」查看或恢复原有上下文。
 26. 在完成「委派文字审阅」后，从回答或「委派审阅」目录打开子会话。窗口显示该次审阅的问题、模型与报告，可预览、导出 Markdown 并返回父会话。仅安装 LLM 时也能打开已保存的审阅。
 27. 完成「制定计划」或「读取资料并生成摘要」后，从页头打开「交付物」。选中条目可以定位原回答，或预览和导出 Markdown。仅安装 LLM 的工作区也能查看已保存的报告。
+28. 打开已有会话后，从页头点击「会话统计」。窗口显示任务、运行、完成运行、模型调用和 Token 用量。模型未报告用量时显示「未报告」。从历史建立分支时，原任务和运行会随分支继承，模型用量按实际发生的会话计数。
 
 本机采样的 Loom 运行目录带 Qt Core、Gui、Widgets 等现有组件。LLM 的公开历史采用静态编入的 SQLite，本机 vLLM 的 OpenAI Chat Completions 接口通过系统 WinHTTP 访问。Harness 独立管理执行检查点和私有记录。同一用例使用重放模型重复运行，真实联调使用 Windows 回环端点访问 WSL 已有模型，资料授权绑定本轮端点。服务启用认证时才需要凭据。候选包在干净的目标 Loom 运行树核对依赖和装载结果。[现有 WinHTTP 实现](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/blob/7c0048d0607b2d78e06d0aba5520a9ac4b4d6aa5/winhttp_exchange.cpp)
 
@@ -201,6 +202,10 @@ Harness 原生测试 5/5，LLM 原生测试 36/36。12 项既有安装回归、�
 **AI-05 会话交付物目录。** LLM 0.24.0 在当前会话列出已提交的计划和资料摘要，包含定时摘要。每项绑定原回答的运行 ID，使用同一 Markdown 预览与导出，保留引用名称和标识。分支从自己的历史展示条目，预览随会话和工作区切换关闭。[dsh 交付物界面](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/client/ui-deliverables/README.zh.md#L28-L39)
 
 原生测试 38/38，安装验收 14/14。本机 WSL `qwen35-4b` 实测覆盖普通问答、仅安装 LLM 后重开计划，以及从定时资料摘要定位、导出和重开。定时场景整段只有一次获准的模型调用。公开包 SHA-256 为 `56EFC91F6048FDADA0485F33C0E12BC9C7C835648F9753671C47782C54A091A7`，日志在同级 `.verification/ai05-session-deliverables-stage/`。
+
+**AI-05 本地会话统计。** LLM 0.25.0 从当前会话的已提交历史读取任务和运行计数，以及实际完成并记录的模型调用。输入、输出和总 Token 采用模型报告的合计。相同会话刷新期间清空读数，成功后展示新快照。切换会话或工作区时关闭统计窗口。[dsh 会话统计入口](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/packages/bundle/web-app/cordis.patch.yml#L100-L108)
+
+原生测试 38/38，安装验收 14/14。用本机 WSL `qwen35-4b` 在仅安装 LLM 的环境核对任务、运行、完成运行、模型调用、用量和冷启动后的结果，另行验收空白草稿及其他工作区的统计范围。公开包 SHA-256 为 `3DEE27F21DEAB6BCF212BF5EB06726F328711826E9829B7F09BD0A7FC8765572`，日志在同级 `.verification/ai05-session-statistics-stage/`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
