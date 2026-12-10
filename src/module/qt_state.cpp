@@ -36,7 +36,7 @@ public:
         auto allowed = current();
         if (!allowed.hasValue())
             return allowed;
-        if (backend_->stateCalling || backend_->creating || backend_->negotiating)
+        if (backend_->factoryBusy())
             return Result<void>::failure(error(ErrorCode::ConfigConflict, "Qt factory call already active"));
         auto lease = generation_->ledger.acquire(ResourceKind::Call, label);
         if (!lease.hasValue())

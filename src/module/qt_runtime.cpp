@@ -64,6 +64,7 @@ Result<void> negotiate(const std::shared_ptr<Generation>& generation, const std:
         ~Reset() { value = false; }
     } reset{backend->negotiating};
     IQtPluginV1* factory = nullptr;
+    IQtPluginDataUninstallV1* dataUninstaller = nullptr;
     std::vector<std::string> actual;
     try {
         factory = qobject_cast<IQtPluginV1*>(backend->root.data());
@@ -71,6 +72,7 @@ Result<void> negotiate(const std::shared_ptr<Generation>& generation, const std:
             return Result<void>::failure(error(ErrorCode::AbiMismatch, "Qt root does not implement IQtPluginV1"));
         if (factory->coreRuntimeIdentity() != plugin_runtime::coreRuntimeIdentity())
             return Result<void>::failure(error(ErrorCode::AbiMismatch, "Qt plugin uses another Core runtime"));
+        dataUninstaller = qobject_cast<IQtPluginDataUninstallV1*>(backend->root.data());
         const auto ids = factory->pluginIds();
         if (ids.size() != static_cast<int>(generation->data.manifest.plugins.size()))
             return Result<void>::failure(
@@ -96,6 +98,7 @@ Result<void> negotiate(const std::shared_ptr<Generation>& generation, const std:
     if (!allowed.hasValue())
         return allowed;
     backend->factory = factory;
+    backend->dataUninstaller = dataUninstaller;
     {
         std::lock_guard<std::mutex> lock(generation->mutex);
         generation->data.descriptorAccepted = true;
@@ -286,7 +289,7 @@ struct QtDefinition {
         auto allowed = detail::qtAvailable(generation, backend);
         if (!allowed.hasValue())
             return failedTask(allowed.error());
-        if (backend->creating || backend->stateCalling || backend->negotiating)
+        if (backend->factoryBusy())
             return failedTask(error(ErrorCode::ModuleLoad, "Qt factory creation is already in progress"));
         auto admission = detail::admitGeneration(generation->data.generation, &context);
         if (!admission.hasValue())
@@ -359,6 +362,70 @@ Result<Runtime> qtRuntime(GenerationId id, QtPlugin plugin, std::shared_ptr<qt::
         return bound.hasValue() ? Output::success(std::move(runtime)) : Output::failure(bound.error());
     } catch (const std::invalid_argument& failure) {
         return Output::failure(error(ErrorCode::InvalidArgument, failure.what()));
+    }
+}
+
+namespace {
+bool hasPlugin(const Generation& generation, const QString& pluginId)
+{
+    const auto id = pluginId.toStdString();
+    const auto& plugins = generation.data.manifest.plugins;
+    return std::find(plugins.cbegin(), plugins.cend(), id) != plugins.cend();
+}
+} // namespace
+
+Result<bool> supportsQtPluginDataUninstall(GenerationId id, const QString& pluginId)
+{
+    using Output = Result<bool>;
+    auto app = QCoreApplication::instance();
+    if (!app || QCoreApplication::closingDown() || QThread::currentThread() != app->thread())
+        return Output::failure(error(ErrorCode::WrongThread, "Qt data uninstall requires application owner"));
+    const auto generation = detail::findGeneration(id);
+    if (!generation || !hasPlugin(*generation, pluginId))
+        return Output::failure(error(ErrorCode::InvalidArgument, "unknown Qt generation or plugin"));
+    auto backend = std::dynamic_pointer_cast<QtResidency>(generation->backend);
+    auto allowed = detail::qtAvailable(generation, backend);
+    if (!allowed.hasValue()) return Output::failure(allowed.error());
+    return Output::success(backend->dataUninstaller != nullptr);
+}
+
+Result<void> deleteQtPluginLocalData(GenerationId id, const QString& pluginId, const QStringList& configurations)
+{
+    using Output = Result<void>;
+    auto app = QCoreApplication::instance();
+    if (!app || QCoreApplication::closingDown() || QThread::currentThread() != app->thread())
+        return Output::failure(error(ErrorCode::WrongThread, "Qt data uninstall requires application owner"));
+    const auto generation = detail::findGeneration(id);
+    if (!generation || !hasPlugin(*generation, pluginId))
+        return Output::failure(error(ErrorCode::InvalidArgument, "unknown Qt generation or plugin"));
+    auto admission = detail::admitGeneration(id);
+    if (!admission.hasValue()) return Output::failure(admission.error());
+    auto backend = std::dynamic_pointer_cast<QtResidency>(generation->backend);
+    auto allowed = detail::qtAvailable(generation, backend);
+    if (!allowed.hasValue()) return allowed;
+    if (backend->factoryBusy() || !backend->businessObjects.empty())
+        return Output::failure(error(ErrorCode::ConfigConflict, "Qt plugin is still in use"));
+    auto handshake = negotiate(generation, backend);
+    if (!handshake.hasValue()) return handshake;
+    if (!backend->dataUninstaller)
+        return Output::failure(error(ErrorCode::DependencyMissing, "Qt factory does not support data uninstall"));
+    auto call = generation->ledger.acquire(ResourceKind::Call, "qt.factory.deleteLocalData");
+    if (!call.hasValue()) return Output::failure(call.error());
+    backend->uninstalling = true;
+    struct Reset {
+        bool& value;
+        ~Reset() { value = false; }
+    } reset{backend->uninstalling};
+    try {
+        auto result = backend->dataUninstaller->deleteLocalData(pluginId, configurations);
+        const auto available = detail::qtAvailable(generation, backend);
+        if (available.hasValue()) return result;
+        detail::qtBusinessFault(generation, available.error());
+        return available;
+    } catch (...) {
+        auto failure = error(ErrorCode::AbiProtocol, "exception escaped Qt data uninstall");
+        detail::qtBusinessFault(generation, failure);
+        return Output::failure(std::move(failure));
     }
 }
 } // namespace plugin_runtime::module

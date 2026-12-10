@@ -262,7 +262,8 @@ Task<void> Workbench::open(const std::optional<QString>& manifestPath, const QSt
     try {
         const auto workbenchRealm = checked(kernel->services().createRealm());
         for (const auto* key : {desktopBootstrapKey, desktopLogBootstrapKey, desktopLogOwnerKey, desktopLogServiceKey,
-                                desktopRunLogSinkKey, extensionsService, workspaceInputsKey, workspaceSessionKey}) {
+                                desktopRunLogSinkKey, extensionsService, workspaceInputsKey, workspaceSessionKey,
+                                workspaceDataUninstallKey}) {
             workbenchServices_ = checked(workbenchServices_.isolate(key, workbenchRealm));
         }
         publishWorkbenchService(*kernel, workbenchServices_, providers_, desktopLogBootstrapKey,
@@ -401,6 +402,34 @@ Task<void> Workbench::mountWorkspaceExtensions()
         QLatin1String(distribution::githubOAuthClientId)};
     publishWorkbenchService(*kernel, workbenchServices_, providers_, workspaceInputsKey,
                            std::make_shared<WorkspaceInputs>(std::move(inputs)));
+    auto dataUninstall = std::make_shared<WorkspacePluginDataUninstall>();
+    dataUninstall->canDeleteLocalData = [this](const extensions::Package& package) -> Result<bool> {
+        if (closing() || package.packageHash.isEmpty() || profile_->reserves(package.moduleId, package.pluginId) ||
+            extensions::isReservedIdentity(package.moduleId, package.pluginId))
+            return Result<bool>::success(false);
+        const auto path = QFileInfo(package.manifestPath).canonicalFilePath();
+        if (path.isEmpty()) return Result<bool>::success(false);
+        const auto snapshots = module::ModuleManager().snapshot();
+        if (!snapshots.hasValue()) return Result<bool>::failure(snapshots.error());
+        for (const auto& item : snapshots.value()) {
+            if (item.role != module::GenerationRole::Current || !item.descriptorAccepted ||
+                item.manifest.moduleId != package.moduleId.toStdString() ||
+                item.manifest.sha256 != package.sha256.toStdString() ||
+                path.compare(QString::fromStdString(item.manifestPath), Qt::CaseInsensitive) != 0)
+                continue;
+            return module::supportsQtPluginDataUninstall(item.generation, package.pluginId);
+        }
+        return extensions::advertisesQtExtensionDataUninstall(package.manifestPath, package.moduleId, package.pluginId,
+                                                              package.sha256);
+    };
+    dataUninstall->deleteLocalData = [this](const extensions::Package& package, const QStringList& configurations) {
+        if (closing() || package.packageHash.isEmpty() || profile_->reserves(package.moduleId, package.pluginId))
+            return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "Data uninstall requires an installed workspace package."));
+        const auto loaded = extensions::loadQtExtension(package.manifestPath, package.moduleId, package.pluginId, package.sha256);
+        if (!loaded.hasValue()) return Result<void>::failure(loaded.error());
+        return module::deleteQtPluginLocalData(loaded.value().generation, package.pluginId, configurations);
+    };
+    publishWorkbenchService(*kernel, workbenchServices_, providers_, workspaceDataUninstallKey, std::move(dataUninstall));
     const auto& package = bundled_.at(static_cast<int>(ProductRole::Extensions));
     try { return mountProductService(package, profile_->plugin(ProductRole::Extensions), workspaceExtensionsContract(),
                                      extensionsRuntime_).ready(); }

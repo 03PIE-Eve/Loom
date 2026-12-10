@@ -1,0 +1,177 @@
+#include "uninstall_data.hpp"
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QTemporaryDir>
+#include <qt_windows.h>
+#include <array>
+#include <iostream>
+#include <stdexcept>
+
+namespace {
+using plugin_runtime::workbench::clearPlatformSettings;
+const auto workspaceYaml = "formatVersion: 1\nplugins: [{id: notes, plugin: demo, disabled: true}]\n";
+
+void verify(bool condition, const char* message)
+{
+    if (!condition) throw std::runtime_error(message);
+}
+
+void write(const QString& path, const QByteArray& bytes)
+{
+    verify(QDir().mkpath(QFileInfo(path).absolutePath()), "Could not create fixture directory.");
+    QFile file(path);
+    verify(file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size(), "Could not write fixture file.");
+}
+
+void verifyContents(const QString& path, const QByteArray& bytes)
+{
+    QFile file(path);
+    verify(file.open(QIODevice::ReadOnly) && file.readAll() == bytes, "Cleanup removed or changed a preserved file.");
+}
+
+// TEMP can use a short DOS name. Build the fixture using the on-disk spelling
+// that Workbench records for workspace sessions.
+QString temporaryPath(const QTemporaryDir& directory)
+{
+    verify(directory.isValid(), "Could not create a temporary test profile.");
+    const auto native = QDir::toNativeSeparators(directory.path()).toStdWString();
+    std::array<wchar_t, MAX_PATH> expanded{};
+    const auto count = GetLongPathNameW(native.c_str(), expanded.data(), static_cast<DWORD>(expanded.size()));
+    verify(count && count < expanded.size(), "Could not obtain the temporary test profile's long path.");
+    return QDir::fromNativeSeparators(QString::fromWCharArray(expanded.data(), static_cast<int>(count)));
+}
+
+struct Fixture {
+    QTemporaryDir temporary;
+    QDir root{temporaryPath(temporary)};
+    QString profile = root.filePath("Loom configuration");
+    QString registry = path("extensions/uninstall/workspaces.json");
+    QString builtin = path("platform-workspace/session.yaml");
+
+    QString path(const QString& name) const { return QDir(profile).filePath(name); }
+
+    void registerPaths(const QJsonArray& paths)
+    {
+        write(registry, QJsonDocument(paths).toJson(QJsonDocument::Compact));
+    }
+};
+
+void removesOnlyOwnedConfiguration()
+{
+    Fixture fixture;
+    const auto legacy = fixture.path("session.yaml");
+    const auto registered = fixture.root.filePath("registered project/session.yaml");
+    const auto neverRegistered = fixture.root.filePath("unregistered project/session.yaml");
+    const auto hashed = QString(64, QLatin1Char('a'));
+    const auto bundle = QStringLiteral("bundle-updates/") + hashed;
+    const auto ai = QStringLiteral("loom-ai/") + hashed;
+    const QStringList settings{
+        "preferences/settings.json", "preferences/extension-updates.ini", "branding/brand.json",
+        "extensions/desktop-selection.json", bundle + "/state.json",
+        ai + "/history-location.ini", ai + "/history/models.ini"
+    };
+    for (const auto& path : {legacy, fixture.builtin, registered, neverRegistered}) write(path, workspaceYaml);
+    for (const auto& path : settings) write(fixture.path(path), "fixture setting");
+    fixture.registerPaths({registered, fixture.builtin, registered, fixture.root.filePath("missing/session.yaml")});
+    const auto catalog = fixture.path("extensions/extensions.json");
+    const QJsonObject catalogContents{
+        {"formatVersion", 1},
+        {"extensions", QJsonArray{QJsonObject{{"moduleId", "org.loom.language.zh-cn"}, {"kind", "language"}}}},
+        {"releases", QJsonObject{{"org.loom.language.zh-cn@1.0.0", "fixture release"}}},
+        {"retired", QJsonArray{"fixture retired package"}}
+    };
+    auto localizedCatalog = catalogContents;
+    localizedCatalog.insert("selectedLanguage", "org.loom.language.zh-cn");
+    write(catalog, QJsonDocument(localizedCatalog).toJson(QJsonDocument::Compact));
+
+    const QStringList preserved{
+        fixture.path("platform-workspace/session.yaml.bak"),
+        fixture.path(ai + "/history/history.sqlite3"),
+        fixture.path(ai + "/history/history.sqlite3-wal"),
+        fixture.path(ai + "/history/report-export.md"),
+        fixture.path("loom-ai/history-locations.json"),
+        fixture.path("loom-ai/unrelated/history/models.ini"),
+        fixture.path("bundle-updates/unrelated/state.json"),
+        fixture.path("extensions/package.blob"),
+        fixture.root.filePath("registered project/source.md"),
+        fixture.root.filePath("external plugin models/models.ini")
+    };
+    for (const auto& path : preserved) write(path, "preserved fixture bytes");
+
+    verify(clearPlatformSettings(fixture.profile), "Removing this profile's known configuration failed.");
+    for (const auto& path : {legacy, fixture.builtin, registered, fixture.registry})
+        verify(!QFile::exists(path), "Workspace configuration or registry still exists.");
+    for (const auto& path : settings)
+        verify(!QFile::exists(fixture.path(path)), "A known setting file still exists.");
+    for (const auto& path : preserved) verifyContents(path, "preserved fixture bytes");
+    verifyContents(neverRegistered, workspaceYaml);
+    const auto unchangedCatalog = QJsonDocument(catalogContents).toJson(QJsonDocument::Compact);
+    verifyContents(catalog, unchangedCatalog);
+
+    verify(clearPlatformSettings(fixture.profile), "Configuration cleanup could not be repeated.");
+    verifyContents(catalog, unchangedCatalog);
+    verify(clearPlatformSettings(fixture.root.filePath("profile absent")), "An absent profile should require no cleanup.");
+}
+
+void rejectsUnsafeTargetsBeforeDeleting()
+{
+    Fixture fixture;
+    const auto target = fixture.root.filePath("registered/session.yaml");
+    const auto userFile = fixture.root.filePath("personal-workspace-copy.yaml");
+    write(fixture.builtin, workspaceYaml);
+    write(target, workspaceYaml);
+    fixture.registerPaths({target});
+    const auto nativeLink = QDir::toNativeSeparators(userFile).toStdWString();
+    const auto nativeTarget = QDir::toNativeSeparators(target).toStdWString();
+    verify(CreateHardLinkW(nativeLink.c_str(), nativeTarget.c_str(), nullptr), "Could not create the isolated hard link.");
+
+    verify(!clearPlatformSettings(fixture.profile), "Cleanup accepted a hard-linked workspace.");
+    verifyContents(fixture.builtin, workspaceYaml);
+    verifyContents(target, workspaceYaml);
+    verifyContents(userFile, workspaceYaml);
+    verify(QFile::exists(fixture.registry) && QFile::remove(userFile), "Cleanup failed to preserve retry state.");
+
+    const auto viaJunction = fixture.root.filePath("junction");
+    const auto nativeAlias = QDir::toNativeSeparators(viaJunction);
+    const auto realDirectory = QDir::toNativeSeparators(QFileInfo(target).absolutePath());
+    verify(QProcess::execute("cmd.exe", {"/c", "mklink", "/J", nativeAlias, realDirectory}) == 0,
+           "Could not create the isolated junction.");
+    fixture.registerPaths({QDir(viaJunction).filePath("session.yaml")});
+    const bool acceptedJunction = clearPlatformSettings(fixture.profile);
+    verify(RemoveDirectoryW(nativeAlias.toStdWString().c_str()), "Could not remove the isolated junction.");
+    verify(!acceptedJunction, "Cleanup followed a junction outside the registered directory.");
+    verifyContents(fixture.builtin, workspaceYaml);
+    verifyContents(target, workspaceYaml);
+
+    fixture.registerPaths({target});
+    write(target, "formatVersion: [malformed");
+    verify(!clearPlatformSettings(fixture.profile), "Cleanup accepted unrecognized workspace contents.");
+    verifyContents(fixture.builtin, workspaceYaml);
+    verify(QFile::exists(fixture.registry), "Cleanup removed the retry registry.");
+    write(target, workspaceYaml);
+
+    verify(clearPlatformSettings(fixture.profile), "Cleanup could not retry after the obstruction was resolved.");
+    verify(!QFile::exists(fixture.builtin) && !QFile::exists(target) && !QFile::exists(fixture.registry),
+           "The retry left registered configuration on disk.");
+}
+}
+
+int main(int argc, char** argv)
+{
+    QCoreApplication app(argc, argv);
+    try {
+        removesOnlyOwnedConfiguration();
+        rejectsUnsafeTargetsBeforeDeleting();
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

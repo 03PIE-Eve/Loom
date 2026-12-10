@@ -17,11 +17,14 @@ struct QtResidency final : BackendResidency {
     ModuleLease rootLease;
     IQtPluginV1* factory = nullptr;
     IQtStatePluginV1* stateFactory = nullptr;
+    IQtPluginDataUninstallV1* dataUninstaller = nullptr;
     std::map<std::string, StateSchema> stateSchemas;
     bool negotiating = false;
     bool creating = false;
     bool stateCalling = false;
+    bool uninstalling = false;
     std::set<QObject*> businessObjects;
+    bool factoryBusy() const noexcept { return negotiating || creating || stateCalling || uninstalling; }
 };
 Result<void> qtAvailable(const std::shared_ptr<Generation>&, const std::shared_ptr<QtResidency>&);
 void qtBusinessFault(const std::shared_ptr<Generation>&, const ErrorInfo&);

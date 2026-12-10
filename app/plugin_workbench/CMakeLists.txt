@@ -29,7 +29,8 @@ target_link_libraries(plugin_runtime_external_workbench PUBLIC plugin_runtime_wo
 plugin_runtime_target_defaults(plugin_runtime_external_workbench)
 target_compile_definitions(plugin_runtime_external_workbench PRIVATE PLUGIN_RUNTIME_PRODUCT_VERSION="${PROJECT_VERSION}"
     PLUGIN_RUNTIME_BUNDLE_CONTRACT="${PLUGIN_RUNTIME_BUNDLE_CONTRACT}")
-add_executable(plugin_runtime_workbench WIN32 main.cpp brand.cpp)
+add_executable(plugin_runtime_workbench WIN32 main.cpp brand.cpp uninstall_data.cpp)
+target_include_directories(plugin_runtime_workbench PRIVATE "${PROJECT_SOURCE_DIR}/src/module")
 set_target_properties(plugin_runtime_workbench PROPERTIES OUTPUT_NAME workbench)
 target_compile_definitions(plugin_runtime_workbench PRIVATE PLUGIN_RUNTIME_PRODUCT_VERSION="${PROJECT_VERSION}")
 target_link_libraries(plugin_runtime_workbench PRIVATE plugin_runtime_external_workbench Qt5::WinMain)
@@ -51,6 +52,13 @@ if(BUILD_TESTING)
     plugin_runtime_target_defaults(workbench_brand_tests)
     add_test(NAME platform.local_brand COMMAND workbench_brand_tests)
     set_tests_properties(platform.local_brand PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+    add_executable(workbench_uninstall_data_tests "${PROJECT_SOURCE_DIR}/tests/platform_update/uninstall_data.cpp" uninstall_data.cpp)
+    target_include_directories(workbench_uninstall_data_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}"
+        "${PROJECT_SOURCE_DIR}/src/module")
+    target_link_libraries(workbench_uninstall_data_tests PRIVATE Qt5::Core PluginRuntime::ConfigYaml bcrypt advapi32)
+    plugin_runtime_target_defaults(workbench_uninstall_data_tests)
+    add_test(NAME platform.configuration_cleanup COMMAND workbench_uninstall_data_tests)
+    set_tests_properties(platform.configuration_cleanup PROPERTIES LABELS "platform;windows;uninstaller" TIMEOUT 20)
     add_test(NAME platform.offline_inspection COMMAND "${CMAKE_COMMAND}"
         "-Dinspector=$<TARGET_FILE:plugin_runtime_inspect>" "-Dqt_bin=$<TARGET_FILE_DIR:Qt5::Core>"
         -P "${PROJECT_SOURCE_DIR}/tests/platform_update/offline_inspection.cmake")

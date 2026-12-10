@@ -4,6 +4,8 @@
 #pragma once
 #include <plugin_runtime/instance.hpp>
 #include <plugin_runtime/module/manager.hpp>
+class QString;
+class QStringList;
 namespace plugin_runtime::qt {
 class QtScheduler;
 }
@@ -27,4 +29,8 @@ struct QtPlugin {
  * Runtime 及其 Core 实例须使用该 QtScheduler；root 始终驻留，错误清理保留对象和租约。
  */
 Result<Runtime> qtRuntime(GenerationId generation, QtPlugin plugin, std::shared_ptr<qt::QtScheduler> scheduler);
+/** @brief 查询已协商工厂上的可选接口。不装载映像，也不执行插件代码。 */
+Result<bool> supportsQtPluginDataUninstall(GenerationId generation, const QString& pluginId);
+/** @brief 在应用 owner 调用可选接口，仅接受当前驻留代，且全部业务对象均已退役。 */
+Result<void> deleteQtPluginLocalData(GenerationId generation, const QString& pluginId, const QStringList& configurations);
 } // namespace plugin_runtime::module

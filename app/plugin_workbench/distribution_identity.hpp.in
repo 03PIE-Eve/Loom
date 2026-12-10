@@ -5,6 +5,8 @@ inline constexpr char dataDirectory[] = "@distribution_data_directory@";
 inline constexpr char githubOAuthClientId[] = "@distribution_github_oauth_client_id@";
 inline constexpr wchar_t updateDirectory[] = L"@distribution_data_directory@\\updates";
 inline constexpr wchar_t updateMutex[] = L"Local\\Workbench.Update.@distribution_app_id@";
+inline constexpr wchar_t runningMutex[] = L"Local\\Workbench.Running.@distribution_app_id@";
+inline constexpr wchar_t uninstallMutex[] = L"Local\\Workbench.Uninstall.@distribution_app_id@";
 inline constexpr wchar_t uninstallRegistryKey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{@distribution_app_id@}_is1";
 inline constexpr wchar_t handoffDirectoryPrefix[] = L"workbench-handoff-";

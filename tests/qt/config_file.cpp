@@ -97,6 +97,40 @@ void commits()
     CHECK(stale.error && stale.error->code == ErrorCode::ConfigConflict);
     scene.onlyTarget();
 }
+void parsedRemoval()
+{
+    FileCase scene;
+    const std::string original = R"yaml(formatVersion: 1
+modules: {chosen: {manifest: module.json}, other: {manifest: module.json}}
+plugins:
+  - {id: chosen, plugin: chosen, module: chosen, config: {}}
+  - {id: keep, plugin: other, module: other, config: {value: remembered}}
+)yaml";
+    externalWrite(scene.path, original);
+    const auto baseline = readConfigurationFile(scene.path).value();
+    const auto parsed = parseConfiguration(baseline.text).value();
+    const auto changed = removeConfigurationEntries(parsed, "chosen", "chosen").value();
+    externalWrite(scene.path, "# concurrent edit\n" + original);
+    auto conflict = commitParsedConfigurationFile(scene.path, changed, baseline.version).value();
+    CHECK(conflict.outcome == FileCommitOutcome::Conflict);
+    auto saved = commitParsedConfigurationFile(scene.path, changed, conflict.disk.version).value();
+    CHECK(saved.outcome == FileCommitOutcome::Committed && saved.disk.text == changed.normalizedYaml());
+    const auto disk = parseConfiguration(readConfigurationFile(scene.path).value().text).value();
+    CHECK(disk.structure().entries().count("chosen") == 0 && disk.structure().entries().count("keep") == 1);
+    CHECK(disk.structure().modules().count("chosen") == 0 && disk.structure().modules().count("other") == 1);
+    CHECK(restoreConfigurationFile(baseline.version, conflict.disk).value().outcome == FileCommitOutcome::Conflict);
+    auto anotherPath = saved.disk.version;
+    anotherPath.path += ".other";
+    CHECK(!restoreConfigurationFile(anotherPath, conflict.disk).hasValue());
+    auto changedSnapshot = conflict.disk;
+    changedSnapshot.text += "# invalidated snapshot\n";
+    CHECK(!restoreConfigurationFile(saved.disk.version, changedSnapshot).hasValue());
+    const auto restored = restoreConfigurationFile(saved.disk.version, conflict.disk).value();
+    CHECK(restored.outcome == FileCommitOutcome::Committed && restored.disk.text == "# concurrent edit\n" + original);
+    CHECK(readConfigurationFile(scene.path).value().version.sha256 == conflict.disk.version.sha256);
+    scene.onlyTarget();
+}
+
 /** @brief 外部仅修改注释仍算冲突；无效 YAML 也完整保留，目标与磁盘均不自动替换。 */
 void conflicts()
 {
@@ -372,6 +406,7 @@ int main(int argc, char** argv)
         QCoreApplication app(argc, argv);
         if (name == "read") reads();
         else if (name == "commit") commits();
+        else if (name == "parsed_removal") parsedRemoval();
         else if (name == "conflict") conflicts();
         else if (name == "existence") existence();
         else if (name == "guards") guards();

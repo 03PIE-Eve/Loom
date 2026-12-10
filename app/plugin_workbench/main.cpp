@@ -8,6 +8,7 @@
 #include "desktop_text.hpp"
 #include "platform_update.hpp"
 #include "startup_result.hpp"
+#include "uninstall_data.hpp"
 #include "workspace_extension_contract.hpp"
 #include <QApplication>
 #include <QCommandLineParser>
@@ -17,6 +18,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTimer>
+#include <cstring>
 #include <iostream>
 
 using namespace plugin_runtime;
@@ -73,7 +75,14 @@ void printCloseFailure(const ErrorInfo& error)
 /** @brief 按命令行和随附清单选择模块，若关闭时保存失败则维持事件循环以便重试。 */
 int main(int argc, char** argv)
 {
+    if (argc == 2 && std::strcmp(argv[1], "--uninstall-local-data") == 0) {
+        QCoreApplication cleanup(argc, argv);
+        cleanup.setApplicationName(QLatin1String(workbench::distribution::dataDirectory));
+        return workbench::uninstallLocalData(PLUGIN_RUNTIME_PRODUCT_VERSION);
+    }
     QApplication application(argc, argv);
+    const auto workbenchPresence = workbench::enterWorkbench();
+    if (!workbenchPresence) return EXIT_FAILURE;
     application.setApplicationName(QLatin1String(workbench::distribution::dataDirectory));
     application.setApplicationVersion(QStringLiteral(PLUGIN_RUNTIME_PRODUCT_VERSION));
     const auto data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);

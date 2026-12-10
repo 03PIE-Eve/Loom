@@ -18,6 +18,10 @@
 可选的候选工作台程序摘要，在每次启动候选版之前与已安装程序比对。
 .PARAMETER EvidenceDirectory
 本次验收新建的目录，保存安装日志、模块证据与工作区。省略时使用临时目录。
+.PARAMETER DistributionFile
+安装器构建时使用的发行身份文件，默认使用仓库内的正式配置。
+.PARAMETER VerifyConfigurationRemoval
+在隔离账户中补充实装验证取消卸载和明确删除配置。
 #>
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Installer,
@@ -26,7 +30,9 @@ param([Parameter(Mandatory)][string]$Installer,
       [switch]$DefaultInstallLocation,
       [string]$ReleaseLock,
       [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$WorkbenchSha256,
-      [string]$EvidenceDirectory)
+      [string]$EvidenceDirectory,
+      [string]$DistributionFile = (Join-Path $PSScriptRoot '../packaging/distribution.json'),
+      [switch]$VerifyConfigurationRemoval)
 
 $ErrorActionPreference = 'Stop'
 if (-not [Environment]::Is64BitProcess) { throw '请使用 64 位 PowerShell 运行桌面验收。' }
@@ -44,8 +50,11 @@ if ($ReleaseLock) {
         throw '候选验收需要包含三个默认角色的 v2 发布锁。'
     }
 }
-$distribution = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../packaging/distribution.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+$distribution = Get-Content -LiteralPath $DistributionFile -Encoding UTF8 -Raw | ConvertFrom-Json
 $appId = [guid]::ParseExact($distribution.windowsAppId, 'D').ToString('B')
+if ($distribution.dataDirectory -cnotmatch '\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z' -or $distribution.dataDirectory.EndsWith('.')) {
+    throw '测试发行版配置目录必须是独立的目录名称。'
+}
 $uninstallKey = "Software\Microsoft\Windows\CurrentVersion\Uninstall\${appId}_is1"
 $suffix = [Guid]::NewGuid().ToString('N')
 $evidence = if ($EvidenceDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EvidenceDirectory) }
@@ -123,13 +132,89 @@ function Install-Release([string]$Exe, [string]$Phase, [switch]$FirstInstall, [s
     Get-OwnedInstallation
 }
 
-function Uninstall-TestProduct {
+function Get-TestUninstaller {
     Get-OwnedInstallation
     $uninstaller = @(Get-ChildItem -LiteralPath $app -Filter 'unins*.exe' -File)
     if ($uninstaller.Count -ne 1) { throw '测试安装目录中缺少唯一的卸载器。' }
-    Invoke-SmokeProcess $uninstaller[0].FullName @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
+    $uninstaller[0].FullName
+}
+
+function Wait-UninstallCloneExit {
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        if (!(Get-ChildItem -LiteralPath $app -Filter 'unins*.exe' -File -ErrorAction SilentlyContinue)) { return }
+        Start-Sleep -Milliseconds 120
+    } while ($deadline.Elapsed.TotalSeconds -lt 10)
+    throw "卸载器的临时克隆尚未清除上一轮程序。记录：$evidence"
+}
+
+function Uninstall-TestProduct {
+    Invoke-SmokeProcess (Get-TestUninstaller) @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
         ('/LOG="{0}"' -f (Join-Path $evidence 'uninstall.log')))
     if (@(Get-Registration).Count) { throw '卸载后仍有注册记录。' }
+    Wait-UninstallCloneExit
+}
+
+# 每次只查找本次启动的卸载进程及其临时克隆窗口。
+function Invoke-UninstallButton([Collections.Generic.HashSet[int]]$ProcessTree, [string[]]$Names) {
+    $automationRoot = [System.Windows.Automation.AutomationElement]::RootElement
+    $buttonCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Button)
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    $labels = [Collections.Generic.HashSet[string]]::new()
+    do {
+        $snapshot = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId
+        do {
+            $count = $ProcessTree.Count
+            foreach ($entry in $snapshot) {
+                if ($ProcessTree.Contains([int]$entry.ParentProcessId)) { [void]$ProcessTree.Add([int]$entry.ProcessId) }
+            }
+        } while ($ProcessTree.Count -ne $count)
+        foreach ($processId in $ProcessTree) {
+            $owner = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $processId)
+            foreach ($window in $automationRoot.FindAll([System.Windows.Automation.TreeScope]::Children, $owner)) {
+                foreach ($button in $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)) {
+                    try {
+                        $caption = $button.Current.Name.Replace('&','') -replace '\s*[(（][A-Za-z][)）]$',''
+                        [void]$labels.Add($caption)
+                        if ($button.Current.IsEnabled -and $caption -in $Names) {
+                            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                            return
+                        }
+                    } catch [System.Windows.Automation.ElementNotAvailableException] { continue }
+                }
+            }
+        }
+        Start-Sleep -Milliseconds 120
+    } while ($deadline.Elapsed.TotalSeconds -lt 25)
+    throw "在本轮卸载器窗口中找不到 $($Names -join ' / ')。检测到的按钮：$($labels -join ' / ')。记录：$evidence"
+}
+
+function Invoke-InteractiveUninstall([ValidateSet('Cancel','Keep','Delete')][string]$Choice) {
+    $options = @('/NORESTART', ('/LOG="{0}"' -f (Join-Path $evidence "uninstall-configuration-$Choice.log")))
+    $process = Start-Process -FilePath (Get-TestUninstaller) -ArgumentList $options -WorkingDirectory $evidence -WindowStyle Normal -PassThru
+    try {
+        $null = $process.Handle
+        $tree = [Collections.Generic.HashSet[int]]::new()
+        [void]$tree.Add($process.Id)
+        Invoke-UninstallButton $tree @('Yes','是','是(Y)','Yes (Y)')
+        if ($Choice -eq 'Cancel') {
+            Invoke-UninstallButton $tree @('Cancel','取消')
+            if (!$process.WaitForExit(30000) -or $process.ExitCode -eq 0) { throw '取消卸载没有按预期结束。' }
+            Get-OwnedInstallation
+        } else {
+            $labels = if ($Choice -eq 'Delete') { @('Uninstall and delete configuration','卸载并删除配置') }
+                      else { @('Uninstall and keep configuration','卸载并保留配置') }
+            Invoke-UninstallButton $tree $labels
+            Invoke-UninstallButton $tree @('OK','确定')
+            if (!$process.WaitForExit(30000) -or $process.ExitCode -ne 0 -or @(Get-Registration).Count) {
+                throw "选择 $Choice 后卸载未完成。"
+            }
+            Wait-UninstallCloneExit
+        }
+    } finally { Close-SmokeProcess $process }
 }
 
 function Assert-InstalledPackages {
@@ -293,8 +378,25 @@ try {
         }
     }
     $hashes = @(Get-ChildItem -LiteralPath $workspace -Recurse -File | Get-FileHash)
+    if ($VerifyConfigurationRemoval) {
+        $preferences = Join-Path $profilePath 'preferences/settings.json'
+        $llmFixtureProfile = Join-Path $profilePath ('loom-ai/' + ('a' * 64))
+        $modelPreferences = Join-Path $llmFixtureProfile 'history/models.ini'
+        $historyLocation = Join-Path $llmFixtureProfile 'history-location.ini'
+        foreach ($file in @($preferences, $modelPreferences, $historyLocation)) {
+            if (Test-Path -LiteralPath $file) { continue }
+            $null = [IO.Directory]::CreateDirectory((Split-Path $file -Parent))
+            Set-Content -LiteralPath $file -Value $suffix -Encoding UTF8
+        }
+        $configurationHashes = @(Get-FileHash -LiteralPath @($preferences, $sessionFile, $modelPreferences, $historyLocation))
+    } else {
+        $configurationHashes = @()
+    }
     Uninstall-TestProduct
     $uninstallNeeded = $false
+    foreach ($file in $configurationHashes) {
+        if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "静默卸载更改了配置：$($file.Path)" }
+    }
     # Inno 从临时副本执行卸载，启动进程退出后仍可能短暂停留着卸载器自身。
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -309,6 +411,36 @@ try {
     if ((Get-FileHash -LiteralPath $sessionFile).Hash -ne $firstHash) { throw '覆盖安装后工作区配置发生变化。' }
     foreach ($file in @($hashes)) {
         if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "卸载更改了工作区文件：$($file.Path)" }
+    }
+    if ($VerifyConfigurationRemoval) {
+        Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+        $uninstallNeeded = $true
+        Install-Release $setup 'configuration-uninstall-install' -FirstInstall
+        $externalConfig = Join-Path $evidence 'unregistered/session.yaml'
+        $null = [IO.Directory]::CreateDirectory((Split-Path $externalConfig -Parent))
+        $preserved = @((Join-Path $profilePath 'preferences/user-note.txt'), (Join-Path $llmFixtureProfile 'history/history.sqlite3'),
+                       (Join-Path $workspace 'user-export.md'), $externalConfig)
+        foreach ($file in $preserved) { Set-Content -LiteralPath $file -Value $suffix -Encoding UTF8 }
+        $preservedHashes = @(Get-FileHash -LiteralPath $preserved)
+        Invoke-InteractiveUninstall 'Cancel'
+        foreach ($file in $configurationHashes) {
+            if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "取消卸载更改了配置：$($file.Path)" }
+        }
+        Invoke-InteractiveUninstall 'Keep'
+        $uninstallNeeded = $false
+        foreach ($file in $configurationHashes) {
+            if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "保留配置选项更改了配置：$($file.Path)" }
+        }
+        $uninstallNeeded = $true
+        Install-Release $setup 'configuration-delete-install' -FirstInstall
+        Invoke-InteractiveUninstall 'Delete'
+        $uninstallNeeded = $false
+        foreach ($file in $configurationHashes) {
+            if (Test-Path -LiteralPath $file.Path) { throw "明确删除配置后仍存在：$($file.Path)" }
+        }
+        foreach ($file in $preservedHashes) {
+            if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "删除配置更改了其他文件：$($file.Path)" }
+        }
     }
     if ($DefaultInstallLocation) {
         Move-Item -LiteralPath $userFile -Destination (Join-Path $evidence '保留的用户备注.txt')

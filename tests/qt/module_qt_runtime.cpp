@@ -9,6 +9,7 @@
 #include <QThread>
 #include <QVariant>
 #include <algorithm>
+#include <plugin_runtime/module/qt_manifest.hpp>
 #include <plugin_runtime/module/qt_module.hpp>
 #include <plugin_runtime/qt/scheduler.hpp>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
@@ -88,11 +89,22 @@ int main(int argc, char** argv)
         const auto root = temporary.path();
         const auto path = files::install(args[3], root + "/plugin", "org.pluginruntime.qt.example",
                                          QJsonArray{"org.pluginruntime.qt.page", "org.pluginruntime.qt.settings"}, "qt-ui");
+        if (name == "data_uninstall" || name == "missing_factory") {
+            const auto metadata = inspectQtModule(root.toStdString(), path.toStdString());
+            if (!metadata.hasValue()) throw std::runtime_error(metadata.error().phase + ": " + metadata.error().message);
+            CHECK(metadata.value().advertisesDataUninstall == (name == "data_uninstall"));
+            CHECK(!GetModuleHandleW((root + "/plugin/module.dll").toStdWString().c_str()));
+        }
         auto loaded = loadQtModule(root.toStdString(), path.toStdString());
-        CHECK(loaded.hasValue());
+        if (!loaded.hasValue()) throw std::runtime_error(loaded.error().phase + ": " + loaded.error().message);
         auto scheduler = std::make_shared<qt::QtScheduler>();
         ModuleManager manager;
         CHECK(!manager.snapshot().value()[0].descriptorAccepted);
+        const auto pluginId = QStringLiteral("org.pluginruntime.qt.page");
+        if (name == "data_uninstall") {
+            auto passive = supportsQtPluginDataUninstall(loaded.value().generation, pluginId);
+            CHECK(passive.hasValue() && !passive.value());
+        }
         if (name == "missing_factory") {
             auto rejected = qtRuntime(loaded.value().generation, {"org.pluginruntime.qt.page", {}, {}}, scheduler);
             CHECK(!rejected.hasValue() && rejected.error().code == ErrorCode::AbiMismatch);
@@ -165,6 +177,25 @@ int main(int argc, char** argv)
             return 0;
         }
         auto instance = Instance::mount(*runtime, scheduler, name.toStdString(), services);
+        if (name == "data_uninstall") {
+            CHECK(wait(instance.ready())->hasValue());
+            const auto generation = loaded.value().generation;
+            const QStringList configurations{QStringLiteral("{}")};
+            auto capability = supportsQtPluginDataUninstall(generation, pluginId);
+            CHECK(capability.hasValue() && capability.value());
+            auto busy = deleteQtPluginLocalData(generation, pluginId, configurations);
+            CHECK(!busy.hasValue() && busy.error().code == ErrorCode::ConfigConflict);
+            CHECK(!app.property("fixture.localDataDeleted").isValid());
+            CHECK(wait(instance.stop())->value().quiescent);
+            CHECK(!deleteQtPluginLocalData(generation, QStringLiteral("wrong"), configurations).hasValue());
+            CHECK(!deleteQtPluginLocalData(generation, pluginId, {}).hasValue());
+            CHECK(deleteQtPluginLocalData(generation, pluginId, configurations).hasValue());
+            CHECK(app.property("fixture.localDataDeleted").toBool() && probe.count(2) == 1 && probe.count(5) == 1);
+            runtime.reset();
+            CHECK(records(manager, ResourceKind::Call) == 0 && records(manager, ResourceKind::Instance) == 0);
+            CHECK(scheduler->close().hasValue());
+            return 0;
+        }
         if (name == "start_pending") {
             pump([&] { return probe.count(3) == 1; });
             auto stopped = instance.stop();

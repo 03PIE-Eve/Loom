@@ -6,7 +6,7 @@ foreach(directory IN LISTS Qt5Core_INCLUDE_DIRS)
     list(APPEND qt_business_moc_includes "-I${directory}")
 endforeach()
 add_custom_command(OUTPUT "${qt_business_directory}/qt_business.moc"
-    COMMAND Qt5::moc ${qt_business_moc_includes} "${PROJECT_SOURCE_DIR}/tests/fixtures/qt_business.cpp"
+    COMMAND Qt5::moc ${qt_business_moc_includes} "-MpluginRuntimeDataUninstall=v1" "${PROJECT_SOURCE_DIR}/tests/fixtures/qt_business.cpp"
         -o "${qt_business_directory}/qt_business.moc"
     DEPENDS "${PROJECT_SOURCE_DIR}/tests/fixtures/qt_business.cpp" "${qt_business_metadata}/qt_metadata.json"
         "${PROJECT_SOURCE_DIR}/sdk/include/plugin_runtime/module/qt_plugin.hpp" VERBATIM)
@@ -21,7 +21,7 @@ target_link_libraries(plugin_runtime_module_qt_runtime_tests PRIVATE PluginRunti
 plugin_runtime_target_defaults(plugin_runtime_module_qt_runtime_tests)
 add_dependencies(plugin_runtime_module_qt_runtime_tests plugin_runtime_qt_business_fixture plugin_runtime_qt_metadata_good)
 foreach(case IN ITEMS normal multi update start_pending cleanup_pending start_failure activation_throw cleanup_failure
-    null create_throw root parent duplicate wrong_instance bad_catalog query_throw missing_factory guards scheduler shared_core inject output tail_pending tail_failure wrong_core)
+    null create_throw root parent duplicate wrong_instance bad_catalog query_throw missing_factory guards scheduler shared_core inject output tail_pending tail_failure wrong_core data_uninstall)
     set(fixture plugin_runtime_qt_business_fixture)
     if(case STREQUAL "missing_factory")
         set(fixture plugin_runtime_qt_metadata_good)

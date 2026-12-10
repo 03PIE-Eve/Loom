@@ -135,15 +135,11 @@ Result<ConfigurationFileSnapshot> readConfigurationFile(const QString& path, Con
     if (!resolved.hasValue()) return Result<ConfigurationFileSnapshot>::failure(resolved.error());
     return read(resolved.value(), limits);
 }
+namespace {
 /** @brief 所有写入验证先于创建临时文件；提交前再次检查磁盘，失败由 RAII 丢弃临时文件。 */
-Result<ConfigurationFileCommit> commitConfigurationFile(const QString& path, const ValidatedCandidate& target,
+Result<ConfigurationFileCommit> commitConfigurationText(const QString& path, const std::string& text,
     const ConfigurationFileVersion& expected, ConfigurationFileLimits limits)
 {
-    auto checked = checkLimits(limits);
-    if (!checked.hasValue()) return Result<ConfigurationFileCommit>::failure(checked.error());
-    if (!target.source().isValid())
-        return Result<ConfigurationFileCommit>::failure(fileError(ErrorCode::ConfigInvalid, "loader.file.target", "candidate was moved from"));
-    const auto& text = target.source().normalizedYaml();
     if (text.size() > limits.maximumBytes)
         return Result<ConfigurationFileCommit>::failure(fileError(ErrorCode::ConfigInvalid, "loader.file.target", "configuration output byte limit exceeded"));
     auto resolved = resolve(path);
@@ -210,5 +206,42 @@ Result<ConfigurationFileCommit> commitConfigurationFile(const QString& path, con
 #endif
         return Result<ConfigurationFileCommit>::failure(fileError(ErrorCode::ConfigIo, "loader.file.commit", "configuration temporary file commit failed"));
     }
+}
+} // namespace
+
+Result<ConfigurationFileCommit> commitConfigurationFile(const QString& path, const ValidatedCandidate& target,
+    const ConfigurationFileVersion& expected, ConfigurationFileLimits limits)
+{
+    return commitParsedConfigurationFile(path, target.source(), expected, limits);
+}
+
+Result<ConfigurationFileCommit> commitParsedConfigurationFile(const QString& path, const ParsedConfiguration& target,
+    const ConfigurationFileVersion& expected, ConfigurationFileLimits limits)
+{
+    auto checked = checkLimits(limits);
+    if (!checked.hasValue()) return Result<ConfigurationFileCommit>::failure(checked.error());
+    if (!target.isValid())
+        return Result<ConfigurationFileCommit>::failure(fileError(ErrorCode::ConfigInvalid, "loader.file.target", "candidate was moved from"));
+    return commitConfigurationText(path, target.normalizedYaml(), expected, limits);
+}
+
+Result<ConfigurationFileCommit> restoreConfigurationFile(const ConfigurationFileVersion& expected,
+    const ConfigurationFileSnapshot& original, ConfigurationFileLimits limits)
+{
+    using Output = Result<ConfigurationFileCommit>;
+    const auto checked = checkLimits(limits);
+    if (!checked.hasValue()) return Output::failure(checked.error());
+    if (!original.version.exists || original.version.path != expected.path || !expected.exists)
+        return Output::failure(fileError(ErrorCode::InvalidArgument, "loader.file.baseline", "restore requires snapshots for the same existing file"));
+    if (original.text.size() > limits.maximumBytes)
+        return Output::failure(fileError(ErrorCode::ConfigInvalid, "loader.file.target", "configuration output byte limit exceeded"));
+    const auto bytes = QByteArray::fromRawData(original.text.data(), static_cast<int>(original.text.size()));
+    if (QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex().toStdString() != original.version.sha256)
+        return Output::failure(fileError(ErrorCode::ConfigConflict, "loader.file.baseline", "original configuration snapshot digest differs"));
+    YamlLimits yamlLimits;
+    yamlLimits.maximumInputBytes = limits.maximumBytes;
+    const auto parsed = parseConfiguration(original.text, yamlLimits);
+    if (!parsed.hasValue()) return Output::failure(parsed.error());
+    return commitConfigurationText(QString::fromStdString(expected.path), original.text, expected, limits);
 }
 } // namespace plugin_runtime::loader

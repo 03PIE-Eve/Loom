@@ -108,6 +108,8 @@ plugin_runtime_add_extension_package(my_plugin PACKAGE_JSON package.json README 
 
 ModuleManager 是唯一动态模块入口。loader root 只做 factory，交给 QPluginLoader 管理；每次 `create` 返回新建、无 parent、处于应用线程的业务 QObject。业务对象的页面、服务、连接、任务与线程必须登记到本代 context，并在 cleanup 屏障内完成释放。不得手动删除 root、绕过失活代身份、保存服务借用中的裸引用或用未托管回调继续访问插件。页面通过 `ui.pages` 服务贡献，宿主内部窗口不成为 SDK 接口。
 
+支持彻底卸载的 Qt 工厂在 `Q_INTERFACES` 声明可选的 `IQtPluginDataUninstallV1`，并向 `plugin_runtime_add_qt_ui_plugin` 传入 `DATA_UNINSTALL`，让宿主在载入前显示清理选项。宿主验证已安装的包及工厂身份，等待业务实例完整停止，然后在应用线程调用 `deleteLocalData`。回调收到插件 ID 及只读的工作区实例 JSON 配置，须同步完成并支持重试。只删除能验证归属的插件数据，保留工作区文档、显式导出的文件和其他插件的存储。数据仍被占用或无法确认归属时返回错误。普通卸载保留插件数据。
+
 每份业务包声明一个驻留 Qt UI 插件，同一工作区可以启用多个包的实例。宿主提供 `ui.pages`、`ui.commands`、`ui.output` 和 `qt.scheduler`，包括页面注册、命令、持久化输出和受管调度入口。
 
 通过 `<plugin_runtime/ui/status_bar.hpp>` 使用可选的 `ui.statusBar/v1` 服务。用激活代的 Context 消费服务并登记状态项。状态项支持文字、提示、语义图标、左右对齐、优先级以及同代的命令 ID。可以保存句柄并随业务状态调用 `update()`，或提前调用 `close()`。未提供该服务的桌面返回 `DependencyMissing`。安装 SDK 的 Qt UI 模板演示了可选登记。

@@ -15,6 +15,7 @@ QtToolchain qtToolchain();
 struct QtModuleInspection {
     PreflightArtifact artifact;
     QtToolchain toolchain;
+    bool advertisesDataUninstall = false;
 };
 /** @brief 固定文件并比较嵌入元数据；不装载映像、不调用工厂、不注册代次。
  * 返回一次快照，后续 Qt 装载必须重新固定/验证，不能复用为永久授权。
