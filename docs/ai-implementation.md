@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.46.0` | `19dbb1e` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.46.0) |
+| LLM | `0.47.0` | `0a3d049` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.47.0) |
 | Agent | `0.18.0` | `a5dbbde` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.18.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -439,6 +439,14 @@ Agent 0.18.0 使用 Contracts 1.30 的可选只读服务。原父 Run 正在执�
 Windows x64 原生 32/32，安装兼容 30/30。8 项实际 Agent Qt 安装用例通过。实测两角色同时运行时，摘要先完成，审阅仍保留运行中状态。回执查询覆盖 v2、v3、外部身份、取消和存储错误，核对原回执及零额外派发。正式 LLM 0.46.0 组合继续通过执行、取消、插件退役、用量和冷启动回看。
 
 公开包 SHA-256 为 `3471CC3B92E36F96921A26FCF9612C308BE50F21EB16D85701569606531B2826`。安装包和发布描述已通过匿名下载复核。原生与兼容证据在同级 `.verification/ai05-team-board-provider-stage/`，安装专项证据在 `.verification/ai05-team-board-provider-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.18.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/11)
+
+### LLM 团队结果回看验收
+
+LLM 0.47.0 从会话页头的「子会话」目录或原轮次分别打开文字审阅和结构化摘要。角色详情来自原历史库的封存记录，可显示已保存正文、失败或取消状态。返回会定位原轮次，切换会话会关闭原角色页。运行中的实时快照按 B-09.4c.2 单独接入。
+
+Windows x64 原生 43/43。安装兼容 30/30，其中 13 项使用本机 WSL vLLM。升级专项从正式 LLM 0.46.0 和 Agent 0.17.0 创建原记录，在同一安装升级 LLM，分别在旧 Agent 与卸载 Agent 后冷重开，核对两个角色的原结果及精确返回位置。部分取消保留已完成的摘要，回看零模型请求，单包直接问答通过。卸载阶段使用 Workspace Extensions 1.0.2 移除 Agent 的工作区引用并复核服务已退出。
+
+公开包 SHA-256 为 `6C2F772B1C37A08F263860F7CD5ADB313CF3F6AA38E52EFB605D23AA3A011637`。安装包和发布描述已通过匿名下载复核。测试与界面截图在同级 `.verification/ai05-team-session-view-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.47.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/42)
 
 ### AI-06 编排框架选型（2026-12-08）
 
