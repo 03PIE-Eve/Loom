@@ -481,6 +481,14 @@ Windows x64 原生 44/44。实际插件包分别通过合成端点和本机 WSL 
 
 公开包 SHA-256 为 `195F701E43E9D15CDF6E6129E77F4A357CFA0DEF26F0C2AB5D6E88D440FA8A53`，发布描述 SHA-256 为 `7B515338C1531E7DFCBF0D10AAA1E670B8D72F55689E94C0B74FF65E3B0AB070`。证据在同级 `.verification/ai05-goal-control-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.49.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/45)
 
+### 目标轮内检索契约验收
+
+Contracts 1.32.0 发布可选目标检索端口。原目标轮绑定工作区、目录作用域摘要和 Harness 工具代次。检索回执绑定原始模型调用与 Wuwe 动作。首批每轮至多一次字面正文检索，仍可按原目标步骤交付报告并提议暂停。
+
+独立 C++17 安装消费测试在 1.32.0 通过 19 项，在 1.31.0 通过 14 项。原 35 个公开头文件源码逐字节一致。Agent 0.19.0 使用新契约重编，36 项原生回归通过。实际装载 Harness 0.12.0 和 Files 0.6.0，获准的 UTF-8 检索只返回所选目录的命中并提交原回执。过期代次、伪造调用 ID、重复、拒绝和取消均未分派新检索。该包验证使用本地替身会话所有者，目标会话入口随 Agent 和 LLM 分批交付。
+
+公开头文件 SHA-256 为 `FD45384E3499F9B7F754CFB0F0E3CED54E9EDCB12F2D0EDC4AB8FE4DA68276BD`，匿名下载与独立安装件一致。证据在同级 `.verification/ai05-goal-workspace-search-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/fb48dbc13d8a7080862d5eb86deb6725af12891a/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/46)
+
 ### AI-06 编排框架选型（2026-12-08）
 
 编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
