@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.36.0` | `a42ba39` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.36.0) |
-| Agent | `0.9.0` | `c9951c2` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.9.0) |
+| Agent | `0.10.0` | `0e8f5f5` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.10.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -264,9 +264,15 @@ LLM 0.35.0 完成 AI-05A 的 A-03。补全通过 Files 公共目录接口按级�
 
 ### Agent 上下文计量验收
 
-LLM 0.36.0 交付 A-04 的计量和冻结生成服务。Contracts 1.24 新增可选 `AgentContextPort`，27 个已有公开头文件的内容在统一行尾后相同。可由 Agent 选择省略较早的完整问答，LLM 保留最近一组、当前问题和审批后的完整工具续轮。模型路由及许可变化后，旧凭据失效。支持路由中的超限结果提供计量值，生成凭据仅在还有输出容量时发放且仅可使用一次。旧 Agent 和直接问答沿用原有入口。 [公共计量接口](https://github.com/03PIE-Eve/Loom-AI-LLM/blob/v0.36.0/contracts/include/loom_ai/agent_context.hpp)
+LLM 0.36.0 交付 A-04.1 的计量和冻结生成服务。Contracts 1.24 新增可选 `AgentContextPort`，27 个已有公开头文件的内容在统一行尾后相同。可由 Agent 选择省略较早的完整问答，LLM 保留最近一组、当前问题和审批后的完整工具续轮。模型路由及许可变化后，旧凭据失效。支持路由中的超限结果提供计量值，生成凭据仅在还有输出容量时发放且仅可使用一次。旧 Agent 和直接问答沿用原有入口。 [公共计量接口](https://github.com/03PIE-Eve/Loom-AI-LLM/blob/v0.36.0/contracts/include/loom_ai/agent_context.hpp)
 
-原生 40/40、安装 22/22，其中 12 项安装回归使用本机 WSL vLLM。现有 Agent 源码使用 Contracts 1.24 独立构建和测试 9/9。安装专项使用实际 LLM 插件和测试 Agent，核对所有者批准、计量与冻结生成的消息和工具、超限、错误和重复凭据以及 Replay 回退。本机 `qwen35-4b` 合成请求的 `/tokenize` 和生成输入用量分别一致为首步 288、工具续轮 342，模型上下文窗口为 4096。公开包 SHA-256 为 `40595B6072FB201B0EEC13F4DB0797F0DECD0FC3E5175C0E1B32333E0D7924F9`，日志位于同级 `.verification/ai05-agent-context-stage/`，本机两步计量记录在 `.verification/ai05-agent-context-preflight/`。历史图像和通用工具产物引用以及 Wuwe 的实际裁剪接入继续按对应工作包验收。 [LLM 0.36.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.36.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/25)
+原生 40/40、安装 22/22，其中 12 项安装回归使用本机 WSL vLLM。现有 Agent 源码使用 Contracts 1.24 独立构建和测试 9/9。安装专项使用实际 LLM 插件和测试 Agent，核对所有者批准、计量与冻结生成的消息和工具、超限、错误和重复凭据以及 Replay 回退。本机 `qwen35-4b` 合成请求的 `/tokenize` 和生成输入用量分别一致为首步 288、工具续轮 342，模型上下文窗口为 4096。公开包 SHA-256 为 `40595B6072FB201B0EEC13F4DB0797F0DECD0FC3E5175C0E1B32333E0D7924F9`，日志位于同级 `.verification/ai05-agent-context-stage/`，本机两步计量记录在 `.verification/ai05-agent-context-preflight/`。历史图像和通用工具产物引用分别在 A-04.2 与 A-04.3 验收。 [LLM 0.36.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.36.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/25)
+
+### Wuwe 上下文裁剪验收
+
+Agent 0.10.0 完成 B-04。分析、资料和工作区检索等 Wuwe 回合在模型步骤使用可选计量口。完整输入超过预留输出后的预算时，尝试省略较早的完整问答，每个模型步骤最多计量七次，并使用最近测得的可用凭据生成。当前问题、最新完整问答和获准的工具续轮保留，原始会话历史仍可查看。计量口缺席或首次明确不支持时沿用原模型入口。计量故障、凭据失效或裁剪后预算仍不足时，本轮显示失败并可重新发起。
+
+Windows x64 原生 10/10、安装回归 22/22，其中 12 项使用本机 WSL vLLM。工作区读取和检索产物的两个安装脚本扩展了审计，以允许计量并核对生成请求一致。独立安装使用真实 Agent 和 LLM 0.36.0。在 `qwen35-4b` 的 4096 Token 窗口，普通分析的完整输入为 4827，省略最早一组问答后计量与实际生成输入均为 98。资料工具场景完整首步为 5142，省略最早一组后首步计量与生成均为 413，真实 Harness 审批后的续轮计量与生成均为 508。冷启动保留原始历史。LLM 0.35.0 已验证旧入口，独立 HTTP 503 计量场景生成请求为零。公开包 SHA-256 为 `DD9CDFA3B0534F3F7B553B9D2E37FA86D0B8FE9016F6D2AF141A035F5F1508C2`，证据位于同级 `.verification/ai05-wuwe-context-stage/`。 [Agent 0.10.0](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.10.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/3)
 
 ### AI-06 编排框架选型（2026-12-08）
 
