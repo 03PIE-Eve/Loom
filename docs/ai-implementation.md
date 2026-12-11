@@ -352,6 +352,14 @@ LLM 0.43.0 搭配 Agent 0.13.0，在会话输入区提供「工作流…」。�
 
 Windows x64 原生 40/40，安装 30/30。合成回环验证两阶段的请求内容、强制退出、原 Run 恢复、取消、终态冷启动和单包问答。实测本机 WSL vLLM `qwen35-4b` 收到两次实际请求，第一次只含需求，第二次只含已提交的验收项和本次方案。复核中断后只继续未完成阶段，已完成报告重开产生零次请求。LLM 仍可与 Agent 0.12.0 执行 B-02 的会话询问。公开包 SHA-256 为 `30B3EF76432A6DE2BE5C2717527EE44870391435507003F1EA9AC6DE6F1C71ED`，证据和会话截图在同级 `.verification/ai05-workflow-template-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.43.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/36)
 
+### Harness 模板调度验收
+
+「需求与方案对照审阅」复用 Harness 0.12.0 已发布的一次性和周期工作流端口。Harness 保存不透明预约 ID、历史范围、会话及调度规则，交付精确的 UTC 到期时刻。模板版本、获准文本、模型路线、有效期、次数和对应 Run 归原历史所有者。 [发布](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) · [调度分工](ai-scheduled-workflows.md#会话文字模板的调度边界)
+
+Windows x64 原生 5/5，正式安装包四个独立进程阶段通过。原生日历用例覆盖夏令时缺失时刻、重复时刻和半小时时差。安装态使用 `Pacific/Honolulu` 核对每日、每周和 Cron 的时刻，实际等待一次性到期和连续两个 Cron 时刻。重开后待确认时刻保持相同，精准确认及重复确认成功，错误历史范围、预约 ID 或 UTC 时刻失败。测试所有者在确认前持久化原 Run，重开后复用同一记录，只记录一次派发。取消、过期或耗尽次数的发生均无模拟派发，旧资料工作流的隔离范围可继续使用。
+
+验收核对安装包 SHA-256 为 `1A020467FE9EF853C7B82EA01A06FCC3F52F8F8B13BFAD4551AB80AE7CCB3590`，宿主加载的版本和归档摘要一致。正式包的 Harness 存储只持有计时字段和固定占位符。证据在同级 `.verification/ai05-template-scheduling-harness-probe/`。C-03.2 负责 LLM 的真实预约、许可和模型执行验收。
+
 ### AI-06 编排框架选型（2026-12-08）
 
 编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
