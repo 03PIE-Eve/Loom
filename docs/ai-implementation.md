@@ -424,6 +424,14 @@ Windows x64 原生 43/43，安装兼容 30/30。实际安装组合使用 Agent 0
 
 公开包 SHA-256 为 `7482BD204A4D486321DC5CC0D8DC3B6C245572F97CBA1C451731BB495F2420DC`。安装包和发布描述已通过匿名下载复核。原生与兼容证据在同级 `.verification/ai05-team-retirement-llm-stage/`，安装专项在 `.verification/ai05-team-retirement-installed/` 和 `.verification/ai05-team-retirement-agent-proof/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.46.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/40)
 
+### 团队状态只读契约验收
+
+Contracts 1.30.0 发布独立的 `TeamTextBoardPort`。查询校验原父 Run 的完整身份及稳定子 ID，按审阅、摘要顺序返回成员和进度。实时快照支持等待与认领，回执快照提供已结算或中断的状态。查询不发起模型调用。LLM 继续从原会话历史提供保存的报告和用量。
+
+C++17 独立消费工程对 Contracts 1.30、1.29 和 1.28 分别通过 8、5 和 1 项测试。覆盖原会话、工作区、父子标识、非法状态、重复查询、取消和旧执行接口。原 33 个公开头文件的 Git 源码逐字节一致。分别用新契约复建 Agent 0.17.0 和 LLM 0.46.0，原生测试通过 29/29 和 43/43。
+
+公开头文件的匿名下载 SHA-256 为 `290BD457AEE2C72F50277455E1E06EEE010BB46A0C5F5C871C4CA419DE824F75`，与安装验收件一致。证据在同级 `.verification/ai05-team-board-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/1c8ebdb880faaa74d355b260d34e4a4a238bcde5/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/41)
+
 ### AI-06 编排框架选型（2026-12-08）
 
 编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
