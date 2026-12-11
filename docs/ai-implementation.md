@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.48.0` | `69eb22a` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.48.0) |
+| LLM | `0.49.0` | `26f13d5` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.49.0) |
 | Agent | `0.19.0` | `c99e0e3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.19.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -53,6 +53,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 15. 在 Agent 预设中选择 **自动选择技能** 后输入本轮任务。模型可从已展示的文本技能中选择一个确切版本，也可直接回答。会话记录实际选中的版本及激活结果。手动技能入口仍见第 10 步。
 16. 在工作区文件树选中图片或 PDF 可在右栏预览，支持适应窗口、原始渲染比例和 PDF 翻页。PDF 已修改时，用 **重新读取首页** 打开新版本。在 `.md` 或 `.markdown` 文件中可勾选 **格式化 Markdown**，取消勾选即可回到原文。
 17. 安装 LLM 和 Agent 后，在会话中输入 `/goal` 或打开 **目标**。填写文本目标并设置最多工作轮数，核对模型和端点后点击 **保存并开始**。上一轮报告写入会话后才可能启动下一轮。可通过目标窗口暂停和恢复，重开后用 **恢复执行** 继续此前的目标。
+    LLM 0.49.0 搭配 Agent 0.19.0 时，授权窗口也会说明模型可读取当前目标并提议暂停。提议获准后先保存本轮报告，再暂停。还剩工作轮数时可手动恢复。
 18. 安装 Agent、Harness 和 Files 后，在已关联目录的工作区内选择 Agent 预设 **查找工作区内容**。右栏可选整个目录或子目录。确认范围和本机模型后输入问题，模型提出查询时会话会显示审批。批准后匹配节录才进入后续请求。在回答下打开本轮匹配，可在右栏核对原文和行号。
 19. 在工作区右栏的查找方式中选择 **路径通配** 或 **正文正则**。如需限制正则查找的文件，可填写 `*.{cpp,hpp}` 一类的路径筛选。路径通配结果可直接打开文件，正则结果可打开命中行并定位具体范围。
 
@@ -471,6 +472,14 @@ Agent 0.19.0 使用 Contracts 1.31 的可选目标操作端口，由 Wuwe 分派
 Windows x64 原生 36/36。3 项实际 Agent 安装包专项通过，使用替身网关覆盖直接报告、读取后提议暂停、重复调用、停止以及网关和 Agent 退役排空。与正式 LLM 0.48.0 的安装兼容共验收 33 项。旧目标轮在隔离验收中将过时的可见性断言替换为指定服务检查，随后用本机 WSL vLLM 复验连续执行、冷重开及手动恢复。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.19.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/12)
 
 公开包 SHA-256 为 `5BA34538FD8E26C6AF0B5304C22C534A1887482F37879E26976EEB2DF9AC7546`。包和发布描述已从公开地址匿名下载复核。测试证据在同级 `.verification/ai05-goal-control-agent-stage/` 和 `.verification/ai05-agent-goal-control-installed/`。
+
+### LLM 当前目标操作结算验收
+
+LLM 0.49.0 搭配 Agent 0.19.0，在原会话确认中显示读取当前目标和提议暂停的权限。开始和恢复时固定实际工作区与模型路线。网关核对本轮工具调用及回执。正式报告、模型用量、暂停状态及原暂停调用标识在同一事务保存。已打开的旧工作区确认在会话迁移后无法准入新轮次。
+
+Windows x64 原生 44/44。实际插件包分别通过合成端点和本机 WSL vLLM `qwen35-4b` 验收，核对原始调用 ID、受理暂停后等待正式报告、冷重开零模型请求和手动恢复建立新的 Run。安装兼容 33 项均通过。旧团队升级在并行首跑的旧包阶段超时，使用同一夹具对正式 LLM 0.48.0 和候选包独立复测均通过。旧版 Agent 目标轮与 LLM 单包直接问答通过。
+
+公开包 SHA-256 为 `195F701E43E9D15CDF6E6129E77F4A357CFA0DEF26F0C2AB5D6E88D440FA8A53`，发布描述 SHA-256 为 `7B515338C1531E7DFCBF0D10AAA1E670B8D72F55689E94C0B74FF65E3B0AB070`。证据在同级 `.verification/ai05-goal-control-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.49.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/45)
 
 ### AI-06 编排框架选型（2026-12-08）
 
