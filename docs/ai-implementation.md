@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.38.0` | `821563d` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.38.0) |
+| LLM | `0.39.0` | `e790fc6` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.39.0) |
 | Agent | `0.10.0` | `0e8f5f5` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.10.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -291,6 +291,12 @@ Harness 0.12.0 完成 C-01。已批准的 `read_workspace_file` 在原检查点�
 LLM 0.38.0 完成 A-04.3。工作区文件读取审批提供默认关闭的「仅在本地保留文件原文」。核验后的引用随原 Run 的成功结算写入私有历史。查看时重新核对原会话、当前工作区及登记根、原动作和文件摘要。用户从只读原文选择至多 4 KiB 的文字，再单独确认本轮使用的模型。节录经相同选区和摘要复核后沿用直接问答的附件流程。归档原文可在原会话只读查看。
 
 Windows x64 原生 40/40、安装 24/24。独立安装固定 Agent 0.10.0、Harness 0.12.0、Files 0.6.0，并使用本机 WSL vLLM `qwen35-4b`。三次 Agent 模型调用的计量和生成输入各自一致，依次为 607、513 和 863 Token。移除源文件并停用 Files 和 Agent 后，冷启动仍能查看同一快照。跨工作区、取消及超长选区未发出模型请求。批准的一行节录只随本轮问题发送，此次输入为 53 Token。公开插件包 SHA-256 为 `BA352FDCF6295D4C967D0D95489503096D71B38B6FD6B6EA3F50E21111FD3C01`，证据位于同级 `.verification/ai05-read-artifact-reuse-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.38.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/28)
+
+### 报告 PDF 导出验收
+
+LLM 0.39.0 完成 A-05.1。在普通回答、交付物和委派审阅的报告预览中均可导出 Markdown 或 PDF。PDF 由 Qt 在本机生成，采用 A4 分页，支持中文、长代码和表格。宽表格按列分段，跨页表格重复表头。链接保留可见文字，嵌入图像以替代文字表示。选择框绑定原会话、报告及其预览窗口，切换或关闭时失效。写入失败可重试。
+
+Windows x64 原生 40/40、安装 25/25。仅安装 LLM 的专项用例生成五份 PDF，分别核对普通中文三页报告、另一会话、委派审阅、交付物及冷启动重开的同一报告。逐页核对可打印区域，冷启动报告的文本和渲染结果一致，原 Markdown 与历史数据一致，整个导出用例没有模型请求。组合回归另行使用本机 WSL vLLM。公开插件包 SHA-256 为 `5445D25D6A324A8C6BD20FC1C85716CB664A0485B976471B0DFC5993E502A089`，证据位于同级 `.verification/ai05-report-pdf-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.39.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/29)
 
 ### AI-06 编排框架选型（2026-12-08）
 
