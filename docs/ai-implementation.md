@@ -298,6 +298,14 @@ LLM 0.39.0 完成 A-05.1。在普通回答、交付物和委派审阅的报告�
 
 Windows x64 原生 40/40、安装 25/25。仅安装 LLM 的专项用例生成五份 PDF，分别核对普通中文三页报告、另一会话、委派审阅、交付物及冷启动重开的同一报告。逐页核对可打印区域，冷启动报告的文本和渲染结果一致，原 Markdown 与历史数据一致，整个导出用例没有模型请求。组合回归另行使用本机 WSL vLLM。公开插件包 SHA-256 为 `5445D25D6A324A8C6BD20FC1C85716CB664A0485B976471B0DFC5993E502A089`，证据位于同级 `.verification/ai05-report-pdf-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.39.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/29)
 
+### 宿主诊断关联契约验收
+
+A-06.1 复用 `ui.output/v1`。插件在有效实例的宿主线程写入纯文本，宿主记录实际来源和实例代次。Ela 已有运行、来源、实例和文本筛选。当前输出和选定历史运行都可以用完整关联码检索。选择一个历史运行后，筛选作用于该次宿主启动。Run Logs 按物理宿主工作区归档，LLM 并行维护会话及 AI 分组的访问范围。 [输出 SDK](../sdk/include/plugin_runtime/ui/output.hpp) · [归档接入](runtime-logging.md)
+
+在 Windows x64 上，用与 Loom 1.0.1 发布提交一致的宿主源码构建原生工作台验收程序，在 Qt 离屏环境装载发布清单固定的 Ela 1.0.4、Workspace Extensions 1.0.2 和 Run Logs 1.0.0。三个包的 SHA-256 均与公开发布收据一致。合成用例验证两个来源实例、当前输出的完整关联码筛选、关闭后再打开同一物理工作区的历史筛选，并确认另一物理工作区看不到原运行和关联码。验收日志与复现脚本在同级 `.verification/ai05-host-diagnostics-stage/custom/`。 [Loom 1.0.1](https://github.com/03PIE-Eve/Loom/releases/tag/v1.0.1)
+
+A-06.2 由 LLM 维护本轮与独立关联码的对应关系。用户在会话诊断复制完整码，通过现有输出面板选择运行和来源后筛选。关联码及允许的状态字段可以写入宿主输出。会话正文、模型提示、路径和凭据留在各自原有边界。会话诊断仍可离线读取，宿主归档的保留与清理继续由 Run Logs 管理。
+
 ### AI-06 编排框架选型（2026-12-08）
 
 编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
