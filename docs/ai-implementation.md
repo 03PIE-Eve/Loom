@@ -506,6 +506,14 @@ LLM 0.50.0 搭配 Agent 0.20.0、Harness 0.12.0 和 Files 0.6.0。原目标轮�
 
 公开包 SHA-256 为 `E0AAA96C9CEDBDAF2CC237D4ACD4BE06E28063C849C226E22A831FF1014D21AB`，发布描述 SHA-256 为 `952AE933BFDC0E3783BE4A3E6ED0FA3BC10E65E914D6AACF0D7A2844796691EE`。证据在同级 `.verification/ai05-goal-workspace-search-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.50.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/47)
 
+### 检索审阅技能契约验收
+
+Contracts 1.33.0 增加可选检索技能激活端口，核对原 Run、用户所选的精确技能 token、Wuwe 指令摘要及 Harness 当前字面检索代次。检索逐次审批和分派继续使用已发布的 Harness 和 Files。
+
+独立 C++17 消费测试在 1.33.0 通过 22 项，在 1.32.0 通过 19 项。原 36 个公开头文件的 Git 字节一致。现行 Agent 0.20.0 重编后 40 项原生回归通过。真实 Wuwe 1.0.0 探针核对工具缺席和版本不匹配、只向模型目录投影字面检索、工具换代时技能内容指纹保持一致。B-05.2 随后验收实际 Agent 预设及冻结代次。
+
+公开头文件 SHA-256 为 `F7C49F358A7311ECAD7EA5B8A09A48EA83B2A8326CC4C1B916CCF9356174781A`，匿名下载与独立安装件一致。证据在同级 `.verification/ai05-workspace-search-skill-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/7030fdd48a497d1469609bb4c4f454e4cfcd542a/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/48)
+
 ### AI-06 编排框架选型（2026-12-08）
 
 编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
