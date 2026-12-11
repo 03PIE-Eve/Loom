@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.42.0` | `7179300` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.42.0) |
-| Agent | `0.12.0` | `e47c08e` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.12.0) |
+| Agent | `0.13.0` | `783d5be` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.13.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -339,6 +339,12 @@ Windows x64 原生 15/15，安装 26/26。实际安装的四进程专项使用�
 LLM 0.42.0 在 Agent 0.12.0 的询问服务可用时提供「让 Agent 提问」。会话卡片支持单选、多选、自由填写、跳过和取消。关闭后重开可继续回答原问题，已结算批次可只读回看。LLM 先在原会话保存答复，再核对原 Run、模型路线和工具调用后请求续跑。旧会话操作失效。仅安装 LLM 时仍可直接问答。
 
 Windows x64 原生 40/40，安装 28/28。组合安装验证冷启动、待答草稿、取消、答复关联、终态重开和移除 Agent 后的直接问答。真实 WSL vLLM `qwen35-4b` 在第一次请求提出问题，重开测试宿主后沿同一 Run 和原工具调用完成第二次请求。终态重开产生零次模型请求。公开插件包 SHA-256 为 `76970EB6484EF43AE13B587FFE7F5E8A250EA7CE28B969A14E8B4A8E35C3F0E7`，证据在同级 `.verification/ai05-user-question-llm-final/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.42.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/34)
+
+### Agent 工作流模板验收
+
+Contracts 1.28 定义可选模板和阶段模型服务，保持 31 个既有公开头文件内容一致，独立 C++17 消费方三项测试通过。Agent 0.13.0 交付「需求与方案对照审阅」，由 Wuwe 在同一 Run 依次提取带原文依据的验收项、复核方案覆盖情况，再在本地生成 Markdown。会话可消费版本化目录和运行、阶段、成员状态。Agent 保存已核对的阶段结果，冷启动后通过明确操作恢复未结算阶段。 [契约审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/35) · [Agent 审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/6)
+
+Windows x64 原生 20/20，安装 28/28。五项新原生用例核对授权数据、终态只读、失败、取消、插件退役、跨历史隔离及复核阶段进程中断。正式包通过宿主 Qt 模块加载器接入模拟模型服务进行专项验收，只调用两次模型端口，第一个请求仅包含需求，第二个请求包含已提交的验收项和本次方案。其余 27 项安装回归含已发布 LLM 0.42.0 的会话询问、计划审核、独立问答和真实本机 vLLM 工作区工具。公开包 SHA-256 为 `9B5F8921DFC5C8507D4ABB5BF4D36F968C166FB19A2C28589BC22767F010A043`，证据在同级 `.verification/ai05-workflow-template-agent-stage/`。会话手动运行入口及状态视图进入 B-03.2。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.13.0)
 
 ### AI-06 编排框架选型（2026-12-08）
 
