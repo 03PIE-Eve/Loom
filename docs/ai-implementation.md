@@ -384,6 +384,14 @@ Windows x64 原生 21/21，安装回归 30/30。四项涉及摘要、审阅、�
 
 公开包 SHA-256 为 `838846CA0BB397C94EC1CF96C1405FADD47311A23B86913A8125CECE8F4BE0A3`。安装包和发布描述已通过匿名下载复核。原生及通用回归在同级 `.verification/ai05-summary-role-agent-stage/`，专项模型与界面证据在 `.verification/ai05-summary-role-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.15.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/8)
 
+### 双角色团队契约验收
+
+Contracts 1.29.0 在 LLM 仓发布可选的 `TeamTextPort` 和 `TeamTextModelPort`。父身份绑定原历史库、会话、实际工作区、Task、Run、获准本轮文字、摘要技能版本和冻结模型路线。审阅与摘要各有稳定子 ID。模型网关核对实时授权并接收对应的子身份，将精确子身份与有效文字返回给 Agent。终态结果按角色记录，消费方以原批准的父身份核验完整结果。
+
+独立 C++17 安装消费测试通过 5/5，覆盖归属、角色与子 ID、输入限制、结果身份替换以及替身网关的逐角色拒绝重复和取消隔离。1.28.0 旧接口探针通过，32 个既有公开头文件的 Git 源码逐字节一致。Agent 0.15.0 和 LLM 0.44.0 用新 SDK 重建后分别通过 21/21 及 40/40 项原生测试。B-09.1b 将在 Wuwe 架构下验收实际双角色编排，之后由 B-09.1c 验收正式组合。
+
+匿名下载公开头文件的 SHA-256 为 `CD3A2E85630E2FA2225864AC7F892CE5D568A4A0ADC82C7D7C7E981F263B501E`，与已验收的安装头文件一致。证据在同级 `.verification/ai05-team-text-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/e5b986e27f3ca21fc0edca7ece90071ce3827a36/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/38)
+
 ### AI-06 编排框架选型（2026-12-08）
 
 编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
