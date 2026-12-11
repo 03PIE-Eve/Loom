@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.45.0` | `3677640` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.45.0) |
-| Agent | `0.16.0` | `d93fa36` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.16.0) |
+| Agent | `0.17.0` | `966c745` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.17.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -407,6 +407,14 @@ LLM 0.45.0 搭配 Agent 0.16.0，在 Agent 模式的预设提供「审阅并生�
 Windows x64 原生通过 42/42，安装兼容 30 项均通过，其中诊断用例在同一候选包上单独复跑。合成安装验收确认两条请求同时在途，摘要先返回时报告仍按审阅、摘要顺序呈现。真实本机 WSL vLLM 的 `qwen35-4b` 收到两条本轮文字请求。两个角色的结果和合计用量可原样回看，冷启动回看零请求。另测一路失败保留另一路报告、停止两条在途请求、工作区失效后封存、重复准入拒绝及仅装 LLM 的直接问答。
 
 公开包 SHA-256 为 `C7C04A2400561DCCD29F12C24C2857384714855437F3E270EDB5DB896FF246EF`。安装包和发布描述已通过匿名下载复核。原生及兼容证据在同级 `.verification/ai05-team-parallel-llm-stage/`，安装专项及本机 vLLM 证据在 `.verification/ai05-team-text-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.45.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/39)
+
+### Agent 共享任务板验收
+
+Agent 0.17.0 复用 Wuwe 会话中的任务状态，同一父 Run 的审阅和摘要共享任务板。Agent 私有回执在模型调用前锁定角色认领，核对成员、能力和服务代次。重开后保留已结算角色的状态和结果摘要，将未结算角色标为中断。结果正文与用量仍由 LLM 保存在原会话。
+
+Windows x64 原生 29/29，安装兼容 30/30。并发认领、并行、网关换代和硬中断用例各连续通过 8 次。6 项实际安装包专项核对并行、取消、网关和 Agent 退役、冷启动及进程硬中断。网关重挂载后，新 Run 使用新代次，旧 Run 的回执保持不变且模型零调用。并发只能成功认领同一角色一次，旧代次的认领和结算被拒绝。既有 v1 和 v2 回执的终态和格式经过兼容复核。
+
+使用正式 LLM 0.45.0，分别通过替身和本机 WSL vLLM 的组合验收。两路模型调用同时在途，Agent 回执中的终态摘要与原会话两份结果对应，冷启动回看没有模型请求。公开包 SHA-256 为 `2E64EADB95A75DED6D4A1640071D448B830CC86A0A3B05FD567E2E1E86A2F2E7`。安装包和发布描述已通过匿名下载复核。原生、兼容与专项证据分别在同级 `.verification/ai05-team-board-agent-stage/` 和 `.verification/ai05-team-board-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.17.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/10)
 
 ### AI-06 编排框架选型（2026-12-08）
 
