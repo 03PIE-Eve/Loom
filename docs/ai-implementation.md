@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.44.0` | `7a31d58` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.44.0) |
-| Agent | `0.14.0` | `2721e68` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.14.0) |
+| Agent | `0.15.0` | `a18b641` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.15.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -375,6 +375,14 @@ Agent 0.14.0 沿用 Wuwe 分派「委派文字审阅」。子任务开始前保�
 Windows x64 原生 20/20，安装回归 30/30，原生委派用例连续 10 次通过。原生跨进程测试实测原 Run 去重和取消后的子任务排空。组合专项用 Harness 0.12.0 和 LLM 0.44.0 核对完成、界面取消、网关错误和强制中断。本机 WSL vLLM 收到获准的直接问答和独立审阅请求，审阅只含固定角色说明和本轮文字。冷启动回看原报告仍属于相同的父 Run。强制中断后两次冷启动只保留一次中断事件，模型无新增请求。
 
 公开包 SHA-256 为 `9DDFA651E44EEC8700D04D76B1EDF2F2ED9CF3AB22EF8383C2D6EF8FC2467675`。安装包和发布描述已通过匿名下载复核。通用回归在同级 `.verification/ai05-delegated-task-agent-stage/`，专项模型及界面证据在 `.verification/ai05-delegated-task-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.14.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/7)
+
+### Agent 结构化摘要角色验收
+
+Agent 0.15.0 将手动选择的内置「结构化摘要」接入 Wuwe 摘要子任务。Agent 验证 Wuwe 已匹配原父 Run、子任务及摘要角色后，沿用原技能权限调用 LLM。子 ID 绑定原父 Run 和冻结技能标识，摘要报告随原会话保存。用户继续从原技能菜单选择。自动选择和外部技能沿用现有流程。
+
+Windows x64 原生 21/21，安装回归 30/30。四项涉及摘要、审阅、外部技能和自动选择的原生用例各连续通过 10 次。组合专项使用 LLM 0.44.0 和 Harness 0.12.0。本机 WSL vLLM 核对摘要请求只包含本轮文字和已选技能指令。原报告冷启动可读，停止和强制中断后重开无额外请求。从正式 Agent 0.14.0 升级的原审阅报告和回执经过逐字节核对。
+
+公开包 SHA-256 为 `838846CA0BB397C94EC1CF96C1405FADD47311A23B86913A8125CECE8F4BE0A3`。安装包和发布描述已通过匿名下载复核。原生及通用回归在同级 `.verification/ai05-summary-role-agent-stage/`，专项模型与界面证据在 `.verification/ai05-summary-role-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.15.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/8)
 
 ### AI-06 编排框架选型（2026-12-08）
 
