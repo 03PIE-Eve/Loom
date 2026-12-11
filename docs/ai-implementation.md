@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.41.0` | `1a889bf` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.41.0) |
+| LLM | `0.42.0` | `7179300` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.42.0) |
 | Agent | `0.12.0` | `e47c08e` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.12.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -326,13 +326,19 @@ Windows x64 原生 40/40，安装 27/27。双包以合成回环模型生成三�
 
 Contracts 1.27 增加可选 `UserQuestionPort` 和 `UserQuestionModelPort`。问题批次和答复绑定原历史库、会话、实际工作区、Run 及模型工具调用。答复覆盖每项问题，支持单选、多选、自由填写和显式跳过。共享回执按原顺序把选项标识投影为模型给出的标签。30 个既有公开头文件的 Git 内容一致。 [契约](https://github.com/03PIE-Eve/Loom-AI-LLM/blob/3e2d1f1942e8e3fc3e6e850a96a83fe086393fa1/contracts/include/loom_ai/user_question.hpp) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/33)
 
-独立安装的 C++17 消费方通过 8 项测试、109 条断言，涵盖摘要、答复和替身的重开与取消。使用固定 Wuwe 1.0.0 的 SQLite 探针在三个进程顺次核对挂起、冷续跑和终态回看。首次挂起及续跑各调用模型一次，终态重开的调用为零。验收另核对 LLM 原生 40/40、Agent 原生 11/11 及已发布四插件安装组合。证据在同级 `.verification/ai05-user-question-contract-stage/`、`.verification/ai05-user-question-contract-probe/` 和 `.verification/ai05-user-question-wuwe-probe/`。Agent 提供方和 LLM 会话入口各由后续批次交付。
+独立安装的 C++17 消费方通过 8 项测试、109 条断言，涵盖摘要、答复和替身的重开与取消。使用固定 Wuwe 1.0.0 的 SQLite 探针在三个进程顺次核对挂起、冷续跑和终态回看。首次挂起及续跑各调用模型一次，终态重开的调用为零。验收另核对 LLM 原生 40/40、Agent 原生 11/11 及已发布四插件安装组合。证据在同级 `.verification/ai05-user-question-contract-stage/`、`.verification/ai05-user-question-contract-probe/` 和 `.verification/ai05-user-question-wuwe-probe/`。Agent 和 LLM 的组合验收见下文。
 
 ### Agent 用户询问提供方验收
 
 Agent 0.12.0 以 Contracts 1.27 发布可选询问服务。Wuwe SQLite 持有原模型工具调用和同一 Run 的检查点，Agent 支持按批次提交答复、显式取消及重开后续跑。等待时释放模型任务和线程。续跑采用可排空的独立执行器和计时器。询问日志保存在 Agent 的私有目录。插件彻底卸载时的日志清理仍需接入 Agent 自己的卸载回调。
 
 Windows x64 原生 15/15，安装 26/26。实际安装的四进程专项使用测试网关验证两个待答批次、原工具调用恢复、跨工作区和重复拒绝、取消及终态重开。四个进程均正常退出，模型调用分别为 2、1、0、0。25 项既有安装回归含 LLM 0.41.0 的计划审核和本机 WSL vLLM 的工作区工具。公开包 SHA-256 为 `5C887FA026C818B4E57A1867B99BC5DFC34F3B89DD38F07D936D57E8EEBFD7B9`，证据在同级 `.verification/ai05-user-question-agent-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.12.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/5)
+
+### LLM 会话询问验收
+
+LLM 0.42.0 在 Agent 0.12.0 的询问服务可用时提供「让 Agent 提问」。会话卡片支持单选、多选、自由填写、跳过和取消。关闭后重开可继续回答原问题，已结算批次可只读回看。LLM 先在原会话保存答复，再核对原 Run、模型路线和工具调用后请求续跑。旧会话操作失效。仅安装 LLM 时仍可直接问答。
+
+Windows x64 原生 40/40，安装 28/28。组合安装验证冷启动、待答草稿、取消、答复关联、终态重开和移除 Agent 后的直接问答。真实 WSL vLLM `qwen35-4b` 在第一次请求提出问题，重开测试宿主后沿同一 Run 和原工具调用完成第二次请求。终态重开产生零次模型请求。公开插件包 SHA-256 为 `76970EB6484EF43AE13B587FFE7F5E8A250EA7CE28B969A14E8B4A8E35C3F0E7`，证据在同级 `.verification/ai05-user-question-llm-final/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.42.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/34)
 
 ### AI-06 编排框架选型（2026-12-08）
 
