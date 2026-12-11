@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.49.0` | `26f13d5` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.49.0) |
+| LLM | `0.50.0` | `5d3bff3` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.50.0) |
 | Agent | `0.20.0` | `bb6f183` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.20.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -54,6 +54,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
 16. 在工作区文件树选中图片或 PDF 可在右栏预览，支持适应窗口、原始渲染比例和 PDF 翻页。PDF 已修改时，用 **重新读取首页** 打开新版本。在 `.md` 或 `.markdown` 文件中可勾选 **格式化 Markdown**，取消勾选即可回到原文。
 17. 安装 LLM 和 Agent 后，在会话中输入 `/goal` 或打开 **目标**。填写文本目标并设置最多工作轮数，核对模型和端点后点击 **保存并开始**。上一轮报告写入会话后才可能启动下一轮。可通过目标窗口暂停和恢复，重开后用 **恢复执行** 继续此前的目标。
     LLM 0.49.0 搭配 Agent 0.19.0 时，授权窗口也会说明模型可读取当前目标并提议暂停。提议获准后先保存本轮报告，再暂停。还剩工作轮数时可手动恢复。
+    使用 LLM 0.50.0、Agent 0.20.0、Harness 0.12.0 和 Files 0.6.0，在文件面板选定目录，再在目标窗口启用 **允许申请检索**。模型提出查询后，另行批准实际查询和目录。报告下方的 **本轮工作区匹配** 可回看原轮及定位命中行。
 18. 安装 Agent、Harness 和 Files 后，在已关联目录的工作区内选择 Agent 预设 **查找工作区内容**。右栏可选整个目录或子目录。确认范围和本机模型后输入问题，模型提出查询时会话会显示审批。批准后匹配节录才进入后续请求。在回答下打开本轮匹配，可在右栏核对原文和行号。
 19. 在工作区右栏的查找方式中选择 **路径通配** 或 **正文正则**。如需限制正则查找的文件，可填写 `*.{cpp,hpp}` 一类的路径筛选。路径通配结果可直接打开文件，正则结果可打开命中行并定位具体范围。
 
@@ -496,6 +497,14 @@ Agent 0.20.0 复用目标轮的 Wuwe 循环和所有者线程接入，按 Contra
 Windows x64 原生 40/40。搭配公开 LLM 0.49.0 的安装兼容 35/35，包括本机 WSL vLLM 的 B-07 暂停和冷重开恢复。B-06 会话审批及原轮结果将在 LLM 接入批次验收。
 
 公开包 SHA-256 为 `A9D9A6EAC551AC8C9D3C1AC4A1D7E19A60F2425013112EBA0C1EBAD1D17C2E2E`，发布描述 SHA-256 为 `EC2196B192CAC9A32EDB40FF57605CCB445A0C388E7B2546E9C47E84E607313C`。证据在同级 `.verification/ai05-goal-workspace-search-agent-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.20.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/13)
+
+### LLM 目标轮内检索验收
+
+LLM 0.50.0 搭配 Agent 0.20.0、Harness 0.12.0 和 Files 0.6.0。原目标轮固定已选目录、工具代次及本机模型。批准写入历史后才由 Harness 分派。LLM 核验同一次检索返回的回执和有限节录，再将报告、模型用量及命中索引结算到原目标轮。
+
+原生 44 项通过。安装兼容 35 项通过，其中旧团队进度在并行首跑时超时，正式版与候选版隔离复测通过。两项实际包专项分别使用合成端点和本机 WSL vLLM `qwen35-4b`，核对原始工具调用、授权目录的命中、用量与冷重开。合成专项还覆盖显式恢复的新 Run 和新审批，以及拒绝、停用 Files 和批准同时迁移工作区时零分派。
+
+公开包 SHA-256 为 `E0AAA96C9CEDBDAF2CC237D4ACD4BE06E28063C849C226E22A831FF1014D21AB`，发布描述 SHA-256 为 `952AE933BFDC0E3783BE4A3E6ED0FA3BC10E65E914D6AACF0D7A2844796691EE`。证据在同级 `.verification/ai05-goal-workspace-search-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.50.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/47)
 
 ### AI-06 编排框架选型（2026-12-08）
 
