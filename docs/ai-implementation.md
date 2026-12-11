@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.40.0` | `456be9a` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.40.0) |
+| LLM | `0.41.0` | `1a889bf` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.41.0) |
 | Agent | `0.11.0` | `9b75169` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.11.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -314,7 +314,13 @@ Windows x64 原生 40/40、安装 26/26。专项以合成回环模型驱动成�
 
 Contracts 1.26 增加 `PlanReviewPort`。审批绑定历史库、会话、实际工作区、Run 和原始有序步骤。29 个既有公开头文件保持兼容，独立 C++17 消费方可安装和编译。Agent 0.11.0 只需现有规划网关即可发布审核服务。草案准备在 Wuwe 审批门返回，等待用户期间释放模型和工作线程。批准同一草案后执行一个本地步骤以确认清单，审核决定不访问模型或工具。 [契约审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/31)
 
-Windows x64 原生 11/11，安装 25/25。以生产组件装载独立 Agent，在两个进程中由测试会话所有者保存并恢复同一草案。批准重试不调用模型，工作区变化和草案变化使旧摘要失效。另用已发布的 LLM 0.40.0、Harness 0.12.0 和本机 WSL vLLM 回归原有普通计划、问答、执行与恢复路径。LLM 会话入口及正式审核持久化仍待接入。公开插件包 SHA-256 为 `FC053C04542238602A9352030680B1F5B2B90C9A834FCB9D2A990491FB179076`，验收证据在同级 `.verification/ai05-plan-review-agent-stage/`。 [Agent 发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.11.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/4)
+Windows x64 原生 11/11，安装 25/25。以生产组件装载独立 Agent，在两个进程中由测试会话所有者保存并恢复同一草案。批准重试不调用模型，工作区变化和草案变化使旧摘要失效。另用已发布的 LLM 0.40.0、Harness 0.12.0 和本机 WSL vLLM 回归原有普通计划、问答、执行与恢复路径。公开插件包 SHA-256 为 `FC053C04542238602A9352030680B1F5B2B90C9A834FCB9D2A990491FB179076`，验收证据在同级 `.verification/ai05-plan-review-agent-stage/`。 [Agent 发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.11.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/4)
+
+### LLM 会话计划审核验收
+
+LLM 0.41.0 在 Agent 0.11.0 审核服务可用时提供「制定计划并审核」。原会话的 SQLite 历史保存冻结草案及明确的批准或拒绝。重开后可恢复同一决定，只有获批的清单进入正式交付物和后续模型上下文。归档、实际工作区变更和新草案使旧的待审操作失效。仅安装 LLM 时仍可直接问答。LLM 与 Agent 双包可审核计划。
+
+Windows x64 原生 40/40，安装 27/27。双包以合成回环模型生成三份草案，核对冷启动、明确批准和拒绝、跨工作区旧操作、Agent 停用及清单只发布一次。审核与重开阶段的模型调用为零。旧的普通计划通过本机 WSL vLLM 回归。公开插件包 SHA-256 为 `2EC8E40768E25F25D360569400BD123338D56D02A9DBBEB25CCFDBED4D0F974E`，证据在同级 `.verification/ai05-plan-review-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.41.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/32)
 
 ### AI-06 编排框架选型（2026-12-08）
 
