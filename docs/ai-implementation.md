@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.39.0` | `e790fc6` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.39.0) |
+| LLM | `0.40.0` | `456be9a` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.40.0) |
 | Agent | `0.10.0` | `0e8f5f5` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.10.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -304,7 +304,11 @@ A-06.1 复用 `ui.output/v1`。插件在有效实例的宿主线程写入纯文�
 
 在 Windows x64 上，用与 Loom 1.0.1 发布提交一致的宿主源码构建原生工作台验收程序，在 Qt 离屏环境装载发布清单固定的 Ela 1.0.4、Workspace Extensions 1.0.2 和 Run Logs 1.0.0。三个包的 SHA-256 均与公开发布收据一致。合成用例验证两个来源实例、当前输出的完整关联码筛选、关闭后再打开同一物理工作区的历史筛选，并确认另一物理工作区看不到原运行和关联码。验收日志与复现脚本在同级 `.verification/ai05-host-diagnostics-stage/custom/`。 [Loom 1.0.1](https://github.com/03PIE-Eve/Loom/releases/tag/v1.0.1)
 
-A-06.2 由 LLM 维护本轮与独立关联码的对应关系。用户在会话诊断复制完整码，通过现有输出面板选择运行和来源后筛选。关联码及允许的状态字段可以写入宿主输出。会话正文、模型提示、路径和凭据留在各自原有边界。会话诊断仍可离线读取，宿主归档的保留与清理继续由 Run Logs 管理。
+### 会话运行关联码验收
+
+LLM 0.40.0 完成 A-06.2。新运行在本地历史的准入事务中保存独立随机码。用户在会话诊断显式复制，从 Ela 输出选择当前或历史启动和 Loom AI 的 `ai-diagnostics` 通道后筛选。宿主只收到关联码与固定状态。旧记录和分支复制仍可查看原诊断，已有 JSON 导出格式保持兼容。宿主输出服务缺席时，单包问答、会话诊断和关联码复制均可使用。
+
+Windows x64 原生 40/40、安装 26/26。专项以合成回环模型驱动成功、失败和取消，核对实时输出、真实来源实例、Run Logs 冷启动归档、跨会话切换、归档范围与旧历史。组合回归另用本机 WSL vLLM。公开插件包 SHA-256 为 `3EFA8AFE18FA81CE8DFD87AE780FA9304A09697F00711E0381467A849B5FA7D3`，证据在同级 `.verification/ai05-run-diagnostic-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.40.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/30)
 
 ### AI-06 编排框架选型（2026-12-08）
 
