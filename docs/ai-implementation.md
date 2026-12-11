@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.45.0` | `3677640` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.45.0) |
+| LLM | `0.46.0` | `19dbb1e` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.46.0) |
 | Agent | `0.17.0` | `966c745` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.17.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -415,6 +415,14 @@ Agent 0.17.0 复用 Wuwe 会话中的任务状态，同一父 Run 的审阅和�
 Windows x64 原生 29/29，安装兼容 30/30。并发认领、并行、网关换代和硬中断用例各连续通过 8 次。6 项实际安装包专项核对并行、取消、网关和 Agent 退役、冷启动及进程硬中断。网关重挂载后，新 Run 使用新代次，旧 Run 的回执保持不变且模型零调用。并发只能成功认领同一角色一次，旧代次的认领和结算被拒绝。既有 v1 和 v2 回执的终态和格式经过兼容复核。
 
 使用正式 LLM 0.45.0，分别通过替身和本机 WSL vLLM 的组合验收。两路模型调用同时在途，Agent 回执中的终态摘要与原会话两份结果对应，冷启动回看没有模型请求。公开包 SHA-256 为 `2E64EADB95A75DED6D4A1640071D448B830CC86A0A3B05FD567E2E1E86A2F2E7`。安装包和发布描述已通过匿名下载复核。原生、兼容与专项证据分别在同级 `.verification/ai05-team-board-agent-stage/` 和 `.verification/ai05-team-board-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.17.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/10)
+
+### 团队取消和退役验收
+
+LLM 0.46.0 在原父 Run 持久化首次停止原因，再等待在途模型和 Agent 任务排空。Agent 接纳前已点击停止时，原 Run 可以正确记录取消。主动停止后，未结算角色记为取消。提供方退役后，未结算角色记为中断。已提交的角色结果和用量保留。
+
+Windows x64 原生 43/43，安装兼容 30/30。实际安装组合使用 Agent 0.17.0，分别验收摘要已保存时点击停止、停用再启用 Agent、停用再启用 LLM。替身在撤销后向三个连接写入完整迟到响应，原 Run 的报告与用量保持一致。原摘要也通过了本机 WSL vLLM 验收，冷重开没有模型请求。独立 Agent Qt 安装包用例确认模型任务在取消或退役后返回有效回复时，仍会等待排空并拒绝迟到结果。
+
+公开包 SHA-256 为 `7482BD204A4D486321DC5CC0D8DC3B6C245572F97CBA1C451731BB495F2420DC`。安装包和发布描述已通过匿名下载复核。原生与兼容证据在同级 `.verification/ai05-team-retirement-llm-stage/`，安装专项在 `.verification/ai05-team-retirement-installed/` 和 `.verification/ai05-team-retirement-agent-proof/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.46.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/40)
 
 ### AI-06 编排框架选型（2026-12-08）
 
