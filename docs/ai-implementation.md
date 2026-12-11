@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.43.0` | `867df43` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.43.0) |
+| LLM | `0.44.0` | `7a31d58` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.44.0) |
 | Agent | `0.13.0` | `783d5be` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.13.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -358,7 +358,15 @@ Windows x64 原生 40/40，安装 30/30。合成回环验证两阶段的请求�
 
 Windows x64 原生 5/5，正式安装包四个独立进程阶段通过。原生日历用例覆盖夏令时缺失时刻、重复时刻和半小时时差。安装态使用 `Pacific/Honolulu` 核对每日、每周和 Cron 的时刻，实际等待一次性到期和连续两个 Cron 时刻。重开后待确认时刻保持相同，精准确认及重复确认成功，错误历史范围、预约 ID 或 UTC 时刻失败。测试所有者在确认前持久化原 Run，重开后复用同一记录，只记录一次派发。取消、过期或耗尽次数的发生均无模拟派发，旧资料工作流的隔离范围可继续使用。
 
-验收核对安装包 SHA-256 为 `1A020467FE9EF853C7B82EA01A06FCC3F52F8F8B13BFAD4551AB80AE7CCB3590`，宿主加载的版本和归档摘要一致。正式包的 Harness 存储只持有计时字段和固定占位符。证据在同级 `.verification/ai05-template-scheduling-harness-probe/`。C-03.2 负责 LLM 的真实预约、许可和模型执行验收。
+验收核对安装包 SHA-256 为 `1A020467FE9EF853C7B82EA01A06FCC3F52F8F8B13BFAD4551AB80AE7CCB3590`，宿主加载的版本和归档摘要一致。正式包的 Harness 存储只持有计时字段和固定占位符。证据在同级 `.verification/ai05-template-scheduling-harness-probe/`。 [LLM 会话预约验收](#llm-会话模板预约验收)
+
+### LLM 会话模板预约验收
+
+LLM 0.44.0 搭配 Agent 0.13.0 和 Harness 0.12.0。在原会话的「需求与方案对照审阅」表单可设置一次、每日、每周或 Cron 预约。确认页展示两份原文、模型和回环地址、会话归属、时区、有效期和次数。撤销从原会话的「工作流预约」入口执行。结果沿用原 Run 的阶段及报告卡片。首次保存模板预约把该任务历史库升级为版本 11，之后由 0.44.0 或更新版读取。
+
+Windows x64 原生 40/40，组合安装 32/32。正式包的合成回环与本机 WSL vLLM `qwen35-4b` 分别验收了一次性预约。宿主无需打开 AI 页面。模型只在 Harness 确认相同 UTC 时刻后收到提取与复核两次请求。提前撤销的预约无 Run 和模型请求，冷重开显示同一报告。原生历史回归覆盖未派发重领、可能已派发时的显式续跑、周期次数上限、超期、范围撤销和历史副本隔离。手动工作流、旧 Agent 和单包问答通过回归。
+
+公开包 SHA-256 为 `6351A1544E4548C9A27EB6B6D89ADAF63DCF6E017E98E040B73B7264E3A0B345`。匿名下载核对安装包和发布描述。日志与确认页、报告截图在同级 `.verification/ai05-template-schedule-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.44.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/37)
 
 ### AI-06 编排框架选型（2026-12-08）
 
