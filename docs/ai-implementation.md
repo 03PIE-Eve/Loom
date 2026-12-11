@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.44.0` | `7a31d58` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.44.0) |
-| Agent | `0.15.0` | `a18b641` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.15.0) |
+| Agent | `0.16.0` | `d93fa36` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.16.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -388,9 +388,17 @@ Windows x64 原生 21/21，安装回归 30/30。四项涉及摘要、审阅、�
 
 Contracts 1.29.0 在 LLM 仓发布可选的 `TeamTextPort` 和 `TeamTextModelPort`。父身份绑定原历史库、会话、实际工作区、Task、Run、获准本轮文字、摘要技能版本和冻结模型路线。审阅与摘要各有稳定子 ID。模型网关核对实时授权并接收对应的子身份，将精确子身份与有效文字返回给 Agent。终态结果按角色记录，消费方以原批准的父身份核验完整结果。
 
-独立 C++17 安装消费测试通过 5/5，覆盖归属、角色与子 ID、输入限制、结果身份替换以及替身网关的逐角色拒绝重复和取消隔离。1.28.0 旧接口探针通过，32 个既有公开头文件的 Git 源码逐字节一致。Agent 0.15.0 和 LLM 0.44.0 用新 SDK 重建后分别通过 21/21 及 40/40 项原生测试。B-09.1b 将在 Wuwe 架构下验收实际双角色编排，之后由 B-09.1c 验收正式组合。
+独立 C++17 安装消费测试通过 5/5，覆盖归属、角色与子 ID、输入限制、结果身份替换以及替身网关的逐角色拒绝重复和取消隔离。1.28.0 旧接口探针通过，32 个既有公开头文件的 Git 源码逐字节一致。Agent 0.15.0 和 LLM 0.44.0 用新 SDK 重建后分别通过 21/21 及 40/40 项原生测试。
 
 匿名下载公开头文件的 SHA-256 为 `CD3A2E85630E2FA2225864AC7F892CE5D568A4A0ADC82C7D7C7E981F263B501E`，与已验收的安装头文件一致。证据在同级 `.verification/ai05-team-text-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/e5b986e27f3ca21fc0edca7ece90071ce3827a36/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/38)
+
+### Agent 双角色并行编排验收
+
+Agent 0.16.0 在 LLM 提供 `TeamTextModelPort` 时公布独立的 `TeamTextPort`。同一父 Run 通过 Wuwe 并行运行审阅和摘要。两个角色各有独立模型调用、取消源和终态。私有回执在分派前登记两个子任务，按角色保存状态。冷启动只将未完成角色封存为中断，保留已完成角色的状态，同一父 Run 零重复派发。
+
+Windows x64 原生测试通过 28/28。替身网关装载正式候选 DLL，6 项专项确认同一父 Run 的两条请求同时在途、逆序回复后的结果归属、单角色失败隔离、父取消、网关及 Agent 退役以及硬中断恢复。原生测试逐角色持有系统线程句柄，确认两个工作线程都退出后父 Run 才完成。现有 LLM 0.44.0 组合通过 30/30 项安装兼容回归。双角色接入实际会话与本机 WSL vLLM 的端到端验收进入 B-09.1c。
+
+公开包 SHA-256 为 `66FDF8FE468B17681DE2993E75394927D6A2E1B4961EB1D31DDF440B334E0268`。安装包和发布描述已通过匿名下载复核。原生和兼容证据在同级 `.verification/ai05-team-parallel-agent-stage/`，安装包专项证据在 `.verification/ai05-team-role-agent-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.16.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/9)
 
 ### AI-06 编排框架选型（2026-12-08）
 
