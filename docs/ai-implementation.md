@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.42.0` | `7179300` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.42.0) |
+| LLM | `0.43.0` | `867df43` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.43.0) |
 | Agent | `0.13.0` | `783d5be` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.13.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -345,6 +345,12 @@ Windows x64 原生 40/40，安装 28/28。组合安装验证冷启动、待答�
 Contracts 1.28 定义可选模板和阶段模型服务，保持 31 个既有公开头文件内容一致，独立 C++17 消费方三项测试通过。Agent 0.13.0 交付「需求与方案对照审阅」，由 Wuwe 在同一 Run 依次提取带原文依据的验收项、复核方案覆盖情况，再在本地生成 Markdown。会话可消费版本化目录和运行、阶段、成员状态。Agent 保存已核对的阶段结果，冷启动后通过明确操作恢复未结算阶段。 [契约审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/35) · [Agent 审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/6)
 
 Windows x64 原生 20/20，安装 28/28。五项新原生用例核对授权数据、终态只读、失败、取消、插件退役、跨历史隔离及复核阶段进程中断。正式包通过宿主 Qt 模块加载器接入模拟模型服务进行专项验收，只调用两次模型端口，第一个请求仅包含需求，第二个请求包含已提交的验收项和本次方案。其余 27 项安装回归含已发布 LLM 0.42.0 的会话询问、计划审核、独立问答和真实本机 vLLM 工作区工具。公开包 SHA-256 为 `9B5F8921DFC5C8507D4ABB5BF4D36F968C166FB19A2C28589BC22767F010A043`，证据在同级 `.verification/ai05-workflow-template-agent-stage/`。会话手动运行入口及状态视图进入 B-03.2。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.13.0)
+
+### LLM 会话工作流验收
+
+LLM 0.43.0 搭配 Agent 0.13.0，在会话输入区提供「工作流…」。用户分别提交需求和待审方案，展开运行、阶段和成员，查看或导出已完成的报告。LLM 保存获准字段、冻结模型路线和阶段回执，Agent 用 Wuwe 继续原 Run。取消会结算复核阶段并关闭未完成的模型尝试。停用 Agent 后仍可回看报告和直接问答。
+
+Windows x64 原生 40/40，安装 30/30。合成回环验证两阶段的请求内容、强制退出、原 Run 恢复、取消、终态冷启动和单包问答。实测本机 WSL vLLM `qwen35-4b` 收到两次实际请求，第一次只含需求，第二次只含已提交的验收项和本次方案。复核中断后只继续未完成阶段，已完成报告重开产生零次请求。LLM 仍可与 Agent 0.12.0 执行 B-02 的会话询问。公开包 SHA-256 为 `30B3EF76432A6DE2BE5C2717527EE44870391435507003F1EA9AC6DE6F1C71ED`，证据和会话截图在同级 `.verification/ai05-workflow-template-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.43.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/36)
 
 ### AI-06 编排框架选型（2026-12-08）
 
