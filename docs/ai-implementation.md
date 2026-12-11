@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.48.0` | `69eb22a` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.48.0) |
-| Agent | `0.18.0` | `a5dbbde` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.18.0) |
+| Agent | `0.19.0` | `c99e0e3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.19.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -463,6 +463,14 @@ Contracts 1.31.0 发布可选目标轮和模型端口，为读取当前目标与
 独立 C++17 安装消费工程对 Contracts 1.31、1.30 和 1.29 分别通过 14、8 和 5 项。新接口验收覆盖原始调用 ID、作用域、回执字段、三步上限和替身的取消与重放。以 1.31 重编现行 LLM 和 Agent，原生回归分别通过 44/44 和 32/32。本批为契约源码发布，Agent 编排和 LLM 结算继续分批验收。
 
 公开头文件 SHA-256 为 `3404CB4072E57E99569E78068B2966523A74BA00D6E79EEFAEA5CB08333E762B`。匿名下载与独立安装件一致。证据在同级 `.verification/ai05-goal-control-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/eeabfb9d9562321512f4210ea76645e8487305fd/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/44)
+
+### Agent 当前目标操作编排验收
+
+Agent 0.19.0 使用 Contracts 1.31 的可选目标操作端口，由 Wuwe 分派读取和暂停提议。编排保留原始模型调用 ID，核对步骤、范围与回执，提议受理后只接受最终报告。旧目标轮仍有独立的模型入口。实际暂停按 B-07.3 由 LLM 的历史结算提供。
+
+Windows x64 原生 36/36。3 项实际 Agent 安装包专项通过，使用替身网关覆盖直接报告、读取后提议暂停、重复调用、停止以及网关和 Agent 退役排空。与正式 LLM 0.48.0 的安装兼容共验收 33 项。旧目标轮在隔离验收中将过时的可见性断言替换为指定服务检查，随后用本机 WSL vLLM 复验连续执行、冷重开及手动恢复。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.19.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/12)
+
+公开包 SHA-256 为 `5BA34538FD8E26C6AF0B5304C22C534A1887482F37879E26976EEB2DF9AC7546`。包和发布描述已从公开地址匿名下载复核。测试证据在同级 `.verification/ai05-goal-control-agent-stage/` 和 `.verification/ai05-agent-goal-control-installed/`。
 
 ### AI-06 编排框架选型（2026-12-08）
 
