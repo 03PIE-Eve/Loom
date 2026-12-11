@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.44.0` | `7a31d58` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.44.0) |
+| LLM | `0.45.0` | `3677640` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.45.0) |
 | Agent | `0.16.0` | `d93fa36` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.16.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -396,9 +396,17 @@ Contracts 1.29.0 在 LLM 仓发布可选的 `TeamTextPort` 和 `TeamTextModelPor
 
 Agent 0.16.0 在 LLM 提供 `TeamTextModelPort` 时公布独立的 `TeamTextPort`。同一父 Run 通过 Wuwe 并行运行审阅和摘要。两个角色各有独立模型调用、取消源和终态。私有回执在分派前登记两个子任务，按角色保存状态。冷启动只将未完成角色封存为中断，保留已完成角色的状态，同一父 Run 零重复派发。
 
-Windows x64 原生测试通过 28/28。替身网关装载正式候选 DLL，6 项专项确认同一父 Run 的两条请求同时在途、逆序回复后的结果归属、单角色失败隔离、父取消、网关及 Agent 退役以及硬中断恢复。原生测试逐角色持有系统线程句柄，确认两个工作线程都退出后父 Run 才完成。现有 LLM 0.44.0 组合通过 30/30 项安装兼容回归。双角色接入实际会话与本机 WSL vLLM 的端到端验收进入 B-09.1c。
+Windows x64 原生测试通过 28/28。替身网关装载正式候选 DLL，6 项专项确认同一父 Run 的两条请求同时在途、逆序回复后的结果归属、单角色失败隔离、父取消、网关及 Agent 退役以及硬中断恢复。原生测试逐角色持有系统线程句柄，确认两个工作线程都退出后父 Run 才完成。LLM 0.44.0 组合通过 30/30 项安装兼容回归。
 
 公开包 SHA-256 为 `66FDF8FE468B17681DE2993E75394927D6A2E1B4961EB1D31DDF440B334E0268`。安装包和发布描述已通过匿名下载复核。原生和兼容证据在同级 `.verification/ai05-team-parallel-agent-stage/`，安装包专项证据在 `.verification/ai05-team-role-agent-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.16.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/9)
+
+### LLM 双角色会话验收
+
+LLM 0.45.0 搭配 Agent 0.16.0，在 Agent 模式的预设提供「审阅并生成摘要」。模型网关分别准入固定的审阅和摘要角色。两条请求各发送角色指令和获准本轮文字，两个角色的回复与用量归入原父 Run。已核验的结果可从原会话回看，也可在交付物中预览和导出。
+
+Windows x64 原生通过 42/42，安装兼容 30 项均通过，其中诊断用例在同一候选包上单独复跑。合成安装验收确认两条请求同时在途，摘要先返回时报告仍按审阅、摘要顺序呈现。真实本机 WSL vLLM 的 `qwen35-4b` 收到两条本轮文字请求。两个角色的结果和合计用量可原样回看，冷启动回看零请求。另测一路失败保留另一路报告、停止两条在途请求、工作区失效后封存、重复准入拒绝及仅装 LLM 的直接问答。
+
+公开包 SHA-256 为 `C7C04A2400561DCCD29F12C24C2857384714855437F3E270EDB5DB896FF246EF`。安装包和发布描述已通过匿名下载复核。原生及兼容证据在同级 `.verification/ai05-team-parallel-llm-stage/`，安装专项及本机 vLLM 证据在 `.verification/ai05-team-text-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.45.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/39)
 
 ### AI-06 编排框架选型（2026-12-08）
 
