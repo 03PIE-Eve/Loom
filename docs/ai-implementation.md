@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.49.0` | `26f13d5` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.49.0) |
-| Agent | `0.19.0` | `c99e0e3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.19.0) |
+| Agent | `0.20.0` | `bb6f183` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.20.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -488,6 +488,14 @@ Contracts 1.32.0 发布可选目标检索端口。原目标轮绑定工作区、
 独立 C++17 安装消费测试在 1.32.0 通过 19 项，在 1.31.0 通过 14 项。原 35 个公开头文件源码逐字节一致。Agent 0.19.0 使用新契约重编，36 项原生回归通过。实际装载 Harness 0.12.0 和 Files 0.6.0，获准的 UTF-8 检索只返回所选目录的命中并提交原回执。过期代次、伪造调用 ID、重复、拒绝和取消均未分派新检索。该包验证使用本地替身会话所有者，目标会话入口随 Agent 和 LLM 分批交付。
 
 公开头文件 SHA-256 为 `FD45384E3499F9B7F754CFB0F0E3CED54E9EDCB12F2D0EDC4AB8FE4DA68276BD`，匿名下载与独立安装件一致。证据在同级 `.verification/ai05-goal-workspace-search-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/fb48dbc13d8a7080862d5eb86deb6725af12891a/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/46)
+
+### Agent 目标轮内检索编排验收
+
+Agent 0.20.0 复用目标轮的 Wuwe 循环和所有者线程接入，按 Contracts 1.32.0 传递原始模型调用、Wuwe 动作和所选目录的检索回执。两项实际安装包专项分别验证读目标后检索、检索后提议暂停，以及取消或网关退役后排空迟到的回执。旧目标端口可独立运行。
+
+Windows x64 原生 40/40。搭配公开 LLM 0.49.0 的安装兼容 35/35，包括本机 WSL vLLM 的 B-07 暂停和冷重开恢复。B-06 会话审批及原轮结果将在 LLM 接入批次验收。
+
+公开包 SHA-256 为 `A9D9A6EAC551AC8C9D3C1AC4A1D7E19A60F2425013112EBA0C1EBAD1D17C2E2E`，发布描述 SHA-256 为 `EC2196B192CAC9A32EDB40FF57605CCB445A0C388E7B2546E9C47E84E607313C`。证据在同级 `.verification/ai05-goal-workspace-search-agent-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.20.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/13)
 
 ### AI-06 编排框架选型（2026-12-08）
 
