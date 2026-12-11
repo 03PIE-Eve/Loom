@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.50.0` | `5d3bff3` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.50.0) |
-| Agent | `0.20.0` | `bb6f183` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.20.0) |
+| Agent | `0.21.0` | `007572d` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.21.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -513,6 +513,14 @@ Contracts 1.33.0 增加可选检索技能激活端口，核对原 Run、用户�
 独立 C++17 消费测试在 1.33.0 通过 22 项，在 1.32.0 通过 19 项。原 36 个公开头文件的 Git 字节一致。现行 Agent 0.20.0 重编后 40 项原生回归通过。真实 Wuwe 1.0.0 探针核对工具缺席和版本不匹配、只向模型目录投影字面检索、工具换代时技能内容指纹保持一致。B-05.2 随后验收实际 Agent 预设及冻结代次。
 
 公开头文件 SHA-256 为 `F7C49F358A7311ECAD7EA5B8A09A48EA83B2A8326CC4C1B916CCF9356174781A`，匿名下载与独立安装件一致。证据在同级 `.verification/ai05-workspace-search-skill-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/7030fdd48a497d1469609bb4c4f454e4cfcd542a/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/48)
+
+### Agent 检索审阅技能验收
+
+Agent 0.21.0 通过 Wuwe 激活 `loom.workspace-search-review`。预设仅在检索工具和新模型端口均可用时提供。原运行固定技能版本和 Harness 代次，批准后仅执行一次字面检索，拒绝、取消或工具换代会终止本轮。
+
+43 项原生、37 项既有安装兼容和 3 项实际 Agent 安装包专项通过。验证覆盖依赖缺席、工具换代、新运行重新授权、拒绝后停止，以及与 LLM 0.50.0 的兼容。目标暂停回归在本机 vLLM 单独核对新旧 Agent，检查原暂停已受理、原报告已保存以及没有自动发起下一轮。用户可操作的检索技能入口由 B-05.3 提供。
+
+公开包 SHA-256 为 `80AB908935CAD199E60C07841BDCE4E9B0513EF0F4605193FAE22141A5A02896`，发布描述 SHA-256 为 `0F1D27453DAAC2BB1D712FC84EDE2AEC290EB1194C447E3E6EF1666B5AE3D4A9`。证据在同级 `.verification/ai05-workspace-search-skill-agent-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.21.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/14)
 
 ### AI-06 编排框架选型（2026-12-08）
 
