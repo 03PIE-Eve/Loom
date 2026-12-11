@@ -26,7 +26,7 @@
 | --- | --- | --- | --- |
 | LLM | `0.37.0` | `1555f65` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.37.0) |
 | Agent | `0.10.0` | `0e8f5f5` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.10.0) |
-| Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
+| Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
 
@@ -279,6 +279,12 @@ Windows x64 原生 40/40、安装回归 23/23。其中工作区读取和检索�
 Agent 0.10.0 完成 B-04。分析、资料和工作区检索等 Wuwe 回合在模型步骤使用可选计量口。完整输入超过预留输出后的预算时，尝试省略较早的完整问答，每个模型步骤最多计量七次，并使用最近测得的可用凭据生成。当前问题、最新完整问答和获准的工具续轮保留，原始会话历史仍可查看。计量口缺席或首次明确不支持时沿用原模型入口。计量故障、凭据失效或裁剪后预算仍不足时，本轮显示失败并可重新发起。
 
 Windows x64 原生 10/10、安装回归 22/22，其中 12 项使用本机 WSL vLLM。工作区读取和检索产物的两个安装脚本扩展了审计，以允许计量并核对生成请求一致。独立安装使用真实 Agent 和 LLM 0.36.0。在 `qwen35-4b` 的 4096 Token 窗口，普通分析的完整输入为 4827，省略最早一组问答后计量与实际生成输入均为 98。资料工具场景完整首步为 5142，省略最早一组后首步计量与生成均为 413，真实 Harness 审批后的续轮计量与生成均为 508。冷启动保留原始历史。LLM 0.35.0 已验证旧入口，独立 HTTP 503 计量场景生成请求为零。公开包 SHA-256 为 `DD9CDFA3B0534F3F7B553B9D2E37FA86D0B8FE9016F6D2AF141A035F5F1508C2`，证据位于同级 `.verification/ai05-wuwe-context-stage/`。 [Agent 0.10.0](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.10.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/3)
+
+### 大型文件读取产物验收
+
+Harness 0.12.0 完成 C-01。已批准的 `read_workspace_file` 在原检查点和单次票据校验后，向可选授权服务核对原文留存选择。原始 UTF-8 大于 4 KiB、最多 4 MiB 时可保存在 Harness 私有存储。模型继续接收原有相对文件名、起始行和有界节录。授权方接受原收据后，Harness 保存快照并登记对应的产物标识。查看再次核对当前授权、完成收据和原文摘要。会话中的正式授权、查看及本轮引用由 A-04.3 接入。 [Contracts 1.25](https://github.com/03PIE-Eve/Loom-AI-LLM/blob/c5b271601d93524137ace0d0cfae1696e3b5968b/contracts/include/loom_ai/workspace_read_artifact.hpp) · [读写边界](ai-workspace-agent-search.md#大型工作区文件读取产物)
+
+原生 5/5、已发布的 LLM 0.37.0、Agent 0.10.0 和 Files 0.6.0 组合安装回归 23/23。其中两个工作区脚本核对了 Agent 实际计量，合计 12 项回归使用本机 WSL vLLM。独立安装使用真 Harness、Files 与可控授权方，实测原文 27,067 字节，节录 4,094 字节。原文件移除且 Files 停用后，冷启动凭新许可读回同一份字节，错误范围、重复许可及篡改均拒绝。存储边界核对 4,194,304 字节及超出一字节。公开包 SHA-256 为 `1A020467FE9EF853C7B82EA01A06FCC3F52F8F8B13BFAD4551AB80AE7CCB3590`，证据位于同级 `.verification/ai05-workspace-read-artifact-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/6)
 
 ### AI-06 编排框架选型（2026-12-08）
 
