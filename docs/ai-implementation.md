@@ -456,6 +456,14 @@ Windows x64 原生 44/44，安装兼容 30/30，其中 13 项使用本机 WSL vL
 
 公开包 SHA-256 为 `B222761C6CAF7D82C5D7EA10D54940DF5ECFAC30FD67792C0CFC459712B40D52`。安装包和发布描述已从公开地址匿名下载复核。测试和截图在同级 `.verification/ai05-team-live-view-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.48.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/43)
 
+### 当前目标操作契约验收
+
+Contracts 1.31.0 发布可选目标轮和模型端口，为读取当前目标与提议暂停绑定原历史库、会话、实际工作区、尝试、Run、目标修订及轮次。暂停工具回执表示提议已受理。后续由 LLM 在结算原轮时保存报告、用量和暂停状态。旧目标接口及既有 34 个公开头文件的 Git 字节一致。
+
+独立 C++17 安装消费工程对 Contracts 1.31、1.30 和 1.29 分别通过 14、8 和 5 项。新接口验收覆盖原始调用 ID、作用域、回执字段、三步上限和替身的取消与重放。以 1.31 重编现行 LLM 和 Agent，原生回归分别通过 44/44 和 32/32。本批为契约源码发布，Agent 编排和 LLM 结算继续分批验收。
+
+公开头文件 SHA-256 为 `3404CB4072E57E99569E78068B2966523A74BA00D6E79EEFAEA5CB08333E762B`。匿名下载与独立安装件一致。证据在同级 `.verification/ai05-goal-control-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/eeabfb9d9562321512f4210ea76645e8487305fd/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/44)
+
 ### AI-06 编排框架选型（2026-12-08）
 
 编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
