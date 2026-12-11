@@ -25,7 +25,7 @@
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
 | LLM | `0.46.0` | `19dbb1e` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.46.0) |
-| Agent | `0.17.0` | `966c745` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.17.0) |
+| Agent | `0.18.0` | `a5dbbde` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.18.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
 | Materials | `0.1.0` | `75f836a` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.1.0) |
@@ -431,6 +431,14 @@ Contracts 1.30.0 发布独立的 `TeamTextBoardPort`。查询校验原父 Run �
 C++17 独立消费工程对 Contracts 1.30、1.29 和 1.28 分别通过 8、5 和 1 项测试。覆盖原会话、工作区、父子标识、非法状态、重复查询、取消和旧执行接口。原 33 个公开头文件的 Git 源码逐字节一致。分别用新契约复建 Agent 0.17.0 和 LLM 0.46.0，原生测试通过 29/29 和 43/43。
 
 公开头文件的匿名下载 SHA-256 为 `290BD457AEE2C72F50277455E1E06EEE010BB46A0C5F5C871C4CA419DE824F75`，与安装验收件一致。证据在同级 `.verification/ai05-team-board-contract/`。 [契约源码](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/1c8ebdb880faaa74d355b260d34e4a4a238bcde5/contracts) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/41)
+
+### Agent 团队状态提供方验收
+
+Agent 0.18.0 使用 Contracts 1.30 的可选只读服务。原父 Run 正在执行时，查询从同一次 Wuwe 会话快照读取审阅与摘要的成员和进度。冷启动从原回执恢复终态，封存异常退出时未完成的角色。报告正文与用量沿用 LLM 原会话历史。
+
+Windows x64 原生 32/32，安装兼容 30/30。8 项实际 Agent Qt 安装用例通过。实测两角色同时运行时，摘要先完成，审阅仍保留运行中状态。回执查询覆盖 v2、v3、外部身份、取消和存储错误，核对原回执及零额外派发。正式 LLM 0.46.0 组合继续通过执行、取消、插件退役、用量和冷启动回看。
+
+公开包 SHA-256 为 `3471CC3B92E36F96921A26FCF9612C308BE50F21EB16D85701569606531B2826`。安装包和发布描述已通过匿名下载复核。原生与兼容证据在同级 `.verification/ai05-team-board-provider-stage/`，安装专项证据在 `.verification/ai05-team-board-provider-installed/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.18.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/11)
 
 ### AI-06 编排框架选型（2026-12-08）
 
