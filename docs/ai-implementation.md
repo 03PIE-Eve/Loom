@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.36.0` | `a42ba39` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.36.0) |
+| LLM | `0.37.0` | `1555f65` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.37.0) |
 | Agent | `0.10.0` | `0e8f5f5` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.10.0) |
 | Harness | `0.11.0` | `47f19e4` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.11.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -267,6 +267,12 @@ LLM 0.35.0 完成 AI-05A 的 A-03。补全通过 Files 公共目录接口按级�
 LLM 0.36.0 交付 A-04.1 的计量和冻结生成服务。Contracts 1.24 新增可选 `AgentContextPort`，27 个已有公开头文件的内容在统一行尾后相同。可由 Agent 选择省略较早的完整问答，LLM 保留最近一组、当前问题和审批后的完整工具续轮。模型路由及许可变化后，旧凭据失效。支持路由中的超限结果提供计量值，生成凭据仅在还有输出容量时发放且仅可使用一次。旧 Agent 和直接问答沿用原有入口。 [公共计量接口](https://github.com/03PIE-Eve/Loom-AI-LLM/blob/v0.36.0/contracts/include/loom_ai/agent_context.hpp)
 
 原生 40/40、安装 22/22，其中 12 项安装回归使用本机 WSL vLLM。现有 Agent 源码使用 Contracts 1.24 独立构建和测试 9/9。安装专项使用实际 LLM 插件和测试 Agent，核对所有者批准、计量与冻结生成的消息和工具、超限、错误和重复凭据以及 Replay 回退。本机 `qwen35-4b` 合成请求的 `/tokenize` 和生成输入用量分别一致为首步 288、工具续轮 342，模型上下文窗口为 4096。公开包 SHA-256 为 `40595B6072FB201B0EEC13F4DB0797F0DECD0FC3E5175C0E1B32333E0D7924F9`，日志位于同级 `.verification/ai05-agent-context-stage/`，本机两步计量记录在 `.verification/ai05-agent-context-preflight/`。历史图像和通用工具产物引用分别在 A-04.2 与 A-04.3 验收。 [LLM 0.36.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.36.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/25)
+
+### 历史图片引用验收
+
+LLM 0.37.0 完成 A-04.2。直接问答从同一会话的历史图片预览选择「引用到本轮」，再为当前模型和端点确认发送。仅复用经会话、来源 Run、工作区、归档范围和摘要校验的快照。以前的问答文字可单独选择。撤销旧许可或来源失效时停止尚未发送的请求。新轮次保存已批准图片，冷启动可按原入口查看。归档图片留作只读预览。
+
+Windows x64 原生 40/40、安装回归 23/23。其中工作区读取和检索产物的两个脚本在安装验收中核对了 Agent 0.10.0 的实际计量。独立安装同时验证两份同名不同像素的图片、删除源文件、取消和端点变更、重开、归档只读、错误摘要拒绝。授权后同一份保存快照进入合成端点和真实本机验收各自的计量与生成。仅装 LLM 时，WSL vLLM `qwen35-4b` 对引用图片的实际计量和生成输入均为 101 Token。验收后恢复原 8000 端口的文本配置并验证回答。公开插件包 SHA-256 为 `2464035D768E282D46AC4A32C86EBC5E1D6A1A267F790086B8B011F2428FB781`，证据位于同级 `.verification/ai05-history-image-reference-stage/`。 [LLM 0.37.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.37.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/26)
 
 ### Wuwe 上下文裁剪验收
 
