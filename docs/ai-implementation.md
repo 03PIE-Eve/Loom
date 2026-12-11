@@ -322,6 +322,12 @@ LLM 0.41.0 在 Agent 0.11.0 审核服务可用时提供「制定计划并审核�
 
 Windows x64 原生 40/40，安装 27/27。双包以合成回环模型生成三份草案，核对冷启动、明确批准和拒绝、跨工作区旧操作、Agent 停用及清单只发布一次。审核与重开阶段的模型调用为零。旧的普通计划通过本机 WSL vLLM 回归。公开插件包 SHA-256 为 `2EC8E40768E25F25D360569400BD123338D56D02A9DBBEB25CCFDBED4D0F974E`，证据在同级 `.verification/ai05-plan-review-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.41.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/32)
 
+### 用户询问契约验收
+
+Contracts 1.27 增加可选 `UserQuestionPort` 和 `UserQuestionModelPort`。问题批次和答复绑定原历史库、会话、实际工作区、Run 及模型工具调用。答复覆盖每项问题，支持单选、多选、自由填写和显式跳过。共享回执按原顺序把选项标识投影为模型给出的标签。30 个既有公开头文件的 Git 内容一致。 [契约](https://github.com/03PIE-Eve/Loom-AI-LLM/blob/3e2d1f1942e8e3fc3e6e850a96a83fe086393fa1/contracts/include/loom_ai/user_question.hpp) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/33)
+
+独立安装的 C++17 消费方通过 8 项测试、109 条断言，涵盖摘要、答复和替身的重开与取消。使用固定 Wuwe 1.0.0 的 SQLite 探针在三个进程顺次核对挂起、冷续跑和终态回看。首次挂起及续跑各调用模型一次，终态重开的调用为零。验收另核对 LLM 原生 40/40、Agent 原生 11/11 及已发布四插件安装组合。证据在同级 `.verification/ai05-user-question-contract-stage/`、`.verification/ai05-user-question-contract-probe/` 和 `.verification/ai05-user-question-wuwe-probe/`。Agent 提供方和 LLM 会话入口各由后续批次交付。
+
 ### AI-06 编排框架选型（2026-12-08）
 
 编排从 Agent 发起首个模型调用开始，覆盖模型与工具的交替、结束条件、工作流依赖和子任务分派。迁移前，`Loom-AI-Agent/src/service.cpp` 的 `generate`、`acceptModel`、`executeNext`、`acceptTool` 和 `poll` 共同推进回合。所选框架必须能驱动整个回合，同时允许 Loom 注入模型和工具执行入口。新增工作流验收以框架执行入口为准，Loom 侧提供任务定义、服务适配、恢复所需的授权及持久化。
