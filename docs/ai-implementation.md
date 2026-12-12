@@ -24,7 +24,7 @@
 
 | 插件 | 已发布版本 | 提交 | 安装包 |
 | --- | --- | --- | --- |
-| LLM | `0.50.0` | `5d3bff3` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.50.0) |
+| LLM | `0.51.0` | `57ac017` | [Release](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.51.0) |
 | Agent | `0.21.0` | `007572d` | [Release](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.21.0) |
 | Harness | `0.12.0` | `f405cd3` | [Release](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.12.0) |
 | Files | `0.6.0` | `d37bbbd` | [Release](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.6.0) |
@@ -56,6 +56,7 @@ LLM 0.14.1 的源码测试 36 项、安装验收 23 项均通过，另行验证�
     LLM 0.49.0 搭配 Agent 0.19.0 时，授权窗口也会说明模型可读取当前目标并提议暂停。提议获准后先保存本轮报告，再暂停。还剩工作轮数时可手动恢复。
     使用 LLM 0.50.0、Agent 0.20.0、Harness 0.12.0 和 Files 0.6.0，在文件面板选定目录，再在目标窗口启用 **允许申请检索**。模型提出查询后，另行批准实际查询和目录。报告下方的 **本轮工作区匹配** 可回看原轮及定位命中行。
 18. 安装 Agent、Harness 和 Files 后，在已关联目录的工作区内选择 Agent 预设 **查找工作区内容**。右栏可选整个目录或子目录。确认范围和本机模型后输入问题，模型提出查询时会话会显示审批。批准后匹配节录才进入后续请求。在回答下打开本轮匹配，可在右栏核对原文和行号。
+    安装 LLM 0.51.0 和 Agent 0.21.0 后，可输入 `/loom.workspace-search-review` 选择 **工作区检索审阅**。先确认技能版本、目录和本机模型，再批准模型提出的字面查询。原会话可重开报告，并通过 **本轮工作区匹配** 打开核验后的原文件行。
 19. 在工作区右栏的查找方式中选择 **路径通配** 或 **正文正则**。如需限制正则查找的文件，可填写 `*.{cpp,hpp}` 一类的路径筛选。路径通配结果可直接打开文件，正则结果可打开命中行并定位具体范围。
 
 20. 使用 LLM 0.15、Agent 0.8、Harness 0.7 和 Files 0.6，在「查找工作区内容」中批准查询后，模型可再提出读取本轮结果中的一个文件。核对审批卡上的路径、节录上限和接收端点后，再确认是否读取并发送。
@@ -521,6 +522,14 @@ Agent 0.21.0 通过 Wuwe 激活 `loom.workspace-search-review`。预设仅在检
 43 项原生、37 项既有安装兼容和 3 项实际 Agent 安装包专项通过。验证覆盖依赖缺席、工具换代、新运行重新授权、拒绝后停止，以及与 LLM 0.50.0 的兼容。目标暂停回归在本机 vLLM 单独核对新旧 Agent，检查原暂停已受理、原报告已保存以及没有自动发起下一轮。用户可操作的检索技能入口由 B-05.3 提供。
 
 公开包 SHA-256 为 `80AB908935CAD199E60C07841BDCE4E9B0513EF0F4605193FAE22141A5A02896`，发布描述 SHA-256 为 `0F1D27453DAAC2BB1D712FC84EDE2AEC290EB1194C447E3E6EF1666B5AE3D4A9`。证据在同级 `.verification/ai05-workspace-search-skill-agent-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.21.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/14)
+
+### LLM 会话检索审阅验收
+
+LLM 0.51.0 搭配 Agent 0.21.0、Harness 0.12.0 和 Files 0.6.0，在现有 AI 页签选定精确技能版本、目录及接收模型。Wuwe 激活绑定当次 Harness 字面检索工具，用户批准实际查询后才执行。模型最终报告、用量与紧凑命中索引随原运行保存，可重开报告并查看匹配行。
+
+44 项原生、37 项既有安装回归及 2 项安装专项通过。在本机 WSL vLLM `qwen35-4b` 核对实际计量、原模型调用、批准后的 Harness 回执、北目录命中和报告，重开没有发起模型请求。合成用例验证取消目录确认、拒绝查询、21 个命中时只保存前 20 项紧凑索引，以及同地址更换模型时重新确认历史发送。原生和安装回归覆盖旧 Agent 与 LLM 单包问答。
+
+公开包 SHA-256 为 `8051994236834443CA317AE8F114833281789B92F151EDD99957A4907AC69458`，发布描述 SHA-256 为 `4FDF54E59B18F4F633A2BFFF2DD49922A5C8855588EB5BECDD7DAB716531CB7F`。证据在同级 `.verification/ai05-workspace-search-skill-llm-stage/`。 [发布](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v0.51.0) · [审核](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/49)
 
 ### AI-06 编排框架选型（2026-12-08）
 
