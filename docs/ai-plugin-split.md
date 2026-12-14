@@ -2,9 +2,9 @@
 
 首批目标是能在「开始」页使用本机模型完成真实问答。界面归独立插件，桌面在没有 AI 时仍能启动。发布分为预览版和稳定版。预览版可独立下载联调，原有功能逐项复验后再更新稳定通道。[开始页设计](ai07-start-page-ui.md) · [安装与失败回滚](ai-plugin-installation.md) · [旧版本回归范围](ai05-delivery-plan.md)
 
-[第六批预览版安装与验证记录](ai-preview-6.md) · [第五批预览版记录](ai-preview-5.md) · [第四批预览版记录](ai-preview-4.md) · [第三批预览版记录](ai-preview-3.md) · [第二批预览版记录](ai-preview-2.md) · [首批预览版记录](ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
+[第七批预览版安装与验证记录](ai-preview-7.md) · [第六批预览版记录](ai-preview-6.md) · [第五批预览版记录](ai-preview-5.md) · [第四批预览版记录](ai-preview-4.md) · [第三批预览版记录](ai-preview-3.md) · [第二批预览版记录](ai-preview-2.md) · [首批预览版记录](ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
 
-2026-12-15 已拆出 8 个可独立安装的 AI 插件。第六批更新 Session、Agent、Harness 与开发 SDK，其余沿用第五批组合。下表按实际验收场景列进度。
+2026-12-15 已拆出 8 个可独立安装的 AI 插件。第七批更新 UI 和 Session，其他六个插件和 SDK 沿用第六批组合。下表按实际验收场景列进度。
 
 ## 安装、服务与交互
 
@@ -37,12 +37,12 @@
 | AI-08 会话 | 无文件夹首次提交、多轮、取消、搜索、分支、后台写入、冷启动回看 | 多轮、敏感历史授权、节录隔离、自动标题和重启回看已验证。第三批验证跨工作区检索、归档只读、短词回退和定位。第四批核对失败重试沿用原任务与原快照，保留未发草稿 |
 | AI-09 模型 | 仅本机 vLLM、独立模型设置、令牌测量、流式取消、工具消息校验 | 本机 qwen35-4b 已验证文本和图片复用，配置提交失败的凭据回滚已测。第三批通过已存、临时和匿名三种模型目录请求测试 |
 | AI-10 压缩 | 可停用、预览与应用、恢复原文、自动触发、超限反馈 | 第四批自动压缩改为默认关闭。验证授权重开、切换模型后撤销、当轮资料计量、超限保留草稿和手动还原。本机实测 3584 / 4096 token 触发摘要 |
-| AI-11 Agent | Wuwe 多步调用、增强模式、技能和计划 | 计划步骤、澄清、摘要技能、委派、团队、目标和上下文度量已测。第三批跨三次启动验证草案审核，第五批验证检索技能、目标审批、拒绝和授权撤回 |
-| AI-12 Harness | 逐次审批、拒绝、取消、任务重建、调度 | 实际批准、拒绝、三阶段工作流、提醒、资料与模板预约及重开回看通过，第五批跨四次启动验证两次周期执行和防重放 |
+| AI-11 Agent | Wuwe 多步调用、增强模式、技能和计划 | 计划步骤、澄清、摘要技能、委派、团队、目标和上下文度量已测。第三批跨三次启动验证草案审核，第五批验证检索技能、目标审批、拒绝和授权撤回。第七批验证同名技能版本、草稿隔离、交付物和子会话定位 |
+| AI-12 Harness | 逐次审批、拒绝、取消、任务重建、调度 | 实际批准、拒绝、三阶段工作流、提醒、资料与模板预约及重开回看通过，第五批跨四次启动验证两次周期执行和防重放。第七批验证资料摘要中断后由用户重试，按原回执恢复且不重复读取 |
 | AI-13 Files | 工作区浏览、查找、只读预览、搜索后按次审批读取 | 第三批已验证单独留存原文、重开与 4 KiB 节录，实测 PNG、PDF、Markdown 与版本变化的拒绝和重查。第五批已验证本轮差异审阅、目录文字引用、普通检索扩展命中回看及篡改回退 |
 | AI-14 Materials | 快照身份、审批范围、拒绝不泄露正文 | 获准读取与拒绝两条真实链路已通过。第五批删除源文件后核对本机不可变快照 |
 | AI-15 配套安装 | 审查确认、选装、缺包、版本冲突、下载摘要、回滚 | 第四批三次启动验证升级、禁用状态、包复用、卸载保留配置和移除工作区引用。第五批用 GitHub 预发布样本核对身份和摘要。第六批在临时配置中验证六包卸载和重装、Agent 与 Harness 完全清理。真实凭据删除未执行，正式在线联装仍待验 |
-| AI-16 联合发布 | 逐仓审核，记录版本、提交与包摘要，安装包与正式通道分别核验 | 首批 14 仓、第二批 6 仓、第三批和第四批各 4 仓，第五批 5 仓，第六批 4 仓。第六批通过 6 项平台与 SDK 定向测试、76 项组件测试、15 项安装联调。图片专项沿用第二批记录，稳定通道未切换 |
+| AI-16 联合发布 | 逐仓审核，记录版本、提交与包摘要，安装包与正式通道分别核验 | 首批 14 仓、第二批 6 仓、第三批和第四批各 4 仓，第五批 5 仓，第六批 4 仓，第七批 2 仓。第七批通过 46 项组件测试和 18 项安装联调。图片专项沿用第二批记录，稳定通道未切换 |
 
 ### 稳定版回归门槛
 
@@ -61,7 +61,7 @@
 
 ## 专项 PR 索引
 
-第三至第六批由 `03pie` 提交，`03PIE-Eve` 记录自动审查结论并保留合并提交。Contracts、Session、UI 与 Compaction 分别合入各自的 `main`。LLM、Agent 和 Harness 增量先合入工作台契约 7 专项分支，随 [Agent #15](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/15)、[LLM #50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) 和 [Harness #7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) 统一切换。
+第三至第七批由 `03pie` 提交，`03PIE-Eve` 记录自动审查结论并保留合并提交。Contracts、Session、UI 与 Compaction 分别合入各自的 `main`。LLM、Agent 和 Harness 增量先合入工作台契约 7 专项分支，随 [Agent #15](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/15)、[LLM #50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) 和 [Harness #7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) 统一切换。
 
 | 能力 | Contracts | Session | UI | LLM 专项分支 |
 | --- | --- | --- | --- | --- |
@@ -75,6 +75,8 @@
 | 文件审阅与[检索留存授权 #8](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/8) | [#8](https://github.com/03PIE-Eve/Loom-AI-Contracts/pull/8) | [#8](https://github.com/03PIE-Eve/Loom-AI-Session/pull/8) | [#8](https://github.com/03PIE-Eve/Loom-AI-UI/pull/8) | [#57](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/57) |
 
 第六批包含 [Loom SDK #94](https://github.com/03PIE-Eve/Loom/pull/94)、[Session #9](https://github.com/03PIE-Eve/Loom-AI-Session/pull/9)、[Agent #16](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/16)、[Harness #9](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/9) 和 [LLM 安装验收 #58](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/58)。
+
+第七批包含 [Session #10](https://github.com/03PIE-Eve/Loom-AI-Session/pull/10)、[UI #9](https://github.com/03PIE-Eve/Loom-AI-UI/pull/9) 和 [LLM 安装验收 #59](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/59)。额外验收发现两处待修复行为，分别是 Agent 退役显示为用户取消、自动压缩准备期无法点击停止。详情见[验收记录](ai-preview-7.md)。
 
 ### 工作台契约切换
 
