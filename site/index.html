@@ -1,109 +1,179 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark" data-wave-state="idle">
+<html lang="zh-CN" data-theme="dark" data-wave-state="idle" data-chat-folded="true">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0d0f14">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101214">
+<meta name="description" content="Loom 是一款随任务而变的 AI 工作台。Build like water，如水随形。">
 <link rel="canonical" href="https://03pie-eve.github.io/Loom/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Loom｜如水随形">
-<meta property="og:description" content="对话开场，插件接手。Loom 将 AI 与插件放在同一个桌面工作台。">
+<meta property="og:title" content="Loom · Build like water">
+<meta property="og:description" content="一个随任务而变的 AI 工作台。Loom 会按需创造、组合插件，最终交付任务。">
 <meta property="og:url" content="https://03pie-eve.github.io/Loom/">
-<meta property="og:image" content="https://03pie-eve.github.io/Loom/assets/workbench-overview.png">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Loom 是Loom 将 AI 对话与插件放在同一个桌面工作台，让模型理解任务、插件负责执行。">
-<title>Loom｜如水随形</title>
-<link rel="icon" href="./assets/loom-mark-dark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./waterline-main.css">
-<script src="./waterline-main.js" defer></script>
-<script src="./waterline-hero.js" defer></script>
+<meta name="twitter:card" content="summary">
+<title>Loom · Build like water</title>
+<link rel="icon" href="./wl-art-loom-mark-dark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./wl-main.css">
+<script src="./wl-main.js" defer></script>
+<script src="./wl-flow-motion.js" defer></script>
+<script src="./wl-art-idle-knot-data.js" defer></script>
+<script src="./wl-art-hero-knot.js" defer></script>
+<script src="./wl-art-hero-liquid.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
-<header class="nav"><div class="shell navin">
-<a class="brand" href="#top" aria-label="Loom 首页"><img src="./assets/loom-mark-dark.svg" alt=""><span>Loom</span></a>
-<nav aria-label="站点导航"><a href="#workbench">AI 与插件</a><a href="#principles">理念</a><a class="nav-release" href="#get">获取 Loom</a></nav>
+<header class="topbar" id="top"><div class="wrap bar">
+ <a class="brand" href="#top" aria-label="Loom 首页"><img src="./wl-art-loom-mark-dark.svg" alt="" width="31" height="22"></a>
+ <nav aria-label="站点导航"><a href="#story">场景</a><a href="#principles">理念</a><a href="#team">团队</a><a class="getlink" href="#get">下载</a></nav>
 </div></header>
 <main id="main">
-<section class="hero-rail" id="top"><div class="hero shell">
- <div class="hero-copy">
-  <p class="eyebrow">LOOM · 如水随形</p>
-  <h1>对话开场。<br><span>插件接手。</span></h1>
-  <p class="hero-text">在同一个工作台和 AI 对话、查看插件，<br class="wide">需要调用工具时，由你决定是否继续。</p>
-  <div class="actions"><a class="pill primary" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.1/Loom-1.0.1-windows-x64-setup.exe">下载 Windows 版</a><a class="pill outline" href="#workbench">看 AI 与插件</a></div>
- </div>
- <div class="figure" id="brand-motion">
-  <div class="drawing" aria-hidden="true">
-   <i class="cross tl"></i><i class="cross tr"></i><i class="cross bl"></i><i class="cross br"></i>
-   <div class="axis axis-x"></div><div class="axis axis-y"></div>
-   <img class="mark-still" src="./assets/loom-mark-dark.svg" alt="">
+<section class="hero-rail" aria-labelledby="hero-title">
+ <div class="hero">
+  <div class="figure" aria-hidden="true"><div class="halation"></div><div class="art-grid"></div>
+   <img class="mark-still" src="./wl-art-loom-mark-dark.svg" alt="">
    <div id="overview-liquid"><canvas class="liquid-layer"></canvas></div>
    <div class="tabbar art-guide"></div><div id="chat-form" class="art-guide"></div>
   </div>
- </div>
-</div></section>
+  <div class="wrap hero-inner">
 
-<section class="workbench" id="workbench" aria-labelledby="workbench-title">
- <div class="shell">
-  <span class="section-anchor" id="agent" aria-hidden="true"></span>
-  <div class="section-head">
-   <p class="eyebrow">AI × PLUGINS</p>
-   <h2 id="workbench-title">从一句话，<br>到一个结果。</h2>
-   <p>以核对发布清单为例，看一条消息怎样经过授权和插件检索，再把结果带回对话。</p>
-  </div>
-  <div class="product-tour ai-tour">
-   <figure class="gallery-window"><iframe id="tour-window" src="./loom-ai-tour.html" title="Loom AI 和插件界面设计" tabindex="-1" aria-hidden="true" inert></iframe></figure>
-   <div class="tour-scenes">
-    <article class="tour-scene" data-view="chat"><h3>从对话发起任务</h3><p>输入要核对的内容，发送给选定的模型。</p></article>
-    <article class="tour-scene" data-view="approval"><h3>调用前先确认</h3><p>Loom 先提出只读请求。确认「允许一次」后，才调用文件插件。</p></article>
-    <article class="tour-scene" data-view="plugins"><h3>插件接手</h3><p>插件栏从底部拉出，正在检索的文件插件会被标出。</p><img src="./assets/workbench-overview.png" width="1440" height="900" alt="已发布 Loom 客户端的扩展管理" loading="lazy"></article>
-    <article class="tour-scene" data-view="result"><h3>结果回到对话</h3><p>插件栏收起，安装包和 SHA-256 校验文件一并回到原来的对话。</p></article>
+   <p class="hero-wordmark" lang="en">Loom</p>
+   <h1 id="hero-title" lang="en">BUILD LIKE WATER</h1>
+   <div class="hero-caption">
+    <p class="hero-chinese">如水随形</p>
+    <p class="hero-intro">一个随任务而变的 AI 工作台。Loom 会按需创造、组合插件，最终交付任务。</p>
    </div>
+
   </div>
+
  </div>
 </section>
 
-<section class="principles" id="principles" aria-labelledby="principles-title">
- <span class="section-anchor" id="vision" aria-hidden="true"></span><div class="shell principles-inner">
-  <div class="manifest">
-   <p class="eyebrow">THE LOOM PRINCIPLE</p>
-   <h2 id="principles-title">能力可以组合。<br>决定权留在你手里。</h2>
-   <p>AI 本身也是扩展。Loom 提供共同的工作台，让模型和工具各做擅长的事。能否执行，由对应的权限决定。</p>
-  </div>
-  <figure class="weave-plate">
-   <svg viewBox="0 0 600 275" role="img" aria-labelledby="weave-title weave-desc">
-    <title id="weave-title">一条任务路径与一条权限边界</title>
-    <desc id="weave-desc">任务从工作台开始，按需交给扩展执行；需要额外权限时，先由用户确认。</desc>
-    <defs>
-     <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#262c41" opacity=".19"/></pattern>
-     <mask id="under"><rect width="600" height="275" fill="white"/><path d="M260 113 Q300 138 340 165" stroke="black" stroke-width="19" fill="none"/></mask>
-    </defs>
-    <rect width="600" height="275" fill="url(#dots)"/>
-    <path d="M300 0V275M0 137.5H600" stroke="#706f81" stroke-opacity=".20" stroke-dasharray="2 5"/>
-    <path class="strand b" mask="url(#under)" d="M43 208 C166 208 205 202 300 137.5 S460 68 557 68"/>
-    <path class="strand a" d="M43 68 C166 68 205 73 300 137.5 S460 208 557 208"/>
-    <path class="strand pulse" pathLength="100" d="M43 68 C166 68 205 73 300 137.5 S460 208 557 208"/>
-    <circle cx="43" cy="68" r="6" fill="#2832a2"/><circle cx="557" cy="208" r="6" fill="#2832a2"/>
-    <circle cx="43" cy="208" r="6" fill="#bd4b32"/><circle cx="557" cy="68" r="6" fill="#bd4b32"/>
-    <circle cx="300" cy="137.5" r="27" fill="none" stroke="#272638" stroke-dasharray="2 4"/>
-   </svg>
-   <figcaption><span><i></i> 任务路径</span><span><i></i> 权限边界</span></figcaption>
-  </figure>
-  <dl class="ethos">
-   <div><dt>一个入口</dt><dd>在同一工作台管理对话、扩展与运行输出，保留工作上下文。</dd></div>
-   <div><dt>能力按需组合</dt><dd>模型与执行能力分开。比如让文件扩展去查工作区，让模型读懂返回的结果，而不是给模型任意读取文件的权限。</dd></div>
-   <div><dt>越界之前，先问你</dt><dd>权限是工作流程的一部分。以工作区检索为例，先呈现目标范围和请求，再由你确认是否执行。</dd></div>
+<section class="story" id="story" aria-labelledby="story-title">
+ <div class="wrap story-head">
+  <h2 id="story-title" class="sr-only">Loom 的工作方式</h2>
+  <dl class="capability-list">
+   <div><dt>自感知，</dt><dd>先弄清任务目标、可用资料和权限范围。区分已经确认的信息和还要核对的地方。</dd></div>
+   <div><dt>自适应，</dt><dd>根据任务选择和组合已有插件。资料更新或要求变化时，重新安排分工；缺少某项能力时，创建插件并先试跑验证。</dd></div>
+   <div><dt>自执行。</dt><dd>在授权范围内调用插件。交付前对照原任务检查结果，并在对话里保留来源和执行记录。</dd></div>
   </dl>
  </div>
-</section>
+ <div id="workbench" aria-hidden="true"></div>
+ <div class="tour" id="tour" data-step="0">
+  <figure class="screen">
+   <iframe id="tour-window" class="tour-window" src="./wl-story-workbench-index.html" title="Loom v83 原型 · 项目周报模拟场景" tabindex="-1" loading="lazy" aria-hidden="true" inert></iframe>
 
-<section class="closing" id="get">
- <span class="section-anchor" id="download" aria-hidden="true"></span><div class="shell close-inner">
-  <div><p class="eyebrow">AVAILABLE FOR WINDOWS</p><h2>从 Loom 开始。</h2><p>先安装工作台，再按需添加 AI 与工具扩展。</p><div class="actions"><a class="pill primary" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.1/Loom-1.0.1-windows-x64-setup.exe">下载 Windows 版</a><a class="pill outline" href="https://github.com/03PIE-Eve/Loom/releases/tag/v1.0.1">版本说明</a><a class="pill outline" href="https://github.com/03PIE-Eve/Loom/blob/main/docs/ai-implementation.md#公开发布">安装 AI 扩展</a></div><div class="release-meta"><span>Windows x64</span><span>v1.0.1</span><a href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.1/Loom-1.0.1-windows-x64-setup.exe.sha256">SHA-256 校验</a></div></div>
-  <img class="close-knot" src="./assets/loom-mark-dark.svg" alt="">
+   <svg class="focus-link" id="focus-link" aria-hidden="true"><path/></svg>
+   <figcaption class="focus-tip" id="focus-tip" aria-hidden="true">
+
+    <h3 id="tip-title">先把任务说清楚。</h3>
+    <p id="tip-copy">只用选定资料，整理一份周报草稿。未验收的不算完成，周报先不发送。</p>
+   </figcaption>
+   <div class="timeline" aria-hidden="true"><i></i></div>
+  </figure>
+  <div class="steps" aria-label="任务过程">
+   <article class="beat" data-chapter="0" id="beat-0"><p class="eyebrow">01 / 发起任务</p><h3>给我一份可信的周报。</h3><p>汇总已验收和待处理；统一编号、剔除重复签收，附上来源。不要改原文件或发送。</p></article>
+   <article class="beat" data-chapter="1" id="beat-1"><p class="eyebrow">02 / 自感知</p><h3>文件能读，账还没对上。</h3><p>进度表里的「完成」不等于正式验收。同一事项可能有不同编号，也可能被重复签收。</p></article>
+   <article class="beat" data-chapter="2" id="beat-2"><p class="eyebrow">03 / 批准读取</p><h3>先看选中的三份资料。</h3><p>只读进度表、验收记录和会议纪要，不访问其他目录，也不写回。</p></article>
+   <article class="beat" data-chapter="3" id="beat-3"><p class="eyebrow">04 / 自组织</p><h3>先复用已有插件。</h3><p>先用文件插件读取进度表和验收记录，再用纪要核对疑点。现有插件能读文件，但不能按编号去重和对账。</p></article>
+   <article class="beat" data-chapter="4" id="beat-4"><p class="eyebrow">05 / 创建插件</p><h3>为这次核对创建一个插件。</h3><p>LLM 生成「验收对账」的插件声明：统一编号、去重、关联记录、返回来源。临时卡片进入插件抽屉。</p></article>
+   <article class="beat" data-chapter="5" id="beat-5"><p class="eyebrow">06 / 试跑验证</p><h3>先用小样例检验。</h3><p>同一事项的两个编号只计一次，没有正式签收的事项归入待处理。试跑也验证了权限限制。</p></article>
+   <article class="beat" data-chapter="6" id="beat-6"><p class="eyebrow">07 / 批准试用</p><h3>只给本次需要的权限。</h3><p>本次授权只允许新插件读取这三份资料，不允许写入或联网。</p></article>
+   <article class="beat" data-chapter="7" id="beat-7"><p class="eyebrow">08 / 自执行 · 调用插件</p><h3>LLM 发出调用，插件接手。</h3><p>AI 把对账范围交给插件。抽屉里的插件卡显示「运行中」，对话里保留这次调用的参数。</p></article>
+   <article class="beat" data-chapter="8" id="beat-8"><p class="eyebrow">09 / 回传结果</p><h3>结果回到同一轮对话。</h3><p>插件返回去重后的验收结果、两项待处理事项和对应的来源行号。</p></article>
+   <article class="beat" data-chapter="9" id="beat-9"><p class="eyebrow">10 / 生成正文</p><h3>用插件结果生成周报。</h3><p>从回执写出已验收、待处理和下周重点，逐段出现，每段都有来源。</p></article>
+   <article class="beat" data-chapter="10" id="beat-10"><p class="eyebrow">11 / 完成任务</p><h3>周报草稿已生成。</h3><p>10 项已验收，2 项待处理。保留插件回执和草稿，没有改源文件，也没有发送。</p></article>
+  </div>
  </div>
 </section>
+
+<section class="principles" id="principles" aria-labelledby="principle-title">
+ <div class="wrap">
+
+  <h2 id="principle-title"><span lang="en">Loom</span>，<br>随任务而变。</h2>
+  <figure class="flow-diagram" aria-labelledby="flow-title">
+   <figcaption id="flow-title">按任务组合能力，按结果决定下一步。</figcaption>
+   <svg class="loop-svg" viewBox="0 0 1080 420" role="img" aria-labelledby="loop-title loop-desc">
+    <title id="loop-title">Loom 的自感知、自适应、自执行闭环</title>
+    <desc id="loop-desc">把目标、范围和证据对齐。能力已具备就复用插件，能力不足则创建插件并试跑审查。授权后执行并核对结果，符合目标就交付，不符合就返回检查证据和调整路径。</desc>
+    <defs>
+     <pattern id="loop-dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#102c22" opacity=".14"/></pattern>
+     <marker id="arrow-flow" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l5 3-5 3" fill="none" stroke="#21684f" stroke-width="1.15"/></marker>
+     <marker id="arrow-loop" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1l5 3-5 3" fill="none" stroke="#92572b" stroke-width="1.15"/></marker>
+    </defs>
+    <rect width="1080" height="420" fill="url(#loop-dots)"/>
+    <g class="loop-lanes">
+     <rect x="14" y="15" width="245" height="320" rx="13"/>
+     <rect x="275" y="15" width="500" height="320" rx="13"/>
+     <rect x="791" y="15" width="275" height="320" rx="13"/>
+    </g>
+    <g class="loop-head">
+     <text x="39" y="58">自感知</text><text x="299" y="58">自适应</text><text x="815" y="58">自执行</text>
+    </g>
+    <g class="loop-routes">
+     <path d="M136 153V187" marker-end="url(#arrow-flow)"/>
+     <path d="M232 220H294" marker-end="url(#arrow-flow)"/>
+     <path d="M425 211C450 211 448 125 475 125" marker-end="url(#arrow-flow)"/>
+     <path d="M425 229C448 229 451 271 475 271" marker-end="url(#arrow-flow)"/>
+     <path d="M597 271H627" marker-end="url(#arrow-flow)"/>
+     <path d="M630 125H754Q779 125 779 150H815" marker-end="url(#arrow-flow)"/>
+     <path d="M753 271C780 271 779 235 779 190V150"/>
+     <path d="M928 180V215" marker-end="url(#arrow-flow)"/>
+     <path d="M928 277V307" marker-end="url(#arrow-flow)"/>
+    </g>
+    <g class="loop-draw">
+     <path class="flow-line" pathLength="100" d="M136 153V187 M232 220H294 M425 211C450 211 448 125 475 125 M630 125H754Q779 125 779 150H815 M928 180V215 M928 277V307"/>
+     <path class="flow-line lower" pathLength="100" d="M425 229C448 229 451 271 475 271 M597 271H627 M753 271C780 271 779 235 779 190V150"/>
+    </g>
+    <g class="loop-box">
+     <rect data-flow-node="task" x="39" y="94" width="193" height="59" rx="8"/>
+     <text x="135" y="120">明确任务</text><text class="small" x="135" y="138">目标 · 限制 · 交付物</text>
+     <rect data-flow-node="evidence" x="39" y="188" width="193" height="64" rx="8"/>
+     <text x="135" y="216">核对现有证据</text><text class="small" x="135" y="235">已证实 / 待确认</text>
+     <rect data-flow-node="match" x="294" y="184" width="131" height="72" rx="9"/>
+     <text x="360" y="214">匹配能力</text><text class="small" x="360" y="235">现有插件够用吗？</text>
+     <rect data-flow-node="reuse" x="475" y="95" width="155" height="60" rx="8"/>
+     <text x="552" y="121">复用已有插件</text><text class="small" x="552" y="139">调整分工与组合</text>
+     <rect data-flow-node="create" x="475" y="242" width="122" height="58" rx="8"/>
+     <text x="536" y="267">创建插件</text><text class="small" x="536" y="285">只补缺的能力</text>
+     <rect data-flow-node="trial" x="628" y="242" width="125" height="58" rx="8"/>
+     <text x="690" y="267">试跑与审查</text><text class="small" x="690" y="285">验证输入和边界</text>
+     <rect data-flow-node="execute" x="815" y="119" width="224" height="61" rx="8"/>
+     <text x="927" y="145">在授权范围内执行</text><text class="small" x="927" y="163">返回结果、回执和来源</text>
+     <rect data-flow-node="verify" x="815" y="216" width="224" height="61" rx="8"/>
+     <text x="927" y="243">复核是否达标</text><text class="small" x="927" y="261">是否满足原任务？</text>
+     <text class="output" data-flow-node="deliver" x="928" y="329">达标 → 交付</text>
+    </g>
+    <g class="loop-route-label"><text x="450" y="112">够用</text><text x="447" y="312">不足</text></g>
+    <path class="loop-feedback" d="M848 277V360Q848 378 830 378H153Q136 378 136 361V253" marker-end="url(#arrow-loop)"/>
+    <g class="flow-signal" aria-hidden="true">
+     <path class="flow-signal-track" pathLength="100"/><circle class="flow-signal-ring" r="8"/><circle class="flow-signal-core" r="4"/>
+    </g>
+    <rect class="loop-feedback-tag" data-flow-node="feedback" x="354" y="362" width="271" height="32" rx="7"/>
+    <text class="loop-feedback-label" x="489" y="384">没达标 → 补证据、再调整</text>
+   </svg>
+   <ol class="loop-mobile">
+    <li><strong>自感知</strong><p>明确目标与边界，再核对证据，区分已证实和待确认。</p></li>
+    <li><strong>自适应</strong><p>现有能力够用 → 复用并重新分工。<br>能力不足 → 创建插件，再试跑和审查。</p></li>
+    <li><strong>自执行</strong><p>授权后执行，核对结果和来源；达标再交付。</p></li>
+    <li class="mobile-loopback"><strong>未达标 ↺</strong><p>返回证据核对，补查缺口并调整方案。</p></li>
+   </ol>
+  </figure>
+
+ </div>
+</section>
+
+<section class="closing" id="get" aria-labelledby="get-title"><div class="wrap closing-grid">
+ <div class="install-strip">
+  <h2 id="get-title">下载 Loom</h2>
+  <div class="release-meta"><span>Windows x64 · v1.0.1</span><a href="https://github.com/03PIE-Eve/Loom/releases/tag/v1.0.1">版本说明</a><a href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.1/Loom-1.0.1-windows-x64-setup.exe.sha256">SHA-256</a><a href="https://github.com/03PIE-Eve/Loom-AI-LLM/releases">AI 扩展 ↗</a></div>
+  <a class="download" href="https://github.com/03PIE-Eve/Loom/releases/download/v1.0.1/Loom-1.0.1-windows-x64-setup.exe">下载 Windows 版 <span aria-hidden="true">↓</span></a>
+ </div>
+ <section class="team" id="team" aria-labelledby="team-title">
+  <img class="team-mark" src="./wl-art-eve-mark.svg" alt="" width="1024" height="1024">
+  <div><h2 id="team-title" lang="en">EVE Studio</h2><p class="team-desc">由 03pie 主理的研究工作室，负责 Loom 的设计与开发。</p></div>
+ </section>
+</div></section>
 </main>
-<footer class="footer" id="brand"><div class="shell"><a class="brand" href="#top" aria-label="Loom 返回顶部"><img src="./assets/loom-mark-dark.svg" alt=""><span>Loom</span></a><span>An EVE Technology Product</span><nav class="footer-links" id="developers" aria-label="资源"><a href="https://github.com/03PIE-Eve/Loom/blob/main/docs/sdk-consumer.md">开发文档</a><a href="https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v1.0.1">Workbench SDK</a><a href="https://github.com/03PIE-Eve/Loom">GitHub</a><a href="https://github.com/03PIE-Eve/Loom/issues">问题反馈</a></nav></div></footer>
+<footer><div class="wrap"><a class="brand" href="#top"><img src="./wl-art-loom-mark-dark.svg" alt="" width="31" height="22">Loom</a><span lang="en">By EVE Studio</span><a href="https://github.com/03PIE-Eve/Loom">GitHub ↗</a></div></footer>
+
 </body>
 </html>
