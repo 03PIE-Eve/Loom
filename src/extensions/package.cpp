@@ -376,9 +376,9 @@ Result<QString> decodeMarkdown(const QByteArray& bytes, const MarkdownMember& me
 }
 Result<void> readPresentation(const QJsonObject& json, Package& p)
 {
-    if (json.value("formatVersion") != QJsonValue(1))
-        return Result<void>::failure(validationError("package.unsupportedPackageJsonFormatVersion"));
     p.kind = json.value("kind").toString();
+    if (json.value("formatVersion") != QJsonValue(p.kind == "language" ? 1 : 2))
+        return Result<void>::failure(validationError("package.unsupportedPackageJsonFormatVersion"));
     p.name = json.value("name").toString();
     p.publisher = json.value("publisher").toString();
     p.description = json.value("description").toString();

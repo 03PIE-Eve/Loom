@@ -52,6 +52,7 @@ inline module::QtPlugin desktopContract()
          ServiceOutput::of<ui::OutputService>({outputService}),
          ServiceOutput::of<ui::NotificationService>({notificationsService}),
          ServiceOutput::of<ui::StatusBarServiceV1>({statusBarService}, false),
+         ServiceOutput::of<ui::StartPageServiceV1>({startPageService}, false),
          ServiceOutput::of<desktop::LayoutServiceV1>({desktop::layoutService}, false)}};
 }
 
