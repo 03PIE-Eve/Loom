@@ -19,7 +19,7 @@
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b));
  const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
  // Lift only the lit part of each dot, rolling off the gain before highlights clip.
- const dotLight=band=>{const v=1.46*band**.93;return v*(1+.22*(1-smooth(.54,1.24,v)));};
+ const dotLight=(band,lift)=>{const v=1.46*band**.93;return v*(1+.22*lift*(1-smooth(.54,1.24,v)));};
  function noise(x,y,z,w){
   const sk=(x+y+z+w)*angles, i=Math.floor(x+sk),j=Math.floor(y+sk),k=Math.floor(z+sk),l=Math.floor(w+sk), un=(i+j+k+l)*inv;
   x+=un-i;y+=un-j;z+=un-k;w+=un-l;
@@ -88,6 +88,9 @@
   const W=Math.round(rect.width*ratio),H=Math.round(rect.height*ratio);
   if(W<1||H<1)return;
   const weave=weaveWeight(), expand=1-weave;
+  // The open wave keeps its approved brightness. The compact knot instead
+  // prioritizes its colored rims and the dark gaps at the crossings.
+  const knotDetail=smooth(.42,.96,weave),waveLift=1-knotDetail;
   const overviewHeight=rect.width<540?245:330;
   const idleHeight=rect.width<540?Math.max(overviewHeight,Math.min(390,rect.height*.9)):Math.max(overviewHeight,Math.min(550,rect.height*.88));
   // Center the idle knot in the conversation's reading area, not the full canvas.
@@ -135,18 +138,18 @@
    const f=lookup(u,v,0),wx=lookup(u,v,1),wy=lookup(u,v,2);
    const gx=lookup(u+.033,v,0)-lookup(u-.033,v,0),gy=lookup(u,v+.033,0)-lookup(u,v-.033,0);
    const ec=smooth(.008,.11,Math.hypot(gx,gy))*(1-.80*smooth(.56,.92,f));
-   const chromatic=params.chromatic*(1-.66*weave);
+   const chromatic=params.chromatic*(1-.66*weave+.17*knotDetail);
    const dx=chromatic*ec*(.092+.126*wx),dy=chromatic*ec*(-.074+.126*wy),sep=smooth(0,.24,chromatic)*(.51+.35*ec);
    const red=f+(lookup(u+dx,v+dy,0)*.96-f)*sep,green=f+(lookup(u+.06*dx,v+.06*dy,0)-f)*sep,blue=f+(lookup(u-1.20*dx,v-1.20*dy,0)*1.04-f)*sep;
    const shade=1-params.vignette*.84*smooth(.22,1.01,Math.hypot(px/layout.spreadX/frameX,py/frameY)*.707);
    const wideFade=wide?1-smooth(referenceExtent-.07,referenceExtent+.05,Math.abs(px/layout.spreadX)):1;
    const baseAlpha=Math.min(.925,.89*release+.60*weave*(1-weave))*edge*wideFade*shade*smooth(.014,.19,f)*(light?.50:1);
-   const idleGlow=weave*.78*smooth(.055,.53,f);
+   const idleGlow=weave*.78*smooth(.055+.015*knotDetail,.53,f);
    const strength=light?smooth(.10,.75,f):0;
    const symbol=clamp(mark*(.36+.44*smooth(.035,.77,f)))*(light?.76:1);
    if(baseAlpha+idleGlow+symbol<.005)continue;
    const rawRadius=pitch*params.dot*clamp(.12+f**.68*1.06,.10,1),reach=pitch*.72+.5;
-   const radius=light?Math.min(pitch*.42,rawRadius*.86):rawRadius;
+   const radius=light?Math.min(pitch*.42,rawRadius*.86):rawRadius*(1-.036*knotDetail);
    const lightInk=light?.86*smooth(.085,.67,f):0;
    let pigmentR=0,pigmentG=0,pigmentB=0,inkDepth=0;
    if(light){
@@ -160,12 +163,12 @@
    }
    const t=smooth(.10,.85,wx*.5+.5);
    const ir=light?.23:.21+.75*t,ig=light?.34:.46+.15*t,ib=light?.62:.86-.52*t;
-   const dotR=dotLight(red),dotG=dotLight(green),dotB=dotLight(blue);
+   const dotR=dotLight(red,waveLift),dotG=dotLight(green,waveLift),dotB=dotLight(blue,waveLift);
    for(let yy=Math.max(0,Math.floor(y-reach));yy<Math.min(H,Math.ceil(y+reach));yy++){
     for(let xx=Math.max(0,Math.floor(x-reach));xx<Math.min(W,Math.ceil(x+reach));xx++){
      const bx=xx+.5-x,by=yy+.5-y;
      if(Math.max(Math.abs(bx*ca-by*sa),Math.abs(bx*sa+by*ca))>pitch*.50001)continue;
-     const r=Math.hypot(bx,by),dm=clamp(radius+.5-r),label=symbol*clamp(pitch*.38+.5-r);
+     const r=Math.hypot(bx,by),aa=.50-.060*knotDetail,dm=clamp((radius+aa-r)/(2*aa)),label=symbol*clamp(pitch*.38+.5-r);
      const flat=light?lightInk*dm:baseAlpha+(1-baseAlpha)*idleGlow;
      const a=label+flat*(1-label);if(a<.003)continue;
      const idx=(yy*W+xx)*4,remaining=flat*(1-label);
