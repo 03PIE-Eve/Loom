@@ -76,7 +76,7 @@ void removesOnlyOwnedConfiguration()
     const QStringList settings{
         "preferences/settings.json", "preferences/extension-updates.ini", "branding/brand.json",
         "extensions/desktop-selection.json", bundle + "/state.json",
-        "loom-ai-model.json", session + "/history-location.ini",
+        "loom-ai-model.json", "loom-ai-ui.json", "loom-ai-session.json", session + "/history-location.ini",
         ai + "/history-location.ini", ai + "/history/models.ini"
     };
     for (const auto& path : {legacy, fixture.builtin, registered, neverRegistered}) write(path, workspaceYaml);
@@ -133,7 +133,8 @@ void removesOnlyOwnedConfiguration()
 void rejectsLinkedAiPreferences()
 {
     const QStringList settings{
-        "loom-ai-model.json", QStringLiteral("loom-ai-session/") + QString(64, QLatin1Char('b')) + "/history-location.ini"
+        "loom-ai-model.json", "loom-ai-ui.json", "loom-ai-session.json",
+        QStringLiteral("loom-ai-session/") + QString(64, QLatin1Char('b')) + "/history-location.ini"
     };
     for (const auto& name : settings) {
         Fixture fixture;

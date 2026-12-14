@@ -422,7 +422,8 @@ try {
         $historyLocation = Join-Path $llmFixtureProfile 'history-location.ini'
         $sessionProfile = Join-Path $profilePath ('loom-ai-session/' + ('b' * 64))
         $settings = @($preferences, $modelPreferences, $historyLocation,
-                      (Join-Path $profilePath 'loom-ai-model.json'), (Join-Path $sessionProfile 'history-location.ini'))
+                      (Join-Path $profilePath 'loom-ai-model.json'), (Join-Path $profilePath 'loom-ai-ui.json'),
+                      (Join-Path $profilePath 'loom-ai-session.json'), (Join-Path $sessionProfile 'history-location.ini'))
         foreach ($file in $settings) {
             if (Test-Path -LiteralPath $file) { continue }
             $null = [IO.Directory]::CreateDirectory((Split-Path $file -Parent))

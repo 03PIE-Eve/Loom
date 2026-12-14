@@ -180,7 +180,8 @@ bool clearPlatformSettings(const QString& profile)
     for (const auto& path : workspaces)
         if (!planRemoval(path, true, files)) return false;
     for (const auto* name : {"preferences/settings.json", "preferences/extension-updates.ini",
-                             "branding/brand.json", "extensions/desktop-selection.json", "loom-ai-model.json"}) {
+                             "branding/brand.json", "extensions/desktop-selection.json",
+                             "loom-ai-model.json", "loom-ai-ui.json", "loom-ai-session.json"}) {
         if (!planRemoval(root.filePath(QLatin1String(name)), false, files)) return false;
     }
     const QDir bundles(root.filePath("bundle-updates"));
