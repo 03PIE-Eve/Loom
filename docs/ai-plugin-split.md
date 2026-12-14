@@ -2,7 +2,9 @@
 
 首批目标是能在「开始」页使用本机模型完成真实问答。界面归独立插件，桌面在没有 AI 时仍能启动。发布分为预览版和稳定版。预览版可独立下载联调，原有功能逐项复验后再更新稳定通道。[开始页设计](ai07-start-page-ui.md) · [安装与失败回滚](ai-plugin-installation.md) · [旧版本回归范围](ai05-delivery-plan.md)
 
-[第一批预览版下载与验证记录](ai-preview-1.md) 覆盖基本问答、增强问答和会话回看。下表的进度以开发分支为准。
+[第二批预览版安装与验证记录](ai-preview-2.md) · [首批预览版记录](ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
+
+2026-12-14 已拆出 8 个可独立安装的 AI 插件。第二批重建 4 个基础包，复用首批的 4 个增强包。下表按验收场景列进度。通过一个插件的构建不代表它全部旧功能已经回归。
 
 ## 安装、服务与交互
 
@@ -32,15 +34,15 @@
 | 阶段 | 交付与验证 | 进度 |
 | --- | --- | --- |
 | AI-07 开始页与 UI | 无服务时只显示动效与插件区。验证依赖启停、展开与折叠、独立 UI 退役 | 原生桌面和真实安装已验证 |
-| AI-08 会话 | 无文件夹首次提交、多轮、取消、搜索、分支、后台写入、冷启动回看 | 已验证真实多轮与冷启动，继续补强旧功能 |
-| AI-09 模型 | 仅本机 vLLM、独立模型设置、令牌测量、流式取消、工具消息校验 | 已验证本机 qwen35-4b |
+| AI-08 会话 | 无文件夹首次提交、多轮、取消、搜索、分支、后台写入、冷启动回看 | 多轮、敏感历史授权、节录隔离、自动标题、撤下界面与重启回看已验证。原任务重试、全文定位待验 |
+| AI-09 模型 | 仅本机 vLLM、独立模型设置、令牌测量、流式取消、工具消息校验 | 本机 qwen35-4b 已验证文本和图片复用，配置提交失败的凭据回滚已测 |
 | AI-10 压缩 | 可停用、预览与应用、恢复原文、自动触发、超限反馈 | 本机 4096 上限实测 3584 个 token 触发自动摘要，手动应用和恢复亦通过 |
-| AI-11 Agent | Wuwe 多步调用、增强模式、技能和计划 | 基础、计划、澄清、摘要技能、委派与团队已在本机复验 |
-| AI-12 Harness | 逐次审批、拒绝、取消、任务重建、调度 | 实际批准、拒绝、三阶段工作流和报告回看通过，调度单独复验 |
-| AI-13 Files | 工作区浏览、查找、只读预览、搜索后按次审批读取 | 真实检索和分开批准读取已通过，预览和工件继续回归 |
+| AI-11 Agent | Wuwe 多步调用、增强模式、技能和计划 | 计划步骤、澄清、摘要技能、委派、团队、目标和上下文度量已测。计划草案审核和检索技能待验 |
+| AI-12 Harness | 逐次审批、拒绝、取消、任务重建、调度 | 实际批准、拒绝、三阶段工作流、提醒、资料与模板预约及重开回看通过，周期执行已做服务测试 |
+| AI-13 Files | 工作区浏览、查找、只读预览、搜索后按次审批读取 | 真实检索和分开批准读取已通过。第二批之后的开发分支已验证单独留存原文、重开与 4 KiB 节录。差异审阅与媒体回归待验 |
 | AI-14 Materials | 快照身份、审批范围、拒绝不泄露正文 | 获准读取与拒绝两条真实链路已通过 |
 | AI-15 配套安装 | 审查确认、选装、缺包、版本冲突、下载摘要、回滚 | 本地联装已通过，GitHub 在线流程另验 |
-| AI-16 联合发布 | 逐仓审核，记录版本、提交与包摘要，安装包与正式通道分别核验 | 第一批预览已发布，增强版仍在回归 |
+| AI-16 联合发布 | 逐仓审核，记录版本、提交与包摘要，安装包与正式通道分别核验 | 首批 14 仓和第二批 6 仓均已发布预览版。第二批四个基础包 34 项测试、八包联合联调和四包图片专项通过，稳定通道未切换 |
 
 ### 稳定版回归门槛
 
@@ -56,3 +58,22 @@
 在独立配置目录使用工作台实际桌面与扩展管理 DLL 导入本地安装包，使用本机 WSL 模型。先安装 LLM 和三个配套包，禁用压缩后连续问答两轮。随后安装 Files、Materials 和配套 Harness 的 Agent，验证第三轮由 Agent 返回。停用 Harness 后保留基础入口。依次停用和重新启用 UI、Session、LLM，确认箭头消失并恢复。关闭宿主后启动另一进程，从侧栏重开会话，三轮均可回看。
 
 该记录仅对应上述场景。执行脚本、测试参数与前置条件见 [安装测试](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/ai07/start-page-v7/tests/integration/start)。
+
+## 专项 PR 索引
+
+2026-12-14 核对时，下列 PR 从 `ai07/start-page-v7` 指向各仓的 `main`，均为未合并的草稿。此处的提交是核对时分支头，后续提交仍可更新对应 PR。预览版标签用于固定构建输入，合并记录和发布记录分开核对。
+
+| 拉取请求 | 审阅重点 | 核对时的提交 |
+| --- | --- | --- |
+| [Loom #84](https://github.com/03PIE-Eve/Loom/pull/84) | 支持开始页视图、配套安装和工作台契约 7 | `9a1954f6` |
+| [Loom-Desktop-Ela #5](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/5) | 将概述改为开始页并接入可选会话视图 | `9ef571ad` |
+| [Loom-Workspace-Extensions #3](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/3) | 在安装预览中解析、复核和提交配套包 | `a86cf63d` |
+| [Loom-Language-zh-CN #3](https://github.com/03PIE-Eve/Loom-Language-zh-CN/pull/3) | 更新开始页、配套安装与错误提示翻译 | `2c0b4ea3` |
+| [Loom-Runtime-Logs #1](https://github.com/03PIE-Eve/Loom-Runtime-Logs/pull/1) | 按工作台契约 7 重建运行日志服务 | `b95876a1` |
+| [Loom-AI-Agent #15](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/15) | 以独立契约构建 Wuwe Agent，配套安装 Harness | `0d120554` |
+| [Loom-AI-Harness #7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) | 按工作台契约 7 独立构建和发布 Harness | `f4087f31` |
+| [Loom-AI-Tool-Files #1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/pull/1) | 将只读 Files 接入独立业务契约与发行清单 | `6293604b` |
+| [Loom-AI-Tool-Materials #1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/1) | 按工作台契约 7 构建不可变资料工具 | `c87b04ca` |
+| [Loom-AI-LLM #50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) | 将 LLM 拆分为模型网关并迁移真实宿主验收 | `1f56f429` |
+
+新建的 [UI](https://github.com/03PIE-Eve/Loom-AI-UI)、[Session](https://github.com/03PIE-Eve/Loom-AI-Session)、[Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction) 和 [Contracts](https://github.com/03PIE-Eve/Loom-AI-Contracts) 通过 `main` 初始化，以上十个 PR 未涵盖这四个仓。
