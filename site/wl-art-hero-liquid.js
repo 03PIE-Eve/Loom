@@ -18,8 +18,6 @@
  const side=44, buf=new Float32Array(side*side*3), angles=(Math.sqrt(5)-1)/4, inv=(5-Math.sqrt(5))/20;
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b));
  const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
- // Lift only the lit part of each dot, rolling off the gain before highlights clip.
- const dotLight=(band,lift)=>{const v=1.46*band**.93;return v*(1+.22*lift*(1-smooth(.54,1.24,v)));};
  function noise(x,y,z,w){
   const sk=(x+y+z+w)*angles, i=Math.floor(x+sk),j=Math.floor(y+sk),k=Math.floor(z+sk),l=Math.floor(w+sk), un=(i+j+k+l)*inv;
   x+=un-i;y+=un-j;z+=un-k;w+=un-l;
@@ -78,19 +76,96 @@
   const t=params.rotation*Math.PI/180,y=.10*height/Math.min(height,width*1.12);
   return [-Math.sin(t)*y,Math.cos(t)*y];
  }
- // The approved prototype uses the Canvas 2D renderer. Use it consistently
- // on the homepage instead of changing the artwork with the GPU backend.
- let softFrame=null;
+ const GPU_VERTEX="#version 300 es\nprecision highp float;\nout vec2 vUv;\nvoid main(){\n vec2 p=vec2(float((gl_VertexID << 1)&2),float(gl_VertexID&2));\n vUv=p;gl_Position=vec4(2.*p-1.,0.,1.);\n}";
+ const GPU_FIELD="#version 300 es\nprecision highp float;\nin vec2 vUv;out vec4 outColor;\nuniform vec2 uPhase,uFoldCenter;\nuniform sampler2D uGuide;\nuniform float uIdle;\nuniform float uSwirl,uScale,uSheen;\nuint hash4(ivec4 x) {\n uvec4 k=uvec4(x)*uvec4(1597334677u,3812015801u,958689733u,2798796415u);\n uint h=k.x^k.y^k.z^k.w;h^=h>>16;h*=2246822519u;h^=h>>13;h*=3266489917u;return h^(h>>16);\n}\nfloat vertex4(ivec4 i,vec4 x){\n float t=max(.60-dot(x,x),0.);\n uint h=hash4(i);vec4 g=vec4(float(h&1u),float((h>>1)&1u),float((h>>2)&1u),float((h>>3)&1u))*2.-1.;\n g[int((h>>4)&3u)]=0.;\n t*=t;return t*t*dot(g,x);\n}\n// Skew the 4-D lattice, rank the coordinates, sample the five simplex vertices.\nfloat simplex4(vec4 p){\n const float F=.3090169944,G=.1381966011;\n vec4 i=floor(p+dot(p,vec4(F))), x=p-i+dot(i,vec4(G));\n vec4 r=vec4(0.);\n for(int a=0;a<4;a++) for(int b=a+1;b<4;b++){\n   if(x[a]>x[b])r[a]+=1.;else r[b]+=1.;\n }\n vec4 a=step(vec4(3.),r), b=step(vec4(2.),r), c=step(vec4(1.),r);\n ivec4 j=ivec4(i);\n return 30.*(vertex4(j,x)+vertex4(j+ivec4(a),x-a+G)+vertex4(j+ivec4(b),x-b+2.*G)\n   +vertex4(j+ivec4(c),x-c+3.*G)+vertex4(j+ivec4(1),x-1.+4.*G));\n}\nfloat n(vec2 p,float shift){return simplex4(vec4(p,uPhase*.53+vec2(shift,shift*1.23)));}\nfloat island(vec2 q, vec2 center, vec2 width, float a){\n vec2 b=q-center;\n vec2 e=vec2(cos(a),sin(a));\n vec2 v=vec2(dot(e,b),dot(vec2(-e.y,e.x),b))/width;\n return exp(-dot(v,v));\n}\nvoid main(){\n vec2 screen=(vUv-.5)*2.;\n // Inverse advection compresses the existing moving reflection toward the center.\n // The guide remains at screen scale; it catches and curls the same field.\n vec2 p=screen+(screen-uFoldCenter)*(.94*uIdle);\n float c=uPhase.x,s=uPhase.y;\n float d=1.12+uScale*1.18;\n vec2 q=p*d;\n vec2 flow=vec2(n(q,2.1),n(q+vec2(2.,-1.3),6.2));\n vec2 w=p+(.17+.50*uSwirl)*flow;\n vec2 curl=vec2(n(w*d*.82+vec2(-1.4,.6),3.2),n(w*d*.96+vec2(.8,3.1),5.7));\n w+=(.09+.24*uSwirl)*curl;\n // A deforming area field, not the distance to a wave line.\n float a=island(w,vec2(-.42+.29*c,.40+.25*s),vec2(.48,.29),.66+1.1*s);\n float b=island(w,vec2(.46+.23*s,.24-.30*c),vec2(.37,.52),-.75+.72*c);\n float k=island(w,vec2(-.34+.33*s,-.57+.22*c),vec2(.54,.28),-.46-1.05*s);\n float e=island(w,vec2(.54-.33*c,-.56-.16*s),vec2(.33,.23),.9+s);\n float relief=n(w*(1.55+uScale*.9),.21);\n float fold=n(w*(2.8+uScale*.86)+vec2(.52,-.3),4.47);\n a*=.71+.29*c;b*=.75+.23*s;k*=.71-.26*c;e*=.56-.33*s;\n float body=1.-(1.-a)*(1.-b)*(1.-k)*(1.-e);\n float dark=island(w,vec2(-.11+.21*s,.03-.13*c),vec2(.51,.33),-1.+.55*s);\n float volume=max(0.,body*(1.-.67*dark)+(.19*relief+.08*fold)*sqrt(body));\n if(uIdle>.0001){\n  // The ribbon only biases the liquid volume before reflection and RGB splitting.\n  vec2 drift=screen+.079*(w-p)+vec2(.022*relief,.0265*fold);\n  float guide=texture(uGuide,drift*.5+.5).r;\n  float ripples=.80+.39*smoothstep(-.27,.27,.77*relief+.51*fold);\n  float wake=guide*ripples;\n  float carried=volume*(1.-.91*smoothstep(.10,.96,uIdle));\n  float gathered=.98*wake*smoothstep(.02,.88,uIdle);\n  volume=carried+gathered;\n }\n float sheen=(.65+.47*relief+.25*fold);\n float base=.015+.64*pow(volume,1.42);\n float white=(.14+.56*uSheen)*pow(volume,2.7)*sheen;\n outColor=vec4(clamp(base+white,0.,1.),.5+.5*flow,1.);\n\n}";
+ const GPU_DOTS="#version 300 es\nprecision highp float;\nin vec2 vUv;out vec4 outColor;\nuniform sampler2D uField,uBrand;\nuniform vec2 uCss,uPhase;\nuniform float uArtHeight,uCenterY,uSpreadX;\nuniform float uOpen,uDensity,uRotation,uChromatic,uDot,uFeather,uCorner,uVignette;\nuniform int uHasBrand,uLight;\nuniform float uWeave;\nfloat wave(vec2 p){return texture(uField,p*.5+.5).r;}\nfloat rounded(vec2 p,vec2 halfSize,float radius){\n vec2 q=abs(p)-halfSize+radius;return min(max(q.x,q.y),0.)+length(max(q,0.))-radius;\n}\nbool inside(vec2 uv){return all(greaterThanEqual(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)));}\nvoid main(){\n float artHeight=uArtHeight;\n float aspect=uCss.x/artHeight;\n vec2 mid=vec2(uCss.x*.5,uCenterY);\n vec2 coords=vec2(vUv.x,1.-vUv.y)*uCss;\n vec2 p=(vec2(coords.x-mid.x,mid.y-coords.y))*2./artHeight;\n // Original V2 lattice and chromatic split, independent of viewport resolution.\n float a=radians(uRotation),gridScale=.5*uDensity;\n mat2 rot=mat2(cos(a),sin(a),-sin(a),cos(a));\n vec2 grid=(rot*p)*gridScale;\n vec2 cell=floor(grid)+.5,within=grid-cell,sampleP=cell/gridScale;\n vec2 uv=vec2(.5,-.5)*transpose(rot)*sampleP*artHeight/uCss+mid/uCss;\n sampleP.x/=uSpreadX;\n vec2 flow=texture(uField,sampleP*.5+.5).gb*2.-1.;\n float origin=wave(sampleP);\n vec2 grad=vec2(wave(sampleP+vec2(.033,0.))-wave(sampleP-vec2(.033,0.)),\n                wave(sampleP+vec2(0.,.033))-wave(sampleP-vec2(0.,.033)));\n float edgeColor=smoothstep(.008,.11,length(grad))*(1.-.80*smoothstep(.56,.92,origin));\n float release=smoothstep(.05,1.,uOpen);\n float chromatic=uChromatic*mix(1.,.34,uWeave);\n vec2 split=chromatic*edgeColor*(vec2(.092,-.074)+.126*flow);\n vec3 bands=vec3(wave(sampleP+split)*.96,wave(sampleP+split*.06),wave(sampleP-split*1.20)*1.04);\n bands=mix(vec3(origin),bands,smoothstep(0.,.24,chromatic)*(.51+.35*edgeColor));\n float radius=uDot*clamp(.12+pow(origin,.68)*1.06,.10,1.);\n float d=length(within),aa=max(.018,length(fwidth(grid)));\n if(uLight==1){radius=min(.42,radius*.86);aa=min(aa,.18);}\n\n float dotMask=1.-smoothstep(radius-aa*.5,radius+aa*.5,d);\n vec2 frame=vec2(min(.86*aspect,1.04),.84);\n float edge=1.-smoothstep(-uFeather,.012,rounded(vec2(p.x/uSpreadX,p.y),frame,uCorner));\n float shade=1.-uVignette*.84*smoothstep(.22,1.01,length(vec2(p.x/uSpreadX,p.y)/frame)*.707);\n // Same low-level reflection and dot light as the standalone demo.\n vec3 pixel=vec3(.010,.012,.018)+.033*bands+pow(max(bands,0.),vec3(.93))*dotMask*1.46;\n vec3 reflectRGB=clamp(vec3(.025,.027,.031)+pixel,0.,1.);\n // Keep a small band of light through the handoff, rather than fading to black.\n float inBetween=4.*uWeave*(1.-uWeave);\n float baseAlpha=min(.925,.89*release+.15*inBetween)*edge*shade*smoothstep(.014,.19,origin);\n if(uLight==1){\n  baseAlpha*=.50;\n  float depth=smoothstep(.10,.75,origin);\n  float tone=dot(reflectRGB,vec3(.299,.587,.114));\n  vec3 hue=clamp(reflectRGB-vec3(tone),vec3(-.24),vec3(.24));\n  // Light-theme pigments travel with the liquid; do not tint the paper between dots.\n  float ribbon=.5+.5*sin(2.65*sampleP.x-1.55*sampleP.y+.78*flow.x-.56*flow.y+dot(uPhase,vec2(.58,.72)));\n  vec3 pigment=mix(vec3(.025,.62,.72),vec3(.075,.34,.92),smoothstep(.10,.44,ribbon));\n  pigment=mix(pigment,vec3(.51,.20,.84),smoothstep(.52,.76,ribbon));\n  pigment=mix(pigment,vec3(.93,.31,.28),smoothstep(.81,.99,ribbon));\n  reflectRGB=clamp(pigment*(.87+.13*depth)+.30*hue,0.,1.);\n }\n float saturation=1.+.86*(uChromatic-.50);\n if(saturation!=1.){\n  float luminance=dot(reflectRGB,vec3(.299,.587,.114));\n  reflectRGB=clamp(mix(vec3(luminance),reflectRGB,saturation),0.,1.);\n }\n bool mobile=uCss.x<540.;\n float markW=min(min(uCss.x*.94,680.),uCss.y*2.3);\n vec2 markUV=(uv-vec2(mobile?.50:.58,mobile?.74:.70))*uCss/vec2(markW,markW*250./660.)+.5;\n float mark=uHasBrand==1&&inside(markUV)?texture(uBrand,markUV).r:0.;\n // Same reflections as generating; no separate logo color or clipped pixels.\n float idleGlow=uWeave*.78*smoothstep(.055,.53,origin);\n float liquidAlpha=baseAlpha+(1.-baseAlpha)*idleGlow;\n // On a light surface the gap between dots stays clear, not gray.\n if(uLight==1) liquidAlpha=.86*smoothstep(.085,.67,origin)*dotMask;\n float symbol=clamp(mark*(.36+.44*smoothstep(.035,.77,origin)),0.,1.);\n float markMask=1.-smoothstep(.38-aa*.5,.38+aa*.5,d);\n float label=symbol*markMask*(uLight==1?.76:1.);\n vec3 ink=uLight==1?vec3(.23,.34,.62):mix(vec3(.21,.46,.86),vec3(.96,.61,.34),smoothstep(.10,.85,flow.x*.5+.5));\n float alpha=label+liquidAlpha*(1.-label);\n outColor=vec4((ink*label+reflectRGB*liquidAlpha*(1.-label))/max(.001,alpha),alpha);\n}";
+ function makeGpu(){
+  const surface=document.createElement('canvas');
+  surface.className=canvas.className;surface.hidden=true;surface.setAttribute('aria-hidden','true');
+  canvas.after(surface);
+  let gl;
+  try{
+   gl=surface.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false,premultipliedAlpha:false,powerPreference:'low-power'});
+   if(!gl){surface.remove();return null;}
+   const compile=(kind,src)=>{const sh=gl.createShader(kind);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;};
+   const quad=compile(gl.VERTEX_SHADER,GPU_VERTEX);
+   const make=(src,names)=>{
+    const program=gl.createProgram(), fragment=compile(gl.FRAGMENT_SHADER,src);
+    gl.attachShader(program,quad);gl.attachShader(program,fragment);gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.deleteShader(fragment);
+    return {program,u:Object.fromEntries(names.split(' ').map(n=>[n,gl.getUniformLocation(program,n)]))};
+   };
+   const field=make(GPU_FIELD,'uPhase uSwirl uScale uSheen uGuide uIdle uFoldCenter');
+   const dots=make(GPU_DOTS,'uField uBrand uCss uPhase uOpen uWeave uHasBrand uLight uArtHeight uCenterY uSpreadX uDensity uRotation uChromatic uDot uFeather uCorner uVignette');
+   gl.deleteShader(quad);gl.bindVertexArray(gl.createVertexArray());
+   gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+   const texture=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;};
+   const fieldTexture=texture(), fieldSize=152;
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,fieldSize,fieldSize,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+   const buffer=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,fieldTexture,0);
+   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Incomplete fluid buffer');
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+   const guide=texture();
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,idleWeave.W,idleWeave.H,0,gl.RED,gl.UNSIGNED_BYTE,idleWeave.bytes);
+   let sentWeave=-1;
+   const mark=texture();
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array(1));
+   let sentAlpha=null;
+   gl.useProgram(dots.program);
+   gl.uniform1i(dots.u.uField,0);gl.uniform1i(dots.u.uBrand,2);
+   gl.useProgram(field.program);gl.uniform1i(field.u.uGuide,1);
+   const bind=(index,tex)=>{gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(gl.TEXTURE_2D,tex);};
+   surface.hidden=false;canvas.hidden=true;
+   surface.addEventListener('webglcontextlost',()=>{
+    gpu=null;surface.remove();canvas.hidden=false;sync();
+   },{once:true});
+   return (rect,W,H,layout)=>{
+    if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H;}
+    const c=Math.cos(phase),s=Math.sin(phase);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,buffer);gl.viewport(0,0,fieldSize,fieldSize);
+    gl.useProgram(field.program);gl.uniform2f(field.u.uPhase,c,s);
+    const weave=weaveWeight();
+    gl.uniform1f(field.u.uIdle,weave);
+    gl.uniform2f(field.u.uFoldCenter,...foldCenter(rect.width,layout.virtualHeight));
+    bind(1,guide);
+    if(weave>0&&sentWeave!==idleWeave.version){
+     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,idleWeave.W,idleWeave.H,gl.RED,gl.UNSIGNED_BYTE,idleWeave.bytes);sentWeave=idleWeave.version;
+    }
+    gl.uniform1f(field.u.uSwirl,params.swirl);gl.uniform1f(field.u.uScale,params.scale);gl.uniform1f(field.u.uSheen,params.sheen);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(dots.program);
+    bind(0,fieldTexture);
+    bind(2,mark);
+    if(brandAlpha&&sentAlpha!==brandAlpha){
+     gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,stampW,stampH,0,gl.RED,gl.UNSIGNED_BYTE,brandAlpha);sentAlpha=brandAlpha;
+    }
+    gl.uniform2f(dots.u.uCss,rect.width,rect.height);gl.uniform2f(dots.u.uPhase,c,s);gl.uniform1f(dots.u.uOpen,openness);
+    gl.uniform1f(dots.u.uArtHeight,layout.artHeight);
+    gl.uniform1f(dots.u.uCenterY,layout.centerY);
+    gl.uniform1f(dots.u.uSpreadX,layout.spreadX);
+    gl.uniform1f(dots.u.uWeave,weave);gl.uniform1i(dots.u.uHasBrand,brandAlpha?1:0);
+    gl.uniform1i(dots.u.uLight,isLight?1:0);
+    gl.uniform1f(dots.u.uDensity,params.density);gl.uniform1f(dots.u.uRotation,params.rotation);
+    gl.uniform1f(dots.u.uChromatic,params.chromatic);gl.uniform1f(dots.u.uDot,params.dot);
+    gl.uniform1f(dots.u.uFeather,params.feather);gl.uniform1f(dots.u.uCorner,params.corner);gl.uniform1f(dots.u.uVignette,params.vignette);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+   };
+  }catch(error){console.warn('WebGL unavailable:',error.message);surface.remove();return null;}
+ }
+
+ const compatibilityOnly=new URLSearchParams(location.search).get('lite')==='1';
+ let gpu=compatibilityOnly?null:makeGpu(),softFrame=null;
  function draw(){
   const rect={width:box.clientWidth,height:box.clientHeight};
   // Fit native display pixels on typical Retina screens without an unbounded backing buffer.
-  const budget=1500000, ratio=Math.min(devicePixelRatio||1,1.5,Math.sqrt(budget/Math.max(1,rect.width*rect.height)));
+  const budget=4600000, ratio=Math.min(devicePixelRatio||1,gpu?4:2,Math.max(1,Math.sqrt(budget/Math.max(1,rect.width*rect.height))));
   const W=Math.round(rect.width*ratio),H=Math.round(rect.height*ratio);
   if(W<1||H<1)return;
   const weave=weaveWeight(), expand=1-weave;
-  // The open wave keeps its approved brightness. The compact knot instead
-  // prioritizes its colored rims and the dark gaps at the crossings.
-  const knotDetail=smooth(.42,.96,weave),waveLift=1-knotDetail;
   const overviewHeight=rect.width<540?245:330;
   const idleHeight=rect.width<540?Math.max(overviewHeight,Math.min(390,rect.height*.9)):Math.max(overviewHeight,Math.min(550,rect.height*.88));
   // Center the idle knot in the conversation's reading area, not the full canvas.
@@ -105,12 +180,10 @@
   const virtualHeight=idleHeight+(rect.height-idleHeight)*expand;
   const artHeightCss=Math.min(virtualHeight,rect.width*1.12);
   const centerY=idleY+(rect.height*.53-idleY)*expand;
-  // The reference width/height was about 1.2. Extra desktop width stays dark,
-  // rather than stretching the wave and its shadow across the entire panel.
-  const aspect=rect.width/artHeightCss,desktop=window.innerWidth>=761;
-  const spreadX=1+(Math.max(1,desktop?Math.min(aspect,1.22):aspect)-1)*expand*.88;
+  const spreadX=1+(Math.max(1,rect.width/artHeightCss)-1)*expand*.88;
   const layout={virtualHeight,artHeight:artHeightCss,centerY,spreadX};
   if(weave>0)idleWeave.render(weaveClock,rect.width,virtualHeight,params.rotation,2.35*(1+.20*logoChatMix));
+  if(gpu){gpu(rect,W,H,layout);box.closest(".figure").setAttribute("data-rendered","");return;}
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
   if(!softFrame||softFrame.width!==W||softFrame.height!==H)softFrame=gfx.createImageData(W,H);
   const pixels=softFrame.data;pixels.fill(0);
@@ -119,7 +192,6 @@
   const pitch=artHeight/params.density,theta=params.rotation*Math.PI/180,ca=Math.cos(theta),sa=Math.sin(theta);
   const cx=W*.50,cy=layout.centerY*ratio,cols=Math.ceil((W+H*Math.abs(sa))/2/pitch)+2,rows=Math.ceil((H*1.10+W*Math.abs(sa))/2/pitch)+2;
   const frameX=Math.min(.86*W/artHeight,1.04),frameY=.84;
-  const wide=desktop&&aspect>1.22,referenceExtent=.86*1.22;
   const markW=Math.min(W*.94,680*ratio,H*2.3),markH=markW*stampH/stampW;
   const markX=W*(mobile?.50:.58),markY=H*(mobile?.74:.70);
   const release=smooth(.05,1,openness),light=isLight;
@@ -138,18 +210,17 @@
    const f=lookup(u,v,0),wx=lookup(u,v,1),wy=lookup(u,v,2);
    const gx=lookup(u+.033,v,0)-lookup(u-.033,v,0),gy=lookup(u,v+.033,0)-lookup(u,v-.033,0);
    const ec=smooth(.008,.11,Math.hypot(gx,gy))*(1-.80*smooth(.56,.92,f));
-   const chromatic=params.chromatic*(1-.66*weave+.17*knotDetail);
+   const chromatic=params.chromatic*(1-.66*weave);
    const dx=chromatic*ec*(.092+.126*wx),dy=chromatic*ec*(-.074+.126*wy),sep=smooth(0,.24,chromatic)*(.51+.35*ec);
    const red=f+(lookup(u+dx,v+dy,0)*.96-f)*sep,green=f+(lookup(u+.06*dx,v+.06*dy,0)-f)*sep,blue=f+(lookup(u-1.20*dx,v-1.20*dy,0)*1.04-f)*sep;
    const shade=1-params.vignette*.84*smooth(.22,1.01,Math.hypot(px/layout.spreadX/frameX,py/frameY)*.707);
-   const wideFade=wide?1-smooth(referenceExtent-.07,referenceExtent+.05,Math.abs(px/layout.spreadX)):1;
-   const baseAlpha=Math.min(.925,.89*release+.60*weave*(1-weave))*edge*wideFade*shade*smooth(.014,.19,f)*(light?.50:1);
-   const idleGlow=weave*.78*smooth(.055+.015*knotDetail,.53,f);
+   const baseAlpha=Math.min(.925,.89*release+.60*weave*(1-weave))*edge*shade*smooth(.014,.19,f)*(light?.50:1);
+   const idleGlow=weave*.78*smooth(.055,.53,f);
    const strength=light?smooth(.10,.75,f):0;
    const symbol=clamp(mark*(.36+.44*smooth(.035,.77,f)))*(light?.76:1);
    if(baseAlpha+idleGlow+symbol<.005)continue;
    const rawRadius=pitch*params.dot*clamp(.12+f**.68*1.06,.10,1),reach=pitch*.72+.5;
-   const radius=light?Math.min(pitch*.42,rawRadius*.86):rawRadius*(1-.036*knotDetail);
+   const radius=light?Math.min(pitch*.42,rawRadius*.86):rawRadius;
    const lightInk=light?.86*smooth(.085,.67,f):0;
    let pigmentR=0,pigmentG=0,pigmentB=0,inkDepth=0;
    if(light){
@@ -163,12 +234,12 @@
    }
    const t=smooth(.10,.85,wx*.5+.5);
    const ir=light?.23:.21+.75*t,ig=light?.34:.46+.15*t,ib=light?.62:.86-.52*t;
-   const dotR=dotLight(red,waveLift),dotG=dotLight(green,waveLift),dotB=dotLight(blue,waveLift);
+   const dotR=1.46*red**.93,dotG=1.46*green**.93,dotB=1.46*blue**.93;
    for(let yy=Math.max(0,Math.floor(y-reach));yy<Math.min(H,Math.ceil(y+reach));yy++){
     for(let xx=Math.max(0,Math.floor(x-reach));xx<Math.min(W,Math.ceil(x+reach));xx++){
      const bx=xx+.5-x,by=yy+.5-y;
      if(Math.max(Math.abs(bx*ca-by*sa),Math.abs(bx*sa+by*ca))>pitch*.50001)continue;
-     const r=Math.hypot(bx,by),aa=.50-.060*knotDetail,dm=clamp((radius+aa-r)/(2*aa)),label=symbol*clamp(pitch*.38+.5-r);
+     const r=Math.hypot(bx,by),dm=clamp(radius+.5-r),label=symbol*clamp(pitch*.38+.5-r);
      const flat=light?lightInk*dm:baseAlpha+(1-baseAlpha)*idleGlow;
      const a=label+flat*(1-label);if(a<.003)continue;
      const idx=(yy*W+xx)*4,remaining=flat*(1-label);
