@@ -1,0 +1,276 @@
+.wb-toolbar-row{
+ position:absolute;z-index:8;inset-block-start:calc(var(--overview-tab-height) + 7px);inset-inline:0;
+ display:flex;align-items:center;min-height:32px;padding-inline:var(--wb-toolbar-gutter);pointer-events:none
+}
+.wb-toolbar-row button{pointer-events:auto}
+.wb-tools{display:flex;gap:3px;align-items:center;margin-inline-start:auto}
+html[data-chat-folded=true] .wb-toolbar-row{display:none}
+.wb-tools button{
+ position:relative;display:grid;place-items:center;width:32px;height:32px;padding:0;
+ border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted)
+}
+.wb-tools button:is(:hover,[aria-expanded=true]){
+ background:color-mix(in srgb,var(--text) 8%,transparent);color:var(--text);border-color:transparent
+}
+.wb-tools svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.wb-tools .wb-tool-count{
+ position:absolute;inset-block-start:0;inset-inline-end:0;min-width:13px;padding:0 2px;
+ text-align:center;line-height:13px;font-size:9px;font-variant-numeric:tabular-nums;
+ color:var(--text);background:var(--field);border-radius:8px;
+ box-shadow:0 0 0 1px var(--line)
+}
+html[data-chat-folded=false] .chat-clip{padding-block-start:34px}
+.wb-panel[data-side=right]{inset-block-start:calc(var(--overview-tab-height) + 45px)}
+.wb-panel{
+ position:absolute;z-index:7;inset:45px 9px 38px auto;width:min(320px,calc(100% - 18px));min-height:0;
+ display:flex;flex-direction:column;overflow:hidden;padding:13px;border:1px solid var(--line);
+ border-radius:13px;background:color-mix(in srgb,var(--surface) 96%,transparent);
+ backdrop-filter:blur(16px);box-shadow:0 12px 36px #0003;color:var(--text)
+}
+.wb-panel[data-side=left]{inset-inline:9px auto}
+.wb-panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+.wb-panel-head span{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
+.wb-panel-head h2{font-size:17px;margin:0}
+.wb-panel-head button{flex:none;width:29px;height:29px;display:grid;place-items:center;padding:0;background:transparent}
+.wb-panel-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:1px 1px 8px;scrollbar-width:thin}
+.wb-stack{display:grid;gap:7px}
+.wb-list{display:grid;gap:5px;min-width:0}
+.wb-list button{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.wb-list button.is-current{border-color:color-mix(in srgb,var(--accent) 65%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--field))}
+.wb-panel-body small,.wb-stack small{display:block;font-size:11px;color:var(--muted)}
+.wb-panel-body label,.wb-dialog label{display:grid;gap:4px;font-size:13px}
+.wb-panel-body input,.wb-dialog :is(input,select){width:100%;min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--field);padding:7px 8px}
+.wb-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.wb-actions button,.wb-list button{font-size:12px;padding:6px 8px}
+.wb-primary{background:color-mix(in srgb,var(--accent) 15%,var(--field));border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.wb-fine{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
+.wb-file-lines{border:1px solid var(--line);border-radius:8px;padding:5px;background:var(--panel);overflow:auto}
+.wb-file-line{display:grid;grid-template-columns:24px 1fr;gap:5px;font-size:12px;line-height:1.45;padding:4px 2px;overflow-wrap:anywhere}
+.wb-file-line span:first-child{font-variant-numeric:tabular-nums;text-align:center;color:var(--muted)}
+.wb-file-line[data-hit=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);border-radius:4px}
+.wb-draft{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:1px 2px 4px}
+.wb-draft button{font-size:11px;border-radius:6px;padding:3px 6px;max-width:100%;overflow-wrap:anywhere}
+.wb-command{z-index:6;left:9px;bottom:calc(100% + 6px);width:min(300px,calc(100% - 18px));max-width:none}
+.wb-command strong,.chat-add-wrap .composer-popover strong{display:block;font-weight:600}
+.wb-command small,.chat-add-wrap .composer-popover small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.wb-command button.is-current{background:var(--field);border-color:var(--line)}
+#chat-add-menu{width:min(226px,calc(100vw - 48px));max-width:none}
+.wb-dialog{width:440px;max-width:calc(100vw - 28px);max-height:calc(100dvh - 28px);overflow:auto;padding:17px;border-radius:13px}
+.wb-dialog form{text-align:left}
+.wb-dialog .wb-actions{justify-content:flex-end}
+.wb-dialog .wb-metadata,.wb-meta{display:grid;gap:4px;margin:0;font-size:12px}
+.wb-meta div{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px}
+.wb-meta dt{color:var(--muted)}.wb-meta dd{margin:0;overflow-wrap:anywhere}
+.chat-log>.wb-card{
+ display:grid;gap:6px;flex:none;align-self:flex-start;width:min(100%,410px);padding:9px 10px;border:1px solid var(--line);
+ border-radius:10px;background:color-mix(in srgb,var(--surface) 81%,transparent);backdrop-filter:blur(12px)
+}
+.wb-card small{color:var(--muted);font-size:11px}.wb-card strong{font-size:13px}
+.chat-log .wb-card p{font-size:12px;margin:0;padding:0;max-width:100%;white-space:normal}
+.wb-card[data-state=waiting]{border-color:color-mix(in srgb,#c79359 50%,var(--line))}
+.wb-line{font-size:12px;padding:4px 0;overflow-wrap:anywhere}
+.wb-preview-image{max-width:100%;min-width:0;max-height:140px;object-fit:contain;border-radius:7px;background:var(--field);padding:12px}
+@media(max-width:580px){
+ .wb-panel{inset:44px 6px 37px;width:auto}.wb-panel[data-side=left]{inset-inline:6px}
+ .page[data-wb-open=left] .wb-panel[data-side=right]{inset-inline-start:calc(var(--wb-session-width) + 6px)}
+ .active-tab{padding-inline:9px}
+}
+@media(prefers-reduced-transparency:reduce){.wb-panel,.chat-log>.wb-card{background:var(--surface);backdrop-filter:none}}
+.wb-print{display:none}
+@media print{
+ body:has(.wb-print)>:not(.wb-print){display:none!important}
+ .wb-print{display:block;color:#000;background:#fff;padding:12mm}
+ .wb-print p{line-height:1.5}
+}
+/* File and report detail panes reserve space on wide windows. */
+@media(min-width:1040px){
+ .page[data-wb-right=open] .page-inner{padding-right:340px}
+}
+
+.chat-log :is(.chat-reply,.wb-card) .wb-branch{
+ display:block;width:max-content;max-width:100%;margin-top:6px;padding:3px 7px;border-radius:5px;
+ font-size:11px;line-height:1.25;color:var(--muted);background:transparent;border-color:var(--line)
+}
+.chat-log [data-wb-highlight=true]{outline:1px solid var(--accent);outline-offset:1px}
+.wb-list .wb-session-hit{margin-left:9px;width:calc(100% - 9px);padding:4px 7px;color:var(--muted);font-size:11px}
+
+.chat-log>.wb-agent-flow{
+ width:min(100%,520px);min-width:0;padding:0;border:0;
+ background:none;backdrop-filter:none;color:var(--muted)
+}
+.wb-agent-disclosure>summary{
+ display:flex;align-items:center;min-height:27px;gap:7px;padding:3px 6px;
+ list-style:none;border-radius:6px;cursor:pointer;font-size:13px
+}
+.wb-agent-disclosure>summary::-webkit-details-marker{display:none}
+.wb-agent-disclosure>summary::before{
+ content:'';width:6px;height:6px;flex:none;border-right:1.4px solid currentColor;
+ border-bottom:1.4px solid currentColor;transform:rotate(-45deg);margin-inline-end:3px
+}
+.wb-agent-disclosure[open]>summary::before{transform:rotate(45deg)}
+.wb-agent-disclosure>summary:hover{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent)}
+.wb-agent-disclosure:not([open]) .wb-agent-status{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-agent-clock{margin-inline-start:auto;white-space:nowrap;flex:none;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.chat-log .wb-answer-preview:empty{min-width:32px;min-height:27px}
+.wb-answer-preview::after{content:'';display:inline-block;width:2px;height:1em;margin-inline-start:3px;vertical-align:-2px;background:currentColor}
+.wb-answer-stopped{display:block;color:var(--muted);font-size:11px}
+.wb-agent-flow:is([data-state=waiting],[data-state=denied],[data-state=stopped]) .wb-agent-status{color:var(--text)}
+.wb-agent-body{
+ display:grid;gap:7px;border-inline-start:1px solid var(--line);
+ margin:2px 0 2px 11px;padding:4px 6px 5px 12px;color:var(--text)
+}
+.wb-agent-body .wb-agent-approval{color:var(--muted)}
+.wb-agent-flow .wb-tool-record summary{min-height:21px}
+.wb-agent-flow .wb-tool-record summary strong{flex:1;overflow-wrap:anywhere}
+.wb-agent-flow .wb-tool-state{white-space:nowrap}
+.wb-tool-record{min-width:0;font-size:12px}
+.wb-tool-record summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}
+.wb-tool-record summary::-webkit-details-marker{display:none}
+.wb-tool-record summary::before{content:'›';font-size:15px;color:var(--muted);line-height:1}
+.wb-tool-record[open] summary::before{transform:rotate(90deg)}
+.wb-tool-record[open] summary{margin-bottom:8px}
+.wb-tool-state{margin-inline-start:auto;font-size:11px;color:var(--muted);padding:2px 6px;border-radius:999px;background:var(--field)}
+.wb-tool-record p{margin-top:6px!important;color:var(--muted);font-size:12px}
+.wb-retain{display:flex;gap:5px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:7px}
+.wb-retain input{accent-color:var(--accent)}
+.wb-artifact-text,.wb-diff{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:8px}
+.wb-diff div{padding:4px}
+.wb-diff-before{background:color-mix(in srgb,#f06d71 15%,var(--field))}
+.wb-diff-after{background:color-mix(in srgb,#65bba0 15%,var(--field))}
+.wb-command{max-height:min(45vh,320px);overflow:auto;overscroll-behavior:contain}
+.chat-log .wb-card label{font-size:12px;line-height:1.4}
+.chat-log .wb-card label select{display:block;margin-top:4px;max-width:100%;padding:5px;border:1px solid var(--line);border-radius:5px;background:var(--field)}
+
+/* Sessions live under the overview tab; the entry stays reachable over the glass. */
+.page{--wb-toolbar-gutter:11px;--wb-session-inner-gutter:10px;--wb-session-toggle-size:32px;--wb-session-width:min(224px,37%);--wb-session-motion:380ms cubic-bezier(.24,.73,.25,1)}
+.wb-sessions-toggle{
+ position:absolute;inset-inline-start:var(--wb-toolbar-gutter);
+ transition:inset-inline-start var(--wb-session-motion);
+ display:grid;place-items:center;width:var(--wb-session-toggle-size);height:var(--wb-session-toggle-size);padding:0;border:1px solid transparent;
+ border-radius:8px;background:transparent;color:var(--muted)
+}
+.page[data-wb-open=left] .wb-sessions-toggle{
+ inset-inline-start:calc(var(--wb-session-width) - var(--wb-session-inner-gutter) - var(--wb-session-toggle-size))
+}
+.wb-sessions-toggle[aria-expanded=false] .wb-arrow-close,
+.wb-sessions-toggle[aria-expanded=true] .wb-arrow-open{display:none}
+.wb-sessions-toggle svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round}
+.wb-sessions-toggle:is(:hover,[aria-expanded=true]){background:color-mix(in srgb,var(--text) 8%,transparent);border-color:transparent;color:var(--text)}
+.wb-panel[data-side=left]{
+ inset:var(--overview-tab-height) auto 34px 0;
+ width:var(--wb-session-width);border:0;border-radius:0 12px 12px 0;
+ padding:6px calc(var(--wb-session-inner-gutter) - 1px) 8px;
+ transform:translateX(0);clip-path:inset(0);
+ transition:transform var(--wb-session-motion),clip-path var(--wb-session-motion)
+}
+.wb-panel[data-side=left][hidden]{
+ /* Keep the exit painted until it finishes; JS marks it inert immediately. */
+ display:flex!important;pointer-events:none;visibility:hidden;
+ transform:translateX(-100%);clip-path:inset(0 0 0 100%);
+ transition:transform var(--wb-session-motion),clip-path var(--wb-session-motion),visibility var(--wb-session-motion)
+}
+html[data-chat-folded=true] .wb-panel[data-side=left]{display:none!important;transition:none}
+.page-inner{transition:padding-inline-start var(--wb-session-motion)}
+.overview-chat .chat-panel{
+ width:100%;container-type:inline-size;
+ transition:transform var(--slide),margin-top var(--slide),max-width var(--wb-session-motion)
+}
+/* Only the chat yields space to the sidebar; the backdrop spans the page. */
+html[data-chat-folded=false] .page[data-wb-open=left] .page-inner{
+ padding-inline-start:calc(var(--wb-session-width) + 12px);
+}
+.page[data-wb-open=left] .overview-chat .chat-panel{max-width:540px}
+html[data-chat-folded=false] .page[data-wb-open=left] .chat-actions-left{flex:none}
+@container (max-width:320px){
+ .chat-actions{flex-wrap:wrap;justify-content:space-between;gap:3px}
+ .chat-actions .chat-actions-left{flex:0 1 auto}
+ .chat-actions .chat-actions-right{min-width:0;margin-left:auto}
+ .chat-actions :is(.composer-icon,.composer-round){width:27px;height:27px}
+ .chat-actions .model-pill{min-height:27px;padding-inline:6px;font-size:11px}
+}
+@media(max-width:580px){
+ .page{--wb-toolbar-gutter:7px;--wb-session-inner-gutter:8px}
+ .wb-panel[data-side=left]{bottom:37px}
+}
+@media(prefers-reduced-motion:reduce){
+ .page{--wb-session-motion:0s}
+ .wb-panel[data-side=left]{transition:none}
+}
+
+.wb-panel[data-side=left] .wb-panel-body{flex:1;overflow:hidden}
+.wb-session-layout{height:100%;min-height:0;display:flex;flex-direction:column;gap:8px}
+.wb-session-controls{display:grid;flex:none;gap:6px}
+.wb-session-secondary{text-align:left;background:transparent}
+.wb-session-split{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.wb-session-split:has(>select+select){grid-template-columns:1fr 1fr}
+.wb-session-split :is(select,button),.wb-row-menu select{
+ min-width:0;padding:5px 6px;font-size:12px;border:1px solid var(--line);
+ border-radius:6px;background:var(--field);color:var(--text)
+}
+.wb-panel-body .wb-archive-toggle{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.wb-panel-body .wb-archive-toggle input{width:auto;accent-color:var(--accent)}
+.wb-session-list{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;align-content:start;padding:3px 1px}
+.wb-session-row{display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:4px}
+.wb-session-row>button:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wb-session-row .wb-row-more{padding-inline:0;text-align:center;background:transparent;border-color:transparent}
+.wb-session-row .wb-row-more:is(:hover,[aria-expanded=true]){background:var(--field);border-color:var(--line)}
+.wb-row-menu{display:grid;gap:5px;padding:6px;border-radius:7px;background:var(--field);margin-top:3px}
+.wb-panel-body .wb-row-menu label{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;font-size:11px;color:var(--muted)}
+.wb-row-menu .wb-actions button{width:auto;padding:4px 5px;font-size:11px}
+.wb-session-group summary{font-size:12px;color:var(--muted);padding:5px 3px;cursor:pointer}
+.wb-session-nested{margin-left:10px}
+.wb-content-results{max-height:min(42vh,350px);overflow:auto;align-content:start}
+@media(max-height:560px){.wb-panel[data-side=left] .wb-panel-body{overflow:auto}.wb-session-layout{min-height:360px}}
+
+@media(max-width:420px){
+ .wb-session-split:has(>select+select){grid-template-columns:1fr}
+}
+
+/* Chat-first navigation: primary actions, collapsible collections, quiet utilities. */
+.wb-session-quiet .wb-session-controls{grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;padding-bottom:4px}
+.wb-session-iconbar{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-height:32px;padding-inline-end:calc(var(--wb-session-toggle-size) + 3px)}
+.wb-session-iconbar .wb-session-icon{
+ display:grid;place-items:center;flex:0 1 32px;width:32px;height:32px;min-width:20px;padding:0;
+ background:transparent;border:1px solid transparent;color:var(--muted);border-radius:7px
+}
+.wb-session-iconbar .wb-session-icon:is(:hover,[aria-expanded=true],.is-browsing-archive),
+.wb-session-settings>.wb-session-nav:is(:hover,[aria-expanded=true]){
+ background:color-mix(in srgb,var(--text) 9%,transparent);color:var(--text);border-color:transparent
+}
+.wb-session-iconbar .wb-session-icon:disabled{opacity:.45;cursor:default}
+.wb-session-settings{
+ display:grid;gap:2px;padding:4px;border-radius:8px;
+ background:color-mix(in srgb,var(--text) 5%,transparent);min-width:0;max-height:clamp(100px,40vh,300px);overflow:auto
+}
+.wb-session-settings>.wb-session-nav{
+ display:flex;gap:6px;align-items:center;min-width:0;text-align:left;min-height:30px;
+ padding:3px 5px;background:transparent;border-color:transparent;font-size:12px;overflow-wrap:anywhere
+}
+.wb-session-glyph{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;color:var(--muted)}
+.wb-session-icon .wb-session-glyph{color:inherit}
+.wb-session-extra{display:grid;gap:6px;padding:6px;border-radius:8px;background:color-mix(in srgb,var(--text) 4%,transparent)}
+.wb-session-section{margin:0 0 6px}
+.wb-session-section>summary{list-style:none;display:flex;gap:7px;align-items:center;padding:7px 6px 4px;
+ color:var(--muted);font-size:11px;font-weight:650;cursor:pointer}
+.wb-session-section>summary::-webkit-details-marker,.wb-session-quiet .wb-session-group summary::-webkit-details-marker{display:none}
+.wb-session-section>summary::after{
+ content:' ';width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg);margin-top:-2px
+}
+.wb-session-section[open]>summary::after{transform:rotate(45deg)}
+.wb-session-quiet .wb-session-group summary{list-style:none;display:flex;gap:7px;align-items:center;color:var(--text);padding:5px 6px}
+.wb-session-quiet .wb-session-group summary::after{content:'›';margin-inline-start:auto;color:var(--muted)}
+.wb-session-quiet .wb-session-group[open]>summary::after{transform:rotate(90deg)}
+.wb-session-quiet .wb-session-row{gap:0;border-radius:7px}
+.wb-session-quiet .wb-session-row>button:first-child{border:1px solid transparent;background:transparent;color:var(--text);min-height:30px;padding:4px 6px}
+.wb-session-quiet .wb-session-row>button:first-child svg{display:inline-block;width:12px;height:12px;vertical-align:-2px;margin-right:4px}
+.wb-session-quiet .wb-session-row:is(:hover,:focus-within,:has(.is-current)){background:color-mix(in srgb,var(--text) 7%,transparent)}
+.wb-session-quiet .wb-session-row>button.is-current{background:transparent;border-color:transparent}
+.wb-session-quiet .wb-session-row .wb-row-more{opacity:0}
+.wb-session-quiet .wb-session-row:is(:hover,:focus-within,:has(.is-current)) .wb-row-more,.wb-session-quiet .wb-row-more[aria-expanded=true]{opacity:1}
+.wb-session-quiet .wb-session-nested .wb-session-file{border:0;background:transparent;color:var(--muted);display:flex;gap:5px;align-items:center}
+.wb-session-quiet .wb-session-file .wb-session-glyph{width:13px;height:13px}
+@media(hover:none){.wb-session-quiet .wb-session-row .wb-row-more{opacity:1}}
+@media(max-width:530px){
+ .wb-session-iconbar{gap:1px}
+ .wb-session-iconbar .wb-session-icon{flex-basis:27px;width:27px;min-width:17px}
+}
