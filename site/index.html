@@ -12,7 +12,23 @@
 <meta name="twitter:card" content="summary">
 <title>Loom · Build like water</title>
 <link rel="icon" href="./wl-art-loom-mark-dark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./wl-main.css">
+<link rel="stylesheet" href="./wl-main.css?v=narrow-hero-center">
+<style>html.hero-booting .figure .mark-still{opacity:0}</style>
+<script>
+(() => {
+  const root = document.documentElement;
+  root.classList.add('hero-booting');
+  function finishHeroBoot() {
+    if (document.hidden) {
+      document.addEventListener('visibilitychange', finishHeroBoot, { once: true });
+      return;
+    }
+    // Give the renderer its first visible paint before allowing the static fallback.
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('hero-booting')));
+  }
+  window.addEventListener('load', finishHeroBoot, { once: true });
+})();
+</script>
 <script src="./wl-main.js" defer></script>
 <script src="./wl-flow-motion.js" defer></script>
 <script src="./wl-art-idle-knot-data.js" defer></script>
