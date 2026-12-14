@@ -67,9 +67,16 @@ foreach(index RANGE ${last})
     endforeach()
     if(DEFINED BUNDLE_WORKBENCH_CONTRACT)
         file(READ "${directory}/package.json" descriptor LIMIT 65536)
+        string(JSON package_format_type TYPE "${descriptor}" formatVersion)
+        string(JSON package_format GET "${descriptor}" formatVersion)
         string(JSON version_decl GET "${descriptor}" workbench version)
+        string(JSON contract_type TYPE "${descriptor}" workbench contract)
         string(JSON contract_decl GET "${descriptor}" workbench contract)
-        if(NOT version_decl MATCHES "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$" OR
+        if(NOT package_format_type STREQUAL "NUMBER" OR NOT package_format STREQUAL "2")
+            message(FATAL_ERROR "A staged native plugin must declare package formatVersion 2: ${archive}")
+        endif()
+        if(NOT contract_type STREQUAL "STRING" OR
+           NOT version_decl MATCHES "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$" OR
            NOT "${contract_decl}" STREQUAL "${BUNDLE_WORKBENCH_CONTRACT}")
             message(FATAL_ERROR "Plugin ${archive} declares Workbench ${version_decl}/${contract_decl}; expected contract ${BUNDLE_WORKBENCH_CONTRACT}.")
         endif()

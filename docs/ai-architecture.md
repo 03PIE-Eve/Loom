@@ -1,5 +1,11 @@
 # Loom AI 架构设计
 
+**契约 7 的开发基线为八个独立插件。** 参见[拆分计划、边界和验收记录](ai-plugin-split.md)。桌面拥有「开始」页，UI 贡献抽屉会话视图，Session 管理历史与任务，Compaction 提供可选摘要，LLM 仅负责模型网关。Agent、Harness、Files 和 Materials 各自发布。
+
+## 契约 6 历史记录
+
+下文用于核对既有功能、设计取舍和历史版本。涉及单装 LLM、独立 AI 页签和五包布局的描述只适用于旧版。
+
 **Loom AI 由 LLM、Agent、Harness、Materials 和 Files 五个独立发布的插件组成。** LLM 拥有 dsh 风格的会话界面，单装即可选择模型、多轮问答、停止生成和回看历史。Agent 与 Harness 同时就绪后，同一界面可进入 Agent 模式。Materials 提供获准资料的读取，Files 提供工作区浏览、搜索和预览。各插件分别建仓、构建、安装、测试和发布。[实施进度与发布版本](ai-implementation.md#公开发布)
 
 Task Provider 协议和多执行器的前期验证方案见 [Task Provider 设计草案](ai-task-provider-design.md)。

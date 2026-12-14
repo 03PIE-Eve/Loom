@@ -17,6 +17,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QUrl>
+#include <QVersionNumber>
 #include <QtEndian>
 
 namespace plugin_runtime::extensions::detail {
@@ -235,8 +236,39 @@ bool readLink(QJsonValue value, QString& link, bool acceptsObject)
     return webLink(link);
 }
 
+Result<void> readCompanions(const QJsonValue& rows, Package& p)
+{
+    const auto invalid = [] { return Result<void>::failure(validationError("package.invalidCompanion")); };
+    if (p.kind == "language" || p.kind == "desktop" || !rows.isArray() || rows.toArray().size() > 32) return invalid();
+    QSet<QString> modules;
+    std::vector<PackageCompanion> selected;
+    for (const auto& item : rows.toArray()) {
+        const auto row = item.toObject();
+        const auto id = row.value("moduleId").toString();
+        const auto min = row.value("minVersion").toString();
+        const auto max = row.value("maxVersion").toString();
+        const auto optional = row.value("optional");
+        const auto source = readUpdateSource(QJsonObject{{"repository", row.value("repository")},
+                                                         {"repositoryId", row.value("repositoryId")}});
+        if (row.size() != 6 || !source.hasValue() || !optional.isBool() || !validPackageId(id) || isReservedIdentity(id, {}) ||
+            modules.contains(id.toLower()) || !validPackageVersion(min) || !validPackageVersion(max))
+            return invalid();
+        const auto lower = QVersionNumber::fromString(min);
+        const auto upper = QVersionNumber::fromString(max);
+        if (lower.toString() != min || upper.toString() != max || lower >= upper) return invalid();
+        modules.insert(id.toLower());
+        selected.push_back({id, source.value().repository, source.value().repositoryId, min, max, optional.toBool()});
+    }
+    p.companions = std::move(selected);
+    return Result<void>::success();
+}
+
 Result<void> readResources(const QJsonObject& json, Package& p)
 {
+    if (json.contains("companions")) {
+        const auto companions = readCompanions(json.value("companions"), p);
+        if (!companions.hasValue()) return companions;
+    }
     if (json.contains("workbench")) {
         const auto workbench = json.value("workbench").toObject();
         static const QRegularExpression contract(QStringLiteral("\\A[1-9][0-9]{0,8}\\z"));
@@ -434,6 +466,9 @@ Result<Package> unpack(const QString& path, const QString& destination, bool bun
             return ResultType::failure(validationError("package.anPluginRuntimePackageRequiresOneResidentQt"));
         p.pluginId = QString::fromStdString(module.plugins.front());
         p.moduleId = QString::fromStdString(module.moduleId);
+        for (const auto& required : p.companions)
+            if (bundled || required.moduleId.compare(p.moduleId, Qt::CaseInsensitive) == 0)
+                return ResultType::failure(validationError("package.invalidCompanion"));
         p.version = QString::fromStdString(module.moduleVersion);
         p.sha256 = QString::fromStdString(module.sha256);
         library = QByteArray::fromStdString(module.library);

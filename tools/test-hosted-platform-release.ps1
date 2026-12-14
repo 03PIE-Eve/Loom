@@ -80,7 +80,10 @@ function Read-LogQuerySdkVersion([string]$PackagePath, [string]$Contract) {
         try { $metadata = $reader.ReadToEnd() | ConvertFrom-Json }
         finally { $reader.Dispose() }
         $version = $metadata.workbench.version
-        if ($metadata.workbench.contract -cne $Contract -or $version -isnot [string] -or $version.Length -gt 64 -or
+        if (($metadata.formatVersion -isnot [int] -and $metadata.formatVersion -isnot [long]) -or
+            $metadata.formatVersion -ne 2 -or $metadata.kind -cne 'service' -or
+            $metadata.workbench.contract -isnot [string] -or $metadata.workbench.contract -cne $Contract -or
+            $version -isnot [string] -or $version.Length -gt 64 -or
             $version -cnotmatch '\A(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}\z') {
             throw 'The pinned Runtime Logs archive must identify a Workbench SDK for this bundle contract.'
         }

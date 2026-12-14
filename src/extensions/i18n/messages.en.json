@@ -21,6 +21,7 @@
   "package.invalidManifestPath": "The extension manifest must be named module.json.",
   "package.invalidOrDuplicateZIPEntry": "Invalid or duplicate ZIP entry.",
   "package.invalidUpdateSource": "The update source must contain a public GitHub repository and its repository ID.",
+  "package.invalidCompanion": "Invalid companion identity, source or version range. Check for duplicates and references to the package itself.",
   "package.invalidWorkbenchCompatibility": "The package does not declare a valid Workbench release contract.",
   "package.languagePackEntriesRequireASourceAnd": "Language pack entries require a source and translated string.",
   "package.licenseMustBeALicenseExpressionOr": "license must be a license expression or an HTTP(S) URL.",

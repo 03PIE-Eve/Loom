@@ -1,10 +1,10 @@
 # PluginRuntime 仓库外插件 SDK
 
-Loom 1.0.0 提供 PluginRuntime 0.3.0 SDK。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
+Loom 1.1.0 提供 PluginRuntime 0.4.0 SDK，使用 Workbench 契约 7。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
 
 ## 重建既有扩展
 
-用 `find_package(PluginRuntime 0.3.0 EXACT CONFIG REQUIRED COMPONENTS QtUiPluginSdk)` 引用新版 SDK，通过 `plugin_runtime_add_qt_ui_plugin` 生成 Qt metadata 和工厂 IID。C++ 头文件使用 `<plugin_runtime/...>`，命名空间使用 `plugin_runtime::`。对于 Native 模块，使用 `<plugin_runtime_abi/...>` 的声明重建并导出 `plugin_runtime_module_query_v1`、`plugin_runtime_query_v1` 和所实现的可选接口。构建助手生成与产物匹配的清单、SHA-256 和 `.pluginpkg`。第三方作者可沿用既有模块和插件 ID，已有工作区按这些 ID 关联实例。
+用 `find_package(PluginRuntime 0.4.0 EXACT CONFIG REQUIRED COMPONENTS QtUiPluginSdk)` 引用新版 SDK，通过 `plugin_runtime_add_qt_ui_plugin` 生成 Qt metadata 和工厂 IID。C++ 头文件使用 `<plugin_runtime/...>`，命名空间使用 `plugin_runtime::`。对于 Native 模块，使用 `<plugin_runtime_abi/...>` 的声明重建并导出 `plugin_runtime_module_query_v1`、`plugin_runtime_query_v1` 和所实现的可选接口。构建助手生成与产物匹配的清单、SHA-256 和 `.pluginpkg`。第三方作者可沿用既有模块和插件 ID，已有工作区按这些 ID 关联实例。
 
 当前交付面向 Windows x64、匹配 MSVC、动态 CRT 与 Qt 5.15.2 的共享 C++ 插件。安装模板的 CMakeLists 指定生产该 SDK 的精确版本。插件和实际宿主使用兼容的同一组 Core/Qt/Ui 共享库，Qt 加载器检查实际 Core 身份和 metadata。
 
@@ -64,13 +64,13 @@ plugin_runtime_add_extension_package(my_plugin PACKAGE_JSON package.json README 
 
 发布前在 `CHANGELOG.md` 增加例如 `## 0.3.4` 的版本标题和正文。插件的同步发布入口会核对成品包，再把这个版本的正文用于 GitHub Release。内置服务可通过最新 SDK 中 `plugin_runtime_add_bundled_service` 的 `README` 和 `CHANGELOG` 参数传入这两份文档。
 
-向已发布的 0.3.1 及更早支持离线包的工作台分发时，省略 `README` 和 `CHANGELOG` 并保留对应的安装包。那些读取器只接受包描述、模块清单、DLL 和可选 PNG 图标。SDK 的 `find_package` 版本约束描述插件接口兼容性，能否读取新增包成员取决于工作台。打包助手检查文档存在和长度，发布前可用目标工作台打开成品，预览名称、正文和变更记录并检查编码。
+原生扩展需要重新编译，并把包描述升级到格式 2。语言资源继续使用格式 1。发布前可用目标工作台打开成品，预览名称、正文和变更记录并检查编码。
 
 下面是业务扩展的 `package.json`。模块 ID、插件 ID、模块版本和 DLL 的 SHA-256 都取自生成的 `module.json`。展示名称与发布者由作者填写，单行摘要 `description` 和默认实例配置 `defaultConfig` 可以省略。
 
 ```json
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "kind": "business",
   "name": "项目面板",
   "publisher": "示例团队",
@@ -83,6 +83,23 @@ plugin_runtime_add_extension_package(my_plugin PACKAGE_JSON package.json README 
 可选字段 `categories` 最多允许 32 个分类，每项最多 64 个字符。同名分类忽略大小写、保留首次出现的名称与顺序。`homepage` 使用网页 URL，`repository` 和 `bugs` 可以使用 URL 字符串或含 `url` 属性的对象。所有资源链接都须是无登录凭据的 HTTP 或 HTTPS 地址。`license` 可填写简短的许可证标识、SPDX 表达式或许可证网页地址。这些字段和 README 一起参与发布内容校验。
 
 在线更新使用 `updateSource`，其中 `repository` 是公开 GitHub 仓库的主页，`repositoryId` 是 GitHub API 返回的仓库数字 ID。用户确认安装时保存该来源。将 `.pluginpkg` 上传为正式 GitHub Release 附件，Release 标签使用 `v1.2.3` 或 `1.2.3`，版本与包内声明一致。工作台会核对仓库、附件 SHA-256、版本和模块身份。
+
+工作区扩展可在包描述中声明一层 `companions`，最多 32 项。每项使用独立扩展的模块标识和更新来源，兼容版本区间包含 `minVersion`，不含 `maxVersion`。可选项默认勾选。配套关系只影响本次安装，每个包仍独立发布。导入本地包时，将配套包放在同一文件夹。在线安装时，每个配套仓库需提供不可变的正式 Release 与 `plugin-release.json`。
+
+```json
+{
+  "companions": [
+    {
+      "moduleId": "org.example.viewer",
+      "repository": "https://github.com/example/viewer",
+      "repositoryId": 123456,
+      "minVersion": "1.0.0",
+      "maxVersion": "2.0.0",
+      "optional": false
+    }
+  ]
+}
+```
 
 执行 `cmake --build build --target my_plugin_package`。将 `build/my_plugin.pluginpkg` 交给用户，在首页选择安装包，检查详情并确认安装。业务实例由工作区配置保存。更新时递增 CMake 的 `MODULE_VERSION`。平台会检查映像摘要和本机工具链兼容性。
 

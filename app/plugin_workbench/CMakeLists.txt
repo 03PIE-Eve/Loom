@@ -101,6 +101,13 @@ if(BUILD_TESTING)
             "$<TARGET_FILE:Qt5::Core>" "$<TARGET_FILE:Qt5::Gui>"
             "$<TARGET_FILE:Qt5::Widgets>" "$<TARGET_FILE:Qt5::Test>")
         add_test(NAME platform.staged_bundles COMMAND plugin_runtime_platform_bundle_probe ${bundle_probe_arguments})
+        set(PLUGIN_RUNTIME_TEST_LANGUAGE_PACK "" CACHE FILEPATH "Optional language package with a translated Start command")
+        if(PLUGIN_RUNTIME_TEST_LANGUAGE_PACK)
+            add_test(NAME platform.staged_language COMMAND plugin_runtime_platform_bundle_probe
+                --language "${PLUGIN_RUNTIME_TEST_LANGUAGE_PACK}" ${bundle_probe_arguments})
+            set_tests_properties(platform.staged_language PROPERTIES
+                LABELS "platform;windows;integration;language" ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 105)
+        endif()
         add_test(NAME platform.workspace_recovery COMMAND plugin_runtime_platform_bundle_probe --workspace-recovery ${bundle_probe_arguments})
         add_test(NAME platform.bundled_trial_startup COMMAND plugin_runtime_platform_bundle_probe --trial ${bundle_probe_arguments})
         add_test(NAME platform.bundled_confirmed_logs_recovery COMMAND plugin_runtime_platform_bundle_probe --confirmed-logs-recovery ${bundle_probe_arguments})

@@ -68,6 +68,10 @@ struct ExtensionPreview {
     qint64 sourceRepositoryId = 0;
     std::shared_ptr<void> download;
     QString workbenchVersion, workbenchContract;
+    std::vector<ExtensionPreview> companions;
+    bool optional = false;
+    bool selected = true;
+    bool reuse = false;
 };
 
 /** Value metadata for a registered business runtime's output source. */

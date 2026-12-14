@@ -164,6 +164,12 @@ if ($archiveFile.PSIsContainer -or ($archiveFile.Attributes -band [IO.FileAttrib
 $archive = [IO.Compression.ZipFile]::OpenRead($archiveFile.FullName)
 try {
     $package = Read-PackageJson $archive 'package.json'
+    $expectedFormat = if ($package.kind -ceq 'language') { 1 } else { 2 }
+    if (($package.formatVersion -isnot [int] -and $package.formatVersion -isnot [long]) -or
+        $package.formatVersion -ne $expectedFormat -or
+        $package.kind -cnotin 'business', 'desktop', 'desktop-layout', 'service', 'language') {
+        throw 'Expected formatVersion 2 for a native extension or 1 for a language pack.'
+    }
     $source = $package.updateSource
     if ($source.repository -cne "https://github.com/$Repository" -or $source.repositoryId -ne $RepositoryId) {
         throw 'The package update source does not match the repository authorized for publication.'
@@ -178,7 +184,7 @@ try {
         if ($manifest.platform -cne 'windows-x64' -or $module.platform -cne $manifest.platform -or
             $module.moduleId -cne $manifest.moduleId -or $module.moduleVersion -cne $manifest.version -or
             $package.workbench.version -cne $manifest.workbenchVersion -or
-            $package.workbench.contract -cne $manifest.workbenchContract) {
+            $package.workbench.contract -isnot [string] -or $package.workbench.contract -cne $manifest.workbenchContract) {
             throw 'The native package does not match the release manifest.'
         }
     }

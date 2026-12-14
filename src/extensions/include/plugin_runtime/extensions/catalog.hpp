@@ -10,6 +10,7 @@
 #include <QStringList>
 #include <QVector>
 #include <optional>
+#include <vector>
 
 namespace plugin_runtime::extensions {
 enum class ExtensionSource { InstalledPackage, DevelopmentManifest };
@@ -28,6 +29,13 @@ struct UpdateSource {
     bool operator!=(const UpdateSource& other) const { return !(*this == other); }
 };
 
+struct PackageCompanion {
+    QString moduleId, repository;
+    qint64 repositoryId = 0;
+    QString minVersion, maxVersion;
+    bool optional = false;
+};
+
 struct Package {
     QString moduleId, pluginId, version, name, publisher, description, kind;
     QString sha256, packageHash, defaultConfig, manifestPath;
@@ -43,6 +51,7 @@ struct Package {
     std::optional<UpdateSource> updateSource;
     std::optional<UpdateSource> downloadedFrom;
     QString workbenchVersion, workbenchContract;
+    std::vector<PackageCompanion> companions;
 };
 
 struct Language {
