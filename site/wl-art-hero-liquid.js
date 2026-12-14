@@ -157,7 +157,7 @@
   }catch(error){console.warn('WebGL unavailable:',error.message);surface.remove();return null;}
  }
 
- const compatibilityOnly=new URLSearchParams(location.search).get('lite')==='1';
+ const compatibilityOnly=root.dataset.heroRenderer==='canvas2d'||new URLSearchParams(location.search).get('lite')==='1';
  let gpu=compatibilityOnly?null:makeGpu(),softFrame=null;
  function draw(){
   const rect={width:box.clientWidth,height:box.clientHeight};
