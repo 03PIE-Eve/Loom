@@ -2,9 +2,9 @@
 
 首批目标是能在「开始」页使用本机模型完成真实问答。界面归独立插件，桌面在没有 AI 时仍能启动。发布分为预览版和稳定版。预览版可独立下载联调，原有功能逐项复验后再更新稳定通道。[开始页设计](ai07-start-page-ui.md) · [安装与失败回滚](ai-plugin-installation.md) · [旧版本回归范围](ai05-delivery-plan.md)
 
-[第五批预览版安装与验证记录](ai-preview-5.md) · [第四批预览版记录](ai-preview-4.md) · [第三批预览版记录](ai-preview-3.md) · [第二批预览版记录](ai-preview-2.md) · [首批预览版记录](ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
+[第六批预览版安装与验证记录](ai-preview-6.md) · [第五批预览版记录](ai-preview-5.md) · [第四批预览版记录](ai-preview-4.md) · [第三批预览版记录](ai-preview-3.md) · [第二批预览版记录](ai-preview-2.md) · [首批预览版记录](ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
 
-2026-12-15 已拆出 8 个可独立安装的 AI 插件。第五批更新 UI、Session、LLM、Harness 和构建契约。沿用第四批的压缩插件、第二批的工作台以及首批的 Agent、Files 和 Materials。下表按实际验收场景列进度。
+2026-12-15 已拆出 8 个可独立安装的 AI 插件。第六批更新 Session、Agent、Harness 与开发 SDK，其余沿用第五批组合。下表按实际验收场景列进度。
 
 ## 安装、服务与交互
 
@@ -41,8 +41,8 @@
 | AI-12 Harness | 逐次审批、拒绝、取消、任务重建、调度 | 实际批准、拒绝、三阶段工作流、提醒、资料与模板预约及重开回看通过，第五批跨四次启动验证两次周期执行和防重放 |
 | AI-13 Files | 工作区浏览、查找、只读预览、搜索后按次审批读取 | 第三批已验证单独留存原文、重开与 4 KiB 节录，实测 PNG、PDF、Markdown 与版本变化的拒绝和重查。第五批已验证本轮差异审阅、目录文字引用、普通检索扩展命中回看及篡改回退 |
 | AI-14 Materials | 快照身份、审批范围、拒绝不泄露正文 | 获准读取与拒绝两条真实链路已通过。第五批删除源文件后核对本机不可变快照 |
-| AI-15 配套安装 | 审查确认、选装、缺包、版本冲突、下载摘要、回滚 | 第四批三次启动验证升级、禁用状态、包复用、卸载保留配置和移除工作区引用。第五批用 GitHub 预发布样本核对身份和摘要。正式在线联装、Agent 和 Harness 完全清理仍待验 |
-| AI-16 联合发布 | 逐仓审核，记录版本、提交与包摘要，安装包与正式通道分别核验 | 首批 14 仓、第二批 6 仓、第三批和第四批各 4 仓，第五批 5 仓。第五批的三个新构建插件通过 48 项组件测试，14 项安装联调含一次单项复测。图片专项沿用第二批记录，稳定通道未切换 |
+| AI-15 配套安装 | 审查确认、选装、缺包、版本冲突、下载摘要、回滚 | 第四批三次启动验证升级、禁用状态、包复用、卸载保留配置和移除工作区引用。第五批用 GitHub 预发布样本核对身份和摘要。第六批在临时配置中验证六包卸载和重装、Agent 与 Harness 完全清理。真实凭据删除未执行，正式在线联装仍待验 |
+| AI-16 联合发布 | 逐仓审核，记录版本、提交与包摘要，安装包与正式通道分别核验 | 首批 14 仓、第二批 6 仓、第三批和第四批各 4 仓，第五批 5 仓，第六批 4 仓。第六批通过 6 项平台与 SDK 定向测试、76 项组件测试、15 项安装联调。图片专项沿用第二批记录，稳定通道未切换 |
 
 ### 稳定版回归门槛
 
@@ -61,7 +61,7 @@
 
 ## 专项 PR 索引
 
-第三至第五批由 `03pie` 提交，`03PIE-Eve` 记录自动审查结论并保留合并提交。Contracts、Session、UI 与 Compaction 分别合入各自的 `main`。LLM 和 Harness 增量先合入工作台契约 7 专项分支，随 [LLM #50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) 和 [Harness #7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) 统一切换。
+第三至第六批由 `03pie` 提交，`03PIE-Eve` 记录自动审查结论并保留合并提交。Contracts、Session、UI 与 Compaction 分别合入各自的 `main`。LLM、Agent 和 Harness 增量先合入工作台契约 7 专项分支，随 [Agent #15](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/15)、[LLM #50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) 和 [Harness #7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) 统一切换。
 
 | 能力 | Contracts | Session | UI | LLM 专项分支 |
 | --- | --- | --- | --- | --- |
@@ -73,6 +73,8 @@
 | 检索技能、目标审批和周期执行 | [#6](https://github.com/03PIE-Eve/Loom-AI-Contracts/pull/6) | [#6](https://github.com/03PIE-Eve/Loom-AI-Session/pull/6) | [#6](https://github.com/03PIE-Eve/Loom-AI-UI/pull/6) | [#55](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/55) |
 | 目录引用、资料快照和网关清理隔离测试 | [#7](https://github.com/03PIE-Eve/Loom-AI-Contracts/pull/7) | [#7](https://github.com/03PIE-Eve/Loom-AI-Session/pull/7) | [#7](https://github.com/03PIE-Eve/Loom-AI-UI/pull/7) | [#56](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/56) |
 | 文件审阅与[检索留存授权 #8](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/8) | [#8](https://github.com/03PIE-Eve/Loom-AI-Contracts/pull/8) | [#8](https://github.com/03PIE-Eve/Loom-AI-Session/pull/8) | [#8](https://github.com/03PIE-Eve/Loom-AI-UI/pull/8) | [#57](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/57) |
+
+第六批包含 [Loom SDK #94](https://github.com/03PIE-Eve/Loom/pull/94)、[Session #9](https://github.com/03PIE-Eve/Loom-AI-Session/pull/9)、[Agent #16](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/16)、[Harness #9](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/9) 和 [LLM 安装验收 #58](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/58)。
 
 ### 工作台契约切换
 
