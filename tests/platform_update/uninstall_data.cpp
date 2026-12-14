@@ -72,9 +72,11 @@ void removesOnlyOwnedConfiguration()
     const auto hashed = QString(64, QLatin1Char('a'));
     const auto bundle = QStringLiteral("bundle-updates/") + hashed;
     const auto ai = QStringLiteral("loom-ai/") + hashed;
+    const auto session = QStringLiteral("loom-ai-session/") + hashed;
     const QStringList settings{
         "preferences/settings.json", "preferences/extension-updates.ini", "branding/brand.json",
         "extensions/desktop-selection.json", bundle + "/state.json",
+        "loom-ai-model.json", session + "/history-location.ini",
         ai + "/history-location.ini", ai + "/history/models.ini"
     };
     for (const auto& path : {legacy, fixture.builtin, registered, neverRegistered}) write(path, workspaceYaml);
@@ -98,12 +100,20 @@ void removesOnlyOwnedConfiguration()
         fixture.path(ai + "/history/report-export.md"),
         fixture.path("loom-ai/history-locations.json"),
         fixture.path("loom-ai/unrelated/history/models.ini"),
+        fixture.path(session + "/history/history.sqlite3"),
+        fixture.path(session + "/history/history.sqlite3-wal"),
+        fixture.path(session + "/history/report-export.md"),
+        fixture.path(session + "/history/models.ini"),
+        fixture.path("loom-ai-session/history-locations.json"),
+        fixture.path("loom-ai-session/unrelated/history-location.ini"),
         fixture.path("bundle-updates/unrelated/state.json"),
         fixture.path("extensions/package.blob"),
         fixture.root.filePath("registered project/source.md"),
         fixture.root.filePath("external plugin models/models.ini")
     };
     for (const auto& path : preserved) write(path, "preserved fixture bytes");
+    const auto external = fixture.root.filePath("external plugin models");
+    write(fixture.path(session + "/history-location.ini"), "[General]\ndirectory=" + external.toUtf8() + "\n");
 
     verify(clearPlatformSettings(fixture.profile), "Removing this profile's known configuration failed.");
     for (const auto& path : {legacy, fixture.builtin, registered, fixture.registry})
@@ -118,6 +128,27 @@ void removesOnlyOwnedConfiguration()
     verify(clearPlatformSettings(fixture.profile), "Configuration cleanup could not be repeated.");
     verifyContents(catalog, unchangedCatalog);
     verify(clearPlatformSettings(fixture.root.filePath("profile absent")), "An absent profile should require no cleanup.");
+}
+
+void rejectsLinkedAiPreferences()
+{
+    const QStringList settings{
+        "loom-ai-model.json", QStringLiteral("loom-ai-session/") + QString(64, QLatin1Char('b')) + "/history-location.ini"
+    };
+    for (const auto& name : settings) {
+        Fixture fixture;
+        const auto path = fixture.path(name);
+        const auto document = fixture.root.filePath("notes.txt");
+        write(fixture.builtin, workspaceYaml);
+        write(path, "preserve these notes");
+        verify(CreateHardLinkW(QDir::toNativeSeparators(document).toStdWString().c_str(),
+                               QDir::toNativeSeparators(path).toStdWString().c_str(), nullptr),
+               "Could not hard-link the isolated AI setting.");
+        verify(!clearPlatformSettings(fixture.profile), "Cleanup accepted a hard-linked AI setting.");
+        verifyContents(fixture.builtin, workspaceYaml);
+        verifyContents(document, "preserve these notes");
+        verifyContents(path, "preserve these notes");
+    }
 }
 
 void rejectsUnsafeTargetsBeforeDeleting()
@@ -168,6 +199,7 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     try {
         removesOnlyOwnedConfiguration();
+        rejectsLinkedAiPreferences();
         rejectsUnsafeTargetsBeforeDeleting();
         return 0;
     } catch (const std::exception& error) {

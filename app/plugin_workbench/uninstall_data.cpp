@@ -180,12 +180,16 @@ bool clearPlatformSettings(const QString& profile)
     for (const auto& path : workspaces)
         if (!planRemoval(path, true, files)) return false;
     for (const auto* name : {"preferences/settings.json", "preferences/extension-updates.ini",
-                             "branding/brand.json", "extensions/desktop-selection.json"}) {
+                             "branding/brand.json", "extensions/desktop-selection.json", "loom-ai-model.json"}) {
         if (!planRemoval(root.filePath(QLatin1String(name)), false, files)) return false;
     }
     const QDir bundles(root.filePath("bundle-updates"));
     for (const auto& name : profileDirectories(bundles))
         if (!planRemoval(bundles.filePath(name + "/state.json"), false, files)) return false;
+    const QDir sessions(root.filePath("loom-ai-session"));
+    for (const auto& name : profileDirectories(sessions))
+        if (!planRemoval(sessions.filePath(name + "/history-location.ini"), false, files)) return false;
+    // In-place upgrades may leave preferences from the combined AI plugin.
     const QDir llm(root.filePath("loom-ai"));
     for (const auto& name : profileDirectories(llm)) {
         if (!planRemoval(llm.filePath(name + "/history-location.ini"), false, files) ||
