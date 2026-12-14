@@ -18,6 +18,8 @@
  const side=44, buf=new Float32Array(side*side*3), angles=(Math.sqrt(5)-1)/4, inv=(5-Math.sqrt(5))/20;
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(x,b));
  const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
+ // Lift only the lit part of each dot, rolling off the gain before highlights clip.
+ const dotLight=band=>{const v=1.46*band**.93;return v*(1+.22*(1-smooth(.54,1.24,v)));};
  function noise(x,y,z,w){
   const sk=(x+y+z+w)*angles, i=Math.floor(x+sk),j=Math.floor(y+sk),k=Math.floor(z+sk),l=Math.floor(w+sk), un=(i+j+k+l)*inv;
   x+=un-i;y+=un-j;z+=un-k;w+=un-l;
@@ -158,7 +160,7 @@
    }
    const t=smooth(.10,.85,wx*.5+.5);
    const ir=light?.23:.21+.75*t,ig=light?.34:.46+.15*t,ib=light?.62:.86-.52*t;
-   const dotR=1.46*red**.93,dotG=1.46*green**.93,dotB=1.46*blue**.93;
+   const dotR=dotLight(red),dotG=dotLight(green),dotB=dotLight(blue);
    for(let yy=Math.max(0,Math.floor(y-reach));yy<Math.min(H,Math.ceil(y+reach));yy++){
     for(let xx=Math.max(0,Math.floor(x-reach));xx<Math.min(W,Math.ceil(x+reach));xx++){
      const bx=xx+.5-x,by=yy+.5-y;
