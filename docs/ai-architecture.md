@@ -1,6 +1,6 @@
 # Loom AI 架构设计
 
-**契约 7 的开发基线为八个独立插件。** 参见[拆分计划、边界和验收记录](ai-plugin-split.md)。桌面拥有「开始」页，UI 贡献抽屉会话视图，Session 管理历史与任务，Compaction 提供可选摘要，LLM 仅负责模型网关。Agent、Harness、Files 和 Materials 各自发布。
+**Loom 1.1.0 已发布八个独立 AI 插件。** 参见[正式包、安装与升级](ai-1.1.0.md)和[拆分计划、边界和验收记录](ai-plugin-split.md)。桌面拥有「开始」页，UI 贡献抽屉会话视图，Session 管理历史与任务，Compaction 提供可选摘要，LLM 仅负责模型网关。Agent、Harness、Files 和 Materials 各自发布。
 
 ## 契约 6 历史记录
 
