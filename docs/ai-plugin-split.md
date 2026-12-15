@@ -2,9 +2,9 @@
 
 首批目标是能在「开始」页使用本机模型完成真实问答。界面归独立插件，桌面在没有 AI 时仍能启动。发布分为预览版和稳定版。预览版可独立下载联调，原有功能逐项复验后再更新稳定通道。[开始页设计](ai07-start-page-ui.md) · [安装与失败回滚](ai-plugin-installation.md) · [旧版本回归范围](ai05-delivery-plan.md)
 
-[第七批预览版安装与验证记录](ai-preview-7.md) · [第六批预览版记录](ai-preview-6.md) · [第五批预览版记录](ai-preview-5.md) · [第四批预览版记录](ai-preview-4.md) · [第三批预览版记录](ai-preview-3.md) · [第二批预览版记录](ai-preview-2.md) · [首批预览版记录](ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
+[第八批预览版安装与验证记录](ai-preview-8.md) · [第七批预览版记录](ai-preview-7.md) · [第六批预览版记录](ai-preview-6.md) · [第五批预览版记录](ai-preview-5.md) · [第四批预览版记录](ai-preview-4.md) · [第三批预览版记录](ai-preview-3.md) · [第二批预览版记录](ai-preview-2.md) · [首批预览版记录](ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
 
-2026-12-15 已拆出 8 个可独立安装的 AI 插件。第七批更新 UI 和 Session，其他六个插件和 SDK 沿用第六批组合。下表按实际验收场景列进度。
+2026-12-15 已拆出 8 个可独立安装的 AI 插件。第八批更新 UI 和 Session 到 0.11.1，其他六个插件和 SDK 沿用第六批组合。下表按实际验收场景列进度。
 
 ## 安装、服务与交互
 
@@ -36,13 +36,13 @@
 | AI-07 开始页与 UI | 无服务时只显示动效与插件区。验证依赖启停、展开与折叠、独立 UI 退役 | 原生桌面和真实安装已验证 |
 | AI-08 会话 | 无文件夹首次提交、多轮、取消、搜索、分支、后台写入、冷启动回看 | 多轮、敏感历史授权、节录隔离、自动标题和重启回看已验证。第三批验证跨工作区检索、归档只读、短词回退和定位。第四批核对失败重试沿用原任务与原快照，保留未发草稿 |
 | AI-09 模型 | 仅本机 vLLM、独立模型设置、令牌测量、流式取消、工具消息校验 | 本机 qwen35-4b 已验证文本和图片复用，配置提交失败的凭据回滚已测。第三批通过已存、临时和匿名三种模型目录请求测试 |
-| AI-10 压缩 | 可停用、预览与应用、恢复原文、自动触发、超限反馈 | 第四批自动压缩改为默认关闭。验证授权重开、切换模型后撤销、当轮资料计量、超限保留草稿和手动还原。本机实测 3584 / 4096 token 触发摘要 |
-| AI-11 Agent | Wuwe 多步调用、增强模式、技能和计划 | 计划步骤、澄清、摘要技能、委派、团队、目标和上下文度量已测。第三批跨三次启动验证草案审核，第五批验证检索技能、目标审批、拒绝和授权撤回。第七批验证同名技能版本、草稿隔离、交付物和子会话定位 |
+| AI-10 压缩 | 可停用、预览与应用、恢复原文、自动触发、超限反馈 | 第四批自动压缩改为默认关闭。验证授权重开、切换模型后撤销、当轮资料计量、超限保留草稿和手动还原。本机实测 3584 / 4096 token 触发摘要。第八批验证自动压缩中止、保留草稿和增量合并 |
+| AI-11 Agent | Wuwe 多步调用、增强模式、技能和计划 | 计划步骤、澄清、摘要技能、委派、团队、目标和上下文度量已测。第三批跨三次启动验证草案审核，第五批验证检索技能、目标审批、拒绝和授权撤回。第七批验证同名技能版本、草稿隔离、交付物和子会话定位。第八批验证问询历史和团队中断 |
 | AI-12 Harness | 逐次审批、拒绝、取消、任务重建、调度 | 实际批准、拒绝、三阶段工作流、提醒、资料与模板预约及重开回看通过，第五批跨四次启动验证两次周期执行和防重放。第七批验证资料摘要中断后由用户重试，按原回执恢复且不重复读取 |
 | AI-13 Files | 工作区浏览、查找、只读预览、搜索后按次审批读取 | 第三批已验证单独留存原文、重开与 4 KiB 节录，实测 PNG、PDF、Markdown 与版本变化的拒绝和重查。第五批已验证本轮差异审阅、目录文字引用、普通检索扩展命中回看及篡改回退 |
 | AI-14 Materials | 快照身份、审批范围、拒绝不泄露正文 | 获准读取与拒绝两条真实链路已通过。第五批删除源文件后核对本机不可变快照 |
 | AI-15 配套安装 | 审查确认、选装、缺包、版本冲突、下载摘要、回滚 | 第四批三次启动验证升级、禁用状态、包复用、卸载保留配置和移除工作区引用。第五批用 GitHub 预发布样本核对身份和摘要。第六批在临时配置中验证六包卸载和重装、Agent 与 Harness 完全清理。真实凭据删除未执行，正式在线联装仍待验 |
-| AI-16 联合发布 | 逐仓审核，记录版本、提交与包摘要，安装包与正式通道分别核验 | 首批 14 仓、第二批 6 仓、第三批和第四批各 4 仓，第五批 5 仓，第六批 4 仓，第七批 2 仓。第七批通过 46 项组件测试和 18 项安装联调。图片专项沿用第二批记录，稳定通道未切换 |
+| AI-16 联合发布 | 逐仓审核，记录版本、提交与包摘要，安装包与正式通道分别核验 | 首批 14 仓、第二批 6 仓、第三批和第四批各 4 仓，第五批 5 仓，第六批 4 仓，第七批 2 仓，第八批 3 仓。第八批完整复跑 29 项安装验收、46 项组件、21 项平台测试通过。图片专项沿用第二批记录，稳定通道未切换 |
 
 ### 稳定版回归门槛
 
@@ -61,7 +61,7 @@
 
 ## 专项 PR 索引
 
-第三至第七批由 `03pie` 提交，`03PIE-Eve` 记录自动审查结论并保留合并提交。Contracts、Session、UI 与 Compaction 分别合入各自的 `main`。LLM、Agent 和 Harness 增量先合入工作台契约 7 专项分支，随 [Agent #15](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/15)、[LLM #50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) 和 [Harness #7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) 统一切换。
+第三至第八批由 `03pie` 提交，`03PIE-Eve` 记录自动审查结论并保留合并提交。Contracts、Session、UI 与 Compaction 分别合入各自的 `main`。LLM、Agent 和 Harness 增量先合入工作台契约 7 专项分支，随 [Agent #15](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/15)、[LLM #50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) 和 [Harness #7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) 统一切换。
 
 | 能力 | Contracts | Session | UI | LLM 专项分支 |
 | --- | --- | --- | --- | --- |
@@ -76,23 +76,24 @@
 
 第六批包含 [Loom SDK #94](https://github.com/03PIE-Eve/Loom/pull/94)、[Session #9](https://github.com/03PIE-Eve/Loom-AI-Session/pull/9)、[Agent #16](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/16)、[Harness #9](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/9) 和 [LLM 安装验收 #58](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/58)。
 
-第七批包含 [Session #10](https://github.com/03PIE-Eve/Loom-AI-Session/pull/10)、[UI #9](https://github.com/03PIE-Eve/Loom-AI-UI/pull/9) 和 [LLM 安装验收 #59](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/59)。额外验收发现两处待修复行为，分别是 Agent 退役显示为用户取消、自动压缩准备期无法点击停止。详情见[验收记录](ai-preview-7.md)。
+第七批包含 [Session #10](https://github.com/03PIE-Eve/Loom-AI-Session/pull/10)、[UI #9](https://github.com/03PIE-Eve/Loom-AI-UI/pull/9) 和 [LLM 安装验收 #59](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/59)。额外验收发现并在第八批修复了两处行为，分别是 Agent 退役显示为用户取消、自动压缩准备期无法点击停止。详情见[验收记录](ai-preview-7.md)。
+
+第八批包含 [Contracts #9](https://github.com/03PIE-Eve/Loom-AI-Contracts/pull/9)、[Session #11](https://github.com/03PIE-Eve/Loom-AI-Session/pull/11)、[UI #10](https://github.com/03PIE-Eve/Loom-AI-UI/pull/10)、[LLM 安装验收 #60](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/60) 及平台配置清理 [Loom #97](https://github.com/03PIE-Eve/Loom/pull/97)。[复测记录](ai-preview-8.md)区分真实推理、合成回环、隔离卸载和未核验项目。
 
 ### 工作台契约切换
 
-2026-12-14 核对时，下列 PR 从 `ai07/start-page-v7` 指向各仓的 `main`，均为未合并的草稿。此处的提交是核对时分支头，后续提交仍可更新对应 PR。预览版标签用于固定构建输入，合并记录和发布记录分开核对。
+下列插件保留原草稿提交，由 `03pie` 发起合入 `main` 的 PR，`03PIE-Eve` 记录自动审查并保留合并提交。旧草稿和正式 PR 包含相同改动，不能重复计算。平台变更承接 [Loom #84](https://github.com/03PIE-Eve/Loom/pull/84)，合入时保留官网同期更新。
 
-| 拉取请求 | 审阅重点 | 核对时的提交 |
-| --- | --- | --- |
-| [Loom #84](https://github.com/03PIE-Eve/Loom/pull/84) | 支持开始页视图、配套安装和工作台契约 7 | `9a1954f6` |
-| [Loom-Desktop-Ela #5](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/5) | 将概述改为开始页并接入可选会话视图 | `9ef571ad` |
-| [Loom-Workspace-Extensions #3](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/3) | 在安装预览中解析、复核和提交配套包 | `a86cf63d` |
-| [Loom-Language-zh-CN #3](https://github.com/03PIE-Eve/Loom-Language-zh-CN/pull/3) | 更新开始页、配套安装与错误提示翻译 | `2c0b4ea3` |
-| [Loom-Runtime-Logs #1](https://github.com/03PIE-Eve/Loom-Runtime-Logs/pull/1) | 按工作台契约 7 重建运行日志服务 | `b95876a1` |
-| [Loom-AI-Agent #15](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/15) | 以独立契约构建 Wuwe Agent，配套安装 Harness | `0d120554` |
-| [Loom-AI-Harness #7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) | 按工作台契约 7 独立构建和发布 Harness | `f4087f31` |
-| [Loom-AI-Tool-Files #1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/pull/1) | 将只读 Files 接入独立业务契约与发行清单 | `6293604b` |
-| [Loom-AI-Tool-Materials #1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/1) | 按工作台契约 7 构建不可变资料工具 | `c87b04ca` |
-| [Loom-AI-LLM #50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) | 将 LLM 拆分为模型网关并迁移真实宿主验收 | `1f56f429` |
+| 仓库 | 初始草稿 | 主分支 PR | 范围 |
+| --- | --- | --- | --- |
+| Loom-Desktop-Ela | [#5](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/5) | [#6](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/6) | 将概述改为开始页并接入可选会话视图 |
+| Loom-Workspace-Extensions | [#3](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/3) | [#4](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/4) | 在安装预览中解析、复核和提交配套包 |
+| Loom-Language-zh-CN | [#3](https://github.com/03PIE-Eve/Loom-Language-zh-CN/pull/3) | [#4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/pull/4) | 更新开始页、配套安装与错误提示翻译 |
+| Loom-Runtime-Logs | [#1](https://github.com/03PIE-Eve/Loom-Runtime-Logs/pull/1) | [#2](https://github.com/03PIE-Eve/Loom-Runtime-Logs/pull/2) | 按工作台契约 7 重建运行日志服务 |
+| Loom-AI-Agent | [#15](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/15) | [#17](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/17) | 以独立契约构建 Wuwe Agent，配套安装 Harness |
+| Loom-AI-Harness | [#7](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/7) | [#10](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/10) | 按工作台契约 7 独立构建和发布 Harness |
+| Loom-AI-Tool-Files | [#1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/pull/1) | [#2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/pull/2) | 将只读 Files 接入独立业务契约与发行清单 |
+| Loom-AI-Tool-Materials | [#1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/1) | [#2](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/2) | 按工作台契约 7 构建不可变资料工具 |
+| Loom-AI-LLM | [#50](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/50) | [#61](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/61) | 将 LLM 拆分为模型网关并迁移真实宿主验收 |
 
-新建的 [UI](https://github.com/03PIE-Eve/Loom-AI-UI)、[Session](https://github.com/03PIE-Eve/Loom-AI-Session)、[Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction) 和 [Contracts](https://github.com/03PIE-Eve/Loom-AI-Contracts) 通过 `main` 初始化，以上十个 PR 未涵盖这四个仓。
+新建的 [UI](https://github.com/03PIE-Eve/Loom-AI-UI)、[Session](https://github.com/03PIE-Eve/Loom-AI-Session)、[Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction) 和 [Contracts](https://github.com/03PIE-Eve/Loom-AI-Contracts) 通过 `main` 初始化，按前述增量 PR 独立审查和发布。
