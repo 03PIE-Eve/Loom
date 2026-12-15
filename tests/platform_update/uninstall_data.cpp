@@ -130,6 +130,65 @@ void removesOnlyOwnedConfiguration()
     verify(clearPlatformSettings(fixture.root.filePath("profile absent")), "An absent profile should require no cleanup.");
 }
 
+void rejectsIncompleteProfileEnumeration()
+{
+    const auto digest = QString(64, QLatin1Char('e'));
+    const QStringList roots{"bundle-updates", "loom-ai-session", "loom-ai"};
+    const QStringList cases{roots[0], roots[1], roots[2], roots[0] + "/" + digest,
+                            roots[1] + "/" + digest, roots[2] + "/" + digest, roots[2] + "/" + digest + "/history"};
+    for (const auto& relative : cases) {
+        Fixture fixture;
+        const auto path = fixture.path(relative);
+        const auto earlier = fixture.path("preferences/settings.json");
+        const auto catalog = fixture.path("extensions/extensions.json");
+        const auto preference = R"({"formatVersion":1,"extensions":[],"selectedLanguage":"org.loom.language.zh-cn"})";
+        write(fixture.builtin, workspaceYaml);
+        write(earlier, "preserve");
+        write(catalog, preference);
+        fixture.registerPaths({});
+        auto preserved = [&] {
+            verifyContents(fixture.builtin, workspaceYaml);
+            verifyContents(earlier, "preserve");
+            verifyContents(catalog, preference);
+            verifyContents(fixture.registry, "[]");
+        };
+
+        write(path, "not a directory");
+        verify(!clearPlatformSettings(fixture.profile), "Accepted a file in place of a profile directory.");
+        preserved();
+        verifyContents(path, "not a directory");
+        verify(QFile::remove(path), "Could not release fixture file.");
+
+        const auto target = fixture.root.filePath("empty target");
+        const auto alias = QDir::toNativeSeparators(path);
+        verify(QDir().mkpath(target) &&
+               QProcess::execute("cmd.exe", {"/c", "mklink", "/J", alias, QDir::toNativeSeparators(target)}) == 0,
+               "Could not create an isolated empty junction.");
+        const bool accepted = clearPlatformSettings(fixture.profile);
+        verify(RemoveDirectoryW(alias.toStdWString().c_str()), "Could not release the isolated junction.");
+        verify(!accepted, "Accepted an empty junction as a profile directory.");
+        preserved();
+        verify(QDir().mkpath(path), "Could not create empty profile directory.");
+        QString setting;
+        if (roots.contains(relative)) {
+            setting = QDir(path).filePath(digest + (relative == "bundle-updates" ? "/state.json" : "/history-location.ini"));
+            write(setting, "nested preference");
+            const auto native = alias.toStdWString();
+            const auto lock = CreateFileW(native.c_str(), FILE_LIST_DIRECTORY, 0, nullptr, OPEN_EXISTING,
+                                          FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+            verify(lock != INVALID_HANDLE_VALUE, "Could not exclusively open the test directory.");
+            const bool acceptedBusy = clearPlatformSettings(fixture.profile);
+            CloseHandle(lock);
+            verify(!acceptedBusy, "A sharing violation was mistaken for an empty profile.");
+            preserved();
+            verifyContents(setting, "nested preference");
+        }
+        verify(clearPlatformSettings(fixture.profile) && !QFile::exists(earlier) && !QFile::exists(fixture.builtin) &&
+               !QFile::exists(fixture.registry) && (setting.isEmpty() || !QFile::exists(setting)),
+               "Could not retry after resolving the profile obstruction.");
+    }
+}
+
 void rejectsLinkedAiPreferences()
 {
     const QStringList settings{
@@ -200,6 +259,7 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     try {
         removesOnlyOwnedConfiguration();
+        rejectsIncompleteProfileEnumeration();
         rejectsLinkedAiPreferences();
         rejectsUnsafeTargetsBeforeDeleting();
         return 0;

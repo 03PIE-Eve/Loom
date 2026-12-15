@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$ReleaseLock,
     [Parameter(Mandatory)][string]$LogQuery,
     [string]$PreviousInstaller,
-    [pscredential]$SmokeCredential
+    [pscredential]$SmokeCredential,
+    [switch]$VerifyConfigurationRemoval
 )
 
 $ErrorActionPreference = 'Stop'
@@ -150,7 +151,9 @@ try {
         WorkbenchSha256 = (Get-FileHash -LiteralPath $workbench -Algorithm SHA256).Hash
     }
     $smoke.DefaultInstallLocation = $true
+    if ($VerifyConfigurationRemoval) { $smoke.VerifyConfigurationRemoval = $true }
     Invoke-CandidateSmoke $smoke $run 'fresh-install' $SmokeCredential
+    $smoke.Remove('VerifyConfigurationRemoval')
     $smoke.Remove('DefaultInstallLocation')
     $rehearsalResult = $null
     if ($previous) {

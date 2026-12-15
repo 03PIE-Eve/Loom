@@ -171,5 +171,6 @@ try {
     $candidate.LogQuery = $query
     $candidate.ReleaseLock = $releaseLock
     $candidate.SmokeCredential = $credential
+    $candidate.VerifyConfigurationRemoval = $true
     & (Join-Path $PSScriptRoot 'test-platform-release-candidate.ps1') @candidate
 } finally { Remove-LocalUser -SID $user.Sid }
