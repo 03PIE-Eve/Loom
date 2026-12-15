@@ -5,6 +5,7 @@
 | 可移植 Core、配置和模块数据契约 | `ctest --preset core-gcc-debug` |
 | Windows x64 Core 和 Native 模块 | `ctest --preset core-msvc-debug` |
 | Qt 平台集成、模块加载和运行日志接口 | `ctest --preset ela-msvc-release` |
+| [MK 插件动态生命周期验证](mk-a-report.md) | `ctest --preset ela-msvc-release -L "^mk_a$"`。完整容量边界另在配置时启用 `PLUGIN_RUNTIME_MK_CAPACITY=ON` |
 | 安装树 SDK、插件编译和离线诊断 | 配置桌面预设时启用 `PLUGIN_RUNTIME_INSTALL_SDK=ON`，构建后运行下文的 SDK 工作流用例 |
 | 真实桌面装配和跨仓消费者 | 另设 `PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS` 为已装配运行目录，构建后运行 `ctest --preset ela-msvc-release -L 'sdk\|integration'` |
 
