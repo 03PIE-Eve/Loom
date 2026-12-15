@@ -420,12 +420,16 @@ try {
         $llmFixtureProfile = Join-Path $profilePath ('loom-ai/' + ('a' * 64))
         $modelPreferences = Join-Path $llmFixtureProfile 'history/models.ini'
         $historyLocation = Join-Path $llmFixtureProfile 'history-location.ini'
-        foreach ($file in @($preferences, $modelPreferences, $historyLocation)) {
+        $sessionProfile = Join-Path $profilePath ('loom-ai-session/' + ('b' * 64))
+        $settings = @($preferences, $modelPreferences, $historyLocation,
+                      (Join-Path $profilePath 'loom-ai-model.json'), (Join-Path $profilePath 'loom-ai-ui.json'),
+                      (Join-Path $profilePath 'loom-ai-session.json'), (Join-Path $sessionProfile 'history-location.ini'))
+        foreach ($file in $settings) {
             if (Test-Path -LiteralPath $file) { continue }
             $null = [IO.Directory]::CreateDirectory((Split-Path $file -Parent))
             Set-Content -LiteralPath $file -Value $suffix -Encoding UTF8
         }
-        $configurationHashes = @(Get-FileHash -LiteralPath @($preferences, $sessionFile, $modelPreferences, $historyLocation))
+        $configurationHashes = @(Get-FileHash -LiteralPath ($settings + $sessionFile))
     } else {
         $configurationHashes = @()
     }
@@ -455,7 +459,9 @@ try {
         Install-Release $setup 'configuration-uninstall-install' -FirstInstall
         $externalConfig = Join-Path $evidence 'unregistered/session.yaml'
         $null = [IO.Directory]::CreateDirectory((Split-Path $externalConfig -Parent))
+        $null = [IO.Directory]::CreateDirectory((Join-Path $sessionProfile 'history'))
         $preserved = @((Join-Path $profilePath 'preferences/user-note.txt'), (Join-Path $llmFixtureProfile 'history/history.sqlite3'),
+                       (Join-Path $sessionProfile 'history/history.sqlite3'), (Join-Path $profilePath 'loom-ai-session/history-locations.json'),
                        (Join-Path $workspace 'user-export.md'), $externalConfig)
         foreach ($file in $preserved) { Set-Content -LiteralPath $file -Value $suffix -Encoding UTF8 }
         $preservedHashes = @(Get-FileHash -LiteralPath $preserved)

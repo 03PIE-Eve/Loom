@@ -44,6 +44,14 @@ if(NOT resolved_stage STREQUAL stage)
 endif()
 file(REMOVE_RECURSE "${stage}")
 
+string(JSON format_type TYPE "${descriptor}" formatVersion)
+string(JSON format GET "${descriptor}" formatVersion)
+if(NOT format_type STREQUAL "NUMBER" OR
+   (kind STREQUAL "language" AND NOT format STREQUAL "1") OR
+   (NOT kind STREQUAL "language" AND NOT format STREQUAL "2") OR
+   NOT kind MATCHES "^(business|desktop|desktop-layout|language|service)$")
+    message(FATAL_ERROR "Native packages require formatVersion 2 and language resources require version 1")
+endif()
 if(kind STREQUAL "language")
     string(JSON module GET "${descriptor}" moduleId)
     string(JSON version GET "${descriptor}" version)
@@ -53,8 +61,9 @@ else()
     string(JSON version GET "${native_manifest}" moduleVersion)
     string(JSON platform GET "${native_manifest}" platform)
     string(JSON sdk_version GET "${descriptor}" workbench version)
+    string(JSON sdk_contract_type TYPE "${descriptor}" workbench contract)
     string(JSON sdk_contract GET "${descriptor}" workbench contract)
-    if(NOT platform STREQUAL "windows-x64" OR NOT sdk_version STREQUAL WorkbenchHost_VERSION OR
+    if(NOT sdk_contract_type STREQUAL "STRING" OR NOT platform STREQUAL "windows-x64" OR NOT sdk_version STREQUAL WorkbenchHost_VERSION OR
             NOT sdk_contract STREQUAL WorkbenchHost_BUNDLE_CONTRACT)
         message(FATAL_ERROR "The archive must target Windows x64 and declare the publishing SDK's Workbench contract")
     endif()

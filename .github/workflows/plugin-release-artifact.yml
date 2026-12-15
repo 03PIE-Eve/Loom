@@ -47,7 +47,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $tag = $env:PLUGIN_RUNTIME_SDK_TAG
           if ($tag.Length -gt 69 -or $tag -cnotmatch '\Asdk-v(?<version>(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2})\z') {
-            throw 'Use an exact SDK release tag such as sdk-v1.0.0.'
+            throw 'Use an exact SDK release tag such as sdk-v1.1.0.'
           }
           $version = $Matches.version
           $api = 'https://api.github.com/repos/03PIE-Eve/Loom'
@@ -137,6 +137,9 @@ jobs:
           if (-not (Select-String -LiteralPath $contract -SimpleMatch $declared -Quiet)) {
             throw 'The ZIP does not contain the Workbench SDK version identified by the Release tag.'
           }
+          $bundle = Select-String -LiteralPath $contract -Pattern '^set\(WorkbenchHost_BUNDLE_CONTRACT "([1-9][0-9]*)"\)$'
+          if ($bundle.Count -ne 1) { throw 'The SDK must declare one Workbench contract.' }
+          "PLUGIN_RUNTIME_BUNDLE_CONTRACT=$($bundle.Matches[0].Groups[1].Value)" >> $env:GITHUB_ENV
           "PLUGIN_RUNTIME_WORKBENCH_SDK=$sdk" >> $env:GITHUB_ENV
           "PLUGIN_RUNTIME_WORKBENCH_VERSION=$version" >> $env:GITHUB_ENV
 
@@ -210,6 +213,7 @@ jobs:
           $manifest = Join-Path $directory 'plugin-release.json'
           $descriptor = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
           if ($descriptor.schemaVersion -ne 1 -or $descriptor.workbenchVersion -cne $env:PLUGIN_RUNTIME_WORKBENCH_VERSION -or
+              $descriptor.workbenchContract -isnot [string] -or $descriptor.workbenchContract -cne $env:PLUGIN_RUNTIME_BUNDLE_CONTRACT -or
               $descriptor.platform -cne $platform -or $descriptor.asset.name -cne $archives[0].Name -or
               (Get-FileHash -LiteralPath $archives[0].FullName -Algorithm SHA256).Hash -ine $descriptor.asset.sha256) {
             throw 'The release descriptor does not identify the produced extension package and its SDK version.'

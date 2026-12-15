@@ -2,6 +2,7 @@
  * @brief Exercise the real platform with independently built plugin packages staged by the release tooling.
  */
 #include "product_profile.hpp"
+#include "package_p.hpp"
 #include "../workbench_test_session.hpp"
 #include "staged_notifications.hpp"
 #include "staged_output_archive.hpp"
@@ -39,12 +40,13 @@ using namespace plugin_runtime::workbench;
 
 enum class StagedCase {
     Workbench, Trial, VersionedLogsTrial, ConfirmedLogsRecovery, ConfigurationArchive, HistoricalOutput, PublicationArchive,
-    NotificationArchive, NotificationArchiveFault, WorkspaceRecovery
+    NotificationArchive, NotificationArchiveFault, WorkspaceRecovery, Language
 };
 
 struct StagedCaseMode { const char* argument; StagedCase test; bool reopen; };
 constexpr StagedCaseMode stagedCases[]{
     {"--workbench", StagedCase::Workbench, false},
+    {"--language", StagedCase::Language, true},
     {"--trial", StagedCase::Trial, true},
     {"--versioned-logs-trial", StagedCase::VersionedLogsTrial, true},
     {"--confirmed-logs-recovery", StagedCase::ConfirmedLogsRecovery, true},
@@ -147,6 +149,43 @@ void verifyInventory(const Workbench& host)
                 !found->version.isEmpty() && found->packageHash.size() == 64, role.module);
         if (role.kind == ExtensionKind::Desktop) require(found->current, "The staged Ela desktop is not active.");
     }
+}
+
+void verifyLanguage(const Workbench& host, const QString& archive, bool reader)
+{
+    using namespace plugin_runtime::extensions;
+    const auto controls = host.extensionControls();
+    QTemporaryDir inspected;
+    require(inspected.isValid(), "Could not inspect the staged language archive");
+    const auto package = checked(extensions::detail::unpack(archive, inspected.path()));
+    require(package.kind == "language", "The staged language fixture must be a language pack.");
+    if (!reader) {
+        const auto review = await(controls->preview(archive));
+        require(review->value().sha256 == package.packageHash, "Incorrect language review digest.");
+        await(controls->installReviewed(review->value()));
+        await(controls->apply(ui::ExtensionAction::Enable, package.moduleId, {}, package.packageHash));
+    }
+    const auto inventory = checked(controls->list());
+    const auto found = std::find_if(inventory.cbegin(), inventory.cend(), [&](const auto& item) {
+        return item.id == package.moduleId;
+    });
+    require(found != inventory.cend() && found->current == reader && found->pending != reader &&
+            !found->missing && found->defaultOnNextLaunch, "Unexpected language activation or restart state.");
+    if (!reader) return;
+    QFile file(inspected.filePath(QLatin1String(extensions::detail::localizationSnapshotFile)));
+    require(file.open(QIODevice::ReadOnly), "Could not read the verified localization snapshot.");
+    const auto translations = QJsonDocument::fromJson(file.readAll()).object().value(desktopModuleId).toObject();
+    const auto expected = translations.value("workbench.start").toString();
+    require(!expected.isEmpty() && QCoreApplication::translate("PluginRuntimeDesktop", "workbench.start") == expected,
+            "The staged language pack did not translate Start after restart.");
+    for (const auto window : QApplication::topLevelWidgets()) {
+        const auto action = window->findChild<QAction*>("PluginRuntimeOpenHome");
+        if (action && action->text() == expected) {
+            std::cout << "Translated Start command: " << expected.toUtf8().constData() << '\n';
+            return;
+        }
+    }
+    throw std::runtime_error("The desktop did not expose the localized Start command.");
 }
 
 /** @brief 暂存随附包作为试用夹具，重开时只读取用于核对的包身份。 */
@@ -404,13 +443,14 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
     require(QFileInfo(workspace).isDir(), "The isolated workspace is unavailable.");
     const bool versionedTrial = test == StagedCase::VersionedLogsTrial;
     const bool workspaceRecovery = test == StagedCase::WorkspaceRecovery;
+    const bool language = test == StagedCase::Language;
     const bool bundleTrial = versionedTrial || workspaceRecovery || test == StagedCase::Trial;
     const bool recoverLogs = test == StagedCase::ConfirmedLogsRecovery;
-    QCoreApplication::setApplicationName(bundleTrial || recoverLogs ? QFileInfo(trialProfile).fileName()
+    QCoreApplication::setApplicationName(bundleTrial || recoverLogs || language ? QFileInfo(trialProfile).fileName()
         : "PluginRuntime-Bundles-" + QUuid::createUuid().toString(QUuid::WithoutBraces));
     const auto data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     QVector<extensions::Package> candidates;
-    if (bundleTrial || recoverLogs) {
+    if (bundleTrial || recoverLogs || language) {
         const auto expected = QFileInfo(trialProfile).canonicalFilePath();
         require(!expected.isEmpty() && QFileInfo(data).canonicalFilePath().compare(expected, Qt::CaseInsensitive) == 0,
                 "The child did not resolve the parent-owned test profile.");
@@ -422,7 +462,7 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
             candidates.push_back(versionedLogsTrial(updatePackage, data, reader));
         } else if (recoverLogs || workspaceRecovery) {
             candidates.push_back(installedBundleTrial(data, ProductRole::Desktop, reader));
-        } else {
+        } else if (!language) {
             for (const auto role : {ProductRole::Logs, ProductRole::Extensions, ProductRole::Desktop})
                 candidates.push_back(installedBundleTrial(data, role, reader));
         }
@@ -441,7 +481,7 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
     if (test == StagedCase::NotificationArchive) notification = reader ? StagedNotification::Read : StagedNotification::Seed;
     if (test == StagedCase::NotificationArchiveFault) notification = StagedNotification::Fault;
     if (notification) prepareStagedNotification(workspace, *notification);
-    Workbench host(true, recoverLogs ? BundleLaunch::Confirmed : BundleLaunch::Trial);
+    Workbench host(!language, recoverLogs ? BundleLaunch::Confirmed : BundleLaunch::Trial);
     std::optional<ConfigurationArchiveRun> archive;
     const auto close = [&] {
         await(host.close());
@@ -484,6 +524,7 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
                 "Opening the default workspace failed.");
         verifyPublishedContracts(host);
         verifyInventory(host);
+        if (language) verifyLanguage(host, updatePackage, reader);
         checked(host.writeOutput("Staged plugin integration probe"));
         if (test == StagedCase::ConfigurationArchive) archive = exerciseConfigurationArchive(host, workspace);
         if (test == StagedCase::HistoricalOutput)
@@ -705,7 +746,7 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
     copySystem(QDir(arguments.at(1)), runtime);
     QString candidate;
     std::optional<QTemporaryDir> trialProfile;
-    if (test.test == StagedCase::Trial || test.test == StagedCase::VersionedLogsTrial ||
+    if (test.test == StagedCase::Trial || test.test == StagedCase::VersionedLogsTrial || test.test == StagedCase::Language ||
         test.test == StagedCase::ConfirmedLogsRecovery || test.test == StagedCase::WorkspaceRecovery) {
         QStandardPaths::setTestModeEnabled(true);
         const auto testData = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
@@ -714,9 +755,9 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
         require(!base.isEmpty(), "Could not resolve the Qt test profile base.");
         trialProfile.emplace(QDir(base).filePath("PluginRuntime-Bundles-" + QString(32, QLatin1Char('X'))));
         require(trialProfile->isValid(), "Could not create the isolated bundle trial profile.");
-        if (test.test == StagedCase::VersionedLogsTrial) {
-            candidate = runtime.filePath("logs-update.pluginpkg");
-            require(QFile::copy(updatePackage, candidate), "Could not copy the prebuilt versioned logs archive.");
+        if (test.test == StagedCase::VersionedLogsTrial || test.test == StagedCase::Language) {
+            candidate = runtime.filePath("candidate.pluginpkg");
+            require(QFile::copy(updatePackage, candidate), "Could not copy the prebuilt archive.");
         }
     }
     const QFileInfo exe(QCoreApplication::applicationFilePath());
@@ -755,6 +796,7 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
         if (child.exitStatus() != QProcess::NormalExit || child.exitCode() != 0)
             throw std::runtime_error("The staged workbench failed during " + phase.toStdString() + " with exit code " +
                                      std::to_string(child.exitCode()) + ": " + child.readAll().toStdString());
+        if (test.test == StagedCase::Language) std::cout << child.readAllStandardOutput().toStdString();
     }
     if (trialProfile) require(trialProfile->remove(), "Could not clean the isolated profile after the trial processes exited.");
     verifyPinnedDigest(runtime);
@@ -796,8 +838,8 @@ int main(int argc, char** argv)
                 const auto* test = arguments.size() >= 2 ? stagedCase(arguments.at(1)) : nullptr;
                 if (test) arguments.removeAt(1);
                 QString updatePackage;
-                if (test && test->test == StagedCase::VersionedLogsTrial) {
-                    require(arguments.size() >= 5, "Specify a prebuilt newer logs archive and a composed runtime.");
+                if (test && (test->test == StagedCase::VersionedLogsTrial || test->test == StagedCase::Language)) {
+                    require(arguments.size() >= 5, "Specify a prebuilt candidate archive and a composed runtime.");
                     updatePackage = arguments.takeAt(1);
                 }
                 verifyStagedRuntime(arguments, test ? *test : stagedCases[0], updatePackage);

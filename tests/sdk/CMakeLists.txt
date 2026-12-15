@@ -6,6 +6,14 @@ if(NOT TARGET plugin_runtime_qt_ui_plugin_sdk)
     return()
 endif()
 
+if(WIN32)
+    add_executable(plugin_runtime_sdk_local_data_tests local_data_files.cpp)
+    target_link_libraries(plugin_runtime_sdk_local_data_tests PRIVATE PluginRuntime::Qt Qt5::Core)
+    plugin_runtime_target_defaults(plugin_runtime_sdk_local_data_tests)
+    add_test(NAME sdk.local_data_files COMMAND plugin_runtime_sdk_local_data_tests)
+    set_tests_properties(sdk.local_data_files PROPERTIES LABELS "sdk;qt" TIMEOUT 20)
+endif()
+
 configure_file(stage_consumer_sdk.cmake.in stage_consumer_sdk.cmake @ONLY)
 add_test(NAME sdk.workbench_prefix COMMAND "${CMAKE_COMMAND}"
     "-DHOST_BUILD=${CMAKE_BINARY_DIR}"
