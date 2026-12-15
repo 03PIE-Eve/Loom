@@ -12,6 +12,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <filesystem>
 #include <memory>
 
 namespace plugin_runtime::workbench {
@@ -119,13 +120,32 @@ bool readWorkspaceRegistry(const QString& path, QStringList& paths)
     return true;
 }
 
-QStringList profileDirectories(const QDir& root)
+bool planProfiles(const QDir& root, const QString& preference, SettingsFiles& files, bool legacy = false)
 {
-    QStringList result;
+    const OpenedPath parent(root.absolutePath(), true, false);
+    if (!parent.valid()) return missing(parent.error());
+    if (!samePath(root.absolutePath(), parent.finalPath())) return false;
+    // QDir::entryList cannot distinguish an empty directory from a failed scan.
+    // Keep the verified parent pinned through enumeration and file preflight.
     const QRegularExpression digest(QStringLiteral("\\A[0-9a-f]{64}\\z"));
-    for (const auto& name : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden))
-        if (digest.match(name).hasMatch()) result.push_back(name);
-    return result;
+    std::error_code error;
+    std::filesystem::directory_iterator it(nativeModulePath(root.absolutePath()), error), end;
+    for (; !error && it != end; it.increment(error)) {
+        const auto name = QString::fromStdWString(it->path().filename().native());
+        if (!digest.match(name).hasMatch()) continue;
+        const QDir profile(root.filePath(name));
+        const OpenedPath child(profile.absolutePath(), true, false);
+        if (!child.valid() || !samePath(profile.absolutePath(), child.finalPath()) ||
+            !planRemoval(profile.filePath(preference), false, files)) return false;
+        if (legacy) {
+            const QDir history(profile.filePath("history"));
+            const OpenedPath pin(history.absolutePath(), true, false);
+            if (!pin.valid() && missing(pin.error())) continue;
+            if (!pin.valid() || !samePath(history.absolutePath(), pin.finalPath()) ||
+                !planRemoval(history.filePath("models.ini"), false, files)) return false;
+        }
+    }
+    return !error;
 }
 
 bool clearLanguagePreference(const QDir& directory)
@@ -184,18 +204,10 @@ bool clearPlatformSettings(const QString& profile)
                              "loom-ai-model.json", "loom-ai-ui.json", "loom-ai-session.json"}) {
         if (!planRemoval(root.filePath(QLatin1String(name)), false, files)) return false;
     }
-    const QDir bundles(root.filePath("bundle-updates"));
-    for (const auto& name : profileDirectories(bundles))
-        if (!planRemoval(bundles.filePath(name + "/state.json"), false, files)) return false;
-    const QDir sessions(root.filePath("loom-ai-session"));
-    for (const auto& name : profileDirectories(sessions))
-        if (!planRemoval(sessions.filePath(name + "/history-location.ini"), false, files)) return false;
     // In-place upgrades may leave preferences from the combined AI plugin.
-    const QDir llm(root.filePath("loom-ai"));
-    for (const auto& name : profileDirectories(llm)) {
-        if (!planRemoval(llm.filePath(name + "/history-location.ini"), false, files) ||
-            !planRemoval(llm.filePath(name + "/history/models.ini"), false, files)) return false;
-    }
+    if (!planProfiles(QDir(root.filePath("bundle-updates")), "state.json", files) ||
+        !planProfiles(QDir(root.filePath("loom-ai-session")), "history-location.ini", files) ||
+        !planProfiles(QDir(root.filePath("loom-ai")), "history-location.ini", files, true)) return false;
     if (!planRemoval(registry, false, files)) return false;
     FILE_DISPOSITION_INFO remove{TRUE};
     const auto marked = std::find_if_not(files.begin(), files.end(), [&](const auto& file) {
