@@ -1,6 +1,6 @@
 # Loom AI 分仓实施专项
 
-**契约 7 的开发基线为八个独立插件。** 参见[拆分计划、边界和验收记录](ai-plugin-split.md)。桌面拥有「开始」页，UI 贡献抽屉会话视图，Session 管理历史与任务，Compaction 提供可选摘要，LLM 仅负责模型网关。Agent、Harness、Files 和 Materials 各自发布。
+**Loom 1.1.0 已发布八个独立 AI 插件。** 参见[正式包、安装与升级](ai-1.1.0.md)和[拆分计划、边界和验收记录](ai-plugin-split.md)。桌面拥有「开始」页，UI 贡献抽屉会话视图，Session 管理历史与任务，Compaction 提供可选摘要，LLM 仅负责模型网关。Agent、Harness、Files 和 Materials 各自发布。
 
 ## 契约 6 历史记录
 
@@ -25,6 +25,8 @@
 各仓库建议位于 Loom 的同级目录。模块 ID 为对应插件 ID 加 `org.` 前缀，初始包版本为 `0.1.0`。跨仓通过安装后的 `LoomAiContracts` 组件与 PluginRuntime SDK 对接，组件独立安装供编译使用，不占用宿主插件名额。各仓拥有自己的构建、发布与夹具，以回归用例确认替换兼容性。[SDK 消费指南](sdk-consumer.md)
 
 ### 公开发布
+
+当前契约 7 的安装包见[八插件正式版](ai-1.1.0.md)。以下为契约 6 的历史版本。
 
 五个插件在 GitHub 的 `03PIE-Eve` 名下独立开发和发布。各仓从审核后的 `main` 创建版本标签，安装包由对应的 GitHub Release 提供。下列版本已核对远端提交、发布标签和公开下载包的 SHA-256。
 
