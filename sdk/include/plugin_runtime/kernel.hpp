@@ -19,7 +19,7 @@ struct KernelLimits {
     std::size_t maximumDepth = 128;
 };
 
-/** @brief 根视图供宿主管理，完整树还包含仅由父代控制的注入实例。 */
+/** @brief 根视图供宿主管理。完整树按层列出在册实例，父代先于子代。 */
 enum class KernelView { Roots, Tree };
 
 /** @brief 插件名称映射只含宿主值，不包含激活回调或 Runtime 能力。 */

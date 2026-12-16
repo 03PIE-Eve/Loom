@@ -56,7 +56,7 @@ struct KernelControl : std::enable_shared_from_this<KernelControl> {
                                                 const std::vector<InstanceId>& anchors = {});
     Result<std::vector<ReplacementScopeSnapshot>> replacements() const;
     Task<void> whenReplacementReleased(OperationId operation) const;
-    /** @brief 预检和执行在同一注册表视图核对定义与挂载许可。 */
+    /** @brief 预检与执行共用注册表视图。无任务参数时只验证定义，零值仍需核对默认组的准入。 */
     Result<void> checkMount(const ServiceRegistry& registry, const Runtime& runtime, const RealmMap& realms,
                             const std::vector<ServiceRequirement>& requirements, std::optional<WorkloadId> workload) const;
     const KernelLimits limits_;

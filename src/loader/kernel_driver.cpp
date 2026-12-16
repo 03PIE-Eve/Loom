@@ -443,7 +443,7 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
 
     /** @brief 验证禁用项，并对启用项求解目标依赖。这里不调用可用性回调。 */
     Result<std::shared_ptr<const TargetAnalysis>> analyzeTarget(
-        const ValidatedCandidate& target, const std::shared_ptr<const ValidatedCandidate>& shared = {})
+        const ValidatedCandidate& target, const std::shared_ptr<const ValidatedCandidate>& shared)
     {
         using Output = Result<std::shared_ptr<const TargetAnalysis>>;
         if (shared && analyzedTarget.lock() == shared && analyzedDefinitions.lock() == definitions)
@@ -802,8 +802,7 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
         };
         if (std::none_of(records.begin(), records.end(), awaitingParent))
             return;
-        // 替换提交可能由更新的宿主作用于旧版静态 SDK 创建的驱动；恢复只读取共同状态。
-        auto analyzed = analyzeTarget(*currentTarget);
+        auto analyzed = analyzeTarget(*currentTarget, currentTarget);
         if (!analyzed.hasValue())
             return;
         const auto& target = *analyzed.value();
