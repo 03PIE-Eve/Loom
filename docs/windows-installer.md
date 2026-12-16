@@ -2,6 +2,16 @@
 
 从 [正式发布页](https://github.com/03PIE-Eve/Loom/releases) 下载 Loom 的 Windows x64 安装器，选择简体中文或 English，然后选择目录与快捷方式。安装范围为当前用户，默认目录为 `%LOCALAPPDATA%\Programs\PluginWorkbench-79f2e725`。从开始菜单的 **Loom** 打开工作台。安装包包含工作台、三个锁定的默认插件包和运行库，安装过程可离线完成。
 
+## 从 1.1 升级
+
+先备份工作区、插件自己的数据和原安装包。保存工作并退出所有正在运行的 Loom 实例，随后运行新安装器。Loom 2.0 使用工作台契约 8，原生扩展需重新构建。建议先在新工作区确认桌面和扩展，再打开已有工作区。安装器不包含 AI 插件。
+
+在安装器所在目录运行以下命令，核对结果与同一发行页提供的 `Loom-2.0.0-windows-x64-setup.exe.sha256`中的 SHA-256 是否一致。
+
+```powershell
+Get-FileHash .\Loom-2.0.0-windows-x64-setup.exe -Algorithm SHA256
+```
+
 ## 打开工作区
 
 首次启动会建立空白工作区。在工作台的扩展页面选择所需插件。配置与运行归档保存在工作区目录。已有工作区可以通过 `workbench.exe --workspace "D:\Workspaces\MyWorkspace"` 打开。

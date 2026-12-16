@@ -77,12 +77,12 @@ cmake "-DBUNDLE_INPUT=$bundleAssets" "-DBUNDLE_DESTINATION=$runtimeRoot" -P cmak
 SDK、原生插件和安装器使用同一个完整 MSVC 编译器版本。工具集目录名可能在编译器修补后保持一致。构建前可用 `cl /Bv` 核对 SDK 的 `PluginRuntimeConfig.cmake` 中记录的 `PluginRuntime_SDK_COMPILER_VERSION`。
 
 1. 先独立构建平台 SDK，在开发终端用 `cmake --install build/ela-msvc-release --prefix <SDK目录>` 导出。将整个前缀打包到平台仓库的 `sdk-v<版本>` Release。SDK 发布与平台安装器发布使用不同标签，插件仓可以先拿到可用 SDK。
-2. 在各插件仓用发布预设生成 `.pluginpkg` 和 `plugin-release.json`，两份文件一并上传到以插件版本命名的正式 Release，例如 `v1.0.0`。平台和官方预装插件仓启用不可变 Release。先上传全部附件，再发布草稿。 [GitHub Release 管理](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
-3. 在平台仓库下载指定插件版本。版本文件以角色为键，值为各插件独立版本，例如 `{"runtime-logs":"1.0.0","workspace-extensions":"1.0.0","desktop":"1.0.0"}`。脚本验证仓库 ID、Release 不可变状态、兼容性声明和附件摘要，再生成安装器需要的 `release-lock.json`。
+2. 在各插件仓用发布预设生成 `.pluginpkg` 和 `plugin-release.json`，两份文件一并上传到以插件版本命名的正式 Release，例如 `v2.0.0`。平台和官方预装插件仓启用不可变 Release。先上传全部附件，再发布草稿。 [GitHub Release 管理](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+3. 在平台仓库下载指定插件版本。版本文件以角色为键，值为各插件独立版本，例如 `{"runtime-logs":"2.0.0","workspace-extensions":"2.0.0","desktop":"2.0.0"}`。脚本验证仓库 ID、Release 不可变状态、兼容性声明和附件摘要，再生成安装器需要的 `release-lock.json`。
 
 ```powershell
 $output = Join-Path $PWD 'build/release-assets'
-.\tools\prepare-default-plugins.ps1 -Versions .\release-versions.json -OutputDirectory $output -WorkbenchContract 6
+.\tools\prepare-default-plugins.ps1 -Versions .\release-versions.json -OutputDirectory $output -WorkbenchContract 8
 ```
 
 4. 用发布锁构建并在隔离的普通 Windows 账户验收候选版。在 PowerShell 7 运行 `tools/publish-platform-release.ps1`，用 `-Path` 传入本次验收的安装器与同名 `.sha256` 文件、`-ManifestPath` 指定发行清单、`-VerificationReport` 指定本次的 `verification.json`，并传入已同步的提交和标签。发布器通过官方仓库的不可变 Release 确认产品基线，在草稿转正式前再次核对。`-ValidateOnly` 可离线校验候选资产及所提供的报告。SDK 使用 `sdk-v<版本>`，平台使用 `v<版本>`，发布说明取自该提交的 `CHANGELOG.md`。[正式候选验收](windows-installer.md#正式候选验收)

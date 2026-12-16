@@ -1,8 +1,10 @@
 # Loom AI 八插件实施与验收
 
+> 本文记录 Loom 1.x 的 AI 套件。Loom 2.0 独立发布，旧原生包需按工作台契约 8 重建。参见[当前安装指南](windows-installer.md)。
+
 **AI-07 至 AI-16 已在 Loom 1.1.0 正式交付。** [下载、安装与升级](ai-1.1.0.md) · [各仓版本和校验值](ai-1.1.0.md#各仓库的正式包) · [开始页设计](ai07-start-page-ui.md) · [安装与失败回滚](ai-plugin-installation.md) · [旧版本回归范围](ai05-delivery-plan.md)
 
-[第八批预览版安装与验证记录](ai-preview-8.md) · [第七批预览版记录](ai-preview-7.md) · [第六批预览版记录](ai-preview-6.md) · [第五批预览版记录](ai-preview-5.md) · [第四批预览版记录](ai-preview-4.md) · [第三批预览版记录](ai-preview-3.md) · [第二批预览版记录](ai-preview-2.md) · [首批预览版记录](ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
+[第八批预览版安装与验证记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-8.md) · [第七批预览版记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-7.md) · [第六批预览版记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-6.md) · [第五批预览版记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-5.md) · [第四批预览版记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-4.md) · [第三批预览版记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-3.md) · [第二批预览版记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-2.md) · [首批预览版记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-1.md) · [专项 PR 索引](#专项-pr-索引)
 
 2026-12-15 已完成 8 个 AI 插件的独立发布和四包在线联装。第八批的八个 AI 包与正式包内容一致。平台请使用 1.1.0 正式安装器，内含预览安装器之后的配置清理修复。
 
@@ -76,9 +78,9 @@
 
 第六批包含 [Loom SDK #94](https://github.com/03PIE-Eve/Loom/pull/94)、[Session #9](https://github.com/03PIE-Eve/Loom-AI-Session/pull/9)、[Agent #16](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/16)、[Harness #9](https://github.com/03PIE-Eve/Loom-AI-Harness/pull/9) 和 [LLM 安装验收 #58](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/58)。
 
-第七批包含 [Session #10](https://github.com/03PIE-Eve/Loom-AI-Session/pull/10)、[UI #9](https://github.com/03PIE-Eve/Loom-AI-UI/pull/9) 和 [LLM 安装验收 #59](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/59)。额外验收发现并在第八批修复了两处行为，分别是 Agent 退役显示为用户取消、自动压缩准备期无法点击停止。详情见[验收记录](ai-preview-7.md)。
+第七批包含 [Session #10](https://github.com/03PIE-Eve/Loom-AI-Session/pull/10)、[UI #9](https://github.com/03PIE-Eve/Loom-AI-UI/pull/9) 和 [LLM 安装验收 #59](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/59)。额外验收发现并在第八批修复了两处行为，分别是 Agent 退役显示为用户取消、自动压缩准备期无法点击停止。详情见[验收记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-7.md)。
 
-第八批包含 [Contracts #9](https://github.com/03PIE-Eve/Loom-AI-Contracts/pull/9)、[Session #11](https://github.com/03PIE-Eve/Loom-AI-Session/pull/11)、[UI #10](https://github.com/03PIE-Eve/Loom-AI-UI/pull/10)、[LLM 安装验收 #60](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/60) 及平台配置清理 [Loom #97](https://github.com/03PIE-Eve/Loom/pull/97)。[复测记录](ai-preview-8.md)区分真实推理、合成回环、隔离卸载和未核验项目。
+第八批包含 [Contracts #9](https://github.com/03PIE-Eve/Loom-AI-Contracts/pull/9)、[Session #11](https://github.com/03PIE-Eve/Loom-AI-Session/pull/11)、[UI #10](https://github.com/03PIE-Eve/Loom-AI-UI/pull/10)、[LLM 安装验收 #60](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/60) 及平台配置清理 [Loom #97](https://github.com/03PIE-Eve/Loom/pull/97)。[复测记录](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-8.md)区分真实推理、合成回环、隔离卸载和未核验项目。
 
 ### 工作台契约切换
 
