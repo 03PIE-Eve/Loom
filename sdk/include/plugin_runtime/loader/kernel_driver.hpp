@@ -29,7 +29,7 @@ public:
     /** @brief 发布单个扩展的可用性快照。已有工厂只允许恢复同一运行代；更新驻留 DLL 由重启处理。 */
     Result<void> setPluginAvailability(const std::string& id, PluginModule module,
                                        std::optional<ConfiguredPlugin> definition);
-    /** @brief 析构不替代 close；有资源或投递阻断时控制块保守自保留。 */
+    /** @brief 析构不替代 close。投递失败后仍须收齐在途动作与静止回执才能解除自持。 */
     ~KernelReconcileDriver() override;
     /** @brief 禁止复制驱动执行账目。 */
     KernelReconcileDriver(const KernelReconcileDriver&) = delete;

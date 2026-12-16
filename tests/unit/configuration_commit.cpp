@@ -174,14 +174,15 @@ struct Scene {
         return {{"p", before.at("p").instance, p.snapshot().value().instance},
                 {tree ? "p/c" : "c", before.at(tree ? "p/c" : "c").instance, c.snapshot().value().instance}};
     }
+    /** @brief 按宿主顺序等待配置会话，再关闭整个 Kernel。 */
     void close()
     {
         auto closed = session->close();
         run();
-        CHECK(closed.tryResult()->hasValue());
+        CHECK(closed.isReady() && closed.tryResult()->hasValue());
         auto done = kernel->close();
         run();
-        CHECK(done.tryResult()->value().quiescent);
+        CHECK(done.isReady() && done.tryResult()->hasValue() && done.tryResult()->value().quiescent);
     }
 };
 void commit()
@@ -616,6 +617,7 @@ void abandoned()
           s.rows().at("p").instance == p.snapshot().value().instance);
     s.close();
 }
+/** @brief 通知被拒绝后保留提交事实，调度恢复时仍须完成会话保存和关闭。 */
 void notification()
 {
     Scene s;
@@ -642,9 +644,12 @@ void notification()
     CHECK(state.latestPlan && state.latestPlan->outcome == PlanOutcome::Failed && !state.latestPlan->errors.empty());
     CHECK(accepted.settled.tryResult()->value().outcome == PlanOutcome::Failed &&
           s.driver->configurationDefinitions() == s.following);
-    // 通知失败不等于后续整体关闭必定失败；这里只验证提交事实与非成功报告。
-    s.kernel->close();
-    s.run();
+    CHECK(c.snapshot().value().deliveryBlocked && s.driver->snapshot().error().code == ErrorCode::SchedulerClosed);
+    s.close();
+    const auto stopped = c.snapshot().value();
+    CHECK(stopped.state == InstanceState::Disposed && stopped.deliveryBlocked && !stopped.hasRetainedResources());
+    CHECK(s.session->snapshot().value().store.persistedRevision == 2 && s.rows().empty());
+    CHECK(accepted.settled.tryResult()->value().outcome == PlanOutcome::Failed);
 }
 void unstartedCommit()
 {

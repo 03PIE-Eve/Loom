@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <initializer_list>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -71,16 +72,23 @@ struct Scene {
     }
     /** @brief 只推进显式队列，不用时间推测异步操作已经结束。 */
     void pump() { CHECK(scheduler->runUntilIdle(30000).hasValue()); }
-    /** @brief 协调器先排空所拥有资源，再关闭 Kernel 和调度器。 */
-    void close()
+    /** @brief 协调器停止所有消费者后，由夹具收回直接发布的外部服务。 */
+    void close(std::initializer_list<ProviderHandle> external = {})
     {
         auto stopped = coordinator->close();
         pump();
         CHECK(stopped.isReady() && stopped.tryResult()->hasValue() && stopped.tryResult()->value().quiescent);
         CHECK(driver->snapshot().value().empty());
+        for (const auto& provider : external) {
+            provider.retire().value();
+            const auto unused = provider.whenUnused();
+            CHECK(unused.isReady() && unused.tryResult()->hasValue());
+            provider.release().value();
+        }
         auto all = kernel->close();
         pump();
         CHECK(all.isReady() && all.tryResult()->value().quiescent);
+        CHECK(kernel->services().snapshot().value().empty());
         scheduler->close();
     }
 };
@@ -1056,12 +1064,23 @@ void preparedTarget()
     scheduler->queue.close();
 }
 
-/** @brief 内部激活投递被拒绝时动作必须失败；关闭仍向其他自有实例广播停止。 */
-void internalDelivery()
+/** @brief 将拒投测试的 demo 条目转换成驱动接受的真实目标。 */
+std::shared_ptr<const ValidatedCandidate> deliveryTarget(const std::string& entries)
+{
+    const std::vector<PluginDefinition> definitions{
+        {"demo", {}, [](const std::string&) { return Result<void>::success(); }}};
+    return std::make_shared<const ValidatedCandidate>(
+        validateCandidate(parseConfiguration("formatVersion: 1\nplugins: " + entries + "\n").value(), definitions)
+            .value());
+}
+
+/** @brief 激活尚未排队就失败时，保持失败回执，等待其他实例静止后释放驱动。 */
+void rejectedMount()
 {
     auto scheduler = std::make_shared<RejectingScheduler>();
     auto kernel = std::make_shared<Kernel>(scheduler);
     int activated = 0, cleaned = 0;
+    Promise<void> cleanup;
     auto runtime = kernel
                        ->registerPlugin("demo",
                                         [&](Context context) {
@@ -1069,7 +1088,7 @@ void internalDelivery()
                                             context
                                                 .onCleanup([&](CleanupContext) {
                                                     ++cleaned;
-                                                    return completedTask();
+                                                    return cleanup.task();
                                                 })
                                                 .value();
                                             return completedTask();
@@ -1077,20 +1096,11 @@ void internalDelivery()
                        .value();
     auto driver =
         std::make_shared<KernelReconcileDriver>(scheduler, kernel, std::vector<KernelPlugin>{{"demo", runtime}});
-    const std::vector<PluginDefinition> definitions{
-        {"demo", {}, [](const std::string&) { return Result<void>::success(); }}};
-    auto first = std::make_shared<const ValidatedCandidate>(
-        validateCandidate(parseConfiguration("formatVersion: 1\nplugins: [{id: a, plugin: demo}]\n").value(),
-                          definitions)
-            .value());
+    auto first = deliveryTarget("[{id: a, plugin: demo}]");
     auto active = driver->apply({"a", ChangeKind::Add}, first, 1);
     scheduler->queue.runUntilIdle().value();
     CHECK(active.tryResult()->value().outcome == StepOutcome::Applied && activated == 1);
-    auto second = std::make_shared<const ValidatedCandidate>(
-        validateCandidate(
-            parseConfiguration("formatVersion: 1\nplugins: [{id: a, plugin: demo}, {id: b, plugin: demo}]\n").value(),
-            definitions)
-            .value());
+    auto second = deliveryTarget("[{id: a, plugin: demo}, {id: b, plugin: demo}]");
     scheduler->rejectNext.store(true);
     auto rejected = driver->apply({"b", ChangeKind::Add}, second, 2);
     CHECK(rejected.isReady() && !rejected.tryResult()->hasValue() &&
@@ -1099,27 +1109,43 @@ void internalDelivery()
     auto closed = driver->close();
     scheduler->queue.runUntilIdle().value();
     CHECK(closed.isReady() && !closed.tryResult()->hasValue() && activated == 1 && cleaned == 1);
+    CHECK(!kernel->snapshot().value().instances.empty());
+    cleanup.resolve();
+    scheduler->queue.runUntilIdle().value();
+    CHECK(kernel->snapshot().value().instances.empty() && driver->close().tryResult() == closed.tryResult());
     auto all = kernel->close();
     scheduler->queue.runUntilIdle().value();
     CHECK(all.tryResult()->value().quiescent);
+    std::weak_ptr<Kernel> released = kernel;
+    driver.reset();
+    kernel.reset();
+    CHECK(released.expired());
     scheduler->queue.close();
+}
 
-    auto lateScheduler = std::make_shared<RejectingScheduler>();
-    auto lateKernel = std::make_shared<Kernel>(lateScheduler);
+/** @brief 激活完成投递丢失时，不能用关闭错误代替未取得的真实停止回执。 */
+void internalDelivery()
+{
+    auto scheduler = std::make_shared<RejectingScheduler>();
+    auto kernel = std::make_shared<Kernel>(scheduler);
     Promise<void> activation;
-    auto lateRuntime = lateKernel->registerPlugin("demo", [activation](Context) { return activation.task(); }).value();
-    auto lateDriver = std::make_shared<KernelReconcileDriver>(lateScheduler, lateKernel,
-                                                              std::vector<KernelPlugin>{{"demo", lateRuntime}});
-    auto lateAction = lateDriver->apply({"a", ChangeKind::Add}, first, 1);
-    lateScheduler->queue.runUntilIdle().value();
-    lateScheduler->rejectNext.store(true);
+    auto runtime = kernel->registerPlugin("demo", [activation](Context) { return activation.task(); }).value();
+    auto driver =
+        std::make_shared<KernelReconcileDriver>(scheduler, kernel, std::vector<KernelPlugin>{{"demo", runtime}});
+    auto action = driver->apply({"a", ChangeKind::Add}, deliveryTarget("[{id: a, plugin: demo}]"), 1);
+    scheduler->queue.runUntilIdle().value();
+    scheduler->rejectNext.store(true);
     activation.resolve();
-    CHECK(!lateDriver->snapshot().hasValue());
-    auto lateClose = lateDriver->close();
-    lateScheduler->queue.runUntilIdle().value();
-    CHECK(lateClose.isReady() && !lateClose.tryResult()->hasValue() && lateAction.isReady() &&
-          !lateAction.tryResult()->hasValue());
-    lateScheduler->queue.close();
+    CHECK(!driver->snapshot().hasValue());
+    auto closed = driver->close();
+    scheduler->queue.runUntilIdle().value();
+    CHECK(closed.isReady() && !closed.tryResult()->hasValue() && action.isReady() && !action.tryResult()->hasValue());
+    CHECK(!kernel->snapshot().value().instances.empty());
+    std::weak_ptr<Kernel> retained = kernel;
+    driver.reset();
+    kernel.reset();
+    CHECK(!retained.expired());
+    scheduler->queue.close();
 }
 
 /** @brief 按规范路径读取真实值快照，不依赖拓扑顺序或实例 id 排序。 */
@@ -1247,7 +1273,7 @@ void treePending()
     scene.pump();
     CHECK(childCalls == 2 && leafCalls == 2 && running(scene, "r/c").instance != child);
     CHECK(first.settled.tryResult()->value().outcome == PlanOutcome::Pending);
-    scene.close();
+    scene.close({store, replacement});
 }
 
 /** @brief 附加契约沿父域继承，局部覆盖仍精确匹配，不错误使用全局服务。 */
@@ -1303,7 +1329,7 @@ void treeRealms()
     scene.pump();
     CHECK(moved.settled.tryResult()->value().outcome == PlanOutcome::Applied &&
           running(scene, "r").instance != root.instance && seen.size() == before + 2);
-    scene.close();
+    scene.close({foreign, other});
 }
 
 /** @brief 所有权与依赖联合检查拒绝父依赖后代、重复输出及禁用子项的未知域。 */
@@ -1415,10 +1441,7 @@ void treeShutdown()
     activation.resolve();
     scene.pump();
     CHECK(closed.tryResult()->value().quiescent && scene.driver->snapshot().value().empty() && leaves == 0);
-    auto all = scene.kernel->close();
-    scene.pump();
-    CHECK(all.tryResult()->value().quiescent);
-    scene.scheduler->close();
+    scene.close({trigger});
 }
 
 /** @brief 子清理残留阻挡父重启，关闭必须报告非静止并保留资源账目。 */
@@ -1579,7 +1602,7 @@ void treeDeferredChanges()
     extra.publish().value();
     scene.pump();
     CHECK(oldCalls == 0 && newCalls == 1 && running(scene, "r/x").state == InstanceState::Active);
-    scene.close();
+    scene.close({trigger, extra});
 
     Scene partial;
     partial.add("root", [](Context) { return completedTask(); }, {ServiceRequirement::of<int>({"missing"})});
@@ -1648,6 +1671,8 @@ int main(int argc, char** argv)
             guards();
         else if (name == "delivery")
             delivery();
+        else if (name == "rejected_mount")
+            rejectedMount();
         else if (name == "internal_delivery")
             internalDelivery();
         else if (name == "inject_order")

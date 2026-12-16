@@ -3,6 +3,7 @@
  */
 #include <plugin_runtime/testing/fake_scheduler.hpp>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -53,11 +54,14 @@ struct Host {
     }
 };
 
-/** @brief 三种实现共享同一服务契约，第三种在暂存输出后报告激活失败。 */
-Runtime provider(int version)
+/** @brief 第三版暂存输出后报告激活失败。可选的弱引用由调用方保留至宿主关闭。 */
+Runtime provider(int version, std::weak_ptr<int>* observed = nullptr)
 {
-    return Runtime([version](Context context) {
-        context.provide(versionKey, std::make_shared<int>(version)).value();
+    return Runtime([version, observed](Context context) {
+        const auto service = std::make_shared<int>(version);
+        if (observed)
+            *observed = service;
+        context.provide(versionKey, service).value();
         if (version == 3)
             return failedTask(makeError(ErrorCode::ActivationFailed, "candidate C rejected activation"));
         return completedTask();
@@ -197,16 +201,19 @@ void upgrade()
     host.close();
 }
 
-/** @brief 复用同一对工厂启停一千轮，每轮检查挂载账目、旧句柄及无关任务。 */
+/** @brief 复用同一对工厂启停一万轮，每轮核实对象已析构、旧引用失效且导出仍在途。 */
 void cycles()
 {
+    std::weak_ptr<int> observed;
     Host host;
-    const auto version = host.kernel.registerRuntime("mk.optional", provider(1)).value();
+    const auto version = host.kernel.registerRuntime("mk.optional", provider(1, &observed)).value();
     const auto adapter = registerBridge(host.kernel);
-    for (int i = 0; i < 1000; ++i) {
+    for (int i = 0; i < 10'000; ++i) {
         const auto pair = Enhancement::start(host, version, adapter);
         const auto old = pair.verify(host, 1);
+        CHECK(!observed.expired());
         pair.disable(host);
+        CHECK(observed.expired() && host.scheduler->pending() == 0);
         checkExpired(old);
         const auto state = host.kernel.snapshot().value();
         CHECK(state.runtimes == 4 && state.instances.size() == 2 && !state.deliveryBlocked);

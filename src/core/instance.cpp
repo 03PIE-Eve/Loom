@@ -71,7 +71,8 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     std::optional<EffectToken> activation;
     InstanceState state = InstanceState::Pending;
     bool stopping = false;
-    std::atomic_bool blocked{false};
+    std::atomic_bool lifecycleBlocked{false};
+    std::atomic_bool notificationBlocked{false};
     Promise<void> ready;
     Promise<CleanupReport> stopped;
     Epoch epoch = 0;
@@ -112,6 +113,12 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     std::optional<EpochState> epochState;
     bool stateCalling = false, retireDeferred = false;
 
+    /** @brief 两类投递故障都永久进入诊断，丢弃通知不能覆盖同时到达的清理故障。 */
+    bool deliveryBlocked() const noexcept
+    {
+        return lifecycleBlocked.load() || notificationBlocked.load();
+    }
+
     /** @brief 回调期间关闭准入但延后实际资源释放，返回后拒收重入失效的结果。 */
     template <class F> auto stateCall(F action) -> decltype(action())
     {
@@ -133,7 +140,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         stateCalling = false;
         if (std::exchange(retireDeferred, false))
             retire();
-        if (captured != epoch || stopping || retiring || dirty || blocked.load() || !scheduler->isOpen())
+        if (captured != epoch || stopping || retiring || dirty || deliveryBlocked() || !scheduler->isOpen())
             return Output::failure(makeError(ErrorCode::ContextClosing, "state callback invalidated"));
         return result;
     }
@@ -244,7 +251,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     {
         std::weak_ptr<InstanceControl> weak = shared_from_this();
         TaskAccess::observe(receipt, [weak](Task<void>::Snapshot result) {
-            if (!result->hasValue()) if (auto self = weak.lock()) self->blocked.store(true);
+            if (!result->hasValue()) if (auto self = weak.lock()) self->lifecycleBlocked.store(true);
         });
     }
 
@@ -256,8 +263,8 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         auto self = shared_from_this();
         try {
             if (!scheduler->post({[self] { self->queued = false; self->start(); },
-                                  [self] { self->blocked.store(true); }})) blocked.store(true);
-        } catch (...) { blocked.store(true); }
+                                  [self] { self->lifecycleBlocked.store(true); }})) lifecycleBlocked.store(true);
+        } catch (...) { lifecycleBlocked.store(true); }
     }
 
     /** @brief 资源清理及租约调用均静止后，释放 committed 并收敛实例目标。 */
@@ -309,7 +316,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             watch(finalizerTokens.back().close().thenOn(scheduler, [self, report = std::move(report)](
                                                                        const Result<CleanupReport>& result) mutable {
                 if (!result.hasValue()) {
-                    self->blocked.store(true);
+                    self->lifecycleBlocked.store(true);
                     return;
                 }
                 report.errors.insert(report.errors.end(), result.value().errors.begin(), result.value().errors.end());
@@ -326,7 +333,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         watch(finalizers->close().thenOn(scheduler, [self, report = std::move(report)](
                                                         const Result<CleanupReport>& result) mutable {
             if (!result.hasValue()) {
-                self->blocked.store(true);
+                self->lifecycleBlocked.store(true);
                 return;
             }
             report.quiescent = report.quiescent && result.value().quiescent;
@@ -346,7 +353,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         for (const auto& output : outputs) {
             auto released = output.release();
             if (!released.hasValue()) {
-                blocked.store(true);
+                lifecycleBlocked.store(true);
                 return;
             }
         }
@@ -364,7 +371,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     {
         auto self = shared_from_this();
         watch(scope.close().thenOn(scheduler, [self](const Result<CleanupReport>& result) {
-            if (!result.hasValue()) { self->blocked.store(true); return; }
+            if (!result.hasValue()) { self->lifecycleBlocked.store(true); return; }
             auto report = result.value();
             report.errors.insert(report.errors.begin(), self->childErrors.begin(), self->childErrors.end());
             if (!result.value().quiescent) {
@@ -376,7 +383,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                     if (drained.hasValue())
                         self->finishFinalizers(report);
                     else
-                        self->blocked.store(true);
+                        self->lifecycleBlocked.store(true);
                 }));
         }));
     }
@@ -422,12 +429,12 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             });
         }
         watch(childrenDone.task().thenOn(scheduler, [self, unused](const Result<CleanupReport>& result) {
-            if (!result.hasValue()) { self->blocked.store(true); return; }
+            if (!result.hasValue()) { self->lifecycleBlocked.store(true); return; }
             if (!result.value().quiescent) { self->failRetire(result.value()); return; }
             self->childErrors = result.value().errors;
             self->watch(unused.task().thenOn(self->scheduler, [self](const Result<void>& available) {
                 if (available.hasValue()) self->beginCleanup();
-                else self->blocked.store(true);
+                else self->lifecycleBlocked.store(true);
             }));
         }));
     }
@@ -659,7 +666,7 @@ Result<std::optional<StateSnapshot>> detail::InstanceStateAccess::capture(const 
     const auto at = claim->selection.instances.find(self->id);
     if (claim->state != ReplacementScopeState::Frozen || at == claim->selection.instances.end() ||
         at->second.control_ != self || self->replacement.lock() != claim || self->state != InstanceState::Active ||
-        self->stopping || self->retiring || self->dirty || self->blocked.load() || !self->epochState)
+        self->stopping || self->retiring || self->dirty || self->deliveryBlocked() || !self->epochState)
         return Output::failure(makeError(ErrorCode::ContextClosing, "state capture requires a frozen active member"));
     auto captured = self->stateCall([&] { return self->epochState->capture(); });
     if (!captured.hasValue())
@@ -686,7 +693,7 @@ Result<detail::StateImportReceipt> detail::InstanceStateAccess::receipt(const In
         !owner->statePlan->members.count(receipt->member.key) ||
         owner->statePlan->members.at(receipt->member.key) != receipt || !receipt->claimed ||
         self->stateReceiptEpoch != self->epoch || self->state != InstanceState::Active || self->stopping ||
-        self->retiring || self->dirty || self->blocked.load() || !self->epochState ||
+        self->retiring || self->dirty || self->deliveryBlocked() || !self->epochState ||
         !self->epochState->ready().hasValue() || (receipt->member.input && !self->epochState->imported()))
         return Output::failure(
             makeError(ErrorCode::ConfigConflict, "member did not import this phase state in its actual epoch"));
@@ -1127,7 +1134,7 @@ void Instance::startMount() const
                                    },
                                    [weak] {
                                        if (auto self = weak.lock())
-                                           self->blocked.store(true);
+                                           self->notificationBlocked.store(true);
                                    }};
         control->subscription = std::make_shared<ScheduledJob>(std::move(activationJob));
         std::vector<ServiceKey> required, outputs, optionalOutputs;
@@ -1138,7 +1145,7 @@ void Instance::startMount() const
             control->id, std::move(required), std::move(outputs), std::move(optionalOutputs),
             [weak] {
                 auto self = weak.lock();
-                if (!self || self->state != InstanceState::Active || self->blocked.load())
+                if (!self || self->state != InstanceState::Active || self->deliveryBlocked())
                     return Result<void>::failure(
                         makeError(ErrorCode::ContextClosing, "publication member is not active"));
                 auto allowed = self->business(self->epoch);
@@ -1198,7 +1205,7 @@ Result<InstanceSnapshot> Instance::snapshot() const
         finalizers = value.value();
     }
     return Result<InstanceSnapshot>::success(
-        {control_->state, control_->blocked.load() || (finalizers && finalizers->deliveryBlocked), resources.value(),
+        {control_->state, control_->deliveryBlocked() || (finalizers && finalizers->deliveryBlocked), resources.value(),
          control_->epoch, control_->revision, control_->id, control_->runtime, control_->committed.size(),
          control_->failure, control_->children.size(), std::move(finalizers), control_->finalizing});
 }
@@ -1332,7 +1339,7 @@ void Instance::resumeReplacement() const
 bool Instance::preparedForPublication() const noexcept
 {
     const auto& control = control_;
-    return control && control->state == InstanceState::Active && !control->blocked.load() && !control->stopping &&
+    return control && control->state == InstanceState::Active && !control->deliveryBlocked() && !control->stopping &&
            !control->retiring && !control->dirty && !control->scope.deliveryBlocked();
 }
 ReplacementInput Instance::captureReplacementInput(InstanceId parent) const
@@ -1378,7 +1385,7 @@ Result<Instance> Instance::remount(const Runtime& runtime, const std::shared_ptr
     auto mountAccess = services->replacementMountAccess(runtime, control_->realms, control_->additionalDependencies);
     if (!mountAccess.hasValue())
         return Result<Instance>::failure(mountAccess.error());
-    if (control_->state != InstanceState::Disposed || control_->blocked.load())
+    if (control_->state != InstanceState::Disposed || control_->deliveryBlocked())
         return Result<Instance>::failure(
             makeError(ErrorCode::ContextClosing, "remount requires quiescent disposed instance"));
     return Result<Instance>::success(Instance::prepareMount(runtime, scheduler, control_->config, services,
@@ -1396,6 +1403,21 @@ detail::InstanceOwnershipAccess::owner(const Instance& instance)
     if (!control->scheduler->isCurrentThread())
         return Output::failure(makeError(ErrorCode::WrongThread, "ownership query requires owner thread"));
     return Output::success(control->hostOwner);
+}
+/** @brief 驱动广播停止后不再等候激活通知，仍须检查主资源和末尾清理的真实投递状态。 */
+Result<bool> detail::InstanceOwnershipAccess::deliveryBlocked(const Instance& instance, bool closing)
+{
+    const auto snapshot = instance.snapshot();
+    if (!snapshot.hasValue())
+        return Result<bool>::failure(snapshot.error());
+    const auto& state = snapshot.value();
+    if (state.state == InstanceState::Disposed)
+        return Result<bool>::success(false);
+    const auto& control = *instance.control_;
+    if (closing && control.stopping)
+        return Result<bool>::success(control.lifecycleBlocked.load() || state.resources.deliveryBlocked ||
+                                     (state.finalizers && state.finalizers->deliveryBlocked));
+    return Result<bool>::success(state.deliveryBlocked || state.resources.deliveryBlocked);
 }
 Result<detail::PreparedInstanceOwnership>
 detail::InstanceOwnershipAccess::prepare(const Instance& instance, std::shared_ptr<const InstanceOwnerIdentity> owner)
@@ -1486,7 +1508,7 @@ Task<Context> Instance::whenActiveAfter(Epoch afterEpoch) const
         return detail::queryFailure<Context>(ErrorCode::InstanceDisposed, "instance has stopped accepting activations");
     if (afterEpoch > control.epoch)
         return detail::queryFailure<Context>(ErrorCode::InvalidArgument, "activation threshold exceeds current epoch");
-    if (!control.scheduler->isOpen() || control.blocked.load())
+    if (!control.scheduler->isOpen() || control.deliveryBlocked())
         return detail::queryFailure<Context>(ErrorCode::SchedulerClosed, "activation context delivery unavailable");
     auto resources = control.scope.snapshot();
     if (!resources.hasValue()) {

@@ -353,10 +353,23 @@ void validation()
     CHECK(wrong && bus.snapshot().value().liveListeners == 0);
     auto stopped = instance.stop();
     CHECK(other->runUntilIdle().hasValue() && stopped.tryResult()->value().quiescent);
+    CHECK(scope.close().tryResult()->value().quiescent && foreign.close().tryResult()->value().quiescent);
+}
+
+/** @brief 监听器在分发中关闭调度器，后续回调和清理投递均无法继续。 */
+void syncShutdown()
+{
+    auto scheduler = std::make_shared<FakeScheduler>();
+    EffectScope scope(scheduler);
+    EventBus<int> bus(scheduler);
+    CHECK(bus.declare({"x"}, EventMode::Emit).hasValue());
     CHECK(bus.on(scope, {"x"}, [&](const int&) { scheduler->close(); return continued(); }).hasValue());
     CHECK(bus.on(scope, {"x"}, [](const int&) { CHECK(false); return continued(); }).hasValue());
     CHECK(bus.emit({"x"}, 1).error().code == ErrorCode::SchedulerClosed);
     CHECK(bus.emit({"x"}, 1).error().code == ErrorCode::SchedulerClosed);
+    const auto closed = scope.close();
+    const auto state = scope.snapshot().value();
+    CHECK(!closed.isReady() && state.deliveryBlocked && state.effects.size() == 2);
 }
 
 /** @brief 可在异步源完成后启用复制异常的测试负载，移动始终成功。 */
@@ -414,6 +427,7 @@ int main(int argc, char** argv)
         else if (name == "epoch") instanceEpoch();
         else if (name == "blocked") deliveryBlocked();
         else if (name == "validation") validation();
+        else if (name == "sync_shutdown") syncShutdown();
         else if (name == "snapshot_lifetime") snapshotLifetime();
         else if (name == "async_edges") asyncEdges();
         else if (name == "result_copy") resultCopyFailure();

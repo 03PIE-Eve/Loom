@@ -272,7 +272,7 @@ void reentry()
     CHECK(close->tryResult()->hasValue() && closing.writer->calls == 2 && closing.store.snapshot().value().persistedRevision == 2);
     closing.scheduler->close();
 }
-/** @brief 非法后端结果、抛错、错误线程、忙时 rebase 和同步关闭 scheduler 均不能推进保存状态。 */
+/** @brief 非法后端结果、抛错、错误线程、忙时 rebase 均不能推进保存状态。 */
 void guards()
 {
     Scenario scene;
@@ -292,15 +292,22 @@ void guards()
         scene.store.snapshot().error().code == ErrorCode::WrongThread && scene.store.close().tryResult()->error().code == ErrorCode::WrongThread; });
     worker.join(); CHECK(wrong);
     scene.writer->complete(scene.writer->held[0]); scene.pump(); CHECK(pending.tryResult()->value().outcome == SaveOutcome::Written); scene.close();
-    Scenario blocked;
-    blocked.store.track(target(), 1).value(); auto save = blocked.store.save(1).value();
-    blocked.writer->onCommit = [&] { blocked.scheduler->close(); };
-    blocked.pump(); CHECK(!save.tryResult()->hasValue() && blocked.store.snapshot().value().deliveryBlocked);
-    CHECK(!blocked.store.close().tryResult()->hasValue());
     bool rejected = false;
     try { ConfigurationStore invalid(std::make_shared<FakeScheduler>(), std::make_shared<ControlledWriter>(), {}); }
     catch (const std::invalid_argument&) { rejected = true; }
     CHECK(rejected);
+}
+/** @brief 后端同步关停调度器时，保存和关闭都须报告投递失败。 */
+void commitShutdown()
+{
+    Scenario blocked;
+    blocked.store.track(target(), 1).value();
+    auto save = blocked.store.save(1).value();
+    blocked.writer->onCommit = [&] { blocked.scheduler->close(); };
+    blocked.pump();
+    const auto state = blocked.store.snapshot().value();
+    CHECK(!save.tryResult()->hasValue() && state.deliveryBlocked && !state.persistedRevision);
+    CHECK(!blocked.store.close().tryResult()->hasValue());
 }
 /** @brief Unchanged 不能凭空创建文件、改写磁盘版本或目标文本，也不能使关闭虚报保存成功。 */
 void unchangedProtocol()
@@ -392,6 +399,7 @@ int main(int argc, char** argv)
         else if (name == "delivery") delivery();
         else if (name == "reentry") reentry();
         else if (name == "guards") guards();
+        else if (name == "commit_shutdown") commitShutdown();
         else if (name == "unchanged_protocol") unchangedProtocol();
         else if (name == "lifetime") lifetime();
         else if (name == "coordinator") coordinator();

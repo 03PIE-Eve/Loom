@@ -25,6 +25,17 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
+      "name": "core-gcc-sanitize",
+      "inherits": "core-gcc-debug",
+      "displayName": "Linux Core / GCC / ASan + UBSan + LSan",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "cacheVariables": {
+        "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all",
+        "CMAKE_EXE_LINKER_FLAGS": "-no-pie"
+      }
+    },
+    {
       "name": "core-msvc-debug",
       "inherits": "base",
       "displayName": "Target core / MSVC / Debug (developer shell required)",
@@ -87,6 +98,7 @@
   "buildPresets": [
     { "name": "core-gcc-debug", "configurePreset": "core-gcc-debug" },
     { "name": "core-gcc-release", "configurePreset": "core-gcc-release" },
+    { "name": "core-gcc-sanitize", "configurePreset": "core-gcc-sanitize" },
     { "name": "core-msvc-debug", "configurePreset": "core-msvc-debug" },
     { "name": "core-msvc-release", "configurePreset": "core-msvc-release" },
     { "name": "qt-msvc-debug", "configurePreset": "qt-msvc-debug" },
@@ -98,6 +110,17 @@
   "testPresets": [
     { "name": "core-gcc-debug", "configurePreset": "core-gcc-debug", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
     { "name": "core-gcc-release", "configurePreset": "core-gcc-release", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
+    {
+      "name": "core-gcc-sanitize",
+      "configurePreset": "core-gcc-sanitize",
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:halt_on_error=1",
+        "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+        "LSAN_OPTIONS": "use_stacks=0:use_registers=0"
+      },
+      "output": { "outputOnFailure": true, "maxFailedTestOutputSize": 8388608 },
+      "execution": { "noTestsAction": "error" }
+    },
     { "name": "core-msvc-debug", "configurePreset": "core-msvc-debug", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
     { "name": "core-msvc-release", "configurePreset": "core-msvc-release", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
     { "name": "qt-msvc-debug", "configurePreset": "qt-msvc-debug", "output": { "outputOnFailure": true }, "execution": { "noTestsAction": "error" } },
