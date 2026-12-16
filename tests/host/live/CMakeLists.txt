@@ -12,11 +12,12 @@ foreach(version RANGE 1 3)
         MODULE_ID "${module_id}" PLUGIN_ID "${module_id}" MODULE_VERSION "${version}.0.0")
     target_compile_definitions(${fixture} PRIVATE LIVE_VERSION=${version})
     plugin_runtime_target_defaults(${fixture})
-    set(package "${CMAKE_CURRENT_BINARY_DIR}/live-${version}.pluginpkg")
+    # CTest 在当前构建目录启动探针。只有写包器需要归档的绝对路径。
+    set(package "live-${version}.pluginpkg")
     add_custom_command(OUTPUT "${package}"
         COMMAND "${CMAKE_COMMAND}" "-DLIBRARY=$<TARGET_FILE:${fixture}>" "-DPACKAGE_JSON=${package_json}"
             "-DWORKBENCH_VERSION=${PROJECT_VERSION}" "-DWORKBENCH_CONTRACT=${PLUGIN_RUNTIME_BUNDLE_CONTRACT}"
-            "-DOUTPUT=${package}" -P "${writer}"
+            "-DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/${package}" -P "${writer}"
         DEPENDS ${fixture} "${package_json}" "${writer}" VERBATIM)
     list(APPEND packages "${package}")
 endforeach()
