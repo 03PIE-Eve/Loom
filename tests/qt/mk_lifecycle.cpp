@@ -1,0 +1,456 @@
+/** @brief Real packaged Qt generations in an isolated host. No product catalog or user workspace is opened. */
+#include "package_p.hpp"
+#include "../../contracts/workbench/package_compatibility.hpp"
+#include "../support/module_artifacts.hpp"
+#include <plugin_runtime/extensions/qt_module.hpp>
+#include <plugin_runtime/loader/kernel_driver.hpp>
+#include <plugin_runtime/loader/qt_store.hpp>
+#include <plugin_runtime/loader/session.hpp>
+#include <plugin_runtime/qt/scheduler.hpp>
+#include <plugin_runtime/replacement_operation.hpp>
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QEvent>
+#include <QProcess>
+#include <QSaveFile>
+#include <QTimer>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
+
+#define CHECK(x)                                                                                                       \
+    do {                                                                                                               \
+        if (!(x))                                                                                                      \
+            throw std::runtime_error(std::string(#x) + " at " + std::to_string(__LINE__));                             \
+    } while (false)
+#include "../support/replacement_subtree.hpp"
+
+namespace {
+using namespace plugin_runtime;
+using namespace plugin_runtime::loader;
+using namespace plugin_runtime::module;
+namespace files = plugin_runtime::testing::modules;
+constexpr auto id = "org.loom.test.lifecycle";
+
+template <class T> T take(Result<T> result)
+{
+    if (!result.hasValue())
+        throw std::runtime_error(result.error().phase + " " + result.error().message);
+    return std::move(result).value();
+}
+
+template <class T> auto settled(const Task<T>& task)
+{
+    QElapsedTimer elapsed;
+    elapsed.start();
+    while (!task.isReady()) {
+        CHECK(elapsed.elapsed() < 8000);
+        QCoreApplication::processEvents();
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    }
+    return task.tryResult();
+}
+
+template <class T> auto wait(const Task<T>& task)
+{
+    auto result = settled(task);
+    if (!result->hasValue())
+        throw std::runtime_error(result->error().phase + " " + result->error().message);
+    return result;
+}
+
+struct Artifact {
+    extensions::Package package;
+    std::string locator;
+    Result<ModuleLoadReport> load() const
+    {
+        return extensions::loadQtExtension(package.manifestPath, package.moduleId, package.pluginId, package.sha256);
+    }
+};
+
+Artifact install(const QString& root, const QString& file, int version, bool cold)
+{
+    auto p = take(extensions::Catalog::preview(file));
+    CHECK(p.kind == "business" && p.moduleId == id && p.pluginId == id && p.workbenchContract == MK_CONTRACT);
+    CHECK(workbench::supportsWorkbenchContract(p, MK_CONTRACT));
+    CHECK(!workbench::supportsWorkbenchContract(p, QString::number(p.workbenchContract.toInt() + 1)));
+    CHECK(p.version == QString::number(version) + ".0.0");
+    const auto relative = "artifacts/" + p.sha256;
+    auto destination = root + "/" + relative;
+    if (!cold) {
+        CHECK(!QDir(destination).exists() && QDir().mkpath(destination));
+        const auto actual = take(extensions::detail::unpack(file, destination));
+        CHECK(actual.packageHash == p.packageHash && actual.sha256 == p.sha256);
+        std::cout << "package=" << p.version.toStdString() << " archive=" << p.packageHash.toStdString()
+                  << " dll=" << p.sha256.toStdString() << '\n';
+    }
+    p.manifestPath = destination + "/module.json";
+    return {p, (relative + "/module.json").toStdString()};
+}
+
+// A deliberately small test index. Cold reads expose gaps between the real ConfigurationSession save
+// and the host's last durable choice. Production index transactions belong to phase B.
+void selectImage(const QString& root, const Artifact& image, bool fail = false)
+{
+    QSaveFile file(root + "/selected.sha256");
+    CHECK(file.open(QIODevice::WriteOnly));
+    CHECK(file.write(image.package.sha256.toLatin1()) == 64);
+    if (fail)
+        file.cancelWriting();
+    CHECK(file.commit() != fail);
+}
+
+Result<void> schema(const std::string& config)
+{
+    return !config.empty() && config.front() == '{' ? Result<void>::success()
+        : Result<void>::failure(makeError(ErrorCode::ConfigInvalid, "Expected object configuration"));
+}
+ConfiguredPlugin definition(const Runtime& runtime, const std::string& path)
+{
+    return {{id, {}, schema, {"business", path}}, runtime};
+}
+
+std::string document(const Artifact& artifact, bool fail)
+{
+    return "formatVersion: 1\nmodules: {business: {manifest: " + artifact.locator +
+           "}}\nplugins:\n- {id: item, plugin: " + id + ", module: business, config: {mode: " +
+           (fail ? "fail-b" : "normal") + "}}\n- {id: off, plugin: " + id +
+           ", module: business, config: {}, disabled: true}\n- {id: stay, plugin: heartbeat, config: {}}\n";
+}
+
+struct Host {
+    std::shared_ptr<qt::QtScheduler> scheduler = std::make_shared<qt::QtScheduler>();
+    std::shared_ptr<Kernel> kernel = std::make_shared<Kernel>(scheduler);
+    std::shared_ptr<ModuleManager> modules = std::make_shared<ModuleManager>();
+    std::shared_ptr<KernelReconcileDriver> driver;
+    std::shared_ptr<ConfigurationSession> session;
+    QTimer heartbeat;
+    int ticks = 0, starts = 0, stops = 0;
+    std::vector<ServiceRef<int>> observations;
+
+    Runtime factory(GenerationId generation)
+    {
+        return take(qtRuntime(generation, {id, {}, {ServiceOutput::of<int>({"mk.version"})}}, scheduler));
+    }
+
+    Host()
+    {
+        QObject::connect(&heartbeat, &QTimer::timeout, [&] { ++ticks; });
+    }
+
+    void open(const Runtime& runtime, const Artifact& image, const std::string& text, const QString& path)
+    {
+        const auto pulse = take(kernel->registerPlugin("heartbeat", [&](Context context) {
+            ++starts;
+            heartbeat.start(0);
+            context.onCleanup([&](CleanupContext) {
+                ++stops;
+                heartbeat.stop();
+                return completedTask();
+            }).value();
+            return completedTask();
+        }));
+        const auto definitions = take(ConfigurationDefinitions::create(
+            {definition(runtime, image.locator), {{"heartbeat", {}, schema}, pulse}}));
+        driver = KernelReconcileDriver::configured(scheduler, kernel, definitions);
+        session = std::make_shared<ConfigurationSession>(scheduler, driver,
+            std::make_shared<QtConfigurationWriter>(path), take(readConfigurationFile(path)));
+        auto initial = take(session->apply(take(session->preview(text))));
+        CHECK(wait(initial.settled)->value().outcome == PlanOutcome::Applied);
+        const auto reader = take(kernel->registerPlugin("reader", [&](Context context) {
+            observations.push_back(take(context.consume<int>({"mk.version"})));
+            return completedTask();
+        }, {ServiceRequirement::of<int>({"mk.version"})}));
+        wait(take(kernel->mount(reader)).ready());
+    }
+
+    InstanceId active(const std::string& name) const
+    {
+        InstanceId result;
+        for (const auto& row : take(driver->snapshot())) {
+            CHECK(row.path != "off" || row.state != InstanceState::Active);
+            if (row.path == name && row.state == InstanceState::Active)
+                result = row.instance;
+        }
+        CHECK(result.valid());
+        return result;
+    }
+
+    void verify(int expected) const
+    {
+        int actual = 0;
+        CHECK(!observations.empty());
+        CHECK(observations.back().withService([&](int& value) { actual = value; }).hasValue());
+        CHECK(actual == expected);
+    }
+
+    void close(bool expectConflict = false)
+    {
+        const auto result = settled(session->close());
+        if (expectConflict) {
+            CHECK(!result->hasValue() && result->error().code == ErrorCode::CleanupFailed);
+            CHECK(!result->error().causes.empty() && take(session->snapshot()).store.dirty);
+            std::cout << "final save refused after external change: " << result->error().message << '\n';
+        } else {
+            CHECK(result->hasValue());
+        }
+        CHECK(wait(kernel->close())->value().quiescent);
+        CHECK(starts == 1 && stops == 1 && !heartbeat.isActive());
+        CHECK(scheduler->close().hasValue());
+    }
+};
+
+void probe(const QString& mode, const QString& root, const QStringList& paths, bool cold)
+{
+    CHECK(paths.size() == 3);
+    const auto a = install(root, paths[0], 1, cold);
+    const auto b = install(root, paths[1], 2, cold);
+    const auto c = install(root, paths[2], 3, cold);
+    CHECK(a.package.sha256 != b.package.sha256 && a.package.sha256 != c.package.sha256 &&
+          b.package.sha256 != c.package.sha256);
+    Host host;
+    const auto yaml = root + "/session.yaml";
+    if (cold) {
+        const auto selected = files::read(root + "/selected.sha256");
+        const bool applied = mode == "simple" || mode == "dynamic" || mode == "disabled";
+        const auto& expected = mode == "simple" ? c : applied ? b : a;
+        CHECK(selected == expected.package.sha256.toLatin1());
+        const auto original = files::read(yaml);
+        const auto saved = take(readConfigurationFile(yaml)).text;
+        const auto parsed = take(parseConfiguration(saved));
+        const auto& binding = parsed.structure().modules().at("business");
+        const auto& rows = parsed.structure().entries();
+        CHECK(rows.at("off").disabled && !rows.at("item").disabled);
+        const bool mismatch = binding != expected.locator;
+        CHECK(mismatch == (mode == "index_failure"));
+        if (mismatch)
+            CHECK(binding == b.locator);
+        if (mode == "save_conflict")
+            CHECK(original == files::read(root + "/confirmed.yaml") + "\n# external\n");
+        const auto runtime = take(host.kernel->registerRuntime(id, host.factory(take(expected.load()).generation)));
+        // close() flushes the accepted target. Never replay an old choice into the user's conflicting file.
+        const auto conflict = mismatch || mode == "save_conflict";
+        const auto replay = conflict ? root + "/replay.yaml" : yaml;
+        if (conflict)
+            CHECK(QFile::copy(root + "/confirmed.yaml", replay));
+        host.open(runtime, expected, take(readConfigurationFile(replay)).text, replay);
+        if (mismatch)
+            CHECK(!host.session->preview(saved).hasValue());
+        const int version = expected.package.version.left(1).toInt();
+        host.verify(version);
+        host.close();
+        CHECK(files::read(yaml) == original);
+        std::cout << "cold pid=" << QCoreApplication::applicationPid() << " service=" << version
+                  << " indexYamlMismatch=" << mismatch << " external=" << (mode == "save_conflict") << '\n';
+        return;
+    }
+
+    const auto previous = take(a.load()).generation;
+    const auto old = take(host.kernel->registerRuntime(id, host.factory(previous)));
+    host.open(old, a, document(a, mode == "failed_activation"), yaml);
+    host.verify(1);
+    CHECK(wait(take(host.session->save(1)))->value().outcome == SaveOutcome::Written);
+    CHECK(QFile::copy(yaml, root + "/confirmed.yaml"));
+    selectImage(root, a);
+    const auto item = host.active("item");
+    const auto stay = host.active("stay");
+    const auto oldRef = host.observations.back();
+    const auto tick = host.ticks;
+    std::cout << "live pid=" << QCoreApplication::applicationPid() << " item=" << item.value()
+              << " stay=" << stay.value() << " version=1 revision=1\n";
+
+    if (mode == "baseline" || mode == "disabled") {
+        const auto disabled = take(host.session->setEnabled("item", false, 1));
+        CHECK(wait(disabled.settled)->value().outcome == PlanOutcome::Applied);
+        CHECK(!oldRef.withService([](int&) {}).hasValue());
+        const auto normal = b.load();
+        CHECK(!normal.hasValue() && normal.error().phase == "module.identity");
+        std::cout << "disabled + regular load rejected " << normal.error().phase << " " << normal.error().message << '\n';
+        if (mode == "baseline") {
+            CHECK(wait(take(host.session->setEnabled("item", true, 2)).settled)->value().outcome == PlanOutcome::Applied);
+            host.verify(1);
+            host.close();
+            return;
+        }
+    }
+
+    const auto wrongDigest = extensions::loadQtExtension(b.package.manifestPath, id, id, a.package.sha256);
+    CHECK(!wrongDigest.hasValue() && wrongDigest.error().code == ErrorCode::AbiMismatch);
+    const auto stage = [&](const Artifact& artifact, GenerationId predecessor) {
+        return take(stageQtModule(root.toStdString(), artifact.locator, predecessor)).generation;
+    };
+    const auto candidate = stage(b, previous);
+    const auto next = host.factory(candidate);
+    auto requestFor = [&](const Artifact& image, const Runtime& first, const Runtime& second,
+                          GenerationId from, GenerationId to, std::uint64_t revision) {
+        const auto definitions = take(host.driver->configurationDefinitions()->replacing(
+            {definition(second, image.locator)}));
+        const auto& state = take(host.session->snapshot()).coordinator;
+        auto target = take(setModuleManifest(state.desired->source(), "business", image.locator));
+        ReplacementRequest request;
+        request.scheduler = host.scheduler;
+        request.kernel = host.kernel;
+        request.modules = host.modules;
+        request.previous = from;
+        request.candidate = to;
+        request.pluginRoot = root.toStdString();
+        request.definitions.push_back({first.id(), second});
+        request.configurations.push_back({host.session, host.driver, definitions,
+            std::make_shared<const ValidatedCandidate>(take(definitions->validate(std::move(target)))), revision});
+        return request;
+    };
+    if (mode == "disabled") {
+        const auto operation = take(ReplacementOperation::begin(requestFor(b, old, next, previous, candidate, 2)));
+        const auto report = wait(operation.settled())->value();
+        CHECK(report.committed && report.outcome == ReplacementOutcome::Applied);
+        CHECK(host.observations.size() == 1 && !oldRef.withService([](int&) {}).hasValue());
+        for (const auto& row : take(host.driver->snapshot()))
+            CHECK(row.path == "stay" || row.state != InstanceState::Active);
+        CHECK(wait(take(host.session->setEnabled("item", true, 3)).settled)->value().outcome == PlanOutcome::Applied);
+        host.verify(2);
+        CHECK(host.active("stay") == stay && host.starts == 1 && host.stops == 0);
+        CHECK(wait(take(host.session->save(4)))->value().outcome == SaveOutcome::Written);
+        selectImage(root, b);
+        std::cout << "replaced while disabled, explicitly enabled version=2 revision=4\n";
+        host.close();
+        return;
+    }
+    auto request = requestFor(mode == "bad_binding" ? c : b, old, next, previous, candidate, 1);
+    std::vector<ServiceRef<int>> nestedRefs;
+    std::shared_ptr<SubtreeReplacementOwner> owner;
+    if (mode == "dynamic") {
+        const Runtime source([](Context context) {
+            const auto ref = take(context.consume<int>({"mk.version"}));
+            int version = 0;
+            ref.withService([&](int& value) { version = value; }).value();
+            context.provide<int>({"mk.child"}, std::make_shared<int>(version)).value();
+            return completedTask();
+        }, {ServiceRequirement::of<int>({"mk.version"})}, {ServiceOutput::of<int>({"mk.child"})});
+        const Runtime reader([&](Context context) {
+            nestedRefs.push_back(take(context.consume<int>({"mk.child"})));
+            return completedTask();
+        }, {ServiceRequirement::of<int>({"mk.child"})});
+        const auto inject = [&](const Instance& parent, const Runtime& child, const char* config) {
+            const auto created = take(wait(parent.whenActiveAfter())->value().inject(child, config));
+            wait(created.ready());
+            return created;
+        };
+        auto first = inject(take(host.kernel->findInstance(item)), source, "source");
+        auto second = inject(first, reader, "reader");
+        const auto missing = ReplacementOperation::begin(request);
+        CHECK(!missing.hasValue() && missing.error().code == ErrorCode::ConfigConflict);
+        CHECK(host.active("item") == item && second.snapshot().value().state == InstanceState::Active);
+        host.verify(1);
+        CHECK(nestedRefs.size() == 1);
+        CHECK(nestedRefs.front().withService([](int& version) { CHECK(version == 1); }).hasValue());
+        std::cout << "no owner rejected " << missing.error().message << '\n';
+        owner = std::make_shared<SubtreeReplacementOwner>(host.scheduler, source);
+        owner->business.emplace(reader, reader);
+        request.owners.emplace(item, owner);
+    }
+    auto accepted = ReplacementOperation::begin(std::move(request));
+    if (mode == "bad_binding") {
+        CHECK(!accepted.hasValue() && accepted.error().code == ErrorCode::ConfigConflict);
+        CHECK(host.active("item") == item);
+        host.verify(1);
+        std::cout << "binding refused " << accepted.error().message << '\n';
+        host.close();
+        return;
+    }
+    auto operation = take(std::move(accepted));
+    int duringBuild = 0;
+    QObject observation;
+    QObject::connect(&host.heartbeat, &QTimer::timeout, &observation, [&] {
+        const auto status = operation.snapshot();
+        if (status.hasValue() && status.value().phase == ReplacementPhase::Building && !operation.settled().isReady())
+            ++duringBuild;
+    });
+    if (mode == "cancel")
+        CHECK(operation.cancel().hasValue());
+    const auto report = wait(operation.settled())->value();
+    for (const auto& error : report.errors)
+        std::cout << "report " << error.phase << " " << error.message << '\n';
+    const bool restored = mode == "failed_activation", cancelled = mode == "cancel";
+    const auto expected = restored ? ReplacementOutcome::Restored :
+                          cancelled ? ReplacementOutcome::Cancelled : ReplacementOutcome::Applied;
+    CHECK(report.outcome == expected && report.recovered == restored && !report.resourcesRetained);
+    CHECK(report.committed == (!restored && !cancelled));
+    if (report.committed)
+        CHECK(duringBuild > 0);
+    if (restored)
+        CHECK(std::any_of(report.errors.begin(), report.errors.end(), [](const auto& error) {
+            return error.code == ErrorCode::ActivationFailed && error.message == "candidate B rejected activation";
+        }));
+    CHECK(host.active("stay") == stay && host.starts == 1 && host.stops == 0);
+    QCoreApplication::processEvents();
+    CHECK(host.ticks > tick);
+    CHECK((host.active("item") == item) == cancelled);
+    CHECK(oldRef.withService([](int&) {}).hasValue() == cancelled);
+    CHECK(take(host.session->snapshot()).coordinator.desiredRevision == (report.committed ? 2U : 1U));
+    host.verify(report.committed ? 2 : 1);
+    if (owner) {
+        CHECK(owner->checked == 1 && owner->rebuilt == 1 && report.instances.size() == 4);
+        CHECK(nestedRefs.size() == 2 && !nestedRefs.front().withService([](int&) {}).hasValue());
+        CHECK(nestedRefs.back().withService([](int& version) { CHECK(version == 2); }).hasValue());
+    }
+    std::cout << "committed=" << report.committed << " recovered=" << report.recovered
+              << " cancelled=" << cancelled << " tickDelta=" << host.ticks - tick
+              << " duringBuild=" << duringBuild << " stay=" << stay.value() << " mappings=";
+    for (const auto& pair : report.instances)
+        std::cout << pair.previous.value() << "->" << pair.current.value() << " ";
+    std::cout << '\n';
+    if (report.committed) {
+        if (mode == "interruption") {
+            std::cout << "stop after runtime commit, before persistence\n" << std::flush;
+            std::_Exit(42);
+        }
+        if (mode == "save_conflict")
+            files::write(yaml, files::read(yaml) + "\n# external\n");
+        const auto saved = wait(take(host.session->save(2)))->value();
+        if (mode == "save_conflict") {
+            CHECK(saved.outcome == SaveOutcome::Conflict);
+            CHECK(take(host.session->snapshot()).store.dirty);
+        } else {
+            CHECK(saved.outcome == SaveOutcome::Written);
+            selectImage(root, b, mode == "index_failure");
+        }
+        host.verify(2);
+        if (mode == "simple") {
+            const auto back = stageQtModule(root.toStdString(), a.locator, candidate);
+            CHECK(!back.hasValue() && back.error().code == ErrorCode::ConfigConflict);
+            const auto third = stage(c, candidate);
+            const auto after = host.factory(third);
+            const auto advance = take(ReplacementOperation::begin(requestFor(c, next, after, candidate, third, 2)));
+            CHECK(wait(advance.settled())->value().committed);
+            host.verify(3);
+            CHECK(host.active("stay") == stay && host.starts == 1 && host.stops == 0);
+            CHECK(wait(take(host.session->save(3)))->value().outcome == SaveOutcome::Written);
+            selectImage(root, c);
+            std::cout << "retired A refused, version=3 revision=3 pid=" << QCoreApplication::applicationPid() << '\n';
+        }
+    }
+    host.close(mode == "save_conflict");
+}
+} // namespace
+
+int main(int argc, char** argv)
+{
+    QCoreApplication app(argc, argv);
+    try {
+        const auto args = app.arguments();
+        CHECK(args.size() == 4 || args.size() == 5);
+        if (args.size() == 5) {
+            probe(args[1], args[2], args[3].split(';'), args[4] == "cold");
+        } else {
+            const auto launch = [&](const QString& phase) {
+                return QProcess::execute(app.applicationFilePath(), {args[1], args[2], args[3], phase});
+            };
+            CHECK(launch("live") == (args[1] == "interruption" ? 42 : 0));
+            CHECK(launch("cold") == 0);
+        }
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}
