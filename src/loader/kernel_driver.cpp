@@ -507,40 +507,32 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
             error.entryPath = path;
             return Result<void>::failure(std::move(error));
         };
-        std::set<InstanceId> removed;
+        plugin_runtime::detail::InstanceOwnershipAccess::Capacity capacity(*kernel);
         for (const auto& entry : records) {
-            const auto desired = target.enabled.find(entry.first);
-            if (desired != target.enabled.end() &&
-                kindFor(entry.first, target.entries.at(entry.first), desired->second) == ChangeKind::NoOp)
+            if (target.enabled.count(entry.first))
                 continue;
             auto allowed = entryAccess(entry.second, entry.first);
             if (!allowed.hasValue())
                 return reject(allowed.error(), entry.first);
-            if (desired == target.enabled.end() && entry.second.instance)
-                removed.insert(entry.second.instance->snapshot().value().instance);
-        }
-        auto tree = kernel->snapshot(KernelView::Tree);
-        if (!tree.hasValue())
-            return Result<void>::failure(tree.error());
-        std::size_t total = 0;
-        std::map<RuntimeId, plugin_runtime::detail::RuntimeUsage> usage;
-        for (const auto& row : tree.value().instances) {
-            if (removed.count(row.instance) || removed.count(row.parent)) {
-                removed.insert(row.instance);
-                continue;
-            }
-            ++total;
-            auto& used = usage[row.runtime];
-            ++used.count;
-            if (row.quarantined && !row.workload.valid() && !used.fault.valid())
-                used.fault = row.instance;
+            if (entry.second.instance)
+                capacity.retire(*entry.second.instance);
         }
         for (const auto& path : target.order) {
             const auto& value = target.entries.at(path);
             const auto& required = target.enabled.at(path);
-            const auto kind = kindFor(path, value, required);
+            auto kind = kindFor(path, value, required);
+            const auto at = records.find(path);
+            if (at != records.end() && at->second.instance && capacity.released(*at->second.instance))
+                kind = ChangeKind::Add;
             if (kind == ChangeKind::NoOp)
                 continue;
+            if (at != records.end()) {
+                auto allowed = entryAccess(at->second, path);
+                if (!allowed.hasValue())
+                    return reject(allowed.error(), path);
+                if (kind == ChangeKind::Recreate || kind == ChangeKind::Restart)
+                    capacity.retire(*at->second.instance, kind == ChangeKind::Restart);
+            }
             const auto& runtime = plugin(value.plugin).runtime;
             auto gate = plugin_runtime::detail::InstanceOwnershipAccess::checkDefinition(
                 *kernel, runtime, realmMap(value), required);
@@ -548,16 +540,9 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
                 return reject(gate.error(), path);
             if (kind == ChangeKind::Restart)
                 continue;
-            if (kind == ChangeKind::Recreate) {
-                --usage.at(records.at(path).instance->snapshot().value().runtime).count;
-                --total;
-            }
-            auto& used = usage[runtime.id()];
-            auto capacity = used.check(tree.value().limits, total, 1 + std::count(path.begin(), path.end(), '/'));
-            if (!capacity.hasValue())
-                return reject(capacity.error(), path);
-            ++used.count;
-            ++total;
+            auto allowed = capacity.add(runtime.id(), 1 + std::count(path.begin(), path.end(), '/'));
+            if (!allowed.hasValue())
+                return reject(allowed.error(), path);
         }
         return Result<void>::success();
     }

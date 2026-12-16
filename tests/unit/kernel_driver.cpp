@@ -1161,6 +1161,35 @@ RunningEntry running(Scene& scene, const std::string& path)
     return *found;
 }
 
+/** @brief 父退役释放本代自行注入的子实例后，配置子项才能使用这个名额。 */
+void treeCapacity()
+{
+    Scene scene({2, 1, 2});
+    const auto leaf = scene.add("leaf", [](Context) { return completedTask(); });
+    scene.add("parent", [leaf](Context context) {
+        if (context.config() == "1")
+            context.inject(leaf).value();
+        return completedTask();
+    });
+    scene.start();
+    auto first = scene.accept("[{id: p, plugin: parent, config: 1}]");
+    scene.pump();
+    CHECK(first.settled.tryResult()->value().outcome == PlanOutcome::Applied);
+    CHECK(scene.kernel->snapshot(KernelView::Tree).value().instances.size() == 2);
+    const std::string children = ", children: [{id: c, plugin: leaf}]}]";
+    auto full = scene.coordinator->accept(scene.target("[{id: p, plugin: parent, config: 1" + children), 1);
+    CHECK(!full.hasValue() && full.error().code == ErrorCode::ResourceExhausted);
+    // 同级条目 a 排在 p 之前，不能借用 p 稍后才会释放的名额。
+    auto early = scene.coordinator->accept(scene.target("[{id: a, plugin: leaf}, {id: p, plugin: parent, config: 2}]"), 1);
+    CHECK(!early.hasValue() && early.error().code == ErrorCode::ResourceExhausted && early.error().entryPath == "a");
+    auto changed = scene.coordinator->accept(scene.target("[{id: p, plugin: parent, config: 2" + children), 1);
+    CHECK(changed.hasValue());
+    scene.pump();
+    CHECK(changed.value().settled.tryResult()->value().outcome == PlanOutcome::Applied);
+    CHECK(running(scene, "p/c").state == InstanceState::Active);
+    scene.close();
+}
+
 /** @brief 父与子独立更新，旧孙/子清理阻挡父新代；禁用与删除不重建子树。 */
 void treeLifecycle()
 {
@@ -1692,6 +1721,8 @@ int main(int argc, char** argv)
             injectCleanupFailure();
         else if (name == "tree_lifecycle")
             treeLifecycle();
+        else if (name == "tree_capacity")
+            treeCapacity();
         else if (name == "tree_pending")
             treePending();
         else if (name == "tree_realms")

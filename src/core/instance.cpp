@@ -1419,12 +1419,62 @@ std::vector<Instance> detail::KernelControl::members(KernelView view) const
     result.reserve(instances_.size());
     for (const auto& root : instances_)
         result.push_back(root.second);
-    if (view == KernelView::Tree) {
-        for (std::size_t i = 0; i < result.size(); ++i)
-            for (const auto& child : result[i].control_->children)
-                result.push_back(Instance(child));
-    }
+    if (view == KernelView::Tree)
+        InstanceOwnershipAccess::expand(result);
     return result;
+}
+
+void detail::InstanceOwnershipAccess::expand(std::vector<Instance>& roots)
+{
+    for (std::size_t i = 0; i < roots.size(); ++i)
+        for (const auto& child : roots[i].control_->children)
+            roots.push_back(Instance(child));
+}
+
+void detail::RuntimeUsage::observe(const InstanceControl& state, WorkloadId workload)
+{
+    ++count;
+    if (!fault.valid() && state.workload == workload && state.quarantined())
+        fault = state.id;
+}
+
+detail::InstanceOwnershipAccess::Capacity::Capacity(const Kernel& kernel) : limits_(kernel.control_->limits_)
+{
+    const auto live = kernel.control_->members(KernelView::Tree);
+    total_ = live.size();
+    for (const auto& instance : live)
+        usage_[instance.control_->runtime].observe(*instance.control_, {});
+}
+
+bool detail::InstanceOwnershipAccess::Capacity::released(const Instance& instance) const
+{
+    return released_.count(instance.control_->id) != 0;
+}
+
+void detail::InstanceOwnershipAccess::Capacity::retire(const Instance& instance, bool keepRoot)
+{
+    if (instance.control_->state == InstanceState::Disposed || released(instance))
+        return;
+    std::vector<Instance> subtree{instance};
+    expand(subtree);
+    for (std::size_t i = keepRoot ? 1 : 0; i < subtree.size(); ++i) {
+        const auto& state = *subtree[i].control_;
+        if (released_.insert(state.id).second) {
+            --usage_.at(state.runtime).count;
+            --total_;
+        }
+    }
+}
+
+Result<void> detail::InstanceOwnershipAccess::Capacity::add(RuntimeId runtime, std::size_t depth)
+{
+    auto& used = usage_[runtime];
+    auto allowed = used.check(limits_, total_, depth);
+    if (allowed.hasValue()) {
+        ++used.count;
+        ++total_;
+    }
+    return allowed;
 }
 
 /** @brief 预检不触发插件，不从配置或全局错误推断任务是否受影响。 */
@@ -1432,16 +1482,9 @@ Result<void> detail::KernelControl::admit(RuntimeId runtime, WorkloadId workload
 {
     const auto live = members(KernelView::Tree);
     RuntimeUsage usage;
-    for (const auto& instance : live) {
-        const auto& state = *instance.control_;
-        if (state.runtime != runtime)
-            continue;
-        ++usage.count;
-        if (state.workload == workload && state.quarantined()) {
-            usage.fault = state.id;
-            break;
-        }
-    }
+    for (const auto& instance : live)
+        if (instance.control_->runtime == runtime)
+            usage.observe(*instance.control_, workload);
     return usage.check(limits_, live.size(), depth);
 }
 
