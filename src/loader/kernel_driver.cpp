@@ -298,9 +298,10 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
         if (!logical.hasValue())
             return logical;
         auto checkEntry = [&](const KernelRecord& item) {
-            return item.instance ? item.instance->checkMutation()
-                                 : kernel->checkMount(plugin(item.configuration.plugin).runtime,
-                                                      realmMap(item.configuration), item.requirements);
+            if (item.instance)
+                return item.instance->checkMutation();
+            return plugin_runtime::detail::InstanceOwnershipAccess::checkDefinition(
+                *kernel, plugin(item.configuration.plugin).runtime, realmMap(item.configuration), item.requirements);
         };
         auto own = checkEntry(record);
         if (!own.hasValue())
@@ -499,6 +500,68 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
         return Output::success(std::move(result));
     }
 
+    /** @brief 按计划先移除再创建，计算整批用量。实际挂载仍逐次复核临时注入和换版占用。 */
+    Result<void> checkChanges(const TargetAnalysis& target) const
+    {
+        const auto reject = [](ErrorInfo error, const std::string& path) {
+            error.entryPath = path;
+            return Result<void>::failure(std::move(error));
+        };
+        std::set<InstanceId> removed;
+        for (const auto& entry : records) {
+            const auto desired = target.enabled.find(entry.first);
+            if (desired != target.enabled.end() &&
+                kindFor(entry.first, target.entries.at(entry.first), desired->second) == ChangeKind::NoOp)
+                continue;
+            auto allowed = entryAccess(entry.second, entry.first);
+            if (!allowed.hasValue())
+                return reject(allowed.error(), entry.first);
+            if (desired == target.enabled.end() && entry.second.instance)
+                removed.insert(entry.second.instance->snapshot().value().instance);
+        }
+        auto tree = kernel->snapshot(KernelView::Tree);
+        if (!tree.hasValue())
+            return Result<void>::failure(tree.error());
+        std::size_t total = 0;
+        std::map<RuntimeId, plugin_runtime::detail::RuntimeUsage> usage;
+        for (const auto& row : tree.value().instances) {
+            if (removed.count(row.instance) || removed.count(row.parent)) {
+                removed.insert(row.instance);
+                continue;
+            }
+            ++total;
+            auto& used = usage[row.runtime];
+            ++used.count;
+            if (row.quarantined && !row.workload.valid() && !used.fault.valid())
+                used.fault = row.instance;
+        }
+        for (const auto& path : target.order) {
+            const auto& value = target.entries.at(path);
+            const auto& required = target.enabled.at(path);
+            const auto kind = kindFor(path, value, required);
+            if (kind == ChangeKind::NoOp)
+                continue;
+            const auto& runtime = plugin(value.plugin).runtime;
+            auto gate = plugin_runtime::detail::InstanceOwnershipAccess::checkDefinition(
+                *kernel, runtime, realmMap(value), required);
+            if (!gate.hasValue())
+                return reject(gate.error(), path);
+            if (kind == ChangeKind::Restart)
+                continue;
+            if (kind == ChangeKind::Recreate) {
+                --usage.at(records.at(path).instance->snapshot().value().runtime).count;
+                --total;
+            }
+            auto& used = usage[runtime.id()];
+            auto capacity = used.check(tree.value().limits, total, 1 + std::count(path.begin(), path.end(), '/'));
+            if (!capacity.hasValue())
+                return reject(capacity.error(), path);
+            ++used.count;
+            ++total;
+        }
+        return Result<void>::success();
+    }
+
     /** @brief 即使目标分析命中缓存，也核对活跃目录、回调、实例及替换占用。 */
     Result<std::shared_ptr<const TargetAnalysis>> preflight(
         const ValidatedCandidate& target, const std::shared_ptr<const ValidatedCandidate>& shared = {})
@@ -564,31 +627,9 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
                         "service ownership transfer requires an explicit removal target first", entry.first));
             }
         }
-        for (const auto& record : records) {
-            const auto desired = analysis.enabled.find(record.first);
-            const auto kind = desired == analysis.enabled.end()
-                                  ? ChangeKind::Remove
-                                  : kindFor(record.first, analysis.entries.at(record.first), desired->second);
-            if (kind != ChangeKind::NoOp) {
-                auto gate = entryAccess(record.second, record.first);
-                if (!gate.hasValue()) {
-                    auto error = gate.error();
-                    error.entryPath = record.first;
-                    return Output::failure(std::move(error));
-                }
-            }
-        }
-        for (const auto& entry : analysis.enabled) {
-            const auto& value = analysis.entries.at(entry.first);
-            if (kindFor(entry.first, value, entry.second) != ChangeKind::NoOp) {
-                auto gate = kernel->checkMount(plugin(value.plugin).runtime, realmMap(value), entry.second);
-                if (!gate.hasValue()) {
-                    auto error = gate.error();
-                    error.entryPath = entry.first;
-                    return Output::failure(std::move(error));
-                }
-            }
-        }
+        auto changes = checkChanges(analysis);
+        if (!changes.hasValue())
+            return Output::failure(changes.error());
         auto currentClaim = replacementClaims.targetAccess(target);
         if (!currentClaim.hasValue())
             return Output::failure(currentClaim.error());

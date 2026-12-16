@@ -32,7 +32,9 @@ using plugin_runtime::testing::FakeScheduler;
 /** @brief 每个场景拥有独立 Kernel，所有配置先经过真实解析与 schema/定义联合校验。 */
 struct Scene {
     std::shared_ptr<FakeScheduler> scheduler = std::make_shared<FakeScheduler>();
-    std::shared_ptr<Kernel> kernel = std::make_shared<Kernel>(scheduler);
+    std::shared_ptr<Kernel> kernel;
+    /** @brief 在首个工厂登记前固定该场景的实例预算。 */
+    explicit Scene(KernelLimits limits = {}) : kernel(std::make_shared<Kernel>(scheduler, limits)) {}
     std::vector<KernelPlugin> plugins;
     std::vector<PluginDefinition> definitions;
     std::shared_ptr<KernelReconcileDriver> driver;
@@ -96,7 +98,7 @@ struct Scene {
 /** @brief 配置修改重用实例并推进 epoch；禁用后重新启用创建新实例，NoOp 不激活。 */
 void lifecycle()
 {
-    Scene scene;
+    Scene scene({1, 1, 1});
     int activated = 0, cleaned = 0;
     scene.add("notes", [&](Context context) {
         ++activated;
@@ -308,7 +310,7 @@ void latest()
 /** @brief 数组重排保留条目身份与代次；修改显式 id 按移除/新增处理，不重建无关实例。 */
 void entryIdentity()
 {
-    Scene scene;
+    Scene scene({2, 2, 2});
     int activated = 0, cleaned = 0;
     scene.add("demo", [&](Context context) {
         ++activated;
@@ -316,6 +318,10 @@ void entryIdentity()
         return completedTask();
     });
     scene.start();
+    auto excess = scene.coordinator->accept(
+        scene.target("[{id: a, plugin: demo}, {id: b, plugin: demo}, {id: c, plugin: demo}]"), 0);
+    CHECK(!excess.hasValue() && excess.error().code == ErrorCode::ResourceExhausted);
+    CHECK(scene.driver->snapshot().value().empty() && activated == 0);
     auto first = scene.accept("[{id: a, plugin: demo}, {id: b, plugin: demo}]");
     scene.pump();
     CHECK(first.settled.tryResult()->value().outcome == PlanOutcome::Applied);
@@ -1161,7 +1167,7 @@ RunningEntry running(Scene& scene, const std::string& path)
 /** @brief 父与子独立更新，旧孙/子清理阻挡父新代；禁用与删除不重建子树。 */
 void treeLifecycle()
 {
-    Scene scene;
+    Scene scene({3, 1, 3});
     Promise<void> gate;
     bool hold = true;
     std::vector<std::string> cleaned;
