@@ -322,7 +322,13 @@ void entryIdentity()
         scene.target("[{id: a, plugin: demo}, {id: b, plugin: demo}, {id: c, plugin: demo}]"), 0);
     CHECK(!excess.hasValue() && excess.error().code == ErrorCode::ResourceExhausted);
     CHECK(scene.driver->snapshot().value().empty() && activated == 0);
-    auto first = scene.accept("[{id: a, plugin: demo}, {id: b, plugin: demo}]");
+    auto external = scene.kernel->mount(scene.plugins.front().runtime, {}, {}, {}, WorkloadId(9)).value();
+    const std::string pair = "[{id: a, plugin: demo}, {id: b, plugin: demo}]";
+    CHECK(scene.coordinator->accept(scene.target(pair), 0).error().code == ErrorCode::ResourceExhausted);
+    external.stop();
+    scene.pump();
+    CHECK(activated == 0);
+    auto first = scene.accept(pair);
     scene.pump();
     CHECK(first.settled.tryResult()->value().outcome == PlanOutcome::Applied);
     const auto before = scene.driver->snapshot().value();
@@ -789,7 +795,7 @@ void injectRecovery()
 /** @brief 收紧或移除有效依赖必须重建；冗余较弱写法 NoOp，注册 Runtime 数量保持有界。 */
 void injectRecreate()
 {
-    Scene scene;
+    Scene scene({2, 1, 1});
     Promise<void> gate;
     int calls = 0;
     scene.add("consumer",
@@ -1240,7 +1246,7 @@ void treeLifecycle()
 /** @brief 父 Pending 时显式等待，恢复及再次退役后自动重建；历史 Pending 保持。 */
 void treePending()
 {
-    Scene scene;
+    Scene scene({3, 1, 3});
     int childCalls = 0, leafCalls = 0;
     scene.add("root", [](Context) { return completedTask(); }, {ServiceRequirement::of<int>({"trigger"})});
     scene.add("child",

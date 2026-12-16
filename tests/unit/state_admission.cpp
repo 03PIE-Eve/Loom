@@ -50,6 +50,7 @@ Runtime counter(Values& values, std::uint32_t version, bool plain = false, std::
                                                        return Result<std::string>::success(bad ? "bad" : source.json);
                                                    }});
 }
+/** @brief 从真实源实例冻结输入并在同一任务内构造或恢复候选。 */
 struct Scene {
     std::shared_ptr<testing::FakeScheduler> scheduler = std::make_shared<testing::FakeScheduler>();
     Kernel kernel{scheduler};
@@ -67,7 +68,7 @@ struct Scene {
                   .value()),
           hasChild(withChild)
     {
-        auto mounted = kernel.mount(old).value();
+        auto mounted = kernel.mount(old, {}, {}, {}, WorkloadId(5)).value();
         run();
         CHECK(mounted.ready().tryResult()->hasValue());
         roots.front()->value = "31";
@@ -96,9 +97,10 @@ struct Scene {
         CHECK(stopped.tryResult()->value().quiescent);
         return scope;
     }
+    /** @brief 根按原任务构造，子项从实际导入的父代继承。 */
     std::vector<StateConstruction> members() const
     {
-        std::vector<StateConstruction> result{{10, {}, rootState}};
+        std::vector<StateConstruction> result{{10, {}, rootState, WorkloadId(5)}};
         if (hasChild)
             result.push_back({20, 10, childState});
         return result;
@@ -107,10 +109,11 @@ struct Scene {
     {
         CoreReplacementAccess::statePlan(scope, kernel, members(), budget, required).value();
     }
+    /** @brief 完整激活前没有导入回执，任务身份在登记时已经确定。 */
     Instance root(const ReplacementBuilder& builder)
     {
         auto instance = builder.stageMember(10, next).value();
-        CHECK(!InstanceStateAccess::receipt(instance).hasValue());
+        CHECK(!InstanceStateAccess::receipt(instance).hasValue() && instance.snapshot().value().workload == WorkloadId(5));
         run();
         CHECK(instance.ready().tryResult()->hasValue());
         return instance;
@@ -230,6 +233,7 @@ void plans()
     s.root(builder);
     s.finish(scope);
 }
+/** @brief 重新申请构建权并核对恢复代次的任务来源和原始值。 */
 void recovery()
 {
     Scene s;
@@ -246,6 +250,7 @@ void recovery()
     auto restored = recovery.stageMember(10, s.old).value();
     s.run();
     CHECK(restored.ready().tryResult()->hasValue() && s.roots.back()->observed == "31");
+    CHECK(restored.snapshot().value().workload == WorkloadId(5));
     scope.prepareCommit(ReplacementCommitMode::Recovery).value();
     scope.commitPrepared().value();
     s.finish(scope, true);

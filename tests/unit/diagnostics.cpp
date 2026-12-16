@@ -30,7 +30,11 @@ void lookup()
     CHECK(kernel.findInstance(id).value().snapshot().value().instance == id);
     CHECK(!kernel.findInstance({}).hasValue() && !other.findInstance(id).hasValue());
     bool rejected = false;
-    std::thread worker([&] { rejected = !kernel.findInstance(id).hasValue() && !instance.dependencies().hasValue(); });
+    std::thread worker([&] {
+        rejected = !kernel.findInstance(id).hasValue() && !instance.dependencies().hasValue() &&
+                   kernel.snapshot(KernelView::Tree).error().code == ErrorCode::WrongThread &&
+                   kernel.checkMount(runtime).error().code == ErrorCode::WrongThread;
+    });
     worker.join(); CHECK(rejected && kernel.usesScheduler(scheduler));
     scheduler->runUntilIdle().value(); CHECK(entered == 1);
     auto closed = kernel.close(); scheduler->runUntilIdle().value(); CHECK(closed.tryResult()->value().quiescent);
