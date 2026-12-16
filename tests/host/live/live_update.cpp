@@ -132,6 +132,12 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
         const auto revision = session->snapshot().value().coordinator.desiredRevision;
         work.edit();
 
+        // 本地选择原来的 A 只能在重启后生效，预览期间不能出现对 B 的在线拆除计划。
+        const auto older = wait(controls->preview(archive(1)))->value();
+        CHECK(older.installedHash == second.sha256 && older.sha256 == first.sha256);
+        CHECK(older.impactFingerprint.isEmpty() && older.affectedInstances.isEmpty() && !older.waitingForIdle);
+        CHECK(running(host, 2, "12").identity().value().instance == before.instance);
+
         const auto third = wait(controls->preview(archive(3)))->value();
         CHECK(third.installedHash == second.sha256 && third.impactFingerprint.size() == 64);
         const auto rejected = settled(controls->installReviewed(third));

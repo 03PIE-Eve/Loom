@@ -25,14 +25,9 @@ using extensions::ReviewedPackage;
 bool compatible(const Package& old, const Package& next, const ReviewedPackage& review)
 {
     const auto contract = QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT);
-    return old.moduleId == review.moduleId && next.moduleId == review.moduleId && next.pluginId == old.pluginId &&
-           !old.packageHash.isEmpty() && review.installedHash && old.packageHash == *review.installedHash &&
-           next.packageHash == review.archiveHash && old.sha256 != next.sha256 && old.updateSource == next.updateSource &&
-           supportsWorkbenchContract(old, contract) && supportsWorkbenchContract(next, contract) &&
-           (old.kind == "business" || old.kind == "service") && next.kind == old.kind &&
-           old.lifecycle == "replaceWhenIdle" && next.lifecycle == old.lifecycle &&
-           old.stateTransfer == next.stateTransfer && old.companions.empty() && next.companions.empty() &&
-           !review.reuse && QVersionNumber::fromString(old.version) < QVersionNumber::fromString(next.version);
+    return !review.reuse && old.moduleId == review.moduleId && review.installedHash &&
+           old.packageHash == *review.installedHash && next.packageHash == review.archiveHash &&
+           installedUpdateMode(old, next, contract) == InstalledUpdateMode::WhenIdle;
 }
 
 /** @brief 目录或工作区目标发生变化时要求重新审阅。 */

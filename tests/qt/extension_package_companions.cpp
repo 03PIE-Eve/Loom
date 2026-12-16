@@ -112,6 +112,40 @@ void verifyDeclarations()
     expect(valid(metadata), "language packages retain format 1");
 }
 
+/** @brief 对同一对包分别检查版本方向、身份冲突和默认的重启策略。 */
+void verifyUpdateMode()
+{
+    using plugin_runtime::workbench::installedUpdateMode;
+    using Mode = plugin_runtime::workbench::InstalledUpdateMode;
+    Package current;
+    current.moduleId = "example.module";
+    current.pluginId = "example.service";
+    current.kind = "service";
+    current.workbenchContract = "8";
+    current.lifecycle = "replaceWhenIdle";
+    current.version = "1.0.0";
+    current.packageHash = "archive-a";
+    current.sha256 = "image-a";
+    auto next = current;
+    next.version = "2.0.0";
+    next.packageHash = "archive-b";
+    next.sha256 = "image-b";
+    expect(installedUpdateMode(current, next, "8") == Mode::WhenIdle, "upgrade a compatible pair");
+    expect(installedUpdateMode(next, current, "8") == Mode::OnRestart, "select an older version for restart");
+    expect(installedUpdateMode(current, next, "7") == Mode::Conflict, "reject contract mismatch");
+    next.version = current.version;
+    expect(installedUpdateMode(current, next, "8") == Mode::Conflict, "reject changed image at the same version");
+    next.version = "2.0.0";
+    next.stateTransfer = true;
+    expect(installedUpdateMode(current, next, "8") == Mode::Conflict, "reject transfer mismatch");
+    next.stateTransfer = false;
+    next.updateSource = UpdateSource{"https://github.com/example/other", 42};
+    expect(installedUpdateMode(current, next, "8") == Mode::Conflict, "reject changed origin");
+    next.updateSource.reset();
+    next.lifecycle = "restartOnly";
+    expect(installedUpdateMode(current, next, "8") == Mode::OnRestart, "both releases must opt in");
+}
+
 /** @brief 同时验证 SDK 写入的包与绕过 SDK 写入的归档。 */
 void verifyLocalArchive(const QStringList& args)
 {
@@ -207,6 +241,7 @@ int main(int argc, char** argv)
     QCoreApplication application(argc, argv);
     try {
         verifyDeclarations();
+        verifyUpdateMode();
         verifyLocalArchive(application.arguments());
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
