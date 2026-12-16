@@ -1,5 +1,7 @@
 # Loom 1.1.0 与八个 AI 插件
 
+> 本文记录 Loom 1.x 的 AI 套件。Loom 2.0 独立发布，旧原生包需按工作台契约 8 重建。参见[当前安装指南](windows-installer.md)。
+
 ## 从「开始」页发出第一条消息
 
 1. 安装 [Loom 1.1.0 Windows x64](https://github.com/03PIE-Eve/Loom/releases/tag/v1.1.0)。桌面、工作区扩展和运行日志已随平台安装。按需安装[简体中文语言包 1.0.3](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.3)并重启。
@@ -34,7 +36,7 @@
 | --- | --- |
 | Windows 安装器 | [托管运行 49442699237](https://github.com/03PIE-Eve/Loom/actions/runs/49442699237) 在 Windows Server 2022 交互桌面的临时普通账号执行，7 项平台测试通过。验证全新安装和从官方 1.0.1 受管升级。复核候选产物、三个预装包及安装器摘要 |
 | 平台卸载 | 在全新安装场景分别选择取消、保留和删除配置。检查已登记工作区的实例、启用状态和模型偏好，核对历史库、用户导出及外部文件没有被清除。升级路径与删除配置分开验收 |
-| 业务回归 | 八个 AI 安装包与[第八批验收](ai-preview-8.md)一致。该批通过 29 项安装场景、46 项 UI 和 Session 组件测试以及 21 项平台测试。覆盖本机 WSL 的 qwen35-4b 真实问答及独立模拟场景。图像输入和重用沿用[第二批](ai-preview-2.md)的实测，本机已恢复文本配置 |
+| 业务回归 | 八个 AI 安装包与[第八批验收](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-8.md)一致。该批通过 29 项安装场景、46 项 UI 和 Session 组件测试以及 21 项平台测试。覆盖本机 WSL 的 qwen35-4b 真实问答及独立模拟场景。图像输入和重用沿用[第二批](https://github.com/03PIE-Eve/Loom/blob/v1.1.0/docs/ai-preview-2.md)的实测，本机已恢复文本配置 |
 | 配套安装 | 匿名使用正式 WinHTTP 实现访问 GitHub，下载 LLM、UI、Session 和 Compaction，核对 16 次请求、包身份及摘要，临时工作区一次提交四包。用真实响应回放验证取消压缩、补装压缩、损坏拒绝、回滚、Agent 配套 Harness 和预发布拒绝。两项安装检查均使用空激活回调，实际加载与模型交互见上行 |
 
 用户数据清理使用临时测试目录。模型凭据清理使用替身验证，未删除用户真实系统凭据。CSV 和 TSV 表格视图、HTML 和 Office 专用预览、写入编辑与切换桌面仍在本次范围外。

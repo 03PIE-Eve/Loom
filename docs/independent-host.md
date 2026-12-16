@@ -1,6 +1,6 @@
-# 通用宿主 2.0 候选的开发与验收
+# 通用宿主 2.0 的开发与验收
 
-[ADR-0004](adr/0004-independent-host.md) 调整了原 MK 的交付顺序。平台只需要 Loom 和三个预装角色的源码。默认发行仍有桌面，模型、AI 套件和实验运行时均可缺席。本文记录本分支实现。已发布的 1.1 安装器和 SDK 继续按原契约使用。
+[ADR-0004](adr/0004-independent-host.md) 调整了原 MK 的交付顺序。平台只需要 Loom 和三个预装角色的源码。默认发行仍有桌面，模型、AI 套件和实验运行时均可缺席。[工作台安装](windows-installer.md) · [配套 SDK](sdk-consumer.md)
 
 ## 模块边界
 
@@ -60,6 +60,6 @@ foreach ($plugin in $plugins) {
 ./tools/test-platform-sources.ps1 -PluginRoot .. -ExpectedCommits ($pins | ConvertTo-Json -Compress)
 ```
 
-手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。host.live_update 使用三版真实业务插件，从审阅、确认进入更新，核对 A 到 B、C 失败恢复 B、冷启动、连续导出及草稿。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 检查桌面、管理器和日志退出与重挂。正式发布另需安装器、候选与恢复演练报告。
+手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。host.live_update 使用三版真实业务插件，从审阅、确认进入更新，核对 A 到 B、C 失败恢复 B、冷启动、连续导出及草稿。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。正式发布另需安装器、候选与恢复演练报告。
 
 本分支没有把启停、卸载和恢复全部迁移到一个对外通用服务。现有配置操作走 WorkspaceAccess，角色控制走 Workbench，空闲换版由 HostLifecycle 串行推进。八个 AI 插件的候选兼容与后续研究实验独立验收。

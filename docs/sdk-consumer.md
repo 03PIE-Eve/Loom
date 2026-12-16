@@ -1,6 +1,6 @@
 # PluginRuntime 仓库外插件 SDK
 
-本分支以 Loom 2.0.0、PluginRuntime SDK 0.5.0 和 Workbench 契约 8 为构建目标。版本号标识研发目标，实际可下载的版本以正式发行记录为准。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
+Workbench SDK 2.0.0 对应 Loom 2.0.0，包含 PluginRuntime SDK 0.5.0，使用工作台契约 8。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
 
 ## 重建既有扩展
 
@@ -10,7 +10,13 @@
 
 第一方代码采用 [MIT 许可证](../LICENSE)。随源码使用的第三方依赖及其来源见[第三方声明](../THIRD_PARTY_NOTICES.md)。
 
-## 生成与安装
+## 使用已发布的 SDK
+
+从 [Loom 发行页](https://github.com/03PIE-Eve/Loom/releases) 选择与宿主版本相同的 `sdk-v2.0.0`，完整解压 `Workbench-SDK-2.0.0-windows-x64.zip`。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
+
+复制 `share/PluginRuntime/templates/qt-ui-plugin` 到空目录，进入该目录，按模板 README 构建 `external_page_package`。在 Loom 的扩展页面安装生成的 `build/external_page.pluginpkg`。这个流程仅需解压后的 SDK 和开发工具链。
+
+## 从源码生成 SDK
 
 在 x64 MSVC 开发终端中设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向匹配 Qt kit。下面使用 Release 预设。
 
@@ -25,7 +31,7 @@ cmake --install build/ela-msvc-release --prefix $sdkPrefix
 
 ## 外部消费
 
-复制安装前缀中的 `share/PluginRuntime/templates/qt-ui-plugin` 到仓库外目录。模板用 `find_package` 的 `EXACT` 模式加载生产者版本并调用 `plugin_runtime_add_qt_ui_plugin`。安装包导出 `PluginRuntime::Core`、`PluginRuntime::Qt`、`PluginRuntime::Ui`、`PluginRuntime::QtPluginSdk` 和 `PluginRuntime::QtUiPluginSdk`，常规 UI 插件链接最后一个目标。安装树保留完整的 SDK 头目录以兼容已有消费者。可见的 Loader、ModuleHost 和 Replacement 宿主声明由宿主装配使用，插件的受支持链接接口以导出目标为准。
+页面模板用 `find_package` 的 `EXACT` 模式加载生产者版本并调用 `plugin_runtime_add_qt_ui_plugin`。安装包导出 `PluginRuntime::Core`、`PluginRuntime::Qt`、`PluginRuntime::Ui`、`PluginRuntime::QtPluginSdk` 和 `PluginRuntime::QtUiPluginSdk`，常规 UI 插件链接最后一个目标。安装树保留完整的 SDK 头目录以兼容已有消费者。可见的 Loader、ModuleHost 和 Replacement 宿主声明由宿主装配使用，插件的受支持链接接口以导出目标为准。
 
 只使用运行时的工程可以请求 `Core` 组件。后台 Qt 插件请求 `QtPluginSdk`，用 `plugin_runtime_add_qt_plugin` 构建，用 `plugin_runtime_add_extension_package` 打包并在 `package.json` 中声明 `"kind": "service"`。此构建只查找 Qt Core。
 
