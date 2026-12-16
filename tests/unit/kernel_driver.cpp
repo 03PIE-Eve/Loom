@@ -1,6 +1,7 @@
 /** @file kernel_driver.cpp
  * @brief 使用真实 Kernel、服务租约及显式 gate 验证配置驱动，不以受控驱动冒充插件运行。
  */
+#include "../support/kernel_definition.hpp"
 #include <plugin_runtime/loader/kernel_driver.hpp>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
 
@@ -35,8 +36,7 @@ struct Scene {
     std::shared_ptr<Kernel> kernel;
     /** @brief 在首个工厂登记前固定该场景的实例预算。 */
     explicit Scene(KernelLimits limits = {}) : kernel(std::make_shared<Kernel>(scheduler, limits)) {}
-    std::vector<KernelPlugin> plugins;
-    std::vector<PluginDefinition> definitions;
+    std::vector<ConfiguredPlugin> plugins;
     std::shared_ptr<KernelReconcileDriver> driver;
     std::unique_ptr<ConfigurationCoordinator> coordinator;
     std::uint64_t revision = 0;
@@ -45,25 +45,22 @@ struct Scene {
                 std::vector<ServiceOutput> outputs = {}, std::vector<ServiceRequirement> configurable = {})
     {
         auto runtime = kernel->registerPlugin(id, std::move(activate), needs, std::move(outputs)).value();
-        plugins.push_back({id, runtime, std::move(configurable)});
-        std::vector<InjectSpec> inject;
-        for (const auto& need : needs)
-            inject.push_back({need.key.name, need.key.interfaceMajor, need.minimumMinor, need.capabilities});
-        definitions.push_back({id, std::move(inject), [](const std::string&) { return Result<void>::success(); }});
+        plugins.push_back(testing::kernelDefinition(id, runtime));
+        plugins.back().configurableInject = std::move(configurable);
         return runtime;
     }
     /** @brief 驱动构造不挂载实例，测试显式启动协调器。 */
     void start(std::map<std::string, RealmId> realms = {})
     {
-        driver = std::make_shared<KernelReconcileDriver>(scheduler, kernel, plugins, std::move(realms));
+        auto definitions = ConfigurationDefinitions::create(plugins).value();
+        driver = KernelReconcileDriver::configured(scheduler, kernel, definitions, std::move(realms));
         coordinator = std::make_unique<ConfigurationCoordinator>(scheduler, driver);
     }
     /** @brief 传入 plugins 数组，规范配置值由解析器确定。 */
     ValidatedCandidate target(const std::string& entries)
     {
-        return validateCandidate(parseConfiguration("formatVersion: 1\nplugins: " + entries + "\n").value(),
-                                 definitions)
-            .value();
+        auto source = parseConfiguration("formatVersion: 1\nplugins: " + entries + "\n").value();
+        return driver->configurationDefinitions()->validate(std::move(source)).value();
     }
     /** @brief 逐次使用真实 CAS 修订接受目标。 */
     AcceptedTarget accept(const std::string& entries)
@@ -147,8 +144,7 @@ void callbackReentry()
         ++activations;
         return completedTask();
     });
-    const auto target = std::make_shared<const ValidatedCandidate>(
-        nestedApply.target("[{id: outer, plugin: demo}, {id: inner, plugin: demo}]"));
+    std::shared_ptr<const ValidatedCandidate> target;
     std::optional<Task<StepReport>> nested;
     bool reenter = true;
     nestedApply.plugins.back().available = [&] {
@@ -157,6 +153,8 @@ void callbackReentry()
         return Result<void>::success();
     };
     nestedApply.start();
+    target = std::make_shared<const ValidatedCandidate>(
+        nestedApply.target("[{id: outer, plugin: demo}, {id: inner, plugin: demo}]"));
     auto outer = nestedApply.driver->apply({"outer", ChangeKind::Add}, target, 1);
     nestedApply.pump();
     CHECK(nested && nested->tryResult() && !nested->tryResult()->hasValue());
@@ -613,7 +611,7 @@ void guards()
 {
     Scene scene;
     Promise<void> gate;
-    auto runtime = scene.add("demo", [gate](Context) { return gate.task(); });
+    scene.add("demo", [gate](Context) { return gate.task(); });
     scene.start();
     auto target = std::make_shared<const ValidatedCandidate>(scene.target("[{id: a, plugin: demo}]"));
     auto absent = scene.driver->apply({"a", ChangeKind::NoOp}, target, 1);
@@ -640,7 +638,7 @@ void guards()
     auto foreign = std::make_shared<Kernel>(scene.scheduler);
     bool rejected = false;
     try {
-        KernelReconcileDriver invalid(scene.scheduler, foreign, {{"demo", runtime}});
+        KernelReconcileDriver::configured(scene.scheduler, foreign, scene.driver->configurationDefinitions());
     } catch (const std::invalid_argument&) {
         rejected = true;
     }
@@ -649,7 +647,8 @@ void guards()
     CHECK(!scene.kernel->services().ownsRealm(foreignRealm).value());
     rejected = false;
     try {
-        KernelReconcileDriver invalid(scene.scheduler, scene.kernel, scene.plugins, {{"foreign", foreignRealm}});
+        KernelReconcileDriver::configured(scene.scheduler, scene.kernel, scene.driver->configurationDefinitions(),
+                                          {{"foreign", foreignRealm}});
     } catch (const std::invalid_argument&) {
         rejected = true;
     }
@@ -887,21 +886,15 @@ void injectGuards()
                                          ServiceRequirement::of<int>({"bad"}, 0, {"read", "read"})}) {
         auto plugin = scene.plugins.front();
         plugin.configurableInject.push_back(invalid);
-        bool rejected = false;
-        try {
-            KernelReconcileDriver bad(scene.scheduler, scene.kernel, {plugin});
-        } catch (const std::invalid_argument&) {
-            rejected = true;
-        }
-        CHECK(rejected);
+        CHECK(!ConfigurationDefinitions::create({plugin}).hasValue());
     }
     scene.start();
     CHECK(!scene.coordinator->accept(scene.target("[{id: a, plugin: consumer, inject: [optional/v1]}]"), 0).hasValue());
     CHECK(
         !scene.coordinator->accept(scene.target("[{id: a, plugin: consumer, disabled: true, inject: [unknown/v1]}]"), 0)
              .hasValue());
-    scene.definitions.front().requiredInject.clear();
-    CHECK(!scene.coordinator->accept(scene.target("[{id: a, plugin: consumer}]"), 0).hasValue());
+    scene.plugins.front().configuration.requiredInject.clear();
+    CHECK(!ConfigurationDefinitions::create(scene.plugins).hasValue());
     CHECK(calls == 0 && scene.coordinator->snapshot().value().desiredRevision == 0 &&
           scene.kernel->snapshot().value().instances.empty());
     scene.close();
@@ -1076,14 +1069,12 @@ void preparedTarget()
     scheduler->queue.close();
 }
 
-/** @brief 将拒投测试的 demo 条目转换成驱动接受的真实目标。 */
-std::shared_ptr<const ValidatedCandidate> deliveryTarget(const std::string& entries)
+/** @brief 通过执行驱动的实际目录准备拒投测试目标。 */
+std::shared_ptr<const ValidatedCandidate> deliveryTarget(const KernelReconcileDriver& driver, const std::string& entries)
 {
-    const std::vector<PluginDefinition> definitions{
-        {"demo", {}, [](const std::string&) { return Result<void>::success(); }}};
+    auto source = parseConfiguration("formatVersion: 1\nplugins: " + entries + "\n").value();
     return std::make_shared<const ValidatedCandidate>(
-        validateCandidate(parseConfiguration("formatVersion: 1\nplugins: " + entries + "\n").value(), definitions)
-            .value());
+        driver.configurationDefinitions()->validate(std::move(source)).value());
 }
 
 /** @brief 激活尚未排队就失败时，保持失败回执，等待其他实例静止后释放驱动。 */
@@ -1106,13 +1097,13 @@ void rejectedMount()
                                             return completedTask();
                                         })
                        .value();
-    auto driver =
-        std::make_shared<KernelReconcileDriver>(scheduler, kernel, std::vector<KernelPlugin>{{"demo", runtime}});
-    auto first = deliveryTarget("[{id: a, plugin: demo}]");
+    auto definitions = ConfigurationDefinitions::create({testing::kernelDefinition("demo", runtime)}).value();
+    auto driver = KernelReconcileDriver::configured(scheduler, kernel, definitions);
+    auto first = deliveryTarget(*driver, "[{id: a, plugin: demo}]");
     auto active = driver->apply({"a", ChangeKind::Add}, first, 1);
     scheduler->queue.runUntilIdle().value();
     CHECK(active.tryResult()->value().outcome == StepOutcome::Applied && activated == 1);
-    auto second = deliveryTarget("[{id: a, plugin: demo}, {id: b, plugin: demo}]");
+    auto second = deliveryTarget(*driver, "[{id: a, plugin: demo}, {id: b, plugin: demo}]");
     scheduler->rejectNext.store(true);
     auto rejected = driver->apply({"b", ChangeKind::Add}, second, 2);
     CHECK(rejected.isReady() && !rejected.tryResult()->hasValue() &&
@@ -1142,9 +1133,9 @@ void internalDelivery()
     auto kernel = std::make_shared<Kernel>(scheduler);
     Promise<void> activation;
     auto runtime = kernel->registerPlugin("demo", [activation](Context) { return activation.task(); }).value();
-    auto driver =
-        std::make_shared<KernelReconcileDriver>(scheduler, kernel, std::vector<KernelPlugin>{{"demo", runtime}});
-    auto action = driver->apply({"a", ChangeKind::Add}, deliveryTarget("[{id: a, plugin: demo}]"), 1);
+    auto definitions = ConfigurationDefinitions::create({testing::kernelDefinition("demo", runtime)}).value();
+    auto driver = KernelReconcileDriver::configured(scheduler, kernel, definitions);
+    auto action = driver->apply({"a", ChangeKind::Add}, deliveryTarget(*driver, "[{id: a, plugin: demo}]"), 1);
     scheduler->queue.runUntilIdle().value();
     scheduler->rejectNext.store(true);
     activation.resolve();

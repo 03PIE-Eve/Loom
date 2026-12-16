@@ -244,15 +244,15 @@ void session()
         return available ? Result<void>::success()
                          : Result<void>::failure(makeError(ErrorCode::ModulePinned, "unavailable"));
     };
-    auto driver = std::make_shared<KernelReconcileDriver>(
-        s.scheduler, s.kernel,
-        std::vector<KernelPlugin>{
-            {"provider", s.provider, {}, owned, gate, 128},
-            {"consumer", optional, {nativeRequirement({{"test.service", 1}, 1, {"read"}})}, owned, gate, 128}});
-    auto writer = std::make_shared<MemoryWriter>();
     auto schema = [](const std::string&) { return Result<void>::success(); };
-    ConfigurationSession session(
-        s.scheduler, driver, {{"provider", {}, schema, owned}, {"consumer", {}, schema, owned}}, writer, writer->disk);
+    auto definitions = ConfigurationDefinitions::create({
+        {{"provider", {}, schema, owned}, s.provider, {}, gate, 128},
+        {{"consumer", {}, schema, owned}, optional,
+         {nativeRequirement({{"test.service", 1}, 1, {"read"}})}, gate, 128}
+    }).value();
+    auto driver = KernelReconcileDriver::configured(s.scheduler, s.kernel, definitions);
+    auto writer = std::make_shared<MemoryWriter>();
+    ConfigurationSession session(s.scheduler, driver, writer, writer->disk);
     const std::string text =
         "formatVersion: 1\nmodules: {native: {manifest: module/module.json}}\nplugins: [{id: p, plugin: provider, "
         "module: native, config: start-pending}, {id: c, plugin: consumer, module: native, config: start-pending, "

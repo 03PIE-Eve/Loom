@@ -63,10 +63,6 @@ struct SessionSnapshot {
 /** @brief 宿主独占协调/保存入口；driver 交付后不能再从外部直接 apply/close。 */
 class ConfigurationSession {
 public:
-    /** @brief 构造不接受目标、不读写文件；writer 和原始基线由宿主提供。 */
-    ConfigurationSession(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<IReconcileDriver> driver,
-                         std::vector<PluginDefinition> definitions, std::shared_ptr<IConfigurationWriter> writer,
-                         ConfigurationFileSnapshot baseline, YamlLimits limits = {}, StoreLimits storeLimits = {});
     /** @brief schema 与 Runtime 均取自驱动的同一不可变目录，拒绝没有完整定义的驱动。 */
     ConfigurationSession(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<IConfiguredReconcileDriver> driver,
                          std::shared_ptr<IConfigurationWriter> writer, ConfigurationFileSnapshot baseline,

@@ -58,30 +58,28 @@ int main()
                                                  return completedTask();
                                              })
                             .value();
-        const std::vector<PluginDefinition> catalog{
-            {"demo.provider",
-             {},
-             [](const std::string& value) {
-                 if (value == "1" || value == "2")
-                     return Result<void>::success();
-                 return Result<void>::failure(makeError(ErrorCode::ConfigInvalid, "provider config must be 1 or 2"));
-             }},
-            {"demo.consumer", {}, [](const std::string& value) {
-                 if (value == "{}")
-                     return Result<void>::success();
-                 return Result<void>::failure(makeError(ErrorCode::ConfigInvalid, "consumer config must be empty"));
-             }}};
-        auto driver = std::make_shared<KernelReconcileDriver>(
-            scheduler, kernel,
-            std::vector<KernelPlugin>{{"demo.provider", provider},
-                                      {"demo.consumer", consumer, {ServiceRequirement::of<int>({"counter"})}}});
+        auto providerSchema = [](const std::string& value) {
+            if (value == "1" || value == "2")
+                return Result<void>::success();
+            return Result<void>::failure(makeError(ErrorCode::ConfigInvalid, "provider config must be 1 or 2"));
+        };
+        auto consumerSchema = [](const std::string& value) {
+            if (value == "{}")
+                return Result<void>::success();
+            return Result<void>::failure(makeError(ErrorCode::ConfigInvalid, "consumer config must be empty"));
+        };
+        auto catalog = ConfigurationDefinitions::create({
+            {{"demo.provider", {}, providerSchema}, provider},
+            {{"demo.consumer", {}, consumerSchema}, consumer, {ServiceRequirement::of<int>({"counter"})}}
+        }).value();
+        auto driver = KernelReconcileDriver::configured(scheduler, kernel, catalog);
         ConfigurationCoordinator coordinator(scheduler, driver);
         // 消费者归属提供者父代，父更新后旧子完整清理，再使用新代重建。
         const std::string prefix = "formatVersion: 1\nplugins:\n"
                                    "  - {id: z-provider, plugin: demo.provider, children: ["
                                    "{id: a-consumer, plugin: demo.consumer, inject: [counter/v1]}], config: ";
         auto first =
-            coordinator.accept(validateCandidate(parseConfiguration(prefix + "1}\n").value(), catalog).value(), 0)
+            coordinator.accept(catalog->validate(parseConfiguration(prefix + "1}\n").value()).value(), 0)
                 .value();
         settle(scheduler, first);
         if (observed != 1)
@@ -91,7 +89,7 @@ int main()
                   << ", service=" << observed << '\n';
         auto second =
             coordinator
-                .accept(validateCandidate(parseConfiguration(prefix + "2}\n").value(), catalog).value(), first.revision)
+                .accept(catalog->validate(parseConfiguration(prefix + "2}\n").value()).value(), first.revision)
                 .value();
         settle(scheduler, second);
         if (observed != 2)

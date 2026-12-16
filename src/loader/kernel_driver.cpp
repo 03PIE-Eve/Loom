@@ -1069,7 +1069,7 @@ Result<PreparedDriverCommit> DriverCommitAccess::prepare(KernelReconcileDriver& 
     if (!admitted.hasValue())
         return Output::failure(admitted.error());
     if (state->replacementPrepared || state->active || state->accesses || state->pendingStops ||
-        !state->definitions->data_->identity || !definitions || !target || !definitions->owns(*target))
+        !definitions || !target || !definitions->owns(*target))
         return Output::failure(driverError(ErrorCode::ConfigConflict, "driver cannot prepare replacement metadata"));
     auto value = std::make_unique<DriverCommitControl>();
     value->baseline = state->definitions;
@@ -1321,7 +1321,7 @@ DriverCommitAccess::inspectReconstruction(KernelReconcileDriver& facade, const R
     auto admitted = state->check();
     if (!admitted.hasValue())
         return Output::failure(admitted.error());
-    if (state->active || state->accesses || state->pendingStops || !state->definitions->data_->identity ||
+    if (state->active || state->accesses || state->pendingStops ||
         !definitions || !target || !definitions->owns(*target))
         return Output::failure(driverError(ErrorCode::ConfigConflict, "driver cannot inspect reconstruction inputs"));
     KernelDriverControl::Access access(*state);
@@ -1549,24 +1549,17 @@ DriverCommitAccess::rebaseDefinitions(KernelReconcileDriver& facade, const Drive
 }
 } // namespace detail
 
-KernelReconcileDriver::KernelReconcileDriver(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
-                                             std::vector<KernelPlugin> plugins, std::map<std::string, RealmId> realms)
-    : KernelReconcileDriver(std::move(scheduler), std::move(kernel),
-                            ConfigurationDefinitions::runtimeOnly(std::move(plugins)), std::move(realms),
-                            DefinitionsTag{})
-{
-}
 std::shared_ptr<KernelReconcileDriver>
 KernelReconcileDriver::configured(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
                                   std::shared_ptr<const ConfigurationDefinitions> definitions,
                                   std::map<std::string, RealmId> realms)
 {
     return std::shared_ptr<KernelReconcileDriver>(new KernelReconcileDriver(
-        std::move(scheduler), std::move(kernel), std::move(definitions), std::move(realms), DefinitionsTag{}));
+        std::move(scheduler), std::move(kernel), std::move(definitions), std::move(realms)));
 }
 KernelReconcileDriver::KernelReconcileDriver(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
                                              std::shared_ptr<const ConfigurationDefinitions> definitions,
-                                             std::map<std::string, RealmId> realms, DefinitionsTag)
+                                             std::map<std::string, RealmId> realms)
 {
     if (!scheduler || !scheduler->isCurrentThread() || !scheduler->isOpen() || !kernel ||
         !kernel->usesScheduler(scheduler))
@@ -1593,7 +1586,7 @@ KernelReconcileDriver::KernelReconcileDriver(std::shared_ptr<IScheduler> schedul
 KernelReconcileDriver::~KernelReconcileDriver() = default;
 std::shared_ptr<const ConfigurationDefinitions> KernelReconcileDriver::configurationDefinitions() const
 {
-    return control_->definitions->data_->identity ? control_->definitions : nullptr;
+    return control_->definitions;
 }
 
 Result<void> KernelReconcileDriver::setPluginAvailability(const std::string& id, PluginModule module,
@@ -1603,7 +1596,7 @@ Result<void> KernelReconcileDriver::setPluginAvailability(const std::string& id,
     auto admitted = state->check();
     if (!admitted.hasValue()) return admitted;
     const auto& base = state->definitions->data_;
-    if (!base->identity || state->accesses || state->active || state->pendingStops)
+    if (state->accesses || state->active || state->pendingStops)
         return Result<void>::failure(driverError(ErrorCode::ConfigConflict, "driver is busy changing instances"));
     auto claim = state->replacementClaims.access({}, {module.alias});
     if (!claim.hasValue()) return claim;

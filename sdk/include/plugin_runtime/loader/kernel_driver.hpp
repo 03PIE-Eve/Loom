@@ -18,9 +18,6 @@ struct DriverCommitAccess;
 /** @brief 内置条目树支持类型化依赖、域继承及父恢复后的自动子树重建。 */
 class KernelReconcileDriver final : public IConfiguredReconcileDriver {
 public:
-    /** @brief 校验 scheduler/Kernel/Runtime 归属；构造不挂载实例，不执行插件。 */
-    KernelReconcileDriver(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
-                          std::vector<KernelPlugin> plugins, std::map<std::string, RealmId> realms = {});
     /** @brief 与 Session 共用完整目录，构造只核对实际 Kernel 归属，不运行 schema 或激活。 */
     static std::shared_ptr<KernelReconcileDriver>
     configured(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
@@ -49,10 +46,10 @@ public:
 
 private:
     friend struct detail::DriverCommitAccess;
-    struct DefinitionsTag {};
+    /** @brief 只按已校验的目录绑定实际内核、工厂和域。 */
     KernelReconcileDriver(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
                           std::shared_ptr<const ConfigurationDefinitions> definitions,
-                          std::map<std::string, RealmId> realms, DefinitionsTag);
+                          std::map<std::string, RealmId> realms);
     std::shared_ptr<detail::KernelDriverControl> control_;
 };
 } // namespace plugin_runtime::loader

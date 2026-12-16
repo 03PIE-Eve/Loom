@@ -7,15 +7,6 @@
 #include <memory>
 
 namespace plugin_runtime::loader {
-/** @brief 静态装配兼容入口的运行定义；完整配置使用 ConfiguredPlugin。 */
-struct KernelPlugin {
-    std::string id;
-    Runtime runtime;
-    std::vector<ServiceRequirement> configurableInject{};
-    PluginModule module{};
-    std::function<Result<void>()> available{};
-    std::size_t maximumDependencies = 0;
-};
 namespace detail {
 struct DefinitionsData;
 struct KernelDriverControl;
@@ -32,6 +23,7 @@ struct ConfiguredPlugin {
 /** @brief 创建后不修改。不同目录即使内容相同也不是同一次定义校验的权限来源。 */
 class ConfigurationDefinitions {
 public:
+    /** @brief 统一校验配置、工厂与类型契约。每次创建的目录拥有独立来源身份。 */
     static Result<std::shared_ptr<const ConfigurationDefinitions>> create(std::vector<ConfiguredPlugin> plugins);
     /** @brief 以完整新定义替换已知项，返回新的校验来源；原目录不变，未改项共享同一不可变节点。 */
     Result<std::shared_ptr<const ConfigurationDefinitions>> replacing(std::vector<ConfiguredPlugin> plugins) const;
@@ -47,7 +39,6 @@ private:
     friend struct detail::KernelDriverControl;
     friend struct detail::DriverCommitAccess;
     explicit ConfigurationDefinitions(std::shared_ptr<const detail::DefinitionsData> data) : data_(std::move(data)) {}
-    static std::shared_ptr<const ConfigurationDefinitions> runtimeOnly(std::vector<KernelPlugin> plugins);
     std::shared_ptr<const detail::DefinitionsData> data_;
 };
 } // namespace plugin_runtime::loader

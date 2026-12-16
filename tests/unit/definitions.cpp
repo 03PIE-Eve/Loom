@@ -254,32 +254,35 @@ void installedAvailability()
     CHECK(closed.tryResult()->hasValue());
     s.close();
 }
+/** @brief 不能用无目录驱动创建会话，独立校验的候选也不能进入已配置的真实驱动。 */
 void constructors()
 {
     Scene s;
-    auto driver = KernelReconcileDriver::configured(s.scheduler, s.kernel, s.table());
     bool rejected = false;
     try {
-        ConfigurationSession invalid(s.scheduler, driver, std::vector<PluginDefinition>{}, s.writer, s.writer->disk);
+        KernelReconcileDriver::configured(s.scheduler, s.kernel, {});
     } catch (const std::invalid_argument&) {
         rejected = true;
     }
     CHECK(rejected);
-    auto legacy =
-        std::make_shared<KernelReconcileDriver>(s.scheduler, s.kernel, std::vector<KernelPlugin>{{"p", s.runtime}});
-    CHECK(!legacy->configurationDefinitions());
+    auto missing = std::make_shared<ProtocolDriver>();
     rejected = false;
     try {
-        ConfigurationSession invalid(s.scheduler, legacy, s.writer, s.writer->disk);
+        ConfigurationSession invalid(s.scheduler, missing, s.writer, s.writer->disk);
     } catch (const std::invalid_argument&) {
         rejected = true;
     }
     CHECK(rejected);
-    for (const auto& value : {driver, legacy}) {
-        auto done = value->close();
-        s.run();
-        CHECK(done.tryResult()->value().quiescent);
-    }
+    auto plain = validateCandidate(parseConfiguration(text()).value(),
+                                   {{"p", {}, [](const std::string&) { return Result<void>::success(); }}}).value();
+    ConfigurationCoordinator coordinator(s.scheduler, missing);
+    CHECK(coordinator.accept(plain, 0).error().code == ErrorCode::ConfigConflict && missing->preflights == 0);
+    auto driver = KernelReconcileDriver::configured(s.scheduler, s.kernel, s.table());
+    CHECK(driver->preflight(plain).error().code == ErrorCode::ConfigConflict && s.activations == 0);
+    auto stopped = coordinator.close();
+    auto done = driver->close();
+    s.run();
+    CHECK(stopped.tryResult()->value().quiescent && done.tryResult()->value().quiescent);
     s.close();
 }
 void coordinator(bool change)
