@@ -79,6 +79,43 @@ void restart(const QString& stage)
     check(contents(index) == (stage == "published" ? newIndex : oldIndex), "installation selection");
     check(contents(path) == (stage == "published" ? newWorkspace : oldWorkspace), "workspace selection");
 }
+/** @brief 回滚会持久化旧的已接受目标，其规范化字节可能与安装前含注释的文件不同。 */
+void savedRollback()
+{
+    QTemporaryDir temporary;
+    check(temporary.isValid(), "temporary directory");
+    const QDir root(temporary.path());
+    const auto path = root.filePath("session.yaml"), index = root.filePath("extensions.json");
+    const auto previous = plugin_runtime::loader::parseConfiguration(oldWorkspace.toStdString());
+    check(previous.hasValue(), "parse previous workspace");
+    const auto rollback = QByteArray::fromStdString(previous.value().normalizedYaml());
+    check(rollback != oldWorkspace && rollback != newWorkspace, "rollback has distinct bytes");
+    for (const bool interrupted : {false, true}) {
+        write(index, oldIndex);
+        write(path, oldWorkspace);
+        Publication op;
+        check(op.begin(root, sha256(oldIndex), sha256(newIndex)).hasValue(), "prepare rollback");
+        check(op.bind(path, newWorkspace.toStdString(), rollback.toStdString()).hasValue(), "bind rollback");
+        write(path, newWorkspace);
+        check(op.verify().hasValue() && !op.abort().hasValue(), "new target still needs rollback");
+        write(path, rollback + "\n");
+        check(!op.abort().hasValue() && !recoverPublication(root, path).hasValue() &&
+              contents(path) == rollback + "\n", "even equivalent external edits must be retained");
+        write(path, rollback);
+        check(!op.verify().hasValue(), "a rolled back workspace cannot publish a new index");
+        if (interrupted) {
+            write(index, newIndex);
+            check(!recoverPublication(root, path).hasValue(), "published index requires the new target");
+            write(index, oldIndex);
+            check(recoverPublication(root, path).hasValue(), "recover after rollback save");
+        } else {
+            check(op.abort().hasValue(), "release after rollback save");
+        }
+        check(writableIndex(root).hasValue() && contents(path) == rollback && contents(index) == oldIndex,
+              "completed rollback must unblock the catalog without rewriting the workspace");
+    }
+}
+
 /** @brief 验证首次安装、重试、正常提交及被外部改写的日志。 */
 void boundaries()
 {
@@ -114,6 +151,7 @@ int main(int argc, char** argv)
         const auto args = app.arguments();
         if (args.size() == 3) interrupt(QDir(args[1]), args[2]);
         for (const auto* stage : {"prepared", "saved", "published"}) restart(stage);
+        savedRollback();
         boundaries();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

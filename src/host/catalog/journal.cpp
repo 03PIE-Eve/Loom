@@ -53,7 +53,12 @@ Result<void> erase(const QDir& root, const QString& hash)
         return Result<void>::failure(fault("Cannot finish the installation record.", ErrorCode::ConfigIo));
     return Result<void>::success();
 }
-/** @brief 恢复时只允许明确匹配旧配置或预期新配置，不覆盖第三种内容。 */
+/** @brief 只承认本事务预先登记的回滚内容，不将其他外部写入当作已恢复的配置。 */
+bool rolledBack(const QJsonObject& state, const QString& digest)
+{
+    return state.contains("rollback") && state.value("rollback").toString() == digest;
+}
+/** @brief 索引提交后只接受目标配置。未提交时保留完整回滚，其他未知内容拒绝覆盖。 */
 Result<void> reconcile(const QJsonObject& state, const QString& workspace, bool published)
 {
     using Output = Result<void>;
@@ -72,6 +77,7 @@ Result<void> reconcile(const QJsonObject& state, const QString& workspace, bool 
         || (before.isEmpty() ? !bytes.isEmpty() : before != sha256(bytes)))
         return Output::failure(fault("Invalid configuration backup."));
     if (current == (published ? expected : before)) return Output::success();
+    if (!published && current != expected && rolledBack(state, current)) return Output::success();
     if (!published && before.isEmpty() && observed.value().text == loader::emptyWorkspaceYaml)
         return Output::success();
     if (published || current != expected)
@@ -113,7 +119,9 @@ Result<void> recoverPublication(const QDir& root, const QString& workspace)
         (current.value() != before && current.value() != after))
         return Output::failure(fault("The installation index conflicts with its pending record."));
     if (record.contains("workspace")) {
-        if (record.size() != 7 || !hash.match(record.value("target").toString()).hasMatch() ||
+        const bool hasRollback = record.contains("rollback");
+        if (record.size() != (hasRollback ? 8 : 7) || !hash.match(record.value("target").toString()).hasMatch() ||
+            (hasRollback && !hash.match(record.value("rollback").toString()).hasMatch()) ||
             !record.value("original").isString() || !record.value("backup").isString())
             return Output::failure(fault("Incomplete pending workspace record."));
         const auto fixed = reconcile(record, workspace, current.value() == after);
@@ -152,11 +160,12 @@ Result<void> Publication::check(const QString& indexHash) const
         return Result<void>::failure(fault("The installation record or the selected package changed."));
     return Result<void>::success();
 }
-Result<void> Publication::bind(const QString& workspace, const std::string& target)
+Result<void> Publication::bind(const QString& workspace, const std::string& target, const std::string& rollback)
 {
     const auto ready = check(state_.value("before").toString());
     if (!ready.hasValue()) return ready;
-    if (workspace.isEmpty() || !workspace_.isEmpty() || target.empty() || target.size() > loader::ConfigurationFileLimits{}.maximumBytes)
+    const auto limit = loader::ConfigurationFileLimits{}.maximumBytes;
+    if (workspace.isEmpty() || !workspace_.isEmpty() || target.empty() || target.size() > limit || rollback.size() > limit)
         return Result<void>::failure(fault("Invalid or already bound workspace."));
     auto snapshot = loader::readConfigurationFile(workspace);
     if (!snapshot.hasValue()) return Result<void>::failure(snapshot.error());
@@ -164,6 +173,7 @@ Result<void> Publication::bind(const QString& workspace, const std::string& targ
     record.insert("workspace", sha256(QByteArray::fromStdString(snapshot.value().version.path)));
     record.insert("original", QString::fromStdString(snapshot.value().version.sha256));
     record.insert("target", sha256(QByteArray::fromStdString(target)));
+    if (!rollback.empty()) record.insert("rollback", sha256(QByteArray::fromStdString(rollback)));
     record.insert("backup", QString::fromLatin1(QByteArray::fromStdString(snapshot.value().text).toBase64()));
     auto result = store(record);
     if (result.hasValue()) workspace_ = workspace;
@@ -182,7 +192,8 @@ Result<void> Publication::abort() const
     if (!workspace_.isEmpty()) {
         auto disk = loader::readConfigurationFile(workspace_);
         if (!disk.hasValue()) return Result<void>::failure(disk.error());
-        if (QString::fromStdString(disk.value().version.sha256) != state_.value("original").toString())
+        const auto current = QString::fromStdString(disk.value().version.sha256);
+        if (current != state_.value("original").toString() && !rolledBack(state_, current))
             return Result<void>::failure(fault("Workspace restoration is required before discarding this operation."));
     }
     return erase(root_, journalHash_);

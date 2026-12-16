@@ -21,8 +21,8 @@ class Publication {
 public:
     /** @brief 写入新旧两个选择的摘要。未决或过期选择会被拒绝。 */
     Result<void> begin(const QDir& root, const QString& before, const QString& after);
-    /** @brief 记录工作区原文和期望的规范化 YAML 摘要，必须在应用变更之前。 */
-    Result<void> bind(const QString& workspace, const std::string& target);
+    /** @brief 应用前固定文件原文、保存目标和可选的会话回滚目标。 */
+    Result<void> bind(const QString& workspace, const std::string& target, const std::string& rollback = {});
     /** @brief 提交前确认索引仍为之前的版本，且配置已经保存。 */
     Result<void> verify() const;
     /** @brief 只在索引和工作区均未改变或者已完整回退后撤销记录。 */

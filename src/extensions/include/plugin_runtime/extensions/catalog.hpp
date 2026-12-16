@@ -89,7 +89,8 @@ struct ReviewedPackage {
 /** @brief 宿主持有锁和暂存内容。先绑定需要保存的工作区目标，再在保存成功后提交一次。 */
 struct PreparedInstall {
     QVector<Package> packages;
-    std::function<Result<void>(const std::string&)> bindWorkspace;
+    /** @brief 绑定新目标和会话已接受的回滚目标。不会回写原目标的事务传入空的第二项。 */
+    std::function<Result<void>(const std::string&, const std::string&)> bindWorkspace;
     std::function<Result<void>()> commit;
     std::function<Result<void>()> abort;
     std::function<void()> retainForRecovery;

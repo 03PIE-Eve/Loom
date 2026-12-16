@@ -192,7 +192,7 @@ private:
             if (snapshot.coordinator.desiredRevision != preview.before.revision || !snapshot.coordinator.desired)
                 return Output::failure(conflict());
             const auto& source = snapshot.coordinator.desired->source();
-            checked(prepared_->bindWorkspace(source.normalizedYaml()));
+            checked(prepared_->bindWorkspace(source.normalizedYaml(), {}));
             const auto root = QFileInfo(next.manifestPath).absolutePath().toStdString();
             const auto image = checked(module::detail::stageInstalledQtModule(root, next.moduleId.toStdString(),
                 next.pluginId.toStdString(), next.version.toStdString(), next.sha256.toStdString(),

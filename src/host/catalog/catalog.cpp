@@ -648,9 +648,9 @@ Result<PreparedInstall> prepareInstall(const QString& directory, const QString& 
     auto recorded = pending->publication.begin(root, baseline.value(), nextHash);
     if (!recorded.hasValue()) return Output::failure(recorded.error());
     pending->journaled = true;
-    prepared.bindWorkspace = [pending, workspace](const std::string& target) {
+    prepared.bindWorkspace = [pending, workspace](const std::string& target, const std::string& rollback) {
         if (pending->done) return Result<void>::failure(indexError(workspaceText("extensions.packageChangedSincePreview"), ErrorCode::ConfigConflict));
-        return pending->publication.bind(workspace, target);
+        return pending->publication.bind(workspace, target, rollback);
     };
     prepared.commit = [pending] { return pending->publish(); };
     prepared.abort = [pending] { return pending->abort(); };
