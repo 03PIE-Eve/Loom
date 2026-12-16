@@ -137,7 +137,8 @@ Result<void> ReplacementOperationControl::configureState()
                     return Result<void>::failure(
                         replacementError(ErrorCode::ProvisionIncomplete, "stateful member snapshot is missing"));
             }
-            members.push_back({item.key, item.parent, std::move(input)});
+            members.push_back({item.key, item.parent, std::move(input),
+                               item.previous ? item.previous->workload : WorkloadId{}});
         }
     return CoreReplacementAccess::statePlan(*work.scope, *work.request.kernel, std::move(members), work.state.budget,
                                             !work.state.declared.empty());

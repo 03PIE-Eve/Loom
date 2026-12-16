@@ -6,8 +6,17 @@
 #include <thread>
 namespace plugin_runtime {
 class Kernel;
+struct KernelLimits;
 }
 namespace plugin_runtime::detail {
+/** @brief 一次预检中的同工厂用量与当前任务的故障来源。用后即弃，不预留名额。 */
+struct RuntimeUsage {
+    std::size_t count = 0;
+    InstanceId fault;
+    /** @brief 单次挂载和配置目标共用的边界，total 为创建前已占用的全部实例。 */
+    Result<void> check(const KernelLimits& limits, std::size_t total, std::size_t depth) const;
+};
+/** @brief 托管身份绑定驱动的 owner 线程。 */
 struct InstanceOwnerIdentity final {
     const std::thread::id thread = std::this_thread::get_id();
 };
@@ -35,7 +44,11 @@ private:
     std::vector<Member> members_;
     bool published_ = false;
 };
+/** @brief 配置驱动通过 Core 操作被托管实例，不直接读写内核表。 */
 struct InstanceOwnershipAccess {
+    /** @brief 校验已登记定义和替换冲突。现有配置的修改、删除不占用新名额。 */
+    static Result<void> checkDefinition(const Kernel&, const Runtime&, const RealmMap&,
+                                        const std::vector<ServiceRequirement>&);
     static Result<std::shared_ptr<const InstanceOwnerIdentity>> owner(const Instance&);
     /** @brief 在所属线程检查实例能否推进。关闭期间仍由 stop 回执证明静止。 */
     static Result<bool> deliveryBlocked(const Instance& instance, bool closing);

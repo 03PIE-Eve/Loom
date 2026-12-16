@@ -13,6 +13,7 @@ struct StateConstruction {
     std::size_t key;
     std::optional<std::size_t> parent;
     std::shared_ptr<const OwnedStateSnapshot> input;
+    WorkloadId workload{};
 };
 struct StateAdmission {
     StateConstruction member;

@@ -242,9 +242,10 @@ Result<void> ReplacementOperationControl::validateBuilt()
                         replacementError(ErrorCode::ConfigConflict, "owner did not import this actual member state"));
             }
             const auto parent = item.parent ? identities.at(*item.parent) : InstanceId{};
-            if (input.parent != parent || (item.factory && input.runtime != item.factory->id()))
+            if (input.parent != parent || (item.factory && input.runtime != item.factory->id()) ||
+                (item.previous && input.workload != item.previous->workload))
                 return Result<void>::failure(
-                    replacementError(ErrorCode::ConfigConflict, "candidate factory or actual parent differs"));
+                    replacementError(ErrorCode::ConfigConflict, "candidate factory, parent or workload differs"));
             if (input.config != item.config || input.realms.overrides() != item.realms.overrides())
                 return Result<void>::failure(
                     replacementError(ErrorCode::ConfigConflict, "candidate configuration or realm differs"));

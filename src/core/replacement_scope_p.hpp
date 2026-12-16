@@ -80,10 +80,8 @@ struct ReplacementScopeControl : std::enable_shared_from_this<ReplacementScopeCo
     void advanceStop();
     Result<void> beginStage();
     Result<ReplacementBuilder> builder();
-    Result<Instance> stage(const Runtime& runtime, std::string config, RealmMap realms,
-                           std::vector<ServiceRequirement> additionalDependencies,
-                           const std::shared_ptr<PublicationControl>& permission = {},
-                           std::optional<StateSnapshot> input = {}, std::shared_ptr<StateAdmission> admission = {});
+    /** @brief 复用根挂载输入，弱权限只在所属阶段生效。 */
+    Result<Instance> stage(MountInput input, const std::shared_ptr<PublicationControl>& permission = {});
     Result<void> configureStatePlan(std::vector<StateConstruction>, std::shared_ptr<StateBudget>, bool required);
     Result<std::shared_ptr<StateAdmission>>
     stateAdmission(std::size_t key, const std::shared_ptr<PublicationControl>& permission, bool child);

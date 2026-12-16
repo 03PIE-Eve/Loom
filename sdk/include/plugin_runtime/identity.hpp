@@ -69,6 +69,9 @@ private:
 
 /** @brief 运行时标识的类型标签。 */
 struct RuntimeTag;
+/** @brief 宿主为一组相关工作分配的稳定标识。同一任务重试时保持不变，零为默认组。 */
+struct WorkloadTag;
+using WorkloadId = Id<WorkloadTag>;
 /** @brief 实例标识的类型标签。 */
 struct InstanceTag;
 /** @brief 绑定标识的类型标签。 */

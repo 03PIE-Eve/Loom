@@ -63,12 +63,9 @@ Result<ReplacementBuilder> ReplacementScopeControl::builder()
             stageError(ErrorCode::ContextClosing, "construction group is not open", operation));
     return Result<ReplacementBuilder>::success(ReplacementBuilder(shared_from_this(), staging->control_));
 }
-Result<Instance> ReplacementScopeControl::stage(const Runtime& runtime, std::string config, RealmMap realms,
-                                                std::vector<ServiceRequirement> additionalDependencies,
-                                                const std::shared_ptr<PublicationControl>& permission,
-                                                std::optional<StateSnapshot> input,
-                                                std::shared_ptr<StateAdmission> admission)
+Result<Instance> ReplacementScopeControl::stage(MountInput input, const std::shared_ptr<PublicationControl>& permission)
 {
+    const auto& runtime = input.runtime;
     auto allowed = check();
     if (!allowed.hasValue())
         return Result<Instance>::failure(allowed.error());
@@ -83,6 +80,11 @@ Result<Instance> ReplacementScopeControl::stage(const Runtime& runtime, std::str
         !ownsDefinition(runtime.id()))
         return Result<Instance>::failure(
             stageError(ErrorCode::InvalidArgument, "candidate runtime is not registered here", operation));
+    if (state == ReplacementScopeState::Stopped) {
+        auto capacity = kernel->admit(runtime.id(), input.workload);
+        if (!capacity.hasValue())
+            return Result<Instance>::failure(capacity.error());
+    }
     auto opened = beginStage();
     if (!opened.hasValue())
         return Result<Instance>::failure(opened.error());
@@ -90,11 +92,7 @@ Result<Instance> ReplacementScopeControl::stage(const Runtime& runtime, std::str
         return Result<Instance>::failure(
             stageError(ErrorCode::ContextClosing, "construction permission changed", operation));
     const auto group = *staging;
-    auto claimed = claimStage(group.control_, runtime, realms, additionalDependencies, true);
-    if (!claimed.hasValue())
-        return Result<Instance>::failure(claimed.error());
-    return kernel->mountHeld(group, runtime, std::move(config), std::move(realms), std::move(additionalDependencies),
-                             std::move(input), std::move(admission));
+    return kernel->mountRoot(std::move(input), &group);
 }
 Result<void> ReplacementScopeControl::claimStage(const std::shared_ptr<PublicationControl>& permission,
                                                  const Runtime& runtime, const RealmMap& realms,
@@ -244,22 +242,22 @@ void ReplacementScopeControl::finishStage(const Result<CleanupReport>& result)
 namespace plugin_runtime {
 Result<Instance> ReplacementBuilder::stage(const Runtime& runtime, std::string config, RealmMap realms,
                                            std::vector<ServiceRequirement> dependencies,
-                                           std::optional<StateSnapshot> state) const
+                                           std::optional<StateSnapshot> state, WorkloadId workload) const
 {
     const auto owner = owner_.lock();
     const auto permission = publication_.lock();
     if (!owner || !permission)
         return Result<Instance>::failure(makeError(ErrorCode::ContextClosing, "construction permission expired"));
-    return owner->stage(runtime, std::move(config), std::move(realms), std::move(dependencies), permission,
-                        std::move(state));
+    return owner->stage({runtime, std::move(config), std::move(realms), std::move(dependencies), workload, {},
+                         std::move(state)}, permission);
 }
 Result<Instance> ReplacementScope::stage(const Runtime& runtime, std::string config, RealmMap realms,
                                          std::vector<ServiceRequirement> additionalDependencies,
-                                         std::optional<StateSnapshot> state) const
+                                         std::optional<StateSnapshot> state, WorkloadId workload) const
 {
     const auto control = control_;
-    return control ? control->stage(runtime, std::move(config), std::move(realms), std::move(additionalDependencies),
-                                    {}, std::move(state))
+    return control ? control->stage({runtime, std::move(config), std::move(realms), std::move(additionalDependencies),
+                                     workload, {}, std::move(state)})
                    : Result<Instance>::failure(makeError(ErrorCode::InvalidArgument, "replacement scope moved from"));
 }
 Task<CleanupReport> ReplacementScope::discard() const

@@ -61,6 +61,8 @@ struct ReplacementInput {
     ConfigRevision revision;
     /** @brief 实际实例的纯输出声明；不暴露临时激活工厂或授予重放权限。 */
     std::vector<ServiceOutput> outputs = {};
+    /** @brief 重建和恢复沿用原任务，注入子实例继承实际父代。 */
+    WorkloadId workload{};
 };
 struct ReplacementScopeSnapshot {
     OperationId operation;
@@ -96,7 +98,7 @@ public:
     /** @brief 仅旧闭包静止后在本作用域的隔离发布视图创建候选，普通挂载不能复用此权限。 */
     Result<Instance> stage(const Runtime& runtime, std::string config = {}, RealmMap realms = {},
                            std::vector<ServiceRequirement> additionalDependencies = {},
-                           std::optional<StateSnapshot> state = {}) const;
+                           std::optional<StateSnapshot> state = {}, WorkloadId workload = {}) const;
     /** @brief 放弃候选发布组并等待真实清理；失败保留全部占用，不表示旧代已经恢复。 */
     Task<CleanupReport> discard() const;
     /** @brief 全部候选就绪后准备 Core 提交；冻结候选业务，不运行外部通知。 */

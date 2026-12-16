@@ -27,6 +27,7 @@ struct InstanceOwnershipAccess;
 struct InstanceStateAccess;
 struct RuntimeStateAccess;
 struct StateAdmission;
+struct MountInput;
 class PreparedInstanceOwnership;
 }
 namespace detail {
@@ -246,6 +247,11 @@ struct InstanceSnapshot {
     /** @brief 末尾清理的独立账目；主资源静止不代表此阶段已完成。 */
     std::optional<ScopeSnapshot> finalizers = {};
     bool finalizing = false;
+    InstanceId parent{};
+    WorkloadId workload{};
+    bool stopping = false;
+    /** @brief 清理失信或投递中断，禁止该任务在同一工厂代继续新建。 */
+    bool quarantined = false;
     /** @brief 包含末尾清理的资源账目；空账目不单独证明调度器或状态有效。 */
     bool hasRetainedResources() const noexcept
     {
@@ -323,12 +329,9 @@ private:
     friend struct detail::InstanceOwnershipAccess;
     friend class detail::PreparedInstanceOwnership;
     friend struct detail::InstanceStateAccess;
-    static Instance prepareMount(const Runtime& runtime, std::shared_ptr<IScheduler> scheduler, std::string config,
-                                 std::shared_ptr<ServiceRegistry> services, RealmMap realms,
-                                 std::vector<ServiceRequirement> additionalDependencies,
-                                 std::shared_ptr<const detail::InstanceOwnerIdentity> owner = {},
-                                 std::optional<StateSnapshot> state = {},
-                                 std::shared_ptr<detail::StateAdmission> admission = {},
+    /** @brief 调用者已取得所在视图的创建许可，此处只构造并验证实例，不排队。 */
+    static Instance prepareMount(detail::MountInput input, std::shared_ptr<IScheduler> scheduler,
+                                 std::shared_ptr<ServiceRegistry> services,
                                  std::shared_ptr<detail::InstanceControl> parent = {});
     void startMount() const;
     void setReplacement(const std::shared_ptr<detail::ReplacementScopeControl>& claim) const;
@@ -338,15 +341,6 @@ private:
     ReplacementInput captureReplacementInput(InstanceId parent) const;
     Task<CleanupReport> stopForReplacement(const std::shared_ptr<detail::ReplacementScopeControl>& claim) const;
     Task<CleanupReport> stopForShutdown() const;
-    /** @brief 由 Kernel 根登记赋予弱来源，终结后仍可从外部持有的句柄读取。 */
-    void setKernelRoot(std::weak_ptr<detail::KernelControl> kernel) const;
-    /** @brief 只有本 Kernel 曾登记的根可用于重挂，子实例和独立实例没有根来源。 */
-    bool isKernelRoot(const detail::KernelControl& kernel) const;
-    /** @brief Kernel 递归检查真实所有权，不从服务编号猜测子实例。 */
-    Result<std::vector<Instance>> ownedChildren() const;
-    /** @brief Kernel 核对根来源后，以规范注册表和 Runtime 复制终结实例的输入。 */
-    Result<Instance> remount(const Runtime& runtime, const std::shared_ptr<IScheduler>& scheduler,
-                             const std::shared_ptr<ServiceRegistry>& services) const;
     /** @brief 接受配置替换或重试，区分配置修订与操作标识。 */
     Result<OperationHandle> change(std::string config, ConfigRevision expectedRevision, bool revise) const;
     /** @brief 持有实例共享控制块，句柄析构不执行异步停止。 */

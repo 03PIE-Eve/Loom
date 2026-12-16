@@ -45,7 +45,11 @@ enum class ErrorCode {
     BrokenPromise,
     ClockClosed,
     ConfigIo,
-    ModuleLoad
+    ModuleLoad,
+    /** @brief 同一工厂代和任务内存在清理失败或投递中断的实例。 */
+    InstanceQuarantined,
+    /** @brief 挂载将超过 Kernel 的实例数或树深度预算。 */
+    ResourceExhausted
 };
 
 /**
