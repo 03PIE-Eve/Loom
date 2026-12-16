@@ -275,12 +275,18 @@ struct StableReport {
     Epoch epoch;
 };
 
-/** @brief 配置操作的可共享观察句柄。 */
+/** @brief 实例签发的只读回执。持有者保留历史结果，实例不另存操作索引。 */
 struct OperationHandle {
-    ConfigRevision revision;
-    Task<StableReport> target;
-    OperationId id;
-    InstanceId instance;
+    const ConfigRevision revision;
+    const Task<StableReport> target;
+    const OperationId id;
+    const InstanceId instance;
+
+private:
+    friend class Instance;
+    /** @brief 绑定操作身份及真实任务，禁止拼接其他实例的结果。 */
+    OperationHandle(ConfigRevision version, Task<StableReport> task, OperationId operation, InstanceId source)
+        : revision(version), target(std::move(task)), id(operation), instance(source) {}
 };
 
 /** @brief 指定代次曾成功进入 Active 的历史结果，不授予当前业务能力。 */
@@ -304,13 +310,13 @@ public:
     Result<OperationHandle> retry() const;
     /** @brief 获取当前操作，包括 mount 的初始操作；仅 owner 线程使用。 */
     Result<OperationHandle> operation() const;
-    /** @brief 查询本实例操作的稳定结果；拒绝其他实例或未知操作。 */
+    /** @brief 在 owner 线程核对回执所属实例，返回该次操作的原始任务。 */
     Task<StableReport> awaitTarget(const OperationHandle& operation) const;
-    /** @brief 查询已经启动的代次，未知/未来代次报错；退役前未激活的代次报取消。 */
+    /** @brief 只查询最近启动的代次，其他编号报错。已取得的任务跨代有效，激活前退役报取消。 */
     Task<ActiveReport> awaitActive(Epoch epoch) const;
     /** @brief owner 观察当前或后续 afterEpoch 后的弱上下文；不回放退役代次，失败可等重试，停止取消。 */
     Task<Context> whenActiveAfter(Epoch afterEpoch = 0) const;
-    /** @brief 兼容的首次有效激活观察；失败后不重置，后续代次通过操作 target 观察。 */
+    /** @brief 首次有效激活的结果。失败后不重置，后续代次通过操作 target 观察。 */
     Task<void> ready() const;
     /** @brief 幂等终结实例，等待激活和所有 effect 清理；错误线程返回失败任务。 */
     Task<CleanupReport> stop() const;

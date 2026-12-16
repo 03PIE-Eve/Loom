@@ -14,7 +14,6 @@
 #include <atomic>
 #include <cstdint>
 #include <limits>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -88,8 +87,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     InstanceId id = allocateId<InstanceTag>();
     RuntimeId runtime;
     OperationId operationId = allocateId<OperationTag>();
-    std::map<OperationId, Task<StableReport>> operations;
-    std::map<Epoch, Promise<ActiveReport>> active;
+    std::optional<Promise<ActiveReport>> active;
     std::vector<ActiveContextWaiter> activeContexts;
     std::vector<std::shared_ptr<CommittedLease>> committed;
     std::shared_ptr<ServiceRegistry> services;
@@ -184,13 +182,13 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         return services ? services->replacementProviderAccess(id) : Result<void>::success();
     }
 
-    /** @brief 为自动恢复或被覆盖的 Pending 结果建立独立操作，不改变配置修订。 */
+    /** @brief 在更改修订前终结上一目标，调用者已取得的回执保留原结果。 */
     void newOperation()
     {
+        const auto next = allocateId<OperationTag>();
         target.resolve(StableReport{StableOutcome::Superseded, revision, targetEpoch});
         target = Promise<StableReport>();
-        operationId = allocateId<OperationTag>();
-        operations.emplace(operationId, target.task());
+        operationId = next;
         targetEpoch = 0;
     }
 
@@ -275,7 +273,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     /** @brief 创建独立资源作用域。 */
     InstanceControl(std::shared_ptr<IScheduler> target, std::shared_ptr<const Runtime::Activate> callback)
         : scheduler(std::move(target)), scope(scheduler), activate(std::move(callback))
-    { operations.emplace(operationId, this->target.task()); }
+    {}
 
     /** @brief 保留所有权并监视内部 continuation 的投递。 */
     void watch(const Task<void>& receipt)
@@ -444,8 +442,8 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             return;
         }
         retiring = true;
-        if (auto it = active.find(epoch); it != active.end())
-            it->second.reject(makeError(ErrorCode::OperationCancelled, "epoch retired before activation"));
+        if (active)
+            active->reject(makeError(ErrorCode::OperationCancelled, "epoch retired before activation"));
         state = InstanceState::Unloading;
         scope.requestCancel();
         std::vector<Task<CleanupReport>> childTasks;
@@ -594,7 +592,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         if (!stateReceiptEpoch && !stateReceipt.expired())
             stateReceiptEpoch = epoch;
         targetEpoch = epoch;
-        active.emplace(epoch, Promise<ActiveReport>());
+        active.emplace();
         const auto captured = epoch;
         state = InstanceState::Loading;
         epochState.emplace(stateContract, std::move(stateInput));
@@ -603,7 +601,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             auto lease = commit(*services, realms.resolve(dependency.key), dependency.type);
             if (!lease.hasValue()) {
                 failure.emplace(lease.error());
-                ready.reject(lease.error()); active.at(epoch).reject(lease.error());
+                ready.reject(lease.error()); active->reject(lease.error());
                 failed = true; retire(); return;
             }
         }
@@ -643,7 +641,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                 if (self->provisionError) {
                     self->failure.emplace(*self->provisionError);
                     self->ready.reject(*self->provisionError);
-                    self->active.at(captured).reject(*self->provisionError);
+                    self->active->reject(*self->provisionError);
                     self->failed = true; self->retire(); return;
                 }
                 self->state = InstanceState::Active;
@@ -652,7 +650,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                 if (!waiting.empty())
                     published.emplace(Context(self, captured, self->config, self->realms));
                 self->ready.resolve();
-                self->active.at(captured).resolve(ActiveReport{self->id, captured, self->revision});
+                self->active->resolve(ActiveReport{self->id, captured, self->revision});
                 self->target.resolve(StableReport{StableOutcome::Active, self->revision, captured});
                 if (published)
                     self->publishContext(*published, captured, waiting);
@@ -660,7 +658,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                 self->state = InstanceState::Failed;
                 self->failure.emplace(result.error());
                 self->ready.reject(result.error());
-                self->active.at(captured).reject(result.error());
+                self->active->reject(result.error());
                 // 失败也要等待所有业务 effect 回滚，不能只释放激活组。
                 self->failed = true;
                 self->retire();
@@ -1329,12 +1327,7 @@ Result<OperationHandle> Instance::change(std::string config, ConfigRevision expe
     }
     if (expectedRevision != c.revision) return Result<OperationHandle>::failure(makeError(ErrorCode::ConfigConflict, "revision mismatch"));
     if (revise && c.revision == std::numeric_limits<ConfigRevision>::max()) return Result<OperationHandle>::failure(makeError(ErrorCode::InvalidArgument, "revision exhausted"));
-    const auto nextOperation = detail::allocateId<OperationTag>();
-    c.target.resolve(StableReport{StableOutcome::Superseded, c.revision, c.targetEpoch});
-    c.target = Promise<StableReport>();
-    c.targetEpoch = 0;
-    c.operationId = nextOperation;
-    c.operations.emplace(c.operationId, c.target.task());
+    c.newOperation();
     if (revise) ++c.revision;
     c.config = std::move(config);
     c.dirty = true;
@@ -1564,14 +1557,13 @@ Result<OperationHandle> Instance::operation() const
     return Result<OperationHandle>::success({control_->revision, control_->target.task(), control_->operationId, control_->id});
 }
 
-/** @brief 根据宿主操作账目查询，避免调用方替换句柄内 Task 影响查询。 */
+/** @brief 只读回执只需核对来源，无需在实例中查询历史。 */
 Task<StableReport> Instance::awaitTarget(const OperationHandle& operation) const
 {
     if (!control_->scheduler->isCurrentThread()) return detail::queryFailure<StableReport>(ErrorCode::WrongThread, "awaitTarget requires owner thread");
-    auto found = control_->operations.find(operation.id);
-    if (operation.instance != control_->id || found == control_->operations.end())
-        return detail::queryFailure<StableReport>(ErrorCode::InvalidArgument, "foreign or unknown operation");
-    return found->second;
+    if (operation.instance != control_->id)
+        return detail::queryFailure<StableReport>(ErrorCode::InvalidArgument, "foreign operation");
+    return operation.target;
 }
 
 /** @brief 只观察当前有效或后续新代次，不保存历史上下文或赋予跨代能力。 */
@@ -1605,12 +1597,12 @@ Task<Context> Instance::whenActiveAfter(Epoch afterEpoch) const
     return result.task();
 }
 
-/** @brief 返回已登记代次的历史激活任务，不隐式创建未来等待项。 */
+/** @brief 新代次启动时替换实例持有的 Promise，既有 Task 仍观察原代次。 */
 Task<ActiveReport> Instance::awaitActive(Epoch epoch) const
 {
     if (!control_->scheduler->isCurrentThread()) return detail::queryFailure<ActiveReport>(ErrorCode::WrongThread, "awaitActive requires owner thread");
-    auto found = control_->active.find(epoch);
-    if (found == control_->active.end()) return detail::queryFailure<ActiveReport>(ErrorCode::InvalidArgument, "unknown epoch");
-    return found->second.task();
+    if (!control_->active || control_->epoch != epoch)
+        return detail::queryFailure<ActiveReport>(ErrorCode::InvalidArgument, "not the latest started epoch");
+    return control_->active->task();
 }
 } // namespace plugin_runtime

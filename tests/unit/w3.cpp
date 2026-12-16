@@ -176,7 +176,7 @@ void retryFailure()
     });
     auto instance = Instance::mount(runtime, scheduler, "kept");
     CHECK(scheduler->runUntilIdle().hasValue());
-    CHECK(instance.snapshot().value().state == InstanceState::Failed);
+    CHECK(instance.snapshot().value().state == InstanceState::Failed && !instance.snapshot().value().quarantined);
     auto before = instance.operation().value();
     auto retried = instance.retry().value();
     CHECK(retried.revision == before.revision && retried.id != before.id);
@@ -214,7 +214,7 @@ void cleanupFailureBlocksReplacement()
     CHECK(instance.snapshot().value().state == InstanceState::Unloading);
 }
 
-/** @brief 验证内核归属、操作查询、历史激活和全量关闭。 */
+/** @brief 验证内核归属、回执持有期、代次变更和全量关闭。 */
 void kernelAndQueries()
 {
     auto scheduler = std::make_shared<FakeScheduler>();
@@ -236,6 +236,13 @@ void kernelAndQueries()
     auto active = first.awaitActive(1);
     CHECK(!active.isReady());
     CHECK(second.awaitActive(1).tryResult()->value().epoch == 1);
+    const std::weak_ptr<const Result<ActiveReport>> previousActivation = second.awaitActive(1).tryResult();
+    const std::weak_ptr<const Result<StableReport>> previousTarget = second.operation().value().target.tryResult();
+    CHECK(!previousActivation.expired() && !previousTarget.expired());
+    CHECK(second.update("next", 1).hasValue());
+    scheduler->runUntilIdle().value();
+    CHECK(previousTarget.expired() && previousActivation.expired());
+    CHECK(second.awaitActive(1).tryResult()->error().code == ErrorCode::InvalidArgument);
     CHECK(first.snapshot().value().instance != second.snapshot().value().instance);
     CHECK(first.snapshot().value().runtime == runtime.id());
     auto changed = first.update("now", 1).value();
@@ -262,6 +269,8 @@ void kernelAndQueries()
     CHECK(kernel.snapshot().value().instances.empty());
     CHECK(!kernel.mount(runtime).hasValue());
     CHECK(first.awaitActive(2).tryResult()->hasValue());
+    CHECK(active.tryResult()->error().code == ErrorCode::OperationCancelled);
+    CHECK(first.awaitTarget(initial).tryResult()->value().outcome == StableOutcome::Superseded);
     CHECK(other.close().tryResult()->value().quiescent);
 }
 
