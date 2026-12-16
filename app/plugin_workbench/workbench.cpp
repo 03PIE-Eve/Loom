@@ -5,9 +5,12 @@
 #include "distribution_identity.hpp"
 #include "platform_update.hpp"
 #include "workspace_extension_contract.hpp"
+#include "package_compatibility.hpp"
+#include <plugin_runtime/host/workspace.hpp>
 #include "startup_result.hpp"
 #include "qt_artifact_load_p.hpp"
 #include "desktop_text.hpp"
+#include "desktop_extensions.hpp"
 #include "product_profile.hpp"
 #include "package_p.hpp"
 #include "session_close_p.hpp"
@@ -52,6 +55,28 @@ void publishWorkbenchService(Kernel& kernel, const RealmMap& realms, std::vector
     checked(providers.back().publish());
 }
 
+/** @brief 本地化由宿主持有，业务实例不因扩展管理器换代而失效。 */
+class WorkspaceLocalization final : public ui::LocalizationService {
+public:
+    /** @brief 只保存工作区弱引用，避免服务目录反向持有内核。 */
+    WorkspaceLocalization(std::weak_ptr<HostWorkspace> workspace, const extensions::Package& desktop,
+                          const extensions::Language& language, const extensions::ICatalog& catalog)
+        : workspace_(std::move(workspace)), desktopId_(desktop.moduleId),
+          desktop_(packageLocalization(desktop, language, catalog)) {}
+    /** @brief 优先使用装配时捕获的桌面资源。 */
+    ui::Localization forModule(const QString& moduleId) const override
+    {
+        if (moduleId == desktopId_) return desktop_;
+        const auto workspace = workspace_.lock();
+        return workspace ? workspace->localization(moduleId) : ui::Localization{desktop_.locale, {}};
+    }
+private:
+    std::weak_ptr<HostWorkspace> workspace_;
+    QString desktopId_;
+    ui::Localization desktop_;
+};
+
+/** @brief 仅在管理器处于活动状态时同步投递，异常保留原始诊断。 */
 template<class F>
 void withWorkspace(Kernel& kernel, const RealmMap& realms, F&& callback)
 {
@@ -64,10 +89,14 @@ void withWorkspace(Kernel& kernel, const RealmMap& realms, F&& callback)
     if (failure) std::rethrow_exception(failure);
 }
 
+/** @brief 核对工作台契约后登记实际 Qt 运行代，开发清单走独立的预检规则。 */
 Result<LoadedWorkspaceRuntime> loadWorkspaceRuntime(Kernel& kernel, const std::shared_ptr<qt::QtScheduler>& scheduler,
                                                     const extensions::Package& package, extensions::ExtensionSource source)
 {
     try {
+        if (source == extensions::ExtensionSource::InstalledPackage &&
+            !supportsWorkbenchContract(package, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT)))
+            return Result<LoadedWorkspaceRuntime>::failure(makeError(ErrorCode::AbiMismatch, "Workspace package contract mismatch."));
         const auto plugin = package.pluginId.toStdString();
         const auto loaded = checked(extensions::loadQtExtension(package.manifestPath, package.moduleId, package.pluginId,
                                                                 package.sha256, source));
@@ -223,6 +252,8 @@ Workbench::Workbench(bool safeDesktop, BundleLaunch launch)
                 QCoreApplication::applicationDirPath(), QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT))
 {
     const QDir userData(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+    desktopExtensions_ = std::make_shared<DesktopExtensions>();
+    desktopExtensions_->attach(*bootstrap_);
     bootstrap_->preferencesFile = userData.filePath(QStringLiteral("preferences/settings.json")).toUtf8().toStdString();
 }
 
@@ -233,6 +264,16 @@ std::shared_ptr<ui::ExtensionControls> Workbench::extensionControls() const
     ExtensionControlsHandle controls;
     if (service.hasValue()) (void)service.value().withService([&](const auto& value) { controls = value; });
     return controls;
+}
+
+void Workbench::updateExtensions(ExtensionControlsHandle controls)
+{
+    std::optional<ServiceRef<WorkspaceExtensionSession>> service;
+    if (controls && kernel) {
+        const auto entry = kernel->services().find<WorkspaceExtensionSession>(workbenchServices_.resolve({workspaceSessionKey}));
+        if (entry.hasValue()) service = entry.value();
+    }
+    desktopExtensions_->bind(std::move(controls), std::move(service));
 }
 
 Result<std::uint64_t> Workbench::writeOutput(std::string text, ui::OutputLevel level,
@@ -251,6 +292,11 @@ Result<void> Workbench::captureLogOwner()
     if (!kernel) return Result<void>::failure(makeError(ErrorCode::ContextClosing, "Workbench closed during startup."));
     auto owner = kernel->services().find<DesktopRunLogOwnerHandle>(workbenchServices_.resolve({desktopLogOwnerKey}));
     if (!owner.hasValue()) return Result<void>::failure(owner.error());
+    const auto archive = kernel->services().find<ui::detail::DesktopArchiveHandle>(
+        workbenchServices_.resolve({desktopLogServiceKey}));
+    if (!archive.hasValue()) return Result<void>::failure(archive.error());
+    const auto read = archive.value().withService([this](const auto& handle) { bootstrap_->archive = handle; });
+    if (!read.hasValue()) return read;
     return owner.value().withService([this](const auto& handle) { runLog_ = handle; });
 }
 
@@ -303,8 +349,8 @@ Task<void> Workbench::open(const std::optional<QString>& manifestPath, const QSt
         if (!inspected.hasValue()) afterLogs(Result<void>::failure(inspected.error()));
         else {
             try {
-                auto mounted = mountProductService(logPackage, slot, desktopLogsContract(), logRuntime_);
-                observeDelivery(mounted.ready().thenOn(scheduler, afterLogs), ready, "WORKBENCH_STARTUP_DELIVERY_FAILED");
+                logInstance_ = mountProductService(logPackage, slot, desktopLogsContract(), logRuntime_);
+                observeDelivery(logInstance_->ready().thenOn(scheduler, afterLogs), ready, "WORKBENCH_STARTUP_DELIVERY_FAILED");
             } catch (const StartupError& error) { afterLogs(Result<void>::failure(error.detail)); }
         }
     } catch (const StartupError& error) { ready.reject(error.detail); }
@@ -323,10 +369,24 @@ void Workbench::openServices(const std::optional<QString>& manifestPath, const Q
             });
             return candidate == selected.cend() ? profile_->package(role) : Result<extensions::Package>::success(*candidate);
         };
-        auto extensions = checked(productPackage(ProductRole::Extensions));
+        // 清理门锁覆盖恢复、工作区装配和整个会话，扩展管理器可独立退役。
+        auto protection = std::make_unique<WorkspacePurgeRegistry>(QDir(extensions::Catalog::defaultRoot()).filePath("uninstall"));
+        checked(protection->enter());
+        catalog_ = std::make_shared<extensions::Catalog>();
+        const auto recovered = catalog_->recover(QDir(workspaceDir).absoluteFilePath("session.yaml"));
+        if (!recovered.hasValue()) {
+            workspaceOpeningError_ = recovered.error();
+            ready.resolve();
+            return;
+        }
+        const auto collected = catalog_->collectRetired();
+        if (!collected.hasValue())
+            (void)writeOutput(collected.error().message, ui::OutputLevel::Warning, {{}, "WORKBENCH_ARTIFACT_CLEANUP_PENDING"});
+        auto extensionPackage = productPackage(ProductRole::Extensions);
         auto desktopPackage = productPackage(ProductRole::Desktop);
         if (!desktopPackage.hasValue()) defaultDesktopError_ = desktopPackage.error();
-        bundled_ = {std::move(logs), std::move(extensions), desktopPackage.hasValue() ? std::move(desktopPackage).value()
+        bundled_ = {std::move(logs), extensionPackage.hasValue() ? std::move(extensionPackage).value()
+            : profile_->placeholder(ProductRole::Extensions), desktopPackage.hasValue() ? std::move(desktopPackage).value()
                                                                                    : profile_->placeholder(ProductRole::Desktop)};
         QJsonObject moduleMessages{{startupModuleId, plugin_runtime::detail::messageDefaults(plugin_runtime::detail::MessageCatalog::Startup)}};
         const auto application = QDir(QCoreApplication::applicationDirPath());
@@ -340,16 +400,48 @@ void Workbench::openServices(const std::optional<QString>& manifestPath, const Q
             if (!defaults.isEmpty()) moduleMessages.insert(package.moduleId, defaults);
         }
         QCoreApplication::instance()->setProperty(plugin_runtime::detail::messageSourcesProperty, moduleMessages);
-        observeDelivery(mountWorkspaceExtensions().thenOn(scheduler, [this, ready, manifestPath, workspaceDir](const Result<void>& mounted) {
+        // 首次安装与恢复只执行一次。重挂管理器不能改写目录或再次应用工作区目标。
+        const auto defaults = profile_->defaultExtensions();
+        if (!defaults.hasValue()) {
+            (void)writeOutput(defaults.error().message, ui::OutputLevel::Warning, {{}, "WORKBENCH_DEFAULT_EXTENSIONS_UNAVAILABLE"});
+        } else {
+            for (const auto& entry : defaults.value()) {
+                const auto package = extensions::Catalog::preview(entry.archivePath);
+                if (package.hasValue() && package.value().packageHash == entry.sha256 &&
+                    !profile_->reserves(package.value().moduleId, package.value().pluginId) &&
+                    supportsWorkbenchContract(package.value(), QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT)) &&
+                    catalog_->installDefault(entry.archivePath, entry.sha256).hasValue()) continue;
+                (void)writeOutput(workspaceText("extensions.defaultInstallFailed").arg(QFileInfo(entry.archivePath).fileName()).toStdString(),
+                                  ui::OutputLevel::Warning, {{}, "EXTENSION_DEFAULT_INSTALL_FAILED"});
+            }
+        }
+        if (!safeDesktop_) {
+            auto language = catalog_->selectedLanguage();
+            if (language.hasValue()) activeLanguage_ = std::move(language).value();
+        }
+        workspace_ = std::make_shared<HostWorkspace>(scheduler, kernel, catalog_, std::move(protection),
+            [this](const extensions::Package& candidate, extensions::ExtensionSource source) {
+                if (profile_->reserves(candidate.moduleId, candidate.pluginId))
+                    return Result<LoadedWorkspaceRuntime>::failure(makeError(ErrorCode::ConfigInvalid, "The extension uses a reserved system identity."));
+                return loadWorkspaceRuntime(*kernel, scheduler, candidate, source);
+            }, [this](std::string text, ui::OutputLevel level, ui::OutputDiagnostic diagnostic) {
+                (void)writeOutput(std::move(text), level, std::move(diagnostic));
+            }, bundled_, activeLanguage_);
+        openWorkspace(manifestPath, workspaceDir);
+        auto mounting = extensionPackage.hasValue() ? mountWorkspaceExtensions() : failedTask(extensionPackage.error());
+        observeDelivery(mounting.thenOn(scheduler, [this, ready, workspaceDir](const Result<void>& mounted) {
             if (!mounted.hasValue()) {
                 const auto& package = bundled_.at(static_cast<int>(ProductRole::Extensions));
                 if (!package.manifestPath.isEmpty()) {
                     startupFailure_ = StartupFailure::Bundle;
                     failedBundleModule_ = package.moduleId;
                 }
-                ready.reject(mounted.error());
-            } else if (closing()) ready.reject(makeError(ErrorCode::ContextClosing, "Workbench closed during startup."));
-            else openDesktop(manifestPath, workspaceDir, ready);
+                if (startupFailure_ == StartupFailure::Bundle) { ready.reject(mounted.error()); return; }
+                (void)writeOutput(mounted.error().message, ui::OutputLevel::Warning, {{}, "WORKBENCH_EXTENSIONS_UNAVAILABLE"});
+            }
+            if (closing()) { ready.reject(makeError(ErrorCode::ContextClosing, "Workbench closed during startup.")); return; }
+            updateExtensions(extensionControls());
+            openDesktop(workspaceDir, ready);
         }), ready, "WORKBENCH_STARTUP_DELIVERY_FAILED");
     } catch (const StartupError& error) { ready.reject(error.detail); }
       catch (const std::exception& error) { ready.reject(makeError(ErrorCode::ModuleLoad, error.what())); }
@@ -371,22 +463,18 @@ Instance Workbench::mountProductService(const extensions::Package& package, cons
     return checked(kernel->mount(runtime, {}, workbenchServices_));
 }
 
+/** @brief 发布由宿主保管的目录和更新端口后激活管理器。 */
 Task<void> Workbench::mountWorkspaceExtensions()
 {
-    const auto defaults = profile_->defaultExtensions();
-    if (!defaults.hasValue()) (void)writeOutput(defaults.error().message, ui::OutputLevel::Warning,
-                                               {{}, "WORKBENCH_DEFAULT_EXTENSIONS_UNAVAILABLE"});
-    WorkspaceInputs inputs{kernel, scheduler, [this] { return closing(); },
+    WorkspaceInputs inputs{catalog_, scheduler, [this] { return closing(); },
         [this] { return desktopConfirmed_ ? selection_.selected() : QString{}; }, [this] { return selection_.requested(); },
         [this](QString id) { return selection_.request(std::move(id)); },
         [this] {
             if (!restartRequested) return Result<void>::failure(makeError(ErrorCode::ConfigConflict, "Restart unavailable."));
             QTimer::singleShot(0, restartRequested);
             return Result<void>::success();
-        }, [this](const extensions::Package& package, extensions::ExtensionSource source) {
-            if (profile_->reserves(package.moduleId, package.pluginId))
-                return Result<LoadedWorkspaceRuntime>::failure(makeError(ErrorCode::ConfigInvalid, "The extension uses a reserved system identity."));
-            return loadWorkspaceRuntime(*kernel, scheduler, package, source);
+        }, [this](std::string text, ui::OutputLevel level, ui::OutputDiagnostic diagnostic) {
+            return writeOutput(std::move(text), level, std::move(diagnostic));
         }, bundled_, QStringLiteral(PLUGIN_RUNTIME_PRODUCT_VERSION),
         installPlatformUpdate && managedPlatformUpdateAvailable()
             ? platformReleaseSource(QDir(QCoreApplication::applicationDirPath())) : std::nullopt,
@@ -398,13 +486,18 @@ Task<void> Workbench::mountWorkspaceExtensions()
             if (current == bundled_.cend())
                 return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "Unknown bundled plugin."));
             return overlays_.stage(setup, *current);
-        }, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT), defaults.hasValue() ? defaults.value() : QVector<DefaultExtension>{},
-        QLatin1String(distribution::githubOAuthClientId)};
+        }, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT),
+        QLatin1String(distribution::githubOAuthClientId),
+        [this](const extensions::ReviewedPackage& review, const QString& fingerprint) {
+            return replaceInstalled(review, fingerprint);
+        },
+        [this](const QString& id, const QString& hash) { return previewInstalled(id, hash); }};
     publishWorkbenchService(*kernel, workbenchServices_, providers_, workspaceInputsKey,
                            std::make_shared<WorkspaceInputs>(std::move(inputs)));
     auto dataUninstall = std::make_shared<WorkspacePluginDataUninstall>();
     dataUninstall->canDeleteLocalData = [this](const extensions::Package& package) -> Result<bool> {
-        if (closing() || package.packageHash.isEmpty() || profile_->reserves(package.moduleId, package.pluginId) ||
+        if (closing() || !supportsWorkbenchContract(package, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT)) ||
+            package.packageHash.isEmpty() || profile_->reserves(package.moduleId, package.pluginId) ||
             extensions::isReservedIdentity(package.moduleId, package.pluginId))
             return Result<bool>::success(false);
         const auto path = QFileInfo(package.manifestPath).canonicalFilePath();
@@ -423,7 +516,8 @@ Task<void> Workbench::mountWorkspaceExtensions()
                                                               package.sha256);
     };
     dataUninstall->deleteLocalData = [this](const extensions::Package& package, const QStringList& configurations) {
-        if (closing() || package.packageHash.isEmpty() || profile_->reserves(package.moduleId, package.pluginId))
+        if (closing() || !supportsWorkbenchContract(package, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT)) ||
+            package.packageHash.isEmpty() || profile_->reserves(package.moduleId, package.pluginId))
             return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "Data uninstall requires an installed workspace package."));
         const auto loaded = extensions::loadQtExtension(package.manifestPath, package.moduleId, package.pluginId, package.sha256);
         if (!loaded.hasValue()) return Result<void>::failure(loaded.error());
@@ -431,12 +525,80 @@ Task<void> Workbench::mountWorkspaceExtensions()
     };
     publishWorkbenchService(*kernel, workbenchServices_, providers_, workspaceDataUninstallKey, std::move(dataUninstall));
     const auto& package = bundled_.at(static_cast<int>(ProductRole::Extensions));
-    try { return mountProductService(package, profile_->plugin(ProductRole::Extensions), workspaceExtensionsContract(),
-                                     extensionsRuntime_).ready(); }
+    try {
+        extensionsInstance_ = mountProductService(package, profile_->plugin(ProductRole::Extensions),
+                                                  workspaceExtensionsContract(), extensionsRuntime_);
+        return extensionsInstance_->ready();
+    }
     catch (const StartupError& error) { return failedTask(error.detail); }
 }
 
-void Workbench::openDesktop(const std::optional<QString>& manifestPath, const QString& workspaceDir, Promise<void> ready)
+/** @brief 确认无进行中的变更后，先断开桌面，再停止管理器。 */
+Task<void> Workbench::stopWorkspaceExtensions()
+{
+    const auto allowed = checkRoleChange();
+    if (!allowed.hasValue()) return failedTask(allowed.error());
+    if (!extensionsInstance_ || !extensionControls())
+        return failedTask(makeError(ErrorCode::DependencyMissing, "Extension manager is not active."));
+    try {
+        bool safe = false;
+        withWorkspace(*kernel, workbenchServices_, [&](WorkspaceExtensionSession& manager) { safe = manager.canDetach(); });
+        if (!safe) return failedTask(makeError(ErrorCode::ConfigConflict, "Extension manager has pending changes."));
+    } catch (const StartupError& error) { return failedTask(error.detail); }
+    Promise<void> reply;
+    roleChange_ = reply.task();
+    updateExtensions({});
+    observeDelivery(extensionsInstance_->stop().thenOn(scheduler, [reply](const Result<CleanupReport>& stopped) {
+        if (!stopped.hasValue() || !stopped.value().quiescent)
+            reply.reject(incompleteCleanup(stopped, "Extension manager cleanup did not finish."));
+        else reply.resolve();
+    }), reply, "WORKBENCH_EXTENSIONS_STOP_DELIVERY_FAILED");
+    return reply.task();
+}
+
+/** @brief 重新绑定原有工作区，绑定失败则停止新实例，允许后续重试。 */
+Task<void> Workbench::resumeWorkspaceExtensions()
+{
+    const auto allowed = checkRoleChange();
+    if (!allowed.hasValue()) return failedTask(allowed.error());
+    if (!workspace_ || !extensionsInstance_ || extensionControls())
+        return failedTask(makeError(ErrorCode::ConfigConflict, "No detached extension manager."));
+    auto mounted = kernel->remount(*extensionsInstance_);
+    if (!mounted.hasValue()) return failedTask(mounted.error());
+    extensionsInstance_ = std::move(mounted).value();
+    Promise<void> reply;
+    roleChange_ = reply.task();
+    observeDelivery(extensionsInstance_->ready().thenOn(scheduler, [this, reply](const Result<void>& ready) {
+        const auto rollback = [this, reply](ErrorInfo error) {
+            updateExtensions({});
+            observeDelivery(extensionsInstance_->stop().thenOn(scheduler, [reply, error](const Result<CleanupReport>& stopped) {
+                if (!stopped.hasValue() || !stopped.value().quiescent)
+                    reply.reject(incompleteCleanup(stopped, "Failed extension manager did not stop."));
+                else reply.reject(error);
+            }), reply, "WORKBENCH_EXTENSIONS_ROLLBACK_DELIVERY_FAILED");
+        };
+        if (!ready.hasValue()) { rollback(ready.error()); return; }
+        try {
+            withWorkspace(*kernel, workbenchServices_, [this](WorkspaceExtensionSession& manager) {
+                manager.setActiveLanguage(activeLanguage_);
+                if (activeDesktop_ && desktopConfirmed_) manager.setActiveDesktop(*activeDesktop_);
+                manager.bindWorkspace(workspace_);
+            });
+            auto controls = extensionControls();
+            if (!controls) {
+                rollback(makeError(ErrorCode::DependencyMissing, "Extension manager did not publish controls."));
+                return;
+            }
+            updateExtensions(std::move(controls));
+            reply.resolve();
+        } catch (const StartupError& error) { rollback(error.detail); }
+        catch (const std::exception& error) { rollback(makeError(ErrorCode::CallbackFailed, error.what())); }
+        catch (...) { rollback(makeError(ErrorCode::CallbackFailed, "Extension manager failed to bind.")); }
+    }), reply, "WORKBENCH_EXTENSIONS_RESUME_DELIVERY_FAILED");
+    return reply.task();
+}
+
+void Workbench::openDesktop(const QString& workspaceDir, Promise<void> ready)
 {
     try {
         const auto& slot = profile_->plugin(ProductRole::Desktop);
@@ -445,18 +607,18 @@ void Workbench::openDesktop(const std::optional<QString>& manifestPath, const QS
         if (selected == slot.moduleId) {
             if (defaultDesktopError_) throw StartupError(*defaultDesktopError_);
         } else {
-            withWorkspace(*kernel, workbenchServices_, [&](WorkspaceExtensionSession& workspace) {
-                const auto installed = checked(workspace.installed());
-                const auto found = std::find_if(installed.cbegin(), installed.cend(), [&](const auto& item) {
-                    return item.moduleId == selected && item.kind == "desktop";
-                });
-                if (found == installed.cend())
-                    throw StartupError(makeError(ErrorCode::DependencyMissing, "Selected desktop is missing."));
-                if (profile_->reserves(found->moduleId, found->pluginId) ||
-                    found->workbenchContract != QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT))
-                    throw StartupError(makeError(ErrorCode::AbiMismatch, "Selected desktop does not implement the workbench contract."));
-                package = *found;
+            const auto installed = checked(catalog_->installed());
+            const auto found = std::find_if(installed.cbegin(), installed.cend(), [&](const auto& item) {
+                return item.moduleId == selected && item.kind == "desktop";
             });
+            if (found == installed.cend())
+                throw StartupError(makeError(ErrorCode::DependencyMissing, "Selected desktop is missing."));
+            if (profile_->reserves(found->moduleId, found->pluginId) ||
+                !supportsWorkbenchContract(*found, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT)))
+                throw StartupError(makeError(ErrorCode::AbiMismatch, "Selected desktop does not implement the workbench contract."));
+            package = *found;
+            const auto resources = catalog_->localizations(package);
+            if (resources.hasValue()) package.defaultMessages = resources.value().value("en").toObject();
         }
         activeDesktop_ = package;
         if (selected != slot.moduleId && !package.defaultMessages.isEmpty()) {
@@ -464,21 +626,19 @@ void Workbench::openDesktop(const std::optional<QString>& manifestPath, const QS
             sources.insert(package.moduleId, package.defaultMessages);
             QCoreApplication::instance()->setProperty(plugin_runtime::detail::messageSourcesProperty, sources);
         }
-        extensions::Language activeLanguage;
-        withWorkspace(*kernel, workbenchServices_, [&](WorkspaceExtensionSession& workspace) {
-            if (!safeDesktop_) {
-                auto language = workspace.selectedLanguage();
-                if (language.hasValue()) activeLanguage = std::move(language).value();
-            }
-            workspace.setActiveLanguage(activeLanguage);
+        if (extensionControls()) withWorkspace(*kernel, workbenchServices_, [this](WorkspaceExtensionSession& manager) {
+            manager.setActiveLanguage(activeLanguage_);
+            if (session) manager.bindWorkspace(workspace_);
         });
-        bootstrap_->translations = activeLanguage.messages;
+        publishWorkbenchService<ui::LocalizationService>(*kernel, workbenchServices_, providers_, ui::localizationService,
+            std::make_shared<WorkspaceLocalization>(workspace_, package, activeLanguage_, *catalog_));
+        bootstrap_->translations = activeLanguage_.messages;
         const QDir workspace(QDir(workspaceDir).absolutePath());
         bootstrap_->workspaceLabel = workspace.dirName();
         if (bootstrap_->workspaceLabel.isEmpty())
             bootstrap_->workspaceLabel = QDir::toNativeSeparators(workspace.absolutePath());
-        QLocale::setDefault(QLocale(activeLanguage.locale));
-        translator_ = std::make_unique<plugin_runtime::detail::DesktopMessageTranslator>(activeLanguage.messages);
+        QLocale::setDefault(QLocale(activeLanguage_.locale));
+        translator_ = std::make_unique<plugin_runtime::detail::DesktopMessageTranslator>(activeLanguage_.messages);
         QCoreApplication::installTranslator(translator_.get());
         publishWorkbenchService(*kernel, workbenchServices_, providers_, schedulerService,
                                 std::make_shared<std::shared_ptr<qt::QtScheduler>>(scheduler));
@@ -497,7 +657,7 @@ void Workbench::openDesktop(const std::optional<QString>& manifestPath, const QS
         auto runtime = checked(kernel->registerRuntime(package.pluginId.toStdString(), negotiated.value()));
         desktopRuntime_ = runtime.id();
         desktopInstance_ = checked(kernel->mount(runtime, {}, workbenchServices_));
-        observeDelivery(desktopInstance_->ready().thenOn(scheduler, [this, ready, manifestPath, workspaceDir,
+        observeDelivery(desktopInstance_->ready().thenOn(scheduler, [this, ready,
                 moduleId = package.moduleId, pluginId = package.pluginId,
                 generation = loaded.value().generation](const Result<void>& active) {
             if (!active.hasValue()) {
@@ -514,7 +674,10 @@ void Workbench::openDesktop(const std::optional<QString>& manifestPath, const QS
             try {
                 const auto message = plugin_runtime::startupText("startup.moduleGeneration").arg(pluginId, moduleId).arg(generation.value());
                 (void)writeOutput(message.toStdString(), ui::OutputLevel::Info, {{}, "WORKBENCH_DESKTOP_ACTIVE"});
-                openWorkspace(manifestPath, workspaceDir);
+                if (!workspaceOpeningError_) {
+                    const auto bound = bindDesktopWorkspace();
+                    if (!bound.hasValue()) throw StartupError(desktopStartupError(bound.error()));
+                }
                 ready.resolve();
             } catch (const StartupError& error) { ready.reject(error.detail); }
               catch (const std::exception& error) { ready.reject(makeError(ErrorCode::ConfigInvalid, error.what())); }
@@ -560,7 +723,7 @@ Result<void> Workbench::confirmDesktopStartup()
     try {
         checked(selection_.confirm());
         desktopConfirmed_ = true;
-        withWorkspace(*kernel, workbenchServices_, [this](WorkspaceExtensionSession& workspace) {
+        if (extensionControls()) withWorkspace(*kernel, workbenchServices_, [this](WorkspaceExtensionSession& workspace) {
             workspace.setActiveDesktop(*activeDesktop_);
         });
         return Result<void>::success();
@@ -575,14 +738,12 @@ Result<void> Workbench::confirmBundledStartup()
     return overlays_.confirm();
 }
 
-/** @brief 读取和验证原工作区；失败进入恢复，桌面绑定错误继续走启动失败。 */
+/** @brief 读取和验证原工作区，失败保留原文并进入恢复。此处不依赖桌面或扩展管理器。 */
 void Workbench::openWorkspace(const std::optional<QString>& manifestPath, const QString& workspaceDir)
 {
     using namespace loader;
-    const auto view = desktop();
-    if (closing() || !view)
+    if (closing() || !workspace_)
         throw StartupError(makeError(ErrorCode::ContextClosing, "Workbench closed during startup."));
-    std::vector<RuntimeId> protectedRuntimes;
     try {
         const auto selected = manifestPath ? std::optional{inspectConfiguredModule(*manifestPath, *profile_)} : std::nullopt;
         const QDir directory(workspaceDir);
@@ -591,14 +752,9 @@ void Workbench::openWorkspace(const std::optional<QString>& manifestPath, const 
         auto source = checked(readWorkspaceSource(directory,
             selected ? initialConfiguration(selected->pluginId.toStdString()) : emptyWorkspaceYaml));
         checked(checkWorkspaceIdentities(source.target, &*profile_));
-        withWorkspace(*kernel, workbenchServices_, [&](WorkspaceExtensionSession& workspace) {
-            protectedRuntimes = workspace.prepare(source.target, selected);
-            auto driver = workspace.driver();
-            checked(driver->configurationDefinitions()->validate(source.target));
-            auto writer = std::make_shared<QtConfigurationWriter>(directory.absoluteFilePath("session.yaml"));
-            session = std::make_shared<ConfigurationSession>(scheduler, driver, std::move(writer), std::move(source.disk),
-                                                             workspaceYamlLimits());
-        });
+        auto writer = std::make_shared<QtConfigurationWriter>(directory.absoluteFilePath("session.yaml"));
+        checked(workspace_->open(source.target, selected, std::move(writer), std::move(source.disk), workspaceYamlLimits()));
+        session = workspace_->session();
         initial_ = std::move(source.text);
     } catch (const StartupError& error) {
         workspaceOpeningError_ = error.detail;
@@ -607,18 +763,210 @@ void Workbench::openWorkspace(const std::optional<QString>& manifestPath, const 
         workspaceOpeningError_ = makeError(ErrorCode::ConfigInvalid, error.what());
         return;
     }
-    withWorkspace(*kernel, workbenchServices_, [&](WorkspaceExtensionSession& workspace) { workspace.bindSession(session); });
+}
+
+Result<void> Workbench::bindDesktopWorkspace()
+{
+    const auto view = desktop();
+    if (!view || !workspace_ || !session)
+        return Result<void>::failure(makeError(ErrorCode::DependencyMissing, "Desktop or workspace unavailable."));
+    std::vector<RuntimeId> protectedRuntimes;
+    for (const auto& entry : workspace_->residents())
+        protectedRuntimes.push_back(entry.second.outputSource.runtime);
     protectedRuntimes.push_back(desktopRuntime_);
     if (logRuntime_.valid()) protectedRuntimes.push_back(logRuntime_);
-    protectedRuntimes.push_back(extensionsRuntime_);
-    auto bound = callDesktop([&] { return view->bindWorkspace(kernel, session, initial_, std::move(protectedRuntimes)); });
-    if (!bound.hasValue()) throw StartupError(desktopStartupError(bound.error()));
+    if (extensionsRuntime_.valid()) protectedRuntimes.push_back(extensionsRuntime_);
+    const auto current = session->snapshot();
+    if (!current.hasValue()) return Result<void>::failure(current.error());
+    const auto desired = current.value().coordinator.desired;
+    return callDesktop([&] { return view->bindWorkspace(kernel, session,
+        desired ? desired->source().normalizedYaml() : initial_, std::move(protectedRuntimes)); });
 }
 
 loader::AcceptedTarget Workbench::applyInitial()
 {
     if (workspaceOpeningError_) throw StartupError(*workspaceOpeningError_);
-    return checked(session->apply(checked(session->preview(initial_))));
+    if (!session || initialApplied_)
+        throw StartupError(makeError(ErrorCode::InvalidArgument, "Initial workspace target is unavailable or already applied."));
+    auto target = checked(session->apply(checked(session->preview(initial_))));
+    initialApplied_ = true;
+    return target;
+}
+
+Result<void> Workbench::checkRoleChange() const
+{
+    if (!scheduler->isCurrentThread())
+        return Result<void>::failure(makeError(ErrorCode::WrongThread, "Changing workbench roles requires the application thread."));
+    if (closing() || !kernel || !session || !desktopConfirmed_ || (roleChange_ && !roleChange_->isReady()))
+        return Result<void>::failure(makeError(ErrorCode::ContextClosing, "Workbench is starting, changing roles or closing."));
+    return Result<void>::success();
+}
+
+Task<void> Workbench::stopDesktop()
+{
+    const auto allowed = checkRoleChange();
+    if (!allowed.hasValue()) return failedTask(allowed.error());
+    if (desktopDetached_) return completedTask();
+    if (!desktopInstance_) return failedTask(makeError(ErrorCode::DependencyMissing, "No desktop is active."));
+    const auto canDetach = [this] {
+        const auto view = desktop();
+        return view ? callDesktop([&] { return view->checkDetach(); }) : Result<void>::success();
+    };
+    const auto accepted = canDetach();
+    if (!accepted.hasValue()) return failedTask(accepted.error());
+    const auto snapshot = session->snapshot();
+    if (!snapshot.hasValue()) return failedTask(snapshot.error());
+    Promise<void> stopped;
+    roleChange_ = stopped.task();
+    const auto unload = [this, stopped] {
+        observeDelivery(desktopInstance_->stop().thenOn(scheduler, [this, stopped](const Result<CleanupReport>& result) {
+            if (!result.hasValue() || !result.value().quiescent) {
+                stopped.reject(incompleteCleanup(result, "Desktop cleanup was incomplete."));
+                return;
+            }
+            bootstrap_->window.reset();
+            desktopDetached_ = true;
+            stopped.resolve();
+        }), stopped, "WORKBENCH_DESKTOP_STOP_DELIVERY_FAILED");
+    };
+    const auto& store = snapshot.value().store;
+    if (store.dirty) {
+        const auto saving = session->save(store.desiredRevision);
+        if (!saving.hasValue()) stopped.reject(saving.error());
+        else observeDelivery(saving.value().thenOn(scheduler, [this, unload, stopped, canDetach](const Result<loader::SaveReport>& saved) {
+            if (!saved.hasValue()) { stopped.reject(saved.error()); return; }
+            const auto& report = saved.value();
+            if (report.outcome != loader::SaveOutcome::Written && report.outcome != loader::SaveOutcome::Unchanged) {
+                stopped.reject(report.error.value_or(makeError(ErrorCode::ConfigIo, "Cannot save the workspace.")));
+                return;
+            }
+            const auto latest = session->snapshot();
+            if (!latest.hasValue()) { stopped.reject(latest.error()); return; }
+            if (latest.value().store.dirty || latest.value().store.desiredRevision != report.revision) {
+                stopped.reject(makeError(ErrorCode::ConfigConflict, "Workspace changed during save. Try again."));
+                return;
+            }
+            const auto allowedNow = canDetach();
+            if (!allowedNow.hasValue()) { stopped.reject(allowedNow.error()); return; }
+            unload();
+        }), stopped, "WORKBENCH_DESKTOP_SAVE_DELIVERY_FAILED");
+    } else unload();
+    return stopped.task();
+}
+
+Task<void> Workbench::resumeDesktop(std::function<void()> closeRequested)
+{
+    const auto allowed = checkRoleChange();
+    if (!allowed.hasValue()) return failedTask(allowed.error());
+    if (!desktopDetached_ || !desktopInstance_ || !closeRequested)
+        return failedTask(makeError(ErrorCode::InvalidArgument, "Only a stopped desktop can be restored."));
+    auto mounted = kernel->remount(*desktopInstance_);
+    if (!mounted.hasValue()) return failedTask(mounted.error());
+    desktopInstance_ = std::move(mounted).value();
+    Promise<void> ready;
+    roleChange_ = ready.task();
+    observeDelivery(desktopInstance_->ready().thenOn(scheduler,
+        [this, ready, request = std::move(closeRequested)](const Result<void>& started) {
+            const auto visible = callDesktop([&] {
+                if (!started.hasValue()) return started;
+                if (closing()) return Result<void>::failure(makeError(ErrorCode::ContextClosing, "Workbench is closing."));
+                const auto view = desktop();
+                if (!view) return Result<void>::failure(makeError(ErrorCode::ActivationFailed, "Missing desktop window."));
+                const auto bound = bindDesktopWorkspace();
+                if (!bound.hasValue()) return bound;
+                const auto installed = view->onCloseRequested(request);
+                if (!installed.hasValue()) return installed;
+                const auto shown = view->show();
+                if (!shown.hasValue()) return shown;
+                return view->isVisible() ? Result<void>::success()
+                    : Result<void>::failure(makeError(ErrorCode::ActivationFailed, "Restored desktop is not visible."));
+            });
+            if (visible.hasValue()) {
+                desktopDetached_ = false;
+                ready.resolve();
+                return;
+            }
+            observeDelivery(desktopInstance_->stop().thenOn(scheduler,
+                [this, ready, error = visible.error()](const Result<CleanupReport>& cleanup) {
+                    if (!cleanup.hasValue() || !cleanup.value().quiescent) {
+                        ready.reject(incompleteCleanup(cleanup, "Failed desktop did not stop."));
+                        return;
+                    }
+                    bootstrap_->window.reset();
+                    ready.reject(error);
+                }), ready, "WORKBENCH_DESKTOP_ROLLBACK_DELIVERY_FAILED");
+        }), ready, "WORKBENCH_DESKTOP_RESUME_DELIVERY_FAILED");
+    return ready.task();
+}
+
+Task<void> Workbench::stopLogs()
+{
+    const auto allowed = checkRoleChange();
+    if (!allowed.hasValue()) return failedTask(allowed.error());
+    if (!logInstance_ || !runLog_) return completedTask();
+    Promise<void> stopped;
+    roleChange_ = stopped.task();
+    if (const auto view = desktop()) {
+        const auto detached = callDesktop([&] { return view->setArchive({}); });
+        if (!detached.hasValue()) {
+            stopped.reject(detached.error());
+            return stopped.task();
+        }
+    }
+    bootstrap_->archive.reset();
+    observeDelivery(logInstance_->stop().thenOn(scheduler, [this, stopped](const Result<CleanupReport>& result) {
+        if (!result.hasValue() || !result.value().quiescent) {
+            stopped.reject(incompleteCleanup(result, "Logs cleanup was incomplete."));
+            return;
+        }
+        const auto marker = writeOutput("WORKBENCH_LOGS_STOPPED", ui::OutputLevel::Info, {{}, "WORKBENCH_LOGS_STOPPED"});
+        const auto archived = finishArchive(*runLog_, marker.hasValue());
+        runLog_.reset();
+        if (!marker.hasValue()) stopped.reject(marker.error());
+        else if (!archived.hasValue()) stopped.reject(archived.error());
+        else stopped.resolve();
+    }), stopped, "WORKBENCH_LOGS_STOP_DELIVERY_FAILED");
+    return stopped.task();
+}
+
+Task<void> Workbench::resumeLogs()
+{
+    const auto allowed = checkRoleChange();
+    if (!allowed.hasValue()) return failedTask(allowed.error());
+    if (runLog_) return completedTask();
+    if (!logInstance_) return failedTask(makeError(ErrorCode::DependencyMissing, "No verified log module is available."));
+    auto mounted = kernel->remount(*logInstance_);
+    if (!mounted.hasValue()) return failedTask(mounted.error());
+    logInstance_ = std::move(mounted).value();
+    Promise<void> ready;
+    roleChange_ = ready.task();
+    observeDelivery(logInstance_->ready().thenOn(scheduler, [this, ready](const Result<void>& started) {
+        const auto bound = callDesktop([&] {
+            if (!started.hasValue()) return started;
+            auto captured = captureLogOwner();
+            if (!captured.hasValue()) return captured;
+            if (const auto view = desktop()) return view->setArchive(bootstrap_->archive.lock());
+            return Result<void>::success();
+        });
+        if (bound.hasValue()) {
+            const auto marker = writeOutput("WORKBENCH_LOGS_RESUMED", ui::OutputLevel::Info, {{}, "WORKBENCH_LOGS_RESUMED"});
+            if (!marker.hasValue()) ready.reject(marker.error());
+            else ready.resolve();
+            return;
+        }
+        bootstrap_->archive.reset();
+        observeDelivery(logInstance_->stop().thenOn(scheduler,
+            [this, ready, error = bound.error()](const Result<CleanupReport>& stopped) {
+                if (!stopped.hasValue() || !stopped.value().quiescent) {
+                    ready.reject(incompleteCleanup(stopped, "Failed logs did not stop."));
+                    return;
+                }
+                if (runLog_) (void)finishArchive(*runLog_, false);
+                runLog_.reset();
+                ready.reject(error);
+            }), ready, "WORKBENCH_LOGS_ROLLBACK_DELIVERY_FAILED");
+    }), ready, "WORKBENCH_LOGS_RESUME_DELIVERY_FAILED");
+    return ready.task();
 }
 
 Task<void> Workbench::close()
@@ -630,21 +978,30 @@ Task<void> Workbench::close()
     closePhase_ = ClosePhase::Preparing;
     closed_ = Promise<void>{};
     const auto settled = closed_.task();
+    if (roleChange_ && !roleChange_->isReady()) {
+        if (cancelUpdate_) cancelUpdate_();
+        observeDelivery(roleChange_->thenOn(scheduler, [this](const Result<void>&) { prepareClose(); }),
+                        closed_, "WORKBENCH_ROLE_DRAIN_DELIVERY_FAILED");
+    } else prepareClose();
+    return settled;
+}
+
+void Workbench::prepareClose()
+{
     if (!session) {
         finishClosePreparation();
-        return settled;
+        return;
     }
     auto prepared = loader::detail::SessionClosePreparation::begin(*session);
     if (!prepared.hasValue()) {
         cancelClosePreparation(prepared.error());
-        return settled;
+        return;
     }
     closePreparation_ = std::make_unique<loader::detail::SessionClosePreparation>(std::move(prepared).value());
     observeDelivery(closePreparation_->saved().thenOn(scheduler, [this](const Result<void>& saved) {
         if (!saved.hasValue()) cancelClosePreparation(saved.error());
         else finishClosePreparation();
     }), closed_, "WORKBENCH_CLOSE_PREPARATION_DELIVERY_FAILED");
-    return settled;
 }
 
 /** @brief 先释放配置门禁，再报告可重试错误。 */
@@ -744,12 +1101,14 @@ void Workbench::closeDesktop()
             return;
         }
         desktopInstance_.reset();
+        bootstrap_->window.reset();
         closeKernel();
     }), closed_, "WORKBENCH_DESKTOP_CLEANUP_DELIVERY_FAILED");
 }
 
 void Workbench::closeKernel()
 {
+    updateExtensions({});
     if (logRuntime_.valid()) (void)captureLogOwner();
     observeDelivery(kernel->close().thenOn(scheduler, [this](const Result<CleanupReport>& result) {
         if (!result.hasValue() || !result.value().quiescent) {
@@ -763,6 +1122,8 @@ void Workbench::closeKernel()
             if (!released.hasValue()) { failCleanup(released.error(), "WORKBENCH_PROVIDER_CLEANUP_FAILED"); return; }
         }
         providers_.clear();
+        logInstance_.reset();
+        workspace_.reset();
         session.reset();
         kernel.reset();
         if (runLog_) {

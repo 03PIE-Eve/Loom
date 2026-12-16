@@ -26,16 +26,16 @@ Result<void> compatible(const Runtime& old, const Runtime& next)
     }
     return Result<void>::success();
 }
-Result<void> binding(const ReplacementRequest& request, const loader::ConfigurationDefinitions& definitions,
+Result<void> binding(const std::string& root, const loader::ConfigurationDefinitions& definitions,
                      const std::string& plugin, const module::ModuleGenerationSnapshot& generation)
 {
     auto source = definitions.module(plugin);
     if (!source.hasValue())
         return Result<void>::failure(source.error());
-    if (source.value().alias == "builtin" || request.pluginRoot.empty())
+    if (source.value().alias == "builtin" || root.empty())
         return Result<void>::failure(replacementError(
             ErrorCode::ConfigInvalid, "module definition needs verified module locator and plugin root"));
-    auto artifact = module::preflightModule(request.pluginRoot, source.value().manifest);
+    auto artifact = module::preflightModule(root, source.value().manifest);
     if (!artifact.hasValue())
         return Result<void>::failure(artifact.error());
     if (artifact.value().manifestPath() != generation.manifestPath ||
@@ -93,6 +93,15 @@ Result<void> ReplacementOperationControl::prepare(ReplacementRequest request)
     if (!reserved.hasValue())
         return Result<void>::failure(reserved.error());
     work.scope = std::make_shared<ReplacementScope>(std::move(reserved).value());
+    if (host.confirmedMembers) {
+        const auto held = work.scope->snapshot();
+        if (!held.hasValue()) return Result<void>::failure(held.error());
+        const auto& actual = held.value().closure.members;
+        const auto& expected = *host.confirmedMembers;
+        if (actual != expected)
+            return Result<void>::failure(replacementError(ErrorCode::ConfigConflict,
+                "Reserved instances differ from the reviewed scope"));
+    }
     auto prepared = work.scope->prepareDefinitions(host.definitions);
     if (!prepared.hasValue())
         return prepared;
@@ -215,10 +224,10 @@ Result<void> ReplacementOperationControl::prepare(ReplacementRequest request)
                 frozen.change.plugins.end())
                 frozen.paths.insert(entry.first);
         for (const auto& id : frozen.change.plugins) {
-            auto before = binding(host, *frozen.change.baseline, id, *oldGeneration);
+            auto before = binding(host.previousPluginRoot.value_or(host.pluginRoot), *frozen.change.baseline, id, *oldGeneration);
             if (!before.hasValue())
                 return before;
-            auto after = binding(host, *frozen.change.candidate, id, *newGeneration);
+            auto after = binding(host.pluginRoot, *frozen.change.candidate, id, *newGeneration);
             if (!after.hasValue())
                 return after;
         }

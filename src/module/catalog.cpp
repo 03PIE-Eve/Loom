@@ -251,7 +251,7 @@ Result<GenerationReservation> reserveGeneration(VerifiedSource& source, Generati
     if (std::count_if(catalog.generations.begin(), catalog.generations.end(), [](const auto& item) {
             std::lock_guard<std::mutex> member(item->mutex);
             return item->data.state != ModuleState::Unloaded;
-        }) >= 64)
+        }) >= ModuleManager::generationLimit)
         return Output::failure(
             error(ErrorCode::ModulePinned, "module.catalog", "resident module catalog budget exhausted"));
     auto generation = std::make_shared<Generation>(verified, std::move(artifact), policy);

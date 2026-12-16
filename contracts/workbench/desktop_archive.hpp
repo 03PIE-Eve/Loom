@@ -1,3 +1,6 @@
+/** @file desktop_archive.hpp
+ * @brief 桌面与日志服务共享的归档事件、读取接口和输出序号契约。
+ */
 #pragma once
 #include <plugin_runtime/ui/output.hpp>
 #include <QMap>
@@ -98,6 +101,8 @@ public:
     virtual quint64 append(LogRecord record) = 0;
     /** Reserve an output sequence before a publication is committed or discarded. */
     virtual Result<std::uint64_t> reserveSequence() = 0;
+    /** @brief 刚恢复的写入器从桌面内存记录之后分配输出号，已写入的归档拒绝重设。 */
+    virtual Result<void> advanceSequence(std::uint64_t floor) = 0;
     using PlatformObserver = std::function<void(const LogRecord&)>;
     /** Observe platform records after archive admission on the application thread. */
     virtual Result<void> subscribePlatform(PlatformObserver observer) = 0;

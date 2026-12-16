@@ -1,3 +1,7 @@
+/** @file uninstall_data.cpp
+ * @brief 用户明确请求清理平台配置时，先固定并核验全部文件句柄，再提交删除。
+ */
+#include "legacy_preferences_p.hpp"
 #include "uninstall_data.hpp"
 #include "platform_update_win.hpp"
 #include "native_file_p.hpp"
@@ -21,31 +25,38 @@ using module::detail::OpenedPath;
 using module::detail::nativeModulePath;
 using win_update::Handle;
 
+/** @brief 串行化平台启动和卸载的准入检查。 */
 class Admission {
 public:
+    /** @brief 至多等待指定毫秒数取得准入锁。 */
     explicit Admission(DWORD timeout) : mutex_(CreateMutexW(nullptr, FALSE, distribution::uninstallMutex))
     {
         if (!mutex_) return;
         const auto waited = WaitForSingleObject(mutex_.get(), timeout);
         acquired_ = waited == WAIT_OBJECT_0 || waited == WAIT_ABANDONED;
     }
+    /** @brief 释放本对象实际取得的互斥锁。 */
     ~Admission() { if (acquired_) ReleaseMutex(mutex_.get()); }
+    /** @brief 判断本次准入是否可以继续。 */
     explicit operator bool() const { return acquired_; }
 private:
     Handle mutex_;
     bool acquired_ = false;
 };
 
+/** @brief 仅对文件或路径确定不存在的情形允许跳过。 */
 bool missing(DWORD error)
 {
     return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
 }
 
+/** @brief 按 Windows 路径规则比较已规范化的本机路径。 */
 bool samePath(const QString& a, const QString& b)
 {
     return a.compare(b, Qt::CaseInsensitive) == 0;
 }
 
+/** @brief 限定使用盘符的规范路径，排除数据流和相对路径。 */
 bool localPath(const QString& path)
 {
     static const QRegularExpression drive(QStringLiteral("\\A[A-Za-z]:/"));
@@ -53,6 +64,7 @@ bool localPath(const QString& path)
         !path.contains(QChar(0)) && QDir::cleanPath(path) == path;
 }
 
+/** @brief 无法访问的登记工作区留待下次重试。 */
 bool reachableDrive(const QString& path)
 {
     const auto drive = QDir::toNativeSeparators(path.left(3)).toStdWString();
@@ -60,6 +72,7 @@ bool reachableDrive(const QString& path)
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+/** @brief 核实单链接常规文件的最终路径并返回大小。 */
 bool verifiedFile(HANDLE file, const QString& path, std::uint64_t& size)
 {
     BY_HANDLE_FILE_INFORMATION info{};
@@ -78,6 +91,7 @@ bool verifiedFile(HANDLE file, const QString& path, std::uint64_t& size)
 
 using SettingsFiles = std::vector<std::unique_ptr<Handle>>;
 
+/** @brief 按句柄固定删除目标，工作区配置还须通过解析。 */
 bool planRemoval(const QString& path, bool workspace, SettingsFiles& files)
 {
     if (!localPath(path)) return false;
@@ -100,6 +114,7 @@ bool planRemoval(const QString& path, bool workspace, SettingsFiles& files)
     return true;
 }
 
+/** @brief 从有界登记表收集工作区配置文件并去重。 */
 bool readWorkspaceRegistry(const QString& path, QStringList& paths)
 {
     const OpenedPath input(path, false, false);
@@ -120,13 +135,13 @@ bool readWorkspaceRegistry(const QString& path, QStringList& paths)
     return true;
 }
 
+/** @brief 仅检查直接下属的摘要目录，合并版旧配置另有嵌套文件。 */
 bool planProfiles(const QDir& root, const QString& preference, SettingsFiles& files, bool legacy = false)
 {
     const OpenedPath parent(root.absolutePath(), true, false);
     if (!parent.valid()) return missing(parent.error());
     if (!samePath(root.absolutePath(), parent.finalPath())) return false;
-    // QDir::entryList cannot distinguish an empty directory from a failed scan.
-    // Keep the verified parent pinned through enumeration and file preflight.
+    // 持有已核实的父目录，区分空目录和枚举失败。
     const QRegularExpression digest(QStringLiteral("\\A[0-9a-f]{64}\\z"));
     std::error_code error;
     std::filesystem::directory_iterator it(nativeModulePath(root.absolutePath()), error), end;
@@ -138,16 +153,28 @@ bool planProfiles(const QDir& root, const QString& preference, SettingsFiles& fi
         if (!child.valid() || !samePath(profile.absolutePath(), child.finalPath()) ||
             !planRemoval(profile.filePath(preference), false, files)) return false;
         if (legacy) {
-            const QDir history(profile.filePath("history"));
+            const QDir history(profile.filePath(QLatin1String(legacy_preferences::history)));
             const OpenedPath pin(history.absolutePath(), true, false);
             if (!pin.valid() && missing(pin.error())) continue;
             if (!pin.valid() || !samePath(history.absolutePath(), pin.finalPath()) ||
-                !planRemoval(history.filePath("models.ini"), false, files)) return false;
+                !planRemoval(history.filePath(QLatin1String(legacy_preferences::models)), false, files)) return false;
         }
     }
     return !error;
 }
 
+/** @brief 即使旧插件已经卸载，也只清理冻结白名单内的偏好。 */
+bool planLegacyPreferences(const QDir& root, SettingsFiles& files)
+{
+    namespace old = legacy_preferences;
+    for (const auto* name : old::files)
+        if (!planRemoval(root.filePath(QLatin1String(name)), false, files)) return false;
+    const auto location = QLatin1String(old::location);
+    return planProfiles(QDir(root.filePath(QLatin1String(old::sessionProfiles))), location, files) &&
+           planProfiles(QDir(root.filePath(QLatin1String(old::combinedProfiles))), location, files, true);
+}
+
+/** @brief 锁定扩展目录并原子移除语言选择，保留其余索引内容。 */
 bool clearLanguagePreference(const QDir& directory)
 {
     const auto path = directory.filePath("extensions.json");
@@ -171,12 +198,13 @@ bool clearLanguagePreference(const QDir& directory)
     QSaveFile output(path);
     output.setDirectWriteFallback(false);
     if (!output.open(QIODevice::WriteOnly) || output.write(changed) != changed.size() || !catalog->unchanged()) return false;
-    // The catalog lock and verified parent pin stay held through the replacement.
+    // 提交替换时继续持有目录锁和父目录句柄。
     catalog.reset();
     return output.commit();
 }
 }
 
+/** @brief 在准入锁内创建进程存活标记，交由调用者持有。 */
 std::shared_ptr<void> enterWorkbench()
 {
     const Admission gate(1000);
@@ -186,6 +214,7 @@ std::shared_ptr<void> enterWorkbench()
     return std::shared_ptr<void>(presence, [](void* handle) { CloseHandle(handle); });
 }
 
+/** @brief 全部目标核验成功后才标记删除，失败时撤销此前标记。 */
 bool clearPlatformSettings(const QString& profile)
 {
     if (!localPath(profile)) return false;
@@ -200,14 +229,11 @@ bool clearPlatformSettings(const QString& profile)
     for (const auto& path : workspaces)
         if (!planRemoval(path, true, files)) return false;
     for (const auto* name : {"preferences/settings.json", "preferences/extension-updates.ini",
-                             "branding/brand.json", "extensions/desktop-selection.json",
-                             "loom-ai-model.json", "loom-ai-ui.json", "loom-ai-session.json"}) {
+                             "branding/brand.json", "extensions/desktop-selection.json"}) {
         if (!planRemoval(root.filePath(QLatin1String(name)), false, files)) return false;
     }
-    // In-place upgrades may leave preferences from the combined AI plugin.
     if (!planProfiles(QDir(root.filePath("bundle-updates")), "state.json", files) ||
-        !planProfiles(QDir(root.filePath("loom-ai-session")), "history-location.ini", files) ||
-        !planProfiles(QDir(root.filePath("loom-ai")), "history-location.ini", files, true)) return false;
+        !planLegacyPreferences(root, files)) return false;
     if (!planRemoval(registry, false, files)) return false;
     FILE_DISPOSITION_INFO remove{TRUE};
     const auto marked = std::find_if_not(files.begin(), files.end(), [&](const auto& file) {
@@ -222,6 +248,7 @@ bool clearPlatformSettings(const QString& profile)
     return true;
 }
 
+/** @brief 核实安装目录和工作台退出状态，再清理本次发行的用户偏好。 */
 int uninstallLocalData(const char* version)
 {
     const Admission gate(0);

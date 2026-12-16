@@ -1,3 +1,6 @@
+/** @file uninstall_data.cpp
+ * @brief 验证平台卸载器的受限删除范围、旧偏好兼容和异常恢复。
+ */
 #include "uninstall_data.hpp"
 
 #include <QCoreApplication>
@@ -18,11 +21,13 @@ namespace {
 using plugin_runtime::workbench::clearPlatformSettings;
 const auto workspaceYaml = "formatVersion: 1\nplugins: [{id: notes, plugin: demo, disabled: true}]\n";
 
+/** @brief 断言清理步骤或数据保留条件成立。 */
 void verify(bool condition, const char* message)
 {
     if (!condition) throw std::runtime_error(message);
 }
 
+/** @brief 生成隔离的测试文件和父目录。 */
 void write(const QString& path, const QByteArray& bytes)
 {
     verify(QDir().mkpath(QFileInfo(path).absolutePath()), "Could not create fixture directory.");
@@ -30,14 +35,14 @@ void write(const QString& path, const QByteArray& bytes)
     verify(file.open(QIODevice::WriteOnly) && file.write(bytes) == bytes.size(), "Could not write fixture file.");
 }
 
+/** @brief 逐字节验证应保留的用户文件。 */
 void verifyContents(const QString& path, const QByteArray& bytes)
 {
     QFile file(path);
     verify(file.open(QIODevice::ReadOnly) && file.readAll() == bytes, "Cleanup removed or changed a preserved file.");
 }
 
-// TEMP can use a short DOS name. Build the fixture using the on-disk spelling
-// that Workbench records for workspace sessions.
+/** @brief 取得磁盘长路径以匹配工作台实际登记的路径。 */
 QString temporaryPath(const QTemporaryDir& directory)
 {
     verify(directory.isValid(), "Could not create a temporary test profile.");
@@ -48,6 +53,7 @@ QString temporaryPath(const QTemporaryDir& directory)
     return QDir::fromNativeSeparators(QString::fromWCharArray(expanded.data(), static_cast<int>(count)));
 }
 
+/** @brief 仅在临时目录内模拟工作台配置。 */
 struct Fixture {
     QTemporaryDir temporary;
     QDir root{temporaryPath(temporary)};
@@ -55,14 +61,17 @@ struct Fixture {
     QString registry = path("extensions/uninstall/workspaces.json");
     QString builtin = path("platform-workspace/session.yaml");
 
+    /** @brief 构造测试配置目录中的目标路径。 */
     QString path(const QString& name) const { return QDir(profile).filePath(name); }
 
+    /** @brief 登记测试工作区的配置清单。 */
     void registerPaths(const QJsonArray& paths)
     {
         write(registry, QJsonDocument(paths).toJson(QJsonDocument::Compact));
     }
 };
 
+/** @brief 验证平台配置与冻结偏好清理范围，未知文件原样保留。 */
 void removesOnlyOwnedConfiguration()
 {
     Fixture fixture;
@@ -95,6 +104,10 @@ void removesOnlyOwnedConfiguration()
 
     const QStringList preserved{
         fixture.path("platform-workspace/session.yaml.bak"),
+        fixture.path("loom-ai-model.json.bak"),
+        fixture.path("loom-ai-new.json"),
+        fixture.path("another-plugin/" + hashed + "/history-location.ini"),
+        fixture.path("plugins/example/settings.json"),
         fixture.path(ai + "/history/history.sqlite3"),
         fixture.path(ai + "/history/history.sqlite3-wal"),
         fixture.path(ai + "/history/report-export.md"),
@@ -130,6 +143,7 @@ void removesOnlyOwnedConfiguration()
     verify(clearPlatformSettings(fixture.root.filePath("profile absent")), "An absent profile should require no cleanup.");
 }
 
+/** @brief 验证枚举失败时完整保留原数据并允许重试。 */
 void rejectsIncompleteProfileEnumeration()
 {
     const auto digest = QString(64, QLatin1Char('e'));
@@ -189,6 +203,7 @@ void rejectsIncompleteProfileEnumeration()
     }
 }
 
+/** @brief 旧偏好被硬链接时整个预检必须失败。 */
 void rejectsLinkedAiPreferences()
 {
     const QStringList settings{
@@ -211,6 +226,7 @@ void rejectsLinkedAiPreferences()
     }
 }
 
+/** @brief 拒绝硬链接、联接和无法解析的工作区。 */
 void rejectsUnsafeTargetsBeforeDeleting()
 {
     Fixture fixture;
@@ -254,6 +270,7 @@ void rejectsUnsafeTargetsBeforeDeleting()
 }
 }
 
+/** @brief 独立运行卸载和重试场景。 */
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);

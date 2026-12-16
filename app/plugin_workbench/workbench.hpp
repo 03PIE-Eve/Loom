@@ -14,6 +14,8 @@ namespace plugin_runtime::loader::detail { class SessionClosePreparation; }
 
 namespace plugin_runtime::workbench {
 struct PlatformUpdateSetup;
+class DesktopExtensions;
+class HostWorkspace;
 /** @brief 保存准备可撤回，进入排空后仅等待资源清理结果。 */
 enum class ClosePhase { Open, Preparing, Draining, Closed };
 /** @brief 保留启动失败归属，回退决策独立于诊断字符串。 */
@@ -34,6 +36,26 @@ public:
     /** @brief 在有效工作区绑定后安装关闭回调并显示选定桌面。 */
     Result<void> showDesktop(std::function<void()> closeRequested);
     Result<void> confirmDesktopStartup();
+    /** @brief 保存已接受目标后只停止桌面，保留已静止的实例作为重挂依据。 */
+    Task<void> stopDesktop();
+    /** @brief 重挂同一桌面并绑定当前会话，不再应用启动配置。 */
+    Task<void> resumeDesktop(std::function<void()> closeRequested);
+    /** @brief 停止日志写入并收尾当前归档，桌面退回内存记录。 */
+    Task<void> stopLogs();
+    /** @brief 从已确认的同一运行定义建立新归档，恢复桌面订阅。 */
+    Task<void> resumeLogs();
+    /** @brief 显示已审阅更新的模块和阶段，无操作时返回空串。 */
+    QString updateStatus() const;
+    /** @brief 向当前更新请求取消，事务的最终结果仍由宿主收取。 */
+    bool cancelPendingUpdate();
+    /** @brief 是否可从托盘发起桌面恢复。 */
+    bool desktopDetached() const { return desktopDetached_; }
+    /** @brief 日志当前是否有可写入口。 */
+    bool logsOnline() const { return bool(runLog_); }
+    /** @brief 仅停用扩展管理器，保持现有工作区和业务实例。 */
+    Task<void> stopWorkspaceExtensions();
+    /** @brief 复用已登记的管理器，将新代绑定到当前工作区。 */
+    Task<void> resumeWorkspaceExtensions();
     ErrorInfo desktopStartupError(ErrorInfo error);
     loader::AcceptedTarget applyInitial();
     BundleLaunch selectedBundles() const { return overlays_.selected(); }
@@ -53,13 +75,27 @@ public:
     std::shared_ptr<Kernel> kernel;
     std::shared_ptr<loader::ConfigurationSession> session;
 private:
+    /** @brief 管理器变更时撤销旧控制入口，通知已绑定桌面。 */
+    void updateExtensions(ExtensionControlsHandle controls);
     Result<void> captureLogOwner();
+    /** @brief 桌面和日志通过相同的宿主操作门禁，关闭等待已进入的操作。 */
+    Result<void> checkRoleChange() const;
+    /** @brief 完成当前操作后再开始全局关闭的保存阶段。 */
+    void prepareClose();
     void openServices(const std::optional<QString>& manifest, const QString& workspace,
                       extensions::Package logs, const QVector<extensions::Package>& selected, Promise<void> ready);
     Instance mountProductService(const extensions::Package& package, const ProductPlugin& slot,
                                  module::QtPlugin contract, RuntimeId& runtimeId);
+    /** @brief 首次登记扩展管理器和宿主操作端口。 */
     Task<void> mountWorkspaceExtensions();
-    void openDesktop(const std::optional<QString>& manifest, const QString& workspace, Promise<void> ready);
+    /** @brief 两代均显式支持空闲换代时交给受控事务。 */
+    Task<void> replaceInstalled(const extensions::ReviewedPackage& review, const QString& fingerprint);
+    /** @brief 预览安装将影响的运行代次、依赖和配置，返回确认指纹。 */
+    Result<ui::ExtensionImpact> previewInstalled(const QString& moduleId, const QString& archiveHash);
+    /** @brief 启动与恢复共用同一工作区，只向桌面提供当前配置和实际运行身份。 */
+    Result<void> bindDesktopWorkspace();
+    /** @brief 只为交互层打开桌面，初次装配工作区已由宿主完成。 */
+    void openDesktop(const QString& workspace, Promise<void> ready);
     void openWorkspace(const std::optional<QString>& manifest, const QString& workspace);
     /** @brief 停止接收宿主操作，包括可撤销的保存准备期。 */
     bool closing() const { return closePhase_ != ClosePhase::Open; }
@@ -70,8 +106,13 @@ private:
     void closeKernel();
     void failCleanup(ErrorInfo error, const char* phase);
     std::shared_ptr<DesktopBootstrap> bootstrap_;
+    std::shared_ptr<DesktopExtensions> desktopExtensions_;
+    std::optional<Task<void>> roleChange_;
+    std::function<bool()> cancelUpdate_;
+    std::function<QString()> updateStatus_;
     RealmMap workbenchServices_;
     RuntimeId logRuntime_;
+    std::optional<Instance> logInstance_;
     std::shared_ptr<DesktopRunLogOwner> runLog_;
     RuntimeId desktopRuntime_;
     std::optional<Instance> desktopInstance_;
@@ -85,6 +126,10 @@ private:
     std::optional<ErrorInfo> defaultDesktopError_;
     std::optional<ErrorInfo> workspaceOpeningError_;
     RuntimeId extensionsRuntime_;
+    std::optional<Instance> extensionsInstance_;
+    std::shared_ptr<extensions::Catalog> catalog_;
+    std::shared_ptr<HostWorkspace> workspace_;
+    extensions::Language activeLanguage_;
     QVector<extensions::Package> bundled_;
     std::vector<ProviderHandle> providers_;
     std::string initial_;
@@ -93,6 +138,8 @@ private:
     QString failedBundleModule_;
     StartupFailure startupFailure_ = StartupFailure::None;
     bool desktopConfirmed_ = false;
+    bool desktopDetached_ = false;
+    bool initialApplied_ = false;
     ClosePhase closePhase_ = ClosePhase::Open;
 };
 } // namespace plugin_runtime::workbench

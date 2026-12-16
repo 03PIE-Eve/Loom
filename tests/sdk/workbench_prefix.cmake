@@ -28,6 +28,16 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -S "${CMAKE_CURRENT_LIST_DIR}/workben
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${scratch}/prefix" --config "${HOST_CONFIG}"
     --target external_desktop_package COMMAND_ERROR_IS_FATAL ANY)
 
+# 外部工程即使没有 RELEASE 标记，也应写入已安装 SDK 的真实版本和契约。
+file(ARCHIVE_EXTRACT INPUT "${scratch}/prefix/desktop-provider/external_desktop.pluginpkg"
+    DESTINATION "${scratch}/local" PATTERNS package.json)
+file(READ "${scratch}/local/package.json" local_package)
+string(JSON local_contract GET "${local_package}" workbench contract)
+string(JSON local_version GET "${local_package}" workbench version)
+if(NOT local_contract STREQUAL HOST_CONTRACT OR NOT local_version STREQUAL HOST_VERSION)
+    message(FATAL_ERROR "Local package is missing its matched SDK contract.")
+endif()
+
 set(service_source "${scratch}/bundled_service")
 set(service_build "${scratch}/service-build")
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/bundled_service" DESTINATION "${scratch}")

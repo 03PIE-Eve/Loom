@@ -2,6 +2,7 @@
  * @brief 选择桌面工作区，驱动宿主启动、关闭和 Qt 事件循环。
  */
 #include "workbench.hpp"
+#include "host_controls.hpp"
 #include "brand.hpp"
 #include "distribution_identity.hpp"
 #include "desktop_selection.hpp"
@@ -17,9 +18,13 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QSessionManager>
 #include <QTimer>
 #include <cstring>
 #include <iostream>
+#ifdef Q_OS_WIN
+#include "workspace_wake.hpp"
+#endif
 
 using namespace plugin_runtime;
 
@@ -94,6 +99,7 @@ int main(int argc, char** argv)
     cli.addHelpOption();
     cli.addOption({{"m", "module"}, plugin_runtime::startupText("startup.optionalTrustedExternalQtUIModuleManifest"), "module.json"});
     cli.addOption({{"w", "workspace"}, plugin_runtime::startupText("startup.writableWorkbenchDataDirectory"), plugin_runtime::startupText("startup.directory")});
+    cli.addOption({"exit-on-close", plugin_runtime::startupText("startup.exitOnClose")});
     cli.addOption({"safe-desktop", plugin_runtime::startupText("startup.startWithTheBundledDesktop")});
     const auto updateOption = [&](const QString& name) {
         QCommandLineOption option(name, QString{}, QStringLiteral("internal"));
@@ -116,6 +122,14 @@ int main(int argc, char** argv)
         manifest = cli.value("module");
     const auto workspace = cli.isSet("workspace") ? cli.value("workspace")
         : QDir(data).filePath(manifest ? QStringLiteral(".") : QStringLiteral("platform-workspace"));
+#ifdef Q_OS_WIN
+    std::unique_ptr<workbench::WorkspaceWake> wake;
+    if (!cli.isSet("exit-on-close")) {
+        wake = std::make_unique<workbench::WorkspaceWake>(data, workspace);
+        if (!wake->valid()) return EXIT_FAILURE;
+        if (wake->existing()) return wake->signal() ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
+#endif
     using workbench::BundleLaunch;
     const auto fallback = cli.value("bundle-fallback");
     const auto launch = fallback == QStringLiteral("installer") ? BundleLaunch::Installer :
@@ -127,7 +141,9 @@ int main(int argc, char** argv)
     QString bundleFallback;
     std::unique_ptr<workbench::PlatformUpdateHandoff> handoff;
     std::unique_ptr<QMessageBox> recovery;
+    std::unique_ptr<workbench::HostControls> controls;
     bool stopping = false;
+    bool changingDesktop = false;
     const auto observeDelivery = [&application](const Task<void>& delivered) {
         plugin_runtime::detail::TaskAccess::observe(delivered, [&application](Task<void>::Snapshot receipt) {
             if (receipt->hasValue()) return;
@@ -142,13 +158,14 @@ int main(int argc, char** argv)
             if (!outcome.hasValue()) {
                 printCloseFailure(outcome.error());
                 const auto view = host.desktop();
-                if (status == EXIT_SUCCESS && host.closePhase() == workbench::ClosePhase::Open && (view || recovery)) {
+                if (status == EXIT_SUCCESS && host.closePhase() == workbench::ClosePhase::Open && (view || recovery || controls)) {
                     stopping = false;
                     restart = Restart::None;
                     handoff.reset();
                     recordFailure(host, outcome.error(), plugin_runtime::startupText("startup.couldNotCloseTheWorkspace"), "WORKBENCH_CLOSE_FAILED");
                     if (recovery) recovery->show();
-                    else (void)view->cancelCloseRequest();
+                    else if (view) (void)view->cancelCloseRequest();
+                    else controls->failure(outcome.error());
                     QMessageBox::warning(nullptr, plugin_runtime::startupText("startup.workspaceCouldNotClose"),
                                          QString::fromUtf8(outcome.error().message.c_str()));
                     return;
@@ -156,6 +173,9 @@ int main(int argc, char** argv)
                 status = EXIT_FAILURE;
             }
             QTimer::singleShot(0, &application, [&, cleanupSucceeded = outcome.hasValue()] {
+#ifdef Q_OS_WIN
+                wake.reset();
+#endif
                 const auto stopped = host.scheduler->close();
                 if (!stopped.hasValue()) status = EXIT_FAILURE;
                 if (restart == Restart::Update) {
@@ -171,6 +191,7 @@ int main(int argc, char** argv)
                     ((status == EXIT_SUCCESS && (restart == Restart::Requested || restart == Restart::WorkspaceRetry)) ||
                      restart == Restart::Recovery || restart == Restart::BundleRecovery)) {
                     QStringList args{"--workspace", QFileInfo(workspace).absoluteFilePath()};
+                    if (cli.isSet("exit-on-close")) args.append("--exit-on-close");
                     if (manifest) args << "--module" << QFileInfo(*manifest).absoluteFilePath();
                     if (restart == Restart::Recovery || restart == Restart::WorkspaceRetry) {
                         if (restart == Restart::Recovery || cli.isSet("safe-desktop")) args.append("--safe-desktop");
@@ -189,6 +210,56 @@ int main(int argc, char** argv)
             });
         }));
     };
+    // 关窗只撤下桌面。用户显式退出、重启、系统关机和前台脚本继续共用完整关闭流程。
+    const auto closeWindow = [&] {
+        if (stopping || changingDesktop) return;
+        if (!controls || application.isSavingSession()) { close(); return; }
+        changingDesktop = true;
+        QTimer::singleShot(0, &application, [&] {
+            if (stopping) return;
+            if (auto* modal = application.activeModalWidget()) {
+                changingDesktop = false;
+                if (const auto view = host.desktop()) (void)view->cancelCloseRequest();
+                modal->raise();
+                modal->activateWindow();
+                return;
+            }
+            observeDelivery(host.stopDesktop().thenOn(host.scheduler, [&](const Result<void>& result) {
+                changingDesktop = false;
+                if (stopping) return;
+                if (result.hasValue()) controls->background();
+                else {
+                    if (const auto view = host.desktop()) (void)view->cancelCloseRequest();
+                    controls->failure(result.error());
+                }
+            }));
+        });
+    };
+    const auto openWindow = [&] {
+        if (stopping || changingDesktop) return;
+        if (!host.desktopDetached()) {
+            const auto shown = host.showDesktop(closeWindow);
+            if (!shown.hasValue()) controls->failure(shown.error());
+            else controls->restored();
+            return;
+        }
+        changingDesktop = true;
+        observeDelivery(host.resumeDesktop(closeWindow).thenOn(host.scheduler, [&](const Result<void>& result) {
+            changingDesktop = false;
+            if (stopping) return;
+            if (!result.hasValue()) controls->failure(result.error());
+            else controls->restored();
+        }));
+    };
+#ifdef Q_OS_WIN
+    if (wake) wake->listen([&] {
+        if (stopping) return;
+        if (controls) openWindow();
+        else if (recovery) { recovery->showNormal(); recovery->raise(); recovery->activateWindow(); }
+    });
+#endif
+    QObject::connect(&application, &QGuiApplication::commitDataRequest, &application,
+                     [&](QSessionManager&) { close(); }, Qt::DirectConnection);
     host.restartRequested = [&] {
         if (!stopping && restart == Restart::None) { restart = Restart::Requested; close(); }
     };
@@ -251,14 +322,16 @@ int main(int argc, char** argv)
             updated.notifyRecovery();
             return;
         }
-        auto shown = host.showDesktop(close);
+        auto shown = host.showDesktop(closeWindow);
         if (!shown.hasValue()) { failed(shown.error()); return; }
         QTimer::singleShot(0, &application, [&] {
-          if (stopping) return;
+            if (stopping) return;
             const auto desktop = host.confirmDesktopStartup();
             if (!desktop.hasValue()) { failed(desktop.error()); return; }
             const auto bundle = host.confirmBundledStartup();
             if (!bundle.hasValue()) { failed(bundle.error()); return; }
+            if (!cli.isSet("exit-on-close"))
+                controls = std::make_unique<workbench::HostControls>(host, openWindow, host.restartRequested, close);
             if (updated.notifyReady()) {
                 updateResult = plugin_runtime::startupText("startup.updateSucceeded").arg(updatedVersion);
                 if (application.platformName() == QStringLiteral("windows")) {

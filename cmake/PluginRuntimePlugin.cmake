@@ -40,6 +40,8 @@ function(_plugin_runtime_configure_qt_plugin target component)
     set(moc_includes "-I${directory}")
     set(moc_contracts)
     get_target_property(sdk_includes PluginRuntime::Core INTERFACE_INCLUDE_DIRECTORIES)
+    # 同树生成 SDK 时，安装专用路径在构建阶段会展开为空，不能给 moc 拼出根目录依赖。
+    list(FILTER sdk_includes EXCLUDE REGEX "^[$]<INSTALL_INTERFACE:")
     foreach(path IN LISTS sdk_includes Qt5Core_INCLUDE_DIRS)
         list(APPEND moc_includes "-I${path}")
     endforeach()
@@ -86,24 +88,23 @@ function(plugin_runtime_add_extension_package target)
         endif()
     endforeach()
     set(output "${CMAKE_CURRENT_BINARY_DIR}/${target}.pluginpkg")
+    # 本地开发包和发布包都声明构建时 SDK 的契约。仅发布模式生成发行清单。
+    set(support "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
+    include("${support}/WorkbenchHostReleaseContract.cmake")
+    set(package_command "${CMAKE_COMMAND}" "-DLIBRARY=$<TARGET_FILE:${target}>" "-DPACKAGE_JSON=${descriptor}"
+        ${asset_arguments} "-DWORKBENCH_VERSION=${WorkbenchHost_VERSION}"
+        "-DWORKBENCH_CONTRACT=${WorkbenchHost_BUNDLE_CONTRACT}"
+        "-DOUTPUT=${output}" -P "${support}/WriteExtensionPackage.cmake")
     if(pkg_RELEASE)
-        set(support "${CMAKE_CURRENT_FUNCTION_LIST_DIR}")
-        include("${support}/WorkbenchHostReleaseContract.cmake")
         include("${support}/PluginRuntimeExtensionRelease.cmake")
-        add_custom_command(OUTPUT "${output}"
-            COMMAND "${CMAKE_COMMAND}" "-DLIBRARY=$<TARGET_FILE:${target}>" "-DPACKAGE_JSON=${descriptor}"
-                ${asset_arguments} "-DWORKBENCH_VERSION=${WorkbenchHost_VERSION}"
-                "-DWORKBENCH_CONTRACT=${WorkbenchHost_BUNDLE_CONTRACT}"
-                "-DOUTPUT=${output}" -P "${support}/WriteExtensionPackage.cmake"
+        add_custom_command(OUTPUT "${output}" COMMAND ${package_command}
             DEPENDS ${target} "${descriptor}" ${asset_dependencies}
                 "${support}/WriteExtensionPackage.cmake" "${support}/WorkbenchHostReleaseContract.cmake"
             VERBATIM)
         plugin_runtime_add_extension_release(${target}_package PACKAGE "${output}")
-        return()
+    else()
+        add_custom_target(${target}_package COMMAND ${package_command}
+            DEPENDS ${target} "${descriptor}" ${asset_dependencies}
+            BYPRODUCTS "${output}" VERBATIM)
     endif()
-    add_custom_target(${target}_package
-        COMMAND "${CMAKE_COMMAND}" "-DLIBRARY=$<TARGET_FILE:${target}>" "-DPACKAGE_JSON=${descriptor}"
-            ${asset_arguments} "-DOUTPUT=${output}" -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/WriteExtensionPackage.cmake"
-        DEPENDS ${target} "${descriptor}" ${asset_dependencies}
-        BYPRODUCTS "${output}" VERBATIM)
 endfunction()

@@ -1,0 +1,16 @@
+add_library(plugin_runtime_host_workspace STATIC workspace.cpp workspace_purge.cpp)
+add_library(PluginRuntime::HostWorkspace ALIAS plugin_runtime_host_workspace)
+target_include_directories(plugin_runtime_host_workspace PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/contracts/workbench>")
+target_link_libraries(plugin_runtime_host_workspace PUBLIC PluginRuntime::ConfigSession
+    PluginRuntime::ConfigKernel PluginRuntime::ConfigFileQt PluginRuntime::Qt PluginRuntime::ExtensionPackage)
+plugin_runtime_target_defaults(plugin_runtime_host_workspace)
+
+if(BUILD_TESTING)
+    add_executable(plugin_runtime_host_workspace_tests workspace_test.cpp)
+    target_link_libraries(plugin_runtime_host_workspace_tests PRIVATE PluginRuntime::HostWorkspace)
+    plugin_runtime_target_defaults(plugin_runtime_host_workspace_tests)
+    add_test(NAME platform.host_workspace COMMAND plugin_runtime_host_workspace_tests)
+    set_tests_properties(platform.host_workspace PROPERTIES LABELS "platform;host;workspace" TIMEOUT 25)
+endif()

@@ -21,11 +21,11 @@ target_link_libraries(plugin_runtime_inspect PRIVATE plugin_runtime_workbench_in
 target_compile_definitions(plugin_runtime_inspect PRIVATE PLUGIN_RUNTIME_BUNDLE_CONTRACT="${PLUGIN_RUNTIME_BUNDLE_CONTRACT}")
 plugin_runtime_target_defaults(plugin_runtime_inspect)
 
-add_library(plugin_runtime_external_workbench STATIC workbench.cpp platform_update.cpp)
+add_library(plugin_runtime_external_workbench STATIC workbench.cpp installed_update.cpp platform_update.cpp)
 target_include_directories(plugin_runtime_external_workbench PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}" "${PROJECT_SOURCE_DIR}/contracts/workbench"
     PRIVATE "${PROJECT_SOURCE_DIR}/src/module" "${PROJECT_SOURCE_DIR}/src/loader")
 target_link_libraries(plugin_runtime_external_workbench PUBLIC plugin_runtime_workbench_inputs PluginRuntime::ModuleQt PluginRuntime::ModuleQtPreflight
-    PluginRuntime::Ui PluginRuntime::ConfigSession PluginRuntime::ConfigKernel PluginRuntime::ConfigStoreQt plugin_runtime_extension_module_access PRIVATE bcrypt advapi32)
+    PluginRuntime::Ui PluginRuntime::ConfigSession PluginRuntime::ConfigKernel PluginRuntime::ConfigStoreQt plugin_runtime_extension_module_access PRIVATE PluginRuntime::Host bcrypt advapi32)
 plugin_runtime_target_defaults(plugin_runtime_external_workbench)
 target_compile_definitions(plugin_runtime_external_workbench PRIVATE PLUGIN_RUNTIME_PRODUCT_VERSION="${PROJECT_VERSION}"
     PLUGIN_RUNTIME_BUNDLE_CONTRACT="${PLUGIN_RUNTIME_BUNDLE_CONTRACT}")
@@ -45,6 +45,11 @@ foreach(runtime_target IN ITEMS plugin_runtime_platform_update plugin_runtime_in
 endforeach()
 add_dependencies(plugin_runtime_workbench plugin_runtime_platform_update)
 if(BUILD_TESTING)
+    add_executable(plugin_runtime_desktop_extension_tests "${PROJECT_SOURCE_DIR}/tests/platform_update/desktop_extensions.cpp")
+    target_link_libraries(plugin_runtime_desktop_extension_tests PRIVATE plugin_runtime_external_workbench)
+    plugin_runtime_target_defaults(plugin_runtime_desktop_extension_tests)
+    add_test(NAME platform.desktop_extensions COMMAND plugin_runtime_desktop_extension_tests)
+    set_tests_properties(platform.desktop_extensions PROPERTIES LABELS "platform;windows;desktop" TIMEOUT 15)
     add_executable(workbench_brand_tests "${PROJECT_SOURCE_DIR}/tests/platform_update/brand.cpp" brand.cpp)
     set_target_properties(workbench_brand_tests PROPERTIES AUTOMOC ON)
     target_include_directories(workbench_brand_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
@@ -80,6 +85,9 @@ if(BUILD_TESTING)
     set_tests_properties(platform.update_handoff PROPERTIES LABELS "platform;windows;updater" TIMEOUT 20)
     set(PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS "" CACHE PATH "Composed prebuilt runtime root for the optional workbench bundle test")
     if(PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS)
+        add_test(NAME platform.generic_payload COMMAND "${CMAKE_COMMAND}"
+            "-Druntime=${PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS}" -P "${PROJECT_SOURCE_DIR}/tests/platform_update/generic_payload.cmake")
+        set_tests_properties(platform.generic_payload PROPERTIES LABELS "platform;windows;integration" TIMEOUT 20)
         add_test(NAME platform.offline_inspection_staged COMMAND "${CMAKE_COMMAND}"
             "-Dinspector=$<TARGET_FILE:plugin_runtime_inspect>" "-Dqt_bin=$<TARGET_FILE_DIR:Qt5::Core>"
             "-Druntime=${PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS}" -P "${PROJECT_SOURCE_DIR}/tests/platform_update/offline_inspection.cmake")
@@ -92,6 +100,7 @@ if(BUILD_TESTING)
         add_executable(plugin_runtime_platform_bundle_probe
             "${PROJECT_SOURCE_DIR}/tests/platform_update/bundle_probe.cpp"
             "${PROJECT_SOURCE_DIR}/tests/platform_update/staged_notifications.cpp"
+            "${PROJECT_SOURCE_DIR}/tests/platform_update/staged_desktop_lifecycle.cpp"
             "${PROJECT_SOURCE_DIR}/tests/platform_update/staged_output_archive.cpp")
         target_link_libraries(plugin_runtime_platform_bundle_probe PRIVATE plugin_runtime_external_workbench Qt5::Test)
         plugin_runtime_target_defaults(plugin_runtime_platform_bundle_probe)
@@ -100,6 +109,7 @@ if(BUILD_TESTING)
             "$<TARGET_FILE:PluginRuntime::Core>" "$<TARGET_FILE:PluginRuntime::Qt>" "$<TARGET_FILE:PluginRuntime::Ui>"
             "$<TARGET_FILE:Qt5::Core>" "$<TARGET_FILE:Qt5::Gui>"
             "$<TARGET_FILE:Qt5::Widgets>" "$<TARGET_FILE:Qt5::Test>")
+        add_test(NAME platform.desktop_lifecycle COMMAND plugin_runtime_platform_bundle_probe --desktop-lifecycle ${bundle_probe_arguments})
         add_test(NAME platform.staged_bundles COMMAND plugin_runtime_platform_bundle_probe ${bundle_probe_arguments})
         set(PLUGIN_RUNTIME_TEST_LANGUAGE_PACK "" CACHE FILEPATH "Optional language package with a translated Start command")
         if(PLUGIN_RUNTIME_TEST_LANGUAGE_PACK)
@@ -123,7 +133,7 @@ if(BUILD_TESTING)
         add_test(NAME platform.staged_values_archive COMMAND plugin_runtime_platform_bundle_probe --publication-archive ${bundle_probe_arguments})
         add_test(NAME platform.staged_notification_archive COMMAND plugin_runtime_platform_bundle_probe --notification-archive ${bundle_probe_arguments})
         add_test(NAME platform.staged_notification_archive_fault COMMAND plugin_runtime_platform_bundle_probe --notification-archive-fault ${bundle_probe_arguments})
-        set_tests_properties(platform.staged_bundles platform.workspace_recovery platform.bundled_trial_startup platform.bundled_confirmed_logs_recovery
+        set_tests_properties(platform.desktop_lifecycle platform.staged_bundles platform.workspace_recovery platform.bundled_trial_startup platform.bundled_confirmed_logs_recovery
             platform.staged_configuration_archive PROPERTIES
             LABELS "platform;windows;integration" ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 65)
         set_tests_properties(platform.staged_historical_output platform.staged_values_archive

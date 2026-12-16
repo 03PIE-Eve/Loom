@@ -547,7 +547,7 @@ Result<ServiceGraphSnapshot> ServiceRegistry::dependencyGraph() const
         for (const auto& weak : binding.consumers)
             if (auto lease = weak.lock())
                 if (lease->active)
-                    item.consumers.push_back({lease->instance, lease->epoch, lease->managed});
+                    item.consumers.push_back({lease->instance, lease->epoch, lease->managed, lease->calls});
         graph.bindings.push_back(std::move(item));
     }
     for (const auto& entry : control_->declarations) {
