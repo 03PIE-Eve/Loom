@@ -906,6 +906,12 @@ Task<void> Workbench::stopLogs()
     if (!logInstance_ || !runLog_) return completedTask();
     Promise<void> stopped;
     roleChange_ = stopped.task();
+    // 先写入最后一条宿主记录，桌面随后从归档领取内存输出的起始序号。
+    const auto marker = writeOutput("WORKBENCH_LOGS_STOPPING", ui::OutputLevel::Info, {{}, "WORKBENCH_LOGS_STOPPING"});
+    if (!marker.hasValue()) {
+        stopped.reject(marker.error());
+        return stopped.task();
+    }
     if (const auto view = desktop()) {
         const auto detached = callDesktop([&] { return view->setArchive({}); });
         if (!detached.hasValue()) {
@@ -914,18 +920,16 @@ Task<void> Workbench::stopLogs()
         }
     }
     bootstrap_->archive.reset();
-    observeDelivery(logInstance_->stop().thenOn(scheduler, [this, stopped](const Result<CleanupReport>& result) {
-        if (!result.hasValue() || !result.value().quiescent) {
-            stopped.reject(incompleteCleanup(result, "Logs cleanup was incomplete."));
-            return;
-        }
-        const auto marker = writeOutput("WORKBENCH_LOGS_STOPPED", ui::OutputLevel::Info, {{}, "WORKBENCH_LOGS_STOPPED"});
-        const auto archived = finishArchive(*runLog_, marker.hasValue());
-        runLog_.reset();
-        if (!marker.hasValue()) stopped.reject(marker.error());
-        else if (!archived.hasValue()) stopped.reject(archived.error());
-        else stopped.resolve();
-    }), stopped, "WORKBENCH_LOGS_STOP_DELIVERY_FAILED");
+    // 从交接到停止回执期间，工作台不能再向旧运行分配输出号。
+    auto ending = std::move(runLog_);
+    observeDelivery(logInstance_->stop().thenOn(scheduler,
+        [ending = std::move(ending), stopped](const Result<CleanupReport>& result) {
+            const bool clean = result.hasValue() && result.value().quiescent;
+            const auto archived = finishArchive(*ending, clean);
+            if (!clean) stopped.reject(incompleteCleanup(result, "Logs cleanup was incomplete."));
+            else if (!archived.hasValue()) stopped.reject(archived.error());
+            else stopped.resolve();
+        }), stopped, "WORKBENCH_LOGS_STOP_DELIVERY_FAILED");
     return stopped.task();
 }
 

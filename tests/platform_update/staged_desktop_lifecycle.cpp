@@ -74,10 +74,13 @@ void exerciseDesktopLifecycle(Workbench& host)
         expect(ready.hasValue() && context->value().identity().hasValue(), "Background task lost its owner.");
     });
     const auto first = take(host.writeOutput("before logs detach"));
-    awaitRole(host.stopLogs());
+    const auto stopping = host.stopLogs();
+    expect(!host.logsOnline() && !host.writeOutput("after sequence handoff").hasValue(),
+           "Host retained the old sequence allocator while stopping logs.");
+    const auto offline = take(host.desktop()->output()->write(context->value(), "test", "memory only"));
+    awaitRole(stopping);
     expect(!host.logsOnline() && !host.writeOutput("must fail").hasValue() && !original.expired(),
            "Stopping logs destroyed the desktop or retained a writer.");
-    const auto offline = take(host.desktop()->output()->write(context->value(), "test", "memory only"));
     awaitRole(host.resumeLogs());
     const auto resumed = take(host.writeOutput("after logs resume"));
     expect(first < offline && offline < resumed, "Log sequence regressed across archive handoff.");
