@@ -23,6 +23,7 @@
 #include <thread>
 #include <typeindex>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace plugin_runtime::detail {
@@ -93,7 +94,12 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     std::vector<std::shared_ptr<CommittedLease>> committed;
     std::shared_ptr<ServiceRegistry> services;
     std::weak_ptr<ReplacementScopeControl> replacement;
-    std::weak_ptr<KernelControl> kernelRoot;
+    /** @brief 根的登记来源与注入子的真实父互斥，独立实例没有 Kernel 来源。 */
+    struct Root {
+        std::weak_ptr<KernelControl> kernel;
+    };
+    using Parent = std::weak_ptr<InstanceControl>;
+    std::variant<std::monostate, Root, Parent> origin;
     std::shared_ptr<const InstanceOwnerIdentity> hostOwner;
     std::vector<ServiceRequirement> dependencies;
     std::vector<ServiceRequirement> additionalDependencies;
@@ -267,6 +273,22 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         } catch (...) { lifecycleBlocked.store(true); }
     }
 
+    /** @brief 静止后先摘掉唯一的强所有权，外部旧句柄仍保有原始弱来源。 */
+    void detach()
+    {
+        if (const auto* root = std::get_if<Root>(&origin)) {
+            if (const auto kernel = root->kernel.lock())
+                kernel->retireRoot(id);
+        } else if (const auto* parent = std::get_if<Parent>(&origin)) {
+            if (const auto owner = parent->lock()) {
+                auto& siblings = owner->children;
+                siblings.erase(std::remove_if(siblings.begin(), siblings.end(),
+                                              [this](const auto& child) { return child.get() == this; }),
+                               siblings.end());
+            }
+        }
+    }
+
     /** @brief 资源清理及租约调用均静止后，释放 committed 并收敛实例目标。 */
     void finishRetire(const CleanupReport& report)
     {
@@ -284,7 +306,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             subscription.reset();
             if (services) services->forgetInstance(id);
             state = InstanceState::Disposed;
-            if (const auto kernel = kernelRoot.lock()) kernel->retireRoot(id);
+            detach();
             pin.reset();
             target.resolve(StableReport{StableOutcome::Disposed, revision, targetEpoch});
             stopped.resolve(report);
@@ -402,7 +424,10 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         state = InstanceState::Unloading;
         scope.requestCancel();
         std::vector<Task<CleanupReport>> childTasks;
-        for (const auto& child : children) childTasks.push_back(child->stop());
+        // 子停止可以重入。固定广播集合，摘账不会使尚未请求停止的兄弟被跳过。
+        const auto stoppingChildren = children;
+        for (const auto& child : stoppingChildren)
+            childTasks.push_back(child->stop());
         for (const auto& output : outputs)
             output.retireForCleanup();
         auto pending = std::make_shared<std::size_t>(outputs.size());
@@ -1105,6 +1130,8 @@ Instance Instance::prepareMount(const Runtime& runtime, std::shared_ptr<ISchedul
         if (services && !services->containsRealm(realms.resolve(dependency.key).realm)) throw std::invalid_argument("dependency uses foreign realm");
     control->config = std::move(config);
     control->hostOwner = std::move(owner);
+    if (parent)
+        control->origin = detail::InstanceControl::Parent(parent);
     control->runtime = runtime.id();
     control->stateContract = runtime.state_;
     control->stateReceipt = admission;
@@ -1295,12 +1322,13 @@ Result<OperationHandle> Instance::update(std::string config, ConfigRevision expe
 
 void Instance::setKernelRoot(std::weak_ptr<detail::KernelControl> kernel) const
 {
-    control_->kernelRoot = std::move(kernel);
+    control_->origin = detail::InstanceControl::Root{std::move(kernel)};
 }
 
 bool Instance::isKernelRoot(const detail::KernelControl& kernel) const
 {
-    return control_->kernelRoot.lock().get() == &kernel;
+    const auto* root = std::get_if<detail::InstanceControl::Root>(&control_->origin);
+    return root && root->kernel.lock().get() == &kernel;
 }
 Result<void> Instance::checkMutation() const
 {

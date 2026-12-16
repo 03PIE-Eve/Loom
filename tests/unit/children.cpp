@@ -231,6 +231,12 @@ void rootProvenance()
     scheduler->runUntilIdle().value();
     CHECK(child && child->ready().tryResult()->hasValue() && direct.ready().tryResult()->hasValue());
 
+    auto childStop = child->stop();
+    scheduler->runUntilIdle().value();
+    CHECK(childStop.tryResult()->value().quiescent);
+    CHECK(parent.snapshot().value().children == 0);
+    CHECK(!kernel.remount(*child).hasValue());
+
     auto parentStop = parent.stop();
     auto directStop = direct.stop();
     scheduler->runUntilIdle().value();
