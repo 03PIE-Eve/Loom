@@ -850,6 +850,8 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
             watchEpoch(path, instance);
         auto health = resourceHealth();
         if (!health.hasValue()) {
+            // 尚未订阅稳定结果，不会再有 continuation 为这次动作摘账。
+            active.reset();
             delivery->fail(action, health.error());
             return;
         }
@@ -915,15 +917,17 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
                                        }),
                 action);
     }
-    /** @brief 只有全部原生 stop 回执及在途动作返回后才发布关闭，非静止时继续自保留。 */
+    /** @brief 全部动作与停止回执返回后，真实静止才解除自持，已发布的投递错误保持不变。 */
     void checkClosed()
     {
-        if (!closing || closePublished || accesses != 0 || pendingStops != 0 || active || delivery->blocked.load())
+        if (!closing || closePublished || accesses != 0 || pendingStops != 0 || active)
             return;
         closePublished = true;
-        if (cleanup.quiescent)
-            records.clear();
-        delivery->closed.resolve(cleanup);
+        if (!delivery->blocked.load()) {
+            if (cleanup.quiescent)
+                records.clear();
+            delivery->closed.resolve(cleanup);
+        }
         if (cleanup.quiescent)
             keepAlive.reset();
     }

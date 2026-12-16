@@ -1064,12 +1064,23 @@ void preparedTarget()
     scheduler->queue.close();
 }
 
-/** @brief 内部激活投递被拒绝时动作必须失败；关闭仍向其他自有实例广播停止。 */
-void internalDelivery()
+/** @brief 将拒投测试的 demo 条目转换成驱动接受的真实目标。 */
+std::shared_ptr<const ValidatedCandidate> deliveryTarget(const std::string& entries)
+{
+    const std::vector<PluginDefinition> definitions{
+        {"demo", {}, [](const std::string&) { return Result<void>::success(); }}};
+    return std::make_shared<const ValidatedCandidate>(
+        validateCandidate(parseConfiguration("formatVersion: 1\nplugins: " + entries + "\n").value(), definitions)
+            .value());
+}
+
+/** @brief 激活尚未排队就失败时，保持失败回执，等待其他实例静止后释放驱动。 */
+void rejectedMount()
 {
     auto scheduler = std::make_shared<RejectingScheduler>();
     auto kernel = std::make_shared<Kernel>(scheduler);
     int activated = 0, cleaned = 0;
+    Promise<void> cleanup;
     auto runtime = kernel
                        ->registerPlugin("demo",
                                         [&](Context context) {
@@ -1077,7 +1088,7 @@ void internalDelivery()
                                             context
                                                 .onCleanup([&](CleanupContext) {
                                                     ++cleaned;
-                                                    return completedTask();
+                                                    return cleanup.task();
                                                 })
                                                 .value();
                                             return completedTask();
@@ -1085,20 +1096,11 @@ void internalDelivery()
                        .value();
     auto driver =
         std::make_shared<KernelReconcileDriver>(scheduler, kernel, std::vector<KernelPlugin>{{"demo", runtime}});
-    const std::vector<PluginDefinition> definitions{
-        {"demo", {}, [](const std::string&) { return Result<void>::success(); }}};
-    auto first = std::make_shared<const ValidatedCandidate>(
-        validateCandidate(parseConfiguration("formatVersion: 1\nplugins: [{id: a, plugin: demo}]\n").value(),
-                          definitions)
-            .value());
+    auto first = deliveryTarget("[{id: a, plugin: demo}]");
     auto active = driver->apply({"a", ChangeKind::Add}, first, 1);
     scheduler->queue.runUntilIdle().value();
     CHECK(active.tryResult()->value().outcome == StepOutcome::Applied && activated == 1);
-    auto second = std::make_shared<const ValidatedCandidate>(
-        validateCandidate(
-            parseConfiguration("formatVersion: 1\nplugins: [{id: a, plugin: demo}, {id: b, plugin: demo}]\n").value(),
-            definitions)
-            .value());
+    auto second = deliveryTarget("[{id: a, plugin: demo}, {id: b, plugin: demo}]");
     scheduler->rejectNext.store(true);
     auto rejected = driver->apply({"b", ChangeKind::Add}, second, 2);
     CHECK(rejected.isReady() && !rejected.tryResult()->hasValue() &&
@@ -1107,27 +1109,43 @@ void internalDelivery()
     auto closed = driver->close();
     scheduler->queue.runUntilIdle().value();
     CHECK(closed.isReady() && !closed.tryResult()->hasValue() && activated == 1 && cleaned == 1);
+    CHECK(!kernel->snapshot().value().instances.empty());
+    cleanup.resolve();
+    scheduler->queue.runUntilIdle().value();
+    CHECK(kernel->snapshot().value().instances.empty() && driver->close().tryResult() == closed.tryResult());
     auto all = kernel->close();
     scheduler->queue.runUntilIdle().value();
     CHECK(all.tryResult()->value().quiescent);
+    std::weak_ptr<Kernel> released = kernel;
+    driver.reset();
+    kernel.reset();
+    CHECK(released.expired());
     scheduler->queue.close();
+}
 
-    auto lateScheduler = std::make_shared<RejectingScheduler>();
-    auto lateKernel = std::make_shared<Kernel>(lateScheduler);
+/** @brief 激活完成投递丢失时，不能用关闭错误代替未取得的真实停止回执。 */
+void internalDelivery()
+{
+    auto scheduler = std::make_shared<RejectingScheduler>();
+    auto kernel = std::make_shared<Kernel>(scheduler);
     Promise<void> activation;
-    auto lateRuntime = lateKernel->registerPlugin("demo", [activation](Context) { return activation.task(); }).value();
-    auto lateDriver = std::make_shared<KernelReconcileDriver>(lateScheduler, lateKernel,
-                                                              std::vector<KernelPlugin>{{"demo", lateRuntime}});
-    auto lateAction = lateDriver->apply({"a", ChangeKind::Add}, first, 1);
-    lateScheduler->queue.runUntilIdle().value();
-    lateScheduler->rejectNext.store(true);
+    auto runtime = kernel->registerPlugin("demo", [activation](Context) { return activation.task(); }).value();
+    auto driver =
+        std::make_shared<KernelReconcileDriver>(scheduler, kernel, std::vector<KernelPlugin>{{"demo", runtime}});
+    auto action = driver->apply({"a", ChangeKind::Add}, deliveryTarget("[{id: a, plugin: demo}]"), 1);
+    scheduler->queue.runUntilIdle().value();
+    scheduler->rejectNext.store(true);
     activation.resolve();
-    CHECK(!lateDriver->snapshot().hasValue());
-    auto lateClose = lateDriver->close();
-    lateScheduler->queue.runUntilIdle().value();
-    CHECK(lateClose.isReady() && !lateClose.tryResult()->hasValue() && lateAction.isReady() &&
-          !lateAction.tryResult()->hasValue());
-    lateScheduler->queue.close();
+    CHECK(!driver->snapshot().hasValue());
+    auto closed = driver->close();
+    scheduler->queue.runUntilIdle().value();
+    CHECK(closed.isReady() && !closed.tryResult()->hasValue() && action.isReady() && !action.tryResult()->hasValue());
+    CHECK(!kernel->snapshot().value().instances.empty());
+    std::weak_ptr<Kernel> retained = kernel;
+    driver.reset();
+    kernel.reset();
+    CHECK(!retained.expired());
+    scheduler->queue.close();
 }
 
 /** @brief 按规范路径读取真实值快照，不依赖拓扑顺序或实例 id 排序。 */
@@ -1653,6 +1671,8 @@ int main(int argc, char** argv)
             guards();
         else if (name == "delivery")
             delivery();
+        else if (name == "rejected_mount")
+            rejectedMount();
         else if (name == "internal_delivery")
             internalDelivery();
         else if (name == "inject_order")
