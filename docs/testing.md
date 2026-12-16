@@ -3,6 +3,7 @@
 | 验证范围 | 运行方式 |
 | --- | --- |
 | 可移植 Core、配置和模块数据契约 | `ctest --preset core-gcc-debug` |
+| [Linux 内存报告、故障保留与万轮启停](p1-memory.md) | 配置并构建 `core-gcc-sanitize`，再运行 `python3 tools/check_core_memory.py` |
 | Windows x64 Core 和 Native 模块 | `ctest --preset core-msvc-debug` |
 | Qt 平台集成、模块加载和运行日志接口 | `ctest --preset ela-msvc-release` |
 | [MK 插件动态生命周期验证](mk-a-report.md) | `ctest --preset ela-msvc-release -L "^mk_a$"`。完整容量边界另在配置时启用 `PLUGIN_RUNTIME_MK_CAPACITY=ON` |
