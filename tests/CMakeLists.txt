@@ -164,7 +164,7 @@ add_executable(plugin_runtime_kernel_driver_tests unit/kernel_driver.cpp)
 target_link_libraries(plugin_runtime_kernel_driver_tests PRIVATE PluginRuntime::ConfigKernel)
 plugin_runtime_target_defaults(plugin_runtime_kernel_driver_tests)
 foreach(case IN ITEMS lifecycle dependencies pending latest entry_identity retry cleanup_failure shutdown realms support ownership ownership_boundary guards delivery
-    finalizer_failure inject_order inject_recovery inject_recreate inject_guards inject_graph inject_cleanup_failure rejected_mount internal_delivery
+    finalizer_failure inject_order inject_recovery inject_recreate inject_guards inject_graph inject_cleanup_failure rejected_mount rejected_recheck internal_delivery
     tree_lifecycle tree_capacity tree_pending tree_realms tree_graph tree_latest tree_failure tree_shutdown tree_cleanup_failure tree_background_failure tree_cross_dependency tree_deferred_changes
     callback_reentry prepared_target)
     add_test(NAME p3.kernel_driver_${case} COMMAND plugin_runtime_kernel_driver_tests ${case})
@@ -486,7 +486,7 @@ add_executable(plugin_runtime_dependency_evaluation_tests unit/dependency_evalua
 target_link_libraries(plugin_runtime_dependency_evaluation_tests PRIVATE PluginRuntime::Core)
 plugin_runtime_target_defaults(plugin_runtime_dependency_evaluation_tests)
 foreach(case IN ITEMS accounting pending_coalescing version cycle held guards unrelated_keys release_cycle stopped_keys
-    keyed_publish_failure keyed_retire_failure keyed_reentry)
+    declaration_batch declaration_cycle keyed_publish_failure keyed_retire_failure keyed_reentry)
     add_test(NAME p5.dependency_evaluation_${case} COMMAND plugin_runtime_dependency_evaluation_tests ${case})
     set_tests_properties(p5.dependency_evaluation_${case} PROPERTIES LABELS "p5;core;dependency_evaluation" TIMEOUT 15)
 endforeach()

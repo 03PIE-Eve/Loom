@@ -18,6 +18,27 @@ void checkUnused(const std::shared_ptr<BindingControl>& binding)
 }
 
 namespace {
+/** @brief 唯一必供声明才可能形成候选边。没有消费者的输出不改变其他实例的预检。 */
+bool hasConsumers(const ServiceRegistryControl& registry, const InstanceDeclaration& declaration)
+{
+    return std::any_of(declaration.outputs.begin(), declaration.outputs.end(),
+                       [&](const auto& key) { return registry.interestedInstances.count(key) != 0; });
+}
+
+/** @brief 图上游可能出现传递环。稳定收集后只请求实例排队，不执行求解、插件或发布观察者。 */
+void recheckDependencies(const ServiceRegistryControl& registry, InstanceId entering = {})
+{
+    std::vector<std::shared_ptr<ScheduledJob>> requests;
+    for (const auto& entry : registry.declarations) {
+        if (entry.first == entering || entry.second.dependencies.empty())
+            continue;
+        if (auto request = entry.second.activationJob.lock())
+            requests.push_back(std::move(request));
+    }
+    for (const auto& request : requests)
+        request->run();
+}
+
 /** @brief 退出或登记回滚共用原声明的兴趣键；不通知，也不调用作业。 */
 void removeActivationInterests(ServiceRegistryControl& registry, InstanceId instance,
                                const std::vector<ServiceKey>& dependencies)
@@ -321,12 +342,14 @@ void ServiceRegistry::attachParent(InstanceId child, InstanceId parent) const { 
 void ServiceRegistry::forgetInstance(InstanceId instance) const
 {
     const auto declaration = control_->declarations.find(instance);
+    control_->parents.erase(instance);
     if (declaration != control_->declarations.end()) {
         detail::removeActivationInterests(*control_, instance, declaration->second.dependencies);
+        const bool affected = detail::hasConsumers(*control_, declaration->second);
         control_->declarations.erase(declaration);
+        if (affected)
+            detail::recheckDependencies(*control_);
     }
-    control_->parents.erase(instance);
-    detail::notifyRegistry(control_);
 }
 /** @brief 挂载登记只发排队通知，Pending 实例会重新预检新候选形成的环。 */
 void ServiceRegistry::declareInstance(InstanceId instance, std::vector<ServiceKey> dependencies,
@@ -354,7 +377,8 @@ void ServiceRegistry::declareInstance(InstanceId instance, std::vector<ServiceKe
         control_->declarations.erase(inserted.first);
         throw;
     }
-    detail::notifyRegistry(control_);
+    if (detail::hasConsumers(*control_, inserted.first->second))
+        detail::recheckDependencies(*control_, instance);
 }
 /** @brief 只拒绝确实返回当前实例的环，路径中的域与边类型保留在错误中。 */
 Result<void> ServiceRegistry::checkDeclarations(InstanceId instance) const
@@ -642,7 +666,8 @@ Result<void> ProviderHandle::release() const
     auto object = std::move(binding->object);
     if (auto owner = binding->owner.lock()) {
         owner->bindings.erase(binding->key);
-        detail::notifyRegistry(owner);
+        if (owner->interestedInstances.count(binding->key))
+            detail::recheckDependencies(*owner);
         if (owner->bindings.empty()) owner->pin.reset();
     }
     object.reset();
