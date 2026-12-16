@@ -12,7 +12,7 @@ Workbench SDK 2.0.0 对应 Loom 2.0.0，包含 PluginRuntime SDK 0.5.0，使用�
 
 ## 使用已发布的 SDK
 
-从 [Loom 发行页](https://github.com/03PIE-Eve/Loom/releases) 选择与宿主版本相同的 `sdk-v2.0.0`，完整解压 `Workbench-SDK-2.0.0-windows-x64.zip`。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
+下载与 Loom 2.0.0 匹配的 [Windows x64 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.0.0/Workbench-SDK-2.0.0-windows-x64.zip)，对照[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.0.0)核对版本并完整解压。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
 
 复制 `share/PluginRuntime/templates/qt-ui-plugin` 到空目录，进入该目录，按模板 README 构建 `external_page_package`。在 Loom 的扩展页面安装生成的 `build/external_page.pluginpkg`。这个流程仅需解压后的 SDK 和开发工具链。
 

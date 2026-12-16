@@ -60,6 +60,14 @@ foreach ($plugin in $plugins) {
 ./tools/test-platform-sources.ps1 -PluginRoot .. -ExpectedCommits ($pins | ConvertTo-Json -Compress)
 ```
 
-手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。host.live_update 使用三版真实业务插件，从审阅、确认进入更新，核对 A 到 B、C 失败恢复 B、冷启动、连续导出及草稿。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。正式发布另需安装器、候选与恢复演练报告。
+手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。host.live_update 使用三版真实业务插件，从审阅、确认进入更新，核对 A 到 B、C 失败恢复 B、冷启动、连续导出及草稿。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
 
-本分支没有把启停、卸载和恢复全部迁移到一个对外通用服务。现有配置操作走 WorkspaceAccess，角色控制走 Workbench，空闲换版由 HostLifecycle 串行推进。八个 AI 插件的候选兼容与后续研究实验独立验收。
+## 2.0.0 发行验收与边界
+
+- [源码检查](https://github.com/03PIE-Eve/Loom/actions/runs/49859442420)在 GCC 和 MSVC 下各通过 483 项 Core 测试。内存专项另行比对[故障保留基线](p1-memory.md)，有 46 项故障用例保留资源。
+- [SDK 和四仓联调](https://github.com/03PIE-Eve/Loom/actions/runs/49859491701)通过 20 项 SDK 检查、1 项完整容量测试和 235 项联调。实测同镜像启停 1,000 次、64 个驻留槽的容量边界和同一宿主的 100 轮角色重挂。
+- [Windows 发行候选](https://github.com/03PIE-Eve/Loom/actions/runs/49859485838)锁定三个 2.0.0 预装包，复验 23 项必测用例，并在普通用户账户下验证全新安装、从 1.1.0 升级、工作区恢复与卸载。[正式安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.0.0)与验收使用同一份文件。
+
+目前只有空闲换版由 HostLifecycle 统一推进。配置操作走 WorkspaceAccess，角色控制走 Workbench。后续需要统一安装、启停、重建、更新、卸载与恢复的预览和回执。
+
+可选增强与真实 DLL 换版已经分别验证。接下来需将文档、服务提供者和增强功能做成三个独立示例包，在同一工作区验证安装、换版、回退和卸载。连续 24 小时组合运行也待验证。AI 套件和研究插件单独验收。
