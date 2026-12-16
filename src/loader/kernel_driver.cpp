@@ -251,11 +251,11 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
         for (const auto& entry : records) {
             if (!entry.second.instance)
                 continue;
-            auto snapshot = entry.second.instance->snapshot();
-            if (!snapshot.hasValue())
-                return Result<void>::failure(snapshot.error());
-            if (snapshot.value().state != InstanceState::Disposed &&
-                (snapshot.value().deliveryBlocked || snapshot.value().resources.deliveryBlocked))
+            const auto blocked =
+                plugin_runtime::detail::InstanceOwnershipAccess::deliveryBlocked(*entry.second.instance, closing);
+            if (!blocked.hasValue())
+                return Result<void>::failure(blocked.error());
+            if (blocked.value())
                 return Result<void>::failure(
                     driverError(ErrorCode::SchedulerClosed, "owned instance delivery unavailable", entry.first));
         }

@@ -37,6 +37,8 @@ private:
 };
 struct InstanceOwnershipAccess {
     static Result<std::shared_ptr<const InstanceOwnerIdentity>> owner(const Instance&);
+    /** @brief 在所属线程检查实例能否推进。关闭期间仍由 stop 回执证明静止。 */
+    static Result<bool> deliveryBlocked(const Instance& instance, bool closing);
     static Result<Instance> mount(Kernel&, std::shared_ptr<const InstanceOwnerIdentity>, const Runtime&, std::string,
                                   RealmMap, std::vector<ServiceRequirement>);
     // 准备真实子树的拥有权接纳；不能覆盖另一拥有者，发布时无分配/回调。
