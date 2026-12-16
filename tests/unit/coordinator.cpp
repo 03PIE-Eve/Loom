@@ -396,14 +396,6 @@ void guards()
     const auto unavailable = scene.coordinator.snapshot().value();
     CHECK(unavailable.runningError && unavailable.runningError->code == ErrorCode::CallbackFailed && unavailable.desiredRevision == 2 && unavailable.desired);
     scene.driver->throwSnapshot = false; scene.close();
-    Scenario apply;
-    apply.driver->throwApply = true;
-    auto thrown = apply.coordinator.accept(target("[{id: a, plugin: demo}]"), 0).value(); apply.pump();
-    CHECK(thrown.settled.tryResult()->value().outcome == PlanOutcome::Failed && apply.coordinator.snapshot().value().unsafe);
-    apply.driver->throwClose = true;
-    auto closed = apply.coordinator.close(); apply.pump();
-    CHECK(!closed.tryResult()->hasValue() && closed.tryResult()->error().code == ErrorCode::CleanupFailed);
-    apply.scheduler->close();
     Scenario malformed;
     malformed.driver->invalidKind = true;
     auto badPlan = malformed.coordinator.accept(target("[{id: a, plugin: demo}]"), 0).value(); malformed.pump();
@@ -412,6 +404,20 @@ void guards()
     auto badStep = malformed.coordinator.accept(target("[{id: a, plugin: demo}]"), 1).value(); malformed.pump();
     CHECK(badStep.settled.tryResult()->value().entries.front().error && malformed.coordinator.snapshot().value().unsafe);
     malformed.close();
+}
+/** @brief 动作与关闭都抛错后，驱动未能证明静止。 */
+void throwClose()
+{
+    Scenario apply;
+    apply.driver->throwApply = true;
+    auto thrown = apply.coordinator.accept(target("[{id: a, plugin: demo}]"), 0).value();
+    apply.pump();
+    CHECK(thrown.settled.tryResult()->value().outcome == PlanOutcome::Failed && apply.coordinator.snapshot().value().unsafe);
+    apply.driver->throwClose = true;
+    auto closed = apply.coordinator.close();
+    apply.pump();
+    CHECK(!closed.tryResult()->hasValue() && closed.tryResult()->error().code == ErrorCode::CleanupFailed);
+    apply.scheduler->close();
 }
 /** @brief 场景使用显式任务和 gate，不依赖时间推测竞争顺序。 */
 int main(int argc, char** argv)
@@ -430,6 +436,7 @@ int main(int argc, char** argv)
         else if (name == "reentry") reentry();
         else if (name == "planning_gate") planningGate();
         else if (name == "guards") guards();
+        else if (name == "throw_close") throwClose();
         else return EXIT_FAILURE;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
     return EXIT_SUCCESS;

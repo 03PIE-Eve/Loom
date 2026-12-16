@@ -8,6 +8,7 @@
 #include <iostream>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <thread>
 
 #define CHECK(x) do { if (!(x)) throw std::runtime_error(#x); } while (false)
@@ -264,7 +265,7 @@ void kernelAndQueries()
     CHECK(other.close().tryResult()->value().quiescent);
 }
 
-/** @brief 验证 Kernel 持有丢弃句柄的实例，且关闭等待清理和诊断投递失败。 */
+/** @brief 验证 Kernel 持有丢弃句柄的实例，且关闭等待清理。 */
 void kernelCloseBarrier()
 {
     auto scheduler = std::make_shared<FakeScheduler>();
@@ -286,6 +287,12 @@ void kernelCloseBarrier()
     gate.resolve();
     CHECK(scheduler->runUntilIdle().hasValue());
     CHECK(closed.tryResult()->value().quiescent && kernel.snapshot().value().instances.empty());
+}
+
+/** @brief 调度器先关闭时，投递阻断不能当作资源已经静止。 */
+void kernelDeliveryBlocked()
+{
+    auto scheduler = std::make_shared<FakeScheduler>();
     Kernel blocked(scheduler);
     auto registered = blocked.registerPlugin("blocked", [](Context) { return completedTask(); }).value();
     CHECK(blocked.mount(registered).hasValue());
@@ -327,10 +334,31 @@ void rejectedCommandsPreserveState()
     CHECK(failed.snapshot().value().state == InstanceState::Failed);
 }
 
-/** @brief 执行 W3 生命周期和多代收敛场景。 */
-int main()
+/** @brief 按退出时的所有权状态独立运行可排空与故障保留场景。 */
+int main(int argc, char** argv)
 {
-    try { stopBeforeStart(); reentrantStop(); isolationAndFailure(); threadAndDelivery(); updatesAndEpochs(); retryFailure(); cleanupFailureBlocksReplacement(); kernelAndQueries(); kernelCloseBarrier(); rejectedCommandsPreserveState(); }
-    catch (const std::exception& error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }
+    try {
+        CHECK(argc == 2);
+        const std::string name = argv[1];
+        if (name == "single_activation") {
+            stopBeforeStart();
+            reentrantStop();
+            isolationAndFailure();
+            updatesAndEpochs();
+            retryFailure();
+            kernelAndQueries();
+            kernelCloseBarrier();
+        } else if (name == "activation_retention") {
+            threadAndDelivery();
+            cleanupFailureBlocksReplacement();
+            kernelDeliveryBlocked();
+            rejectedCommandsPreserveState();
+        } else {
+            return EXIT_FAILURE;
+        }
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return EXIT_FAILURE;
+    }
     return EXIT_SUCCESS;
 }
