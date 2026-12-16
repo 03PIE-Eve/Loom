@@ -28,6 +28,23 @@ jobs:
         run: cmake --build --preset core-gcc-debug
       - name: Test Core
         run: ctest --preset core-gcc-debug
+      - name: Test the memory report checks
+        run: python3 -m unittest discover -s tests/memory
+      - name: Build Core with address and undefined behavior checks
+        run: |
+          cmake --preset core-gcc-sanitize
+          cmake --build --preset core-gcc-sanitize --parallel 3
+      - name: Check clean shutdowns and fault retention
+        env:
+          CTEST_PARALLEL_LEVEL: 3
+        run: python3 tools/check_core_memory.py
+      - name: Keep unfiltered Core memory reports
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: core-memory-reports
+          path: build/core-gcc-sanitize/Testing/Memory/
+          retention-days: 14
 
   core-msvc:
     runs-on: windows-2022
