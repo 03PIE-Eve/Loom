@@ -29,7 +29,7 @@ ctest --preset ela-msvc-release -R '^(sdk\.(manifest_identity|workbench_prefix)|
 - Ela 控件、界面交互和主题的回归由桌面仓库运行。 [Ela 桌面测试](https://github.com/03PIE-Eve/Loom-Desktop-Ela/tree/main/tests)
 - GitHub 请求、账号以及扩展安装和更新的回归入口由工作区扩展插件维护。 [工作区扩展仓库](https://github.com/03PIE-Eve/Loom-Workspace-Extensions)
 
-`host.live_update` 在 CTest 的工作目录生成三版真实业务包。正式候选的目录比源码联调更深，重复传递三个绝对路径会让命令行超过 Windows 隔离启动接口的 1,024 字符上限。探针按文件名读取这三个包，再复制到独立安装目录。用正式候选路径验证 A 换到 B、C 激活失败后恢复 B 和冷启动重开。
+正式候选目录较深，逐个传递运行库和三版换版包的绝对路径曾使 `host.live_update` 超过 Windows 隔离启动接口的 1,024 字符限制。隔离进程也不能依赖 CTest 的工作目录。CMake 按构建配置生成共用运行库清单，每行一个绝对路径。探针按清单和各场景指定的绝对路径复制依赖。用真实候选目录验证三版业务包的换版、失败恢复与冷启动。
 
 `platform.desktop_lifecycle` 在同一个子进程中连续运行 100 轮。原有的 45 秒上限曾在第 90 轮后终止仍有进展的进程。仅延长 CTest 的总等待时间无法解决这个问题。现在由测试目标定义整组运行时限，CTest 另留启动和回收时间。每次服务启停仍独立检查 8 秒超时，其他场景保留原时限。
 

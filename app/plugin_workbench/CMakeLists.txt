@@ -104,11 +104,15 @@ if(BUILD_TESTING)
             "${PROJECT_SOURCE_DIR}/tests/platform_update/staged_output_archive.cpp")
         target_link_libraries(plugin_runtime_platform_bundle_probe PRIVATE plugin_runtime_external_workbench Qt5::Test)
         plugin_runtime_target_defaults(plugin_runtime_platform_bundle_probe)
-        set(bundle_probe_arguments "${PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS}"
-            "$<TARGET_FILE:Qt5::QOffscreenIntegrationPlugin>"
+        # 运行库清单按配置生成，隔离进程无需继承工作目录或在命令行重复传递构建路径。
+        string(JOIN "\n" bundle_probe_libraries
             "$<TARGET_FILE:PluginRuntime::Core>" "$<TARGET_FILE:PluginRuntime::Qt>" "$<TARGET_FILE:PluginRuntime::Ui>"
             "$<TARGET_FILE:Qt5::Core>" "$<TARGET_FILE:Qt5::Gui>"
             "$<TARGET_FILE:Qt5::Widgets>" "$<TARGET_FILE:Qt5::Test>")
+        set(bundle_probe_list "${CMAKE_CURRENT_BINARY_DIR}/probe-libraries-$<CONFIG>.txt")
+        file(GENERATE OUTPUT "${bundle_probe_list}" CONTENT "${bundle_probe_libraries}" NEWLINE_STYLE UNIX)
+        set(bundle_probe_arguments "${PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS}"
+            "$<TARGET_FILE:Qt5::QOffscreenIntegrationPlugin>" "${bundle_probe_list}")
         add_test(NAME platform.desktop_lifecycle COMMAND plugin_runtime_platform_bundle_probe --desktop-lifecycle ${bundle_probe_arguments})
         add_test(NAME platform.staged_bundles COMMAND plugin_runtime_platform_bundle_probe ${bundle_probe_arguments})
         set(PLUGIN_RUNTIME_TEST_LANGUAGE_PACK "" CACHE FILEPATH "Optional language package with a translated Start command")
