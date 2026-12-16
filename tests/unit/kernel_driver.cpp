@@ -1126,6 +1126,33 @@ void rejectedMount()
     scheduler->queue.close();
 }
 
+/** @brief 依赖图重检被拒投后仍应记录故障，进入关闭则按真实停止回执收尾。 */
+void rejectedRecheck()
+{
+    auto scheduler = std::make_shared<RejectingScheduler>();
+    auto kernel = std::make_shared<Kernel>(scheduler);
+    auto runtime = kernel->registerPlugin("demo", [](Context) { return completedTask(); },
+                                          {ServiceRequirement::of<int>({"needed"})}).value();
+    auto definitions = ConfigurationDefinitions::create({testing::kernelDefinition("demo", runtime)}).value();
+    auto driver = KernelReconcileDriver::configured(scheduler, kernel, definitions);
+    const auto action = driver->apply({"a", ChangeKind::Add}, deliveryTarget(*driver, "[{id: a, plugin: demo}]"), 1);
+    scheduler->queue.runUntilIdle().value();
+    CHECK(action.tryResult()->value().outcome == StepOutcome::Pending);
+    const auto provider = kernel->services().stage({"needed"}, std::make_shared<int>(1)).value();
+    provider.retire().value();
+    scheduler->queue.runUntilIdle().value();
+    scheduler->rejectNext.store(true);
+    provider.release().value();
+    CHECK(driver->snapshot().error().code == ErrorCode::SchedulerClosed && scheduler->isOpen());
+    const auto closed = driver->close();
+    CHECK(!closed.isReady());
+    scheduler->queue.runUntilIdle().value();
+    CHECK(closed.tryResult()->value().quiescent && kernel->snapshot().value().instances.empty());
+    const auto all = kernel->close();
+    scheduler->queue.runUntilIdle().value();
+    CHECK(all.tryResult()->value().quiescent);
+}
+
 /** @brief 激活完成投递丢失时，不能用关闭错误代替未取得的真实停止回执。 */
 void internalDelivery()
 {
@@ -1705,6 +1732,8 @@ int main(int argc, char** argv)
             delivery();
         else if (name == "rejected_mount")
             rejectedMount();
+        else if (name == "rejected_recheck")
+            rejectedRecheck();
         else if (name == "internal_delivery")
             internalDelivery();
         else if (name == "inject_order")

@@ -26,11 +26,11 @@ bool hasConsumers(const ServiceRegistryControl& registry, const InstanceDeclarat
 }
 
 /** @brief 图上游可能出现传递环。稳定收集后只请求实例排队，不执行求解、插件或发布观察者。 */
-void recheckDependencies(const ServiceRegistryControl& registry)
+void recheckDependencies(const ServiceRegistryControl& registry, InstanceId entering = {})
 {
     std::vector<std::shared_ptr<ScheduledJob>> requests;
     for (const auto& entry : registry.declarations) {
-        if (entry.second.dependencies.empty())
+        if (entry.first == entering || entry.second.dependencies.empty())
             continue;
         if (auto request = entry.second.activationJob.lock())
             requests.push_back(std::move(request));
@@ -378,7 +378,7 @@ void ServiceRegistry::declareInstance(InstanceId instance, std::vector<ServiceKe
         throw;
     }
     if (detail::hasConsumers(*control_, inserted.first->second))
-        detail::recheckDependencies(*control_);
+        detail::recheckDependencies(*control_, instance);
 }
 /** @brief 只拒绝确实返回当前实例的环，路径中的域与边类型保留在错误中。 */
 Result<void> ServiceRegistry::checkDeclarations(InstanceId instance) const

@@ -284,16 +284,23 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         });
     }
 
-    /** @brief 将收敛动作排队，避免激活和回滚递归执行。 */
-    void enqueue()
+    /** @brief 初次激活和配置操作需要生命周期回执，注册表重检只报告通知投递故障。 */
+    enum class Trigger { Lifecycle, Registry };
+
+    /** @brief 每个实例合并尚未执行的请求，启动时读取最新声明。 */
+    void enqueue(Trigger trigger = Trigger::Lifecycle)
     {
         if (queued) return;
         queued = true;
         auto self = shared_from_this();
+        const auto rejected = [self, trigger] {
+            auto& blocked = trigger == Trigger::Registry ? self->notificationBlocked : self->lifecycleBlocked;
+            blocked.store(true);
+        };
         try {
-            if (!scheduler->post({[self] { self->queued = false; self->start(); },
-                                  [self] { self->lifecycleBlocked.store(true); }})) lifecycleBlocked.store(true);
-        } catch (...) { lifecycleBlocked.store(true); }
+            if (!scheduler->post({[self] { self->queued = false; self->start(); }, rejected}))
+                rejected();
+        } catch (...) { rejected(); }
     }
 
     /** @brief 静止后先摘掉唯一的强所有权，外部旧句柄仍保有原始弱来源。 */
@@ -1182,7 +1189,7 @@ void Instance::startMount() const
         // 声明图可在 owner 线程直接请求排队。发布通知仍经调度器交付，激活只从队列进入。
         ScheduledJob activationJob{[weak] {
                                        if (auto self = weak.lock(); self && self->dirty && !self->stopping)
-                                           self->enqueue();
+                                           self->enqueue(detail::InstanceControl::Trigger::Registry);
                                    },
                                    [weak] {
                                        if (auto self = weak.lock())

@@ -164,7 +164,7 @@ add_executable(plugin_runtime_kernel_driver_tests unit/kernel_driver.cpp)
 target_link_libraries(plugin_runtime_kernel_driver_tests PRIVATE PluginRuntime::ConfigKernel)
 plugin_runtime_target_defaults(plugin_runtime_kernel_driver_tests)
 foreach(case IN ITEMS lifecycle dependencies pending latest entry_identity retry cleanup_failure shutdown realms support ownership ownership_boundary guards delivery
-    finalizer_failure inject_order inject_recovery inject_recreate inject_guards inject_graph inject_cleanup_failure rejected_mount internal_delivery
+    finalizer_failure inject_order inject_recovery inject_recreate inject_guards inject_graph inject_cleanup_failure rejected_mount rejected_recheck internal_delivery
     tree_lifecycle tree_capacity tree_pending tree_realms tree_graph tree_latest tree_failure tree_shutdown tree_cleanup_failure tree_background_failure tree_cross_dependency tree_deferred_changes
     callback_reentry prepared_target)
     add_test(NAME p3.kernel_driver_${case} COMMAND plugin_runtime_kernel_driver_tests ${case})
