@@ -13,9 +13,12 @@ using namespace plugin_runtime;
         if (!(x))                                                                                                      \
             throw std::runtime_error(std::string(#x) + " at " + std::to_string(__LINE__));                             \
     } while (false)
+/** @brief 使用同一调度器检查候选与普通根实例的实际占用。 */
 struct Scene {
     std::shared_ptr<testing::FakeScheduler> scheduler = std::make_shared<testing::FakeScheduler>();
-    std::shared_ptr<Kernel> kernel = std::make_shared<Kernel>(scheduler);
+    std::shared_ptr<Kernel> kernel;
+    /** @brief 每个替换场景可设置自己的有限预算。 */
+    explicit Scene(KernelLimits limits = {}) : kernel(std::make_shared<Kernel>(scheduler, limits)) {}
     void run() { scheduler->runUntilIdle(30000).value(); }
     Runtime provider(const char* name, int value = 7)
     {
@@ -215,20 +218,32 @@ void failure()
     scope.release().value();
     s.close();
 }
+/** @brief 名额不足时不占用候选输出，丢弃完成后可用原任务恢复。 */
 void reuse()
 {
-    Scene s;
+    Scene s({1, 1, 1});
     auto old = s.provider("old"), next = s.provider("next");
-    s.kernel->mount(old).value();
+    s.kernel->mount(old, {}, {}, {}, WorkloadId(3)).value();
     s.run();
     auto scope = s.stopped(old);
-    auto first = scope.stage(next).value();
+    const auto workload = scope.inputs().value().front().workload;
+    CHECK(workload == WorkloadId(3));
+    auto filler = s.kernel->registerPlugin("other", [](Context) { return completedTask(); }).value();
+    auto occupied = s.kernel->mount(filler).value();
+    CHECK(scope.stage(next).error().code == ErrorCode::ResourceExhausted);
+    CHECK(scope.snapshot().value().state == ReplacementScopeState::Stopped);
+    occupied.stop();
+    s.run();
+    auto first = scope.stage(next, {}, {}, {}, {}, workload).value();
+    CHECK(first.snapshot().value().workload == workload);
+    CHECK(scope.stage(filler).error().code == ErrorCode::ResourceExhausted);
     s.run();
     auto context = first.whenActiveAfter().tryResult()->value();
     auto clean = scope.discard();
     s.run();
     CHECK(clean.tryResult()->value().quiescent);
-    auto second = scope.stage(old).value();
+    auto second = scope.stage(old, {}, {}, {}, {}, workload).value();
+    CHECK(second.snapshot().value().workload == workload);
     s.run();
     CHECK(second.ready().tryResult()->hasValue() && !context.identity().hasValue());
     auto again = scope.discard();

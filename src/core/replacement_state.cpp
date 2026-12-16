@@ -143,8 +143,8 @@ Result<Instance> ReplacementBuilder::stageMember(std::size_t key, const Runtime&
     auto admission = owner->stateAdmission(key, permission, false);
     if (!admission.hasValue())
         return Result<Instance>::failure(admission.error());
-    return owner->stage(runtime, std::move(config), std::move(realms), std::move(dependencies), permission, {},
-                        std::move(admission.value()));
+    return owner->stage({runtime, std::move(config), std::move(realms), std::move(dependencies),
+                         admission.value()->member.workload, {}, {}, std::move(admission.value())}, permission);
 }
 Result<Instance> ReplacementBuilder::injectMember(std::size_t key, const Context& parent, const Runtime& runtime,
                                                   std::string config,

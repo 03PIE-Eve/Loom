@@ -13,11 +13,30 @@
 
 namespace plugin_runtime {
 /** @brief 校验开放调度器与 owner 线程。 */
-detail::KernelControl::KernelControl(std::shared_ptr<IScheduler> scheduler) : scheduler_(std::move(scheduler))
+detail::KernelControl::KernelControl(std::shared_ptr<IScheduler> scheduler, KernelLimits limits)
+    : limits_(limits), scheduler_(std::move(scheduler))
 {
     if (!scheduler_ || !scheduler_->isOpen() || !scheduler_->isCurrentThread())
         throw std::invalid_argument("Kernel requires open owner-thread scheduler");
+    if (!limits_.maximumInstances || !limits_.maximumInstancesPerRuntime || !limits_.maximumDepth)
+        throw std::invalid_argument("Kernel limits must be positive");
     services_ = std::make_shared<ServiceRegistry>(scheduler_);
+}
+
+Result<void> detail::RuntimeUsage::check(const KernelLimits& limits, std::size_t total, std::size_t depth) const
+{
+    if (fault.valid()) {
+        auto error = makeError(ErrorCode::InstanceQuarantined, "workload has an unconfirmed instance");
+        error.instance = fault;
+        return Result<void>::failure(std::move(error));
+    }
+    if (depth > limits.maximumDepth)
+        return Result<void>::failure(makeError(ErrorCode::ResourceExhausted, "instance depth limit reached"));
+    if (count >= limits.maximumInstancesPerRuntime)
+        return Result<void>::failure(makeError(ErrorCode::ResourceExhausted, "runtime instance limit reached"));
+    if (total >= limits.maximumInstances)
+        return Result<void>::failure(makeError(ErrorCode::ResourceExhausted, "kernel instance limit reached"));
+    return Result<void>::success();
 }
 
 /** @brief 在调用插件前完成名称登记；注册本身不执行激活。 */
@@ -60,13 +79,6 @@ Result<Runtime> detail::KernelControl::registerRuntime(std::string name, const R
     return Result<Runtime>::success(runtime);
 }
 
-/** @brief 拒绝其他内核的运行时，并在激活前保存实例句柄。 */
-Result<Instance> detail::KernelControl::mount(const Runtime& runtime, std::string config, RealmMap realms,
-                                              std::vector<ServiceRequirement> additionalDependencies)
-{
-    return mountWithRegistry(runtime, std::move(config), std::move(realms), std::move(additionalDependencies),
-                             services_);
-}
 Result<Instance> detail::InstanceOwnershipAccess::mount(Kernel& kernel,
                                                         std::shared_ptr<const InstanceOwnerIdentity> owner,
                                                         const Runtime& runtime, std::string config, RealmMap realms,
@@ -75,8 +87,8 @@ Result<Instance> detail::InstanceOwnershipAccess::mount(Kernel& kernel,
     if (!owner || owner->thread != std::this_thread::get_id())
         return Result<Instance>::failure(makeError(ErrorCode::WrongThread, "owned mount requires owner thread"));
     const auto control = kernel.control_;
-    return control->mountWithRegistry(runtime, std::move(config), std::move(realms), std::move(requirements),
-                                      control->services_, std::move(owner));
+    return control->mountRoot({runtime, std::move(config), std::move(realms), std::move(requirements), {},
+                               std::move(owner)});
 }
 Result<PublicationGroup> detail::KernelControl::holdPublication() const
 {
@@ -87,84 +99,64 @@ Result<PublicationGroup> detail::KernelControl::holdPublication() const
         return Result<PublicationGroup>::failure(makeError(ErrorCode::ContextClosing, "kernel closing"));
     return services_->holdPublication();
 }
-Result<Instance> detail::KernelControl::mountHeld(const PublicationGroup& group, const Runtime& runtime,
-                                                  std::string config, RealmMap realms,
-                                                  std::vector<ServiceRequirement> additionalDependencies,
-                                                  std::optional<StateSnapshot> state,
-                                                  std::shared_ptr<StateAdmission> admission)
+
+Result<void> detail::InstanceOwnershipAccess::checkDefinition(const Kernel& kernel, const Runtime& runtime,
+                                                              const RealmMap& realms,
+                                                              const std::vector<ServiceRequirement>& requirements)
 {
-    auto view = services_->publicationView(group);
-    if (!view.hasValue())
-        return Result<Instance>::failure(view.error());
-    return mountWithRegistry(runtime, std::move(config), std::move(realms), std::move(additionalDependencies),
-                             std::make_shared<ServiceRegistry>(std::move(view).value()), {}, std::move(state),
-                             std::move(admission));
-}
-Result<Instance> detail::KernelControl::mountWithRegistry(const Runtime& runtime, std::string config, RealmMap realms,
-                                                          std::vector<ServiceRequirement> additionalDependencies,
-                                                          std::shared_ptr<ServiceRegistry> services,
-                                                          std::shared_ptr<const detail::InstanceOwnerIdentity> owner,
-                                                          std::optional<StateSnapshot> state,
-                                                          std::shared_ptr<StateAdmission> admission)
-{
-    if (!scheduler_->isCurrentThread()) return Result<Instance>::failure(makeError(ErrorCode::WrongThread, "mount requires owner thread"));
-    if (closing_) return Result<Instance>::failure(makeError(ErrorCode::ContextClosing, "kernel closing"));
-    if (!scheduler_->isOpen()) return Result<Instance>::failure(makeError(ErrorCode::SchedulerClosed, "scheduler closed"));
-    const bool registered = std::any_of(runtimes_.begin(), runtimes_.end(),
-                                        [&](const auto& entry) { return entry.second.id() == runtime.id(); });
-    if (registered || detail::replacementOwnsDefinition(services->publication_, runtime.id())) {
-        try {
-            auto admitted = services->replacementMountAccess(runtime, realms, additionalDependencies);
-            if (!admitted.hasValue())
-                return Result<Instance>::failure(admitted.error());
-            auto instance = Instance::prepareMount(runtime, scheduler_, std::move(config), std::move(services),
-                                                   std::move(realms), std::move(additionalDependencies),
-                                                   std::move(owner), std::move(state), std::move(admission));
-            registerRoot(instance);
-            instance.startMount();
-            return Result<Instance>::success(std::move(instance));
-        } catch (const std::invalid_argument& error) { return Result<Instance>::failure(makeError(ErrorCode::InvalidArgument, error.what())); }
-    }
-    return Result<Instance>::failure(makeError(ErrorCode::InvalidArgument, "runtime not registered here"));
+    const auto control = kernel.control_;
+    return control->checkMount(*control->services_, runtime, realms, requirements, std::nullopt);
 }
 
-void detail::KernelControl::registerRoot(const Instance& instance)
+/** @brief 预检与执行共用门禁。拒绝发生在登记实例与取得候选输出占用之前。 */
+Result<void> detail::KernelControl::checkMount(const ServiceRegistry& registry, const Runtime& runtime,
+                                               const RealmMap& realms, const std::vector<ServiceRequirement>& requirements,
+                                               std::optional<WorkloadId> workload) const
 {
-    instances_.emplace(instance.snapshot().value().instance, instance);
-    instance.setKernelRoot(weak_from_this());
+    if (!scheduler_->isCurrentThread())
+        return Result<void>::failure(makeError(ErrorCode::WrongThread, "mount requires owner thread"));
+    if (closing_)
+        return Result<void>::failure(makeError(ErrorCode::ContextClosing, "kernel closing"));
+    if (!scheduler_->isOpen())
+        return Result<void>::failure(makeError(ErrorCode::SchedulerClosed, "scheduler closed"));
+    const bool registered = std::any_of(runtimes_.begin(), runtimes_.end(),
+                                        [&](const auto& entry) { return entry.second.id() == runtime.id(); });
+    if (!registered && !replacementOwnsDefinition(registry.publication_, runtime.id()))
+        return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "runtime not registered here"));
+    if (workload) {
+        auto allowed = admit(runtime.id(), *workload);
+        if (!allowed.hasValue())
+            return allowed;
+    }
+    return registry.replacementMountAccess(runtime, realms, requirements, true);
+}
+
+/** @brief 普通、托管、重挂和发布组的根实例在激活前完成实际登记。 */
+Result<Instance> detail::KernelControl::mountRoot(MountInput input, const PublicationGroup* group)
+{
+    auto services = services_;
+    if (group) {
+        auto view = services->publicationView(*group);
+        if (!view.hasValue())
+            return Result<Instance>::failure(view.error());
+        services = std::make_shared<ServiceRegistry>(std::move(view).value());
+    }
+    auto allowed = checkMount(*services, input.runtime, input.realms, input.requirements, input.workload);
+    if (!allowed.hasValue())
+        return Result<Instance>::failure(allowed.error());
+    try {
+        auto instance = Instance::prepareMount(std::move(input), scheduler_, std::move(services));
+        registerRoot(instance);
+        instance.startMount();
+        return Result<Instance>::success(std::move(instance));
+    } catch (const std::invalid_argument& error) {
+        return Result<Instance>::failure(makeError(ErrorCode::InvalidArgument, error.what()));
+    }
 }
 
 void detail::KernelControl::retireRoot(InstanceId instance)
 {
     instances_.erase(instance);
-}
-
-/** @brief 核对根来源，从已终结句柄复制输入后登记新的根实例。 */
-Result<Instance> detail::KernelControl::remount(const Instance& previous)
-{
-    if (!scheduler_->isCurrentThread())
-        return Result<Instance>::failure(makeError(ErrorCode::WrongThread, "remount requires owner thread"));
-    if (closing_)
-        return Result<Instance>::failure(makeError(ErrorCode::ContextClosing, "kernel closing"));
-    if (!scheduler_->isOpen())
-        return Result<Instance>::failure(makeError(ErrorCode::SchedulerClosed, "scheduler closed"));
-    if (!previous.control_)
-        return Result<Instance>::failure(makeError(ErrorCode::InvalidArgument, "remount source was moved from"));
-    if (!previous.isKernelRoot(*this))
-        return Result<Instance>::failure(makeError(ErrorCode::InvalidArgument, "remount source is not a root of this kernel"));
-    auto snapshot = previous.snapshot();
-    if (!snapshot.hasValue())
-        return Result<Instance>::failure(snapshot.error());
-    for (const auto& entry : runtimes_)
-        if (entry.second.id() == snapshot.value().runtime) {
-            auto mounted = previous.remount(entry.second, scheduler_, services_);
-            if (mounted.hasValue()) {
-                registerRoot(mounted.value());
-                mounted.value().startMount();
-            }
-            return mounted;
-        }
-    return Result<Instance>::failure(makeError(ErrorCode::InvalidArgument, "runtime not registered here"));
 }
 
 /** @brief 先向所有实例广播停止，再在队列内汇总，不捕获 Kernel 裸指针。 */
@@ -177,9 +169,7 @@ Task<CleanupReport> detail::KernelControl::close()
     }
     if (closing_) return closed_.task();
     closing_ = true;
-    std::vector<Instance> instances;
-    for (const auto& entry : instances_)
-        instances.push_back(entry.second);
+    const auto instances = members(KernelView::Roots);
     detail::shutdownReplacementScopes(services_->control_, false);
     /** @brief 独立于 Kernel 句柄生命周期的关闭汇总账目。 */
     struct Closing {
@@ -218,12 +208,12 @@ Task<CleanupReport> detail::KernelControl::close()
 }
 
 /** @brief 复制登记信息，实例终结由清理完成入口处理。 */
-Result<KernelSnapshot> detail::KernelControl::snapshot() const
+Result<KernelSnapshot> detail::KernelControl::snapshot(KernelView view) const
 {
     if (!scheduler_->isCurrentThread()) return Result<KernelSnapshot>::failure(makeError(ErrorCode::WrongThread, "snapshot requires owner thread"));
-    KernelSnapshot snapshot{closing_, blocked_->load(), runtimes_.size(), {}, {}};
+    KernelSnapshot snapshot{closing_, blocked_->load(), runtimes_.size(), {}, {}, limits_};
     for (const auto& entry : runtimes_) snapshot.names.push_back({entry.second.id(), entry.first});
-    for (const auto& entry : instances_) snapshot.instances.push_back(entry.second.snapshot().value());
+    for (const auto& instance : members(view)) snapshot.instances.push_back(instance.snapshot().value());
     return Result<KernelSnapshot>::success(std::move(snapshot));
 }
 /** @brief 返回已有句柄，不启动新实例，也不允许跨内核按编号猜测归属。 */
@@ -236,8 +226,8 @@ Result<Instance> detail::KernelControl::findInstance(InstanceId id) const
     return Result<Instance>::success(found->second);
 }
 /** @brief 门面只持唯一内核账目；各入口先强持控制块，再进入可重入的调度边界。 */
-Kernel::Kernel(std::shared_ptr<IScheduler> scheduler)
-    : control_(std::make_shared<detail::KernelControl>(std::move(scheduler)))
+Kernel::Kernel(std::shared_ptr<IScheduler> scheduler, KernelLimits limits)
+    : control_(std::make_shared<detail::KernelControl>(std::move(scheduler), limits))
 {
 }
 Result<Runtime> Kernel::registerPlugin(std::string name, Runtime::Activate activate,
@@ -257,10 +247,11 @@ ServiceRegistry Kernel::services() const
     return *control->services_;
 }
 Result<Instance> Kernel::mount(const Runtime& runtime, std::string config, RealmMap realms,
-                               std::vector<ServiceRequirement> additionalDependencies)
+                               std::vector<ServiceRequirement> additionalDependencies, WorkloadId workload)
 {
     const auto control = control_;
-    return control->mount(runtime, std::move(config), std::move(realms), std::move(additionalDependencies));
+    return control->mountRoot({runtime, std::move(config), std::move(realms), std::move(additionalDependencies),
+                               workload});
 }
 Result<PublicationGroup> Kernel::holdPublication() const
 {
@@ -268,10 +259,12 @@ Result<PublicationGroup> Kernel::holdPublication() const
     return control->holdPublication();
 }
 Result<Instance> Kernel::mountHeld(const PublicationGroup& group, const Runtime& runtime, std::string config,
-                                   RealmMap realms, std::vector<ServiceRequirement> additionalDependencies)
+                                   RealmMap realms, std::vector<ServiceRequirement> additionalDependencies,
+                                   WorkloadId workload)
 {
     const auto control = control_;
-    return control->mountHeld(group, runtime, std::move(config), std::move(realms), std::move(additionalDependencies));
+    return control->mountRoot({runtime, std::move(config), std::move(realms), std::move(additionalDependencies),
+                               workload}, &group);
 }
 Result<Instance> Kernel::remount(const Instance& previous)
 {
@@ -283,10 +276,10 @@ Task<CleanupReport> Kernel::close()
     const auto control = control_;
     return control->close();
 }
-Result<KernelSnapshot> Kernel::snapshot()
+Result<KernelSnapshot> Kernel::snapshot(KernelView view) const
 {
     const auto control = control_;
-    return control->snapshot();
+    return control->snapshot(view);
 }
 Result<Instance> Kernel::findInstance(InstanceId id) const
 {
@@ -319,9 +312,9 @@ Task<void> Kernel::whenReplacementReleased(OperationId operation) const
     return control->whenReplacementReleased(operation);
 }
 Result<void> Kernel::checkMount(const Runtime& runtime, const RealmMap& realms,
-                                const std::vector<ServiceRequirement>& additionalDependencies) const
+                                const std::vector<ServiceRequirement>& additionalDependencies, WorkloadId workload) const
 {
     const auto control = control_;
-    return control->checkMount(runtime, realms, additionalDependencies);
+    return control->checkMount(*control->services_, runtime, realms, additionalDependencies, workload);
 }
 } // namespace plugin_runtime

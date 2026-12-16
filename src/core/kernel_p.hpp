@@ -20,26 +20,33 @@ struct OwnedInstance {
     bool blocked;
 };
 using KernelOwnership = std::map<InstanceId, OwnedInstance>;
+/** @brief 一次同步挂载的输入，工厂只在调用期间借用。任务与宿主归属独立于配置正文。 */
+struct MountInput {
+    const Runtime& runtime;
+    std::string config;
+    RealmMap realms;
+    std::vector<ServiceRequirement> requirements;
+    WorkloadId workload{};
+    std::shared_ptr<const InstanceOwnerIdentity> owner{};
+    std::optional<StateSnapshot> state{};
+    std::shared_ptr<StateAdmission> admission{};
+};
+/** @brief 唯一的根索引与挂载门禁，后代仍归实际父实例所有。 */
 struct KernelControl : std::enable_shared_from_this<KernelControl> {
-    explicit KernelControl(std::shared_ptr<IScheduler> scheduler);
+    KernelControl(std::shared_ptr<IScheduler> scheduler, KernelLimits limits);
     Result<Runtime> registerPlugin(std::string name, Runtime::Activate activate,
                                    std::vector<ServiceRequirement> dependencies, std::vector<ServiceOutput> outputs);
     Result<Runtime> registerRuntime(std::string name, const Runtime& runtime);
-    Result<Instance> mount(const Runtime& runtime, std::string config, RealmMap realms,
-                           std::vector<ServiceRequirement> additionalDependencies);
     Result<PublicationGroup> holdPublication() const;
-    Result<Instance> mountHeld(const PublicationGroup& group, const Runtime& runtime, std::string config,
-                               RealmMap realms, std::vector<ServiceRequirement> additionalDependencies,
-                               std::optional<StateSnapshot> state = {}, std::shared_ptr<StateAdmission> admission = {});
-    Result<Instance> mountWithRegistry(const Runtime& runtime, std::string config, RealmMap realms,
-                                       std::vector<ServiceRequirement> additionalDependencies,
-                                       std::shared_ptr<ServiceRegistry> services,
-                                       std::shared_ptr<const InstanceOwnerIdentity> owner = {},
-                                       std::optional<StateSnapshot> state = {},
-                                       std::shared_ptr<StateAdmission> admission = {});
+    /** @brief 同一根入口选择本内核的普通或发布视图，校验成功才登记和排队。 */
+    Result<Instance> mountRoot(MountInput input, const PublicationGroup* group = nullptr);
     Result<Instance> remount(const Instance& previous);
     Task<CleanupReport> close();
-    Result<KernelSnapshot> snapshot() const;
+    Result<KernelSnapshot> snapshot(KernelView view) const;
+    /** @brief owner 沿唯一强所有权收集在册实例，闭包、诊断与准入共用。 */
+    std::vector<Instance> members(KernelView view) const;
+    /** @brief 在申请候选占用、创建或启动实例之前核对任务和配额。 */
+    Result<void> admit(RuntimeId runtime, WorkloadId workload, std::size_t depth = 1) const;
     Result<Instance> findInstance(InstanceId id) const;
     Result<KernelOwnership> inspectOwnership() const;
     Result<ReplacementClosure> replacementClosure(const std::vector<RuntimeId>& requested) const;
@@ -49,8 +56,10 @@ struct KernelControl : std::enable_shared_from_this<KernelControl> {
                                                 const std::vector<InstanceId>& anchors = {});
     Result<std::vector<ReplacementScopeSnapshot>> replacements() const;
     Task<void> whenReplacementReleased(OperationId operation) const;
-    Result<void> checkMount(const Runtime& runtime, const RealmMap& realms,
-                            const std::vector<ServiceRequirement>& additionalDependencies) const;
+    /** @brief 预检与执行共用注册表视图。无任务参数时只验证定义，零值仍需核对默认组的准入。 */
+    Result<void> checkMount(const ServiceRegistry& registry, const Runtime& runtime, const RealmMap& realms,
+                            const std::vector<ServiceRequirement>& requirements, std::optional<WorkloadId> workload) const;
+    const KernelLimits limits_;
     std::shared_ptr<IScheduler> scheduler_;
     std::shared_ptr<ServiceRegistry> services_;
     std::map<std::string, Runtime> runtimes_;

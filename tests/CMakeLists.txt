@@ -165,7 +165,7 @@ target_link_libraries(plugin_runtime_kernel_driver_tests PRIVATE PluginRuntime::
 plugin_runtime_target_defaults(plugin_runtime_kernel_driver_tests)
 foreach(case IN ITEMS lifecycle dependencies pending latest entry_identity retry cleanup_failure shutdown realms support ownership ownership_boundary guards delivery
     finalizer_failure inject_order inject_recovery inject_recreate inject_guards inject_graph inject_cleanup_failure rejected_mount internal_delivery
-    tree_lifecycle tree_pending tree_realms tree_graph tree_latest tree_failure tree_shutdown tree_cleanup_failure tree_background_failure tree_cross_dependency tree_deferred_changes
+    tree_lifecycle tree_capacity tree_pending tree_realms tree_graph tree_latest tree_failure tree_shutdown tree_cleanup_failure tree_background_failure tree_cross_dependency tree_deferred_changes
     callback_reentry prepared_target)
     add_test(NAME p3.kernel_driver_${case} COMMAND plugin_runtime_kernel_driver_tests ${case})
     set_tests_properties(p3.kernel_driver_${case} PROPERTIES LABELS "p3;loader;configuration;kernel_driver" TIMEOUT 15)
@@ -378,10 +378,11 @@ endforeach()
 add_executable(plugin_runtime_children_tests unit/children.cpp)
 target_link_libraries(plugin_runtime_children_tests PRIVATE PluginRuntime::Core)
 plugin_runtime_target_defaults(plugin_runtime_children_tests)
-foreach(case IN ITEMS optional ordered cycle update_realms failure root_provenance guards reentrant_stop declared_cycle declaration_boundaries pending_failure)
+foreach(case IN ITEMS optional ordered cycle update_realms failure admission turnover root_provenance guards reentrant_stop declared_cycle declaration_boundaries pending_failure)
     add_test(NAME w5.children_${case} COMMAND plugin_runtime_children_tests ${case})
     set_tests_properties(w5.children_${case} PROPERTIES LABELS "w5;core" TIMEOUT 15)
 endforeach()
+set_tests_properties(w5.children_turnover PROPERTIES TIMEOUT 120)
 
 if(TARGET plugin_runtime_effect_demo)
     add_test(NAME w2.effect_demo COMMAND plugin_runtime_effect_demo)

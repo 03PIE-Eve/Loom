@@ -197,20 +197,6 @@ Result<std::vector<ReplacementScopeSnapshot>> KernelControl::replacements() cons
     }
     return Output::success(std::move(result));
 }
-Result<void> KernelControl::checkMount(const Runtime& runtime, const RealmMap& realms,
-                                       const std::vector<ServiceRequirement>& additionalDependencies) const
-{
-    if (!scheduler_->isCurrentThread())
-        return Result<void>::failure(scopeError(ErrorCode::WrongThread, "mount check requires owner thread"));
-    if (closing_)
-        return Result<void>::failure(scopeError(ErrorCode::ContextClosing, "kernel closing"));
-    if (!scheduler_->isOpen())
-        return Result<void>::failure(scopeError(ErrorCode::SchedulerClosed, "scheduler closed"));
-    for (const auto& entry : runtimes_)
-        if (entry.second.id() == runtime.id())
-            return services_->replacementMountAccess(runtime, realms, additionalDependencies);
-    return Result<void>::failure(scopeError(ErrorCode::InvalidArgument, "runtime not registered here"));
-}
 Task<void> KernelControl::whenReplacementReleased(OperationId operation) const
 {
     if (!scheduler_->isCurrentThread())
@@ -532,13 +518,13 @@ void shutdownReplacementScopes(const std::shared_ptr<ServiceRegistryControl>& re
 namespace plugin_runtime {
 Result<void>
 ServiceRegistry::replacementMountAccess(const Runtime& runtime, const RealmMap& realms,
-                                        const std::vector<ServiceRequirement>& additionalDependencies) const
+                                        const std::vector<ServiceRequirement>& additionalDependencies, bool root) const
 {
     if (!control_->scheduler->isCurrentThread())
         return Result<void>::failure(makeError(ErrorCode::WrongThread, "mount admission requires owner thread"));
     if (detail::replacementViewAllowsStage(publication_)) {
         auto claimed =
-            publication_->replacement.lock()->claimStage(publication_, runtime, realms, additionalDependencies);
+            publication_->replacement.lock()->claimStage(publication_, runtime, realms, additionalDependencies, root);
         if (!claimed.hasValue())
             return claimed;
     }

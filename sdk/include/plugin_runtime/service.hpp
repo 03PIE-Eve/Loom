@@ -254,8 +254,10 @@ private:
     friend class Kernel;
     friend struct detail::KernelControl;
     friend struct detail::ReplacementScopeControl;
+    /** @brief 只在真实候选视图中占用输出和新根工厂，每次创建仅申请一次。 */
     Result<void> replacementMountAccess(const Runtime& runtime, const RealmMap& realms,
-                                        const std::vector<ServiceRequirement>& additionalDependencies) const;
+                                        const std::vector<ServiceRequirement>& additionalDependencies,
+                                        bool root = false) const;
     Result<void> replacementContractAccess(RuntimeId runtime, const std::vector<ServiceRequirement>& dependencies,
                                            const std::vector<ServiceOutput>& outputs, const RealmMap& realms) const;
     Result<PublicationGroup> holdPublication() const;

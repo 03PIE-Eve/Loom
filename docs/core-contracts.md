@@ -70,11 +70,12 @@ close 的结果为 `Task<CleanupReport>`：`quiescent` 表示是否确认资源�
 
 ## 4. Kernel / Instance / Context
 
-Kernel 登记插件定义并挂载实例，Instance 提供更新、重试、停止和代次观察。每代资源静止后才启动最新配置。失败静止后允许 retry，stop 终结实例。Runtime、Instance 和 Operation 的标识在进程内唯一。retry 保留配置修订，awaitActive 查询已启动代次，对未来代次返回 InvalidArgument。持有历史成功结果时，业务调用仍需通过当前代次检查。以下列出主要接口，完整参数类型和默认值见 [Kernel 声明](../sdk/include/plugin_runtime/kernel.hpp)及 [Instance 声明](../sdk/include/plugin_runtime/instance.hpp)。
+Kernel 登记插件定义并挂载实例，Instance 提供更新、重试、停止和代次观察。每代资源静止后才启动最新配置。失败静止后允许 retry，stop 终结实例。Runtime、Instance 和 Operation 的标识在进程内唯一。retry 保留配置修订。awaitActive 只查询最近启动的代次，旧编号和未来编号都返回 InvalidArgument。已取得的 Task 跨代保留原结果。持有历史成功结果时，业务调用仍需通过当前代次检查。以下列出主要接口，完整参数类型和默认值见 [Kernel 声明](../sdk/include/plugin_runtime/kernel.hpp)及 [Instance 声明](../sdk/include/plugin_runtime/instance.hpp)。
 
 ```text
 Kernel.registerPlugin(name, activate, dependencies, outputs) -> Result<Runtime>
-Kernel.mount(runtime, config, realms, additionalDependencies) -> Result<Instance>
+Kernel.mount(runtime, config, realms, additionalDependencies, workload) -> Result<Instance>
+Kernel.snapshot(view) -> Result<KernelSnapshot>
 Instance.stop() -> Task<CleanupReport>
 Instance.update(config, expectedRevision) -> Result<OperationHandle>
 Instance.awaitTarget(operation) -> Task<StableReport>
@@ -82,7 +83,11 @@ Instance.awaitActive(epoch) -> Task<ActiveReport>
 Instance.retry() -> Result<OperationHandle>
 ```
 
-命令在 scheduler 所在线程接受，所有异步完成通过队列推进；不递归激活。stop 最终终结 InstanceId，后续 update/retry 失败；依赖失效只结束当前 epoch，仍可恢复。
+KernelLimits 限制在册实例总数、同一 RuntimeId 的实例数和树深度，默认分别为 4,096、2,048 和 128，根深度为一。挂载、重挂、注入和候选实例共用预算，耗尽返回 ResourceExhausted。清理失败或投递受阻时，同一 RuntimeId 和 WorkloadId 的新建返回 InstanceQuarantined 并携带原实例号。宿主为独立任务指定稳定的非零 WorkloadId，省略时使用默认组。子实例继承父任务。切换任务不改变配额。
+
+snapshot 默认只列根。KernelView::Tree 按层列出全部在册实例及父代、任务、停止与隔离状态。所有挂载以实际执行时的准入为准，预检不预留名额。独立 Instance::mount 不属于 Kernel。所有权与验证见 [ADR-0006](adr/0006-instance-admission.md)。
+
+OperationHandle 由实例签发。保留句柄即可观察该次操作，awaitTarget 验证所属实例并返回原任务。实例不保存所有历史操作。命令在 scheduler 所在线程接受，所有异步完成通过队列推进；不递归激活。stop 最终终结 InstanceId，后续 update/retry 失败；依赖失效只结束当前 epoch，仍可恢复。
 
 Context 内部保存弱实例、capturedEpoch、realm 和能力，不持有实例强引用。激活 Context 和 CleanupContext 分离；cleanup 可读已提交旧绑定，但不能启动新业务。旧 Task 结果不得向新 epoch 发布输出。
 
@@ -106,7 +111,7 @@ ServiceRef::invoke 使用 `Task<void>(T&)` 异步回调，在进入回调前固�
 
 InstanceSnapshot.failure 提供本轮错误，包括后续更新中的输出校验失败；新一轮尝试开始时清除。ready() 的首次结果不改写，后续成功/失败通过对应操作 target 与实例快照判断。缺依赖自动 Pending/恢复；类型、minor 或能力不兼容为明确失败，需要显式 retry 或 update 再尝试。
 
-`Context::inject(const Runtime&, string config = {}) -> Result<Instance>`，子实例继承调用 Context 的域视图和托管注册表，独立等待声明依赖，不扩大父实例重启范围。父更新/停止先请求全部子实例停止，同时退役输出，等待子与消费者静止后再清理自身。子清理失败保留父资源，错误汇入父报告；旧 Context、关闭 scheduler、错误线程或父退役期间拒绝 inject。InstanceSnapshot.children 统计本代持有的直接子记录，父确认静止才清空。
+`Context::inject(const Runtime&, string config = {}) -> Result<Instance>`，子实例继承调用 Context 的域视图和托管注册表，独立等待声明依赖，不扩大父实例重启范围。父更新/停止先请求全部子实例停止，同时退役输出，等待子与消费者静止后再清理自身。子清理失败保留父资源，错误汇入父报告；旧 Context、关闭 scheduler、错误线程或父退役期间拒绝 inject。InstanceSnapshot.children 统计仍在册的直接子实例。独立停止成功的子实例在发布停止结果前从父代移除。父代退役时等待广播时在册的全部子实例。
 
 求解器将子→父所有权边加入消费者→提供者的实际图，拒绝父消费后代输出等联合环；激活前还预检解析后的强依赖与必供输出声明。候选提供者缺失或多义时不臆测连边，实际绑定优先。发现环时 DependencyCycle 的 causes/message 提供逐边完整路径；尚未启动的实例不递增 epoch、不执行 activate。
 

@@ -168,15 +168,18 @@ private:
     {
         manager_->setText(host_.extensionControls() ? startupText("startup.stopManager") : startupText("startup.resumeManager"));
         logs_->setText(host_.logsOnline() ? startupText("startup.stopLogs") : startupText("startup.resumeLogs"));
-        const auto snapshot = host_.kernel->snapshot();
+        const auto snapshot = host_.kernel->snapshot(KernelView::Tree);
         const auto session = host_.session->snapshot();
         if (!snapshot.hasValue() || !session.hasValue()) {
             report_->setPlainText(startupText("startup.diagnosticsUnavailable"));
             return;
         }
         const auto& state = snapshot.value();
+        const auto faults = std::count_if(state.instances.begin(), state.instances.end(),
+                                          [](const auto& row) { return row.quarantined; });
         QStringList lines{startupText("startup.runtimeState").arg(session.value().store.desiredRevision)
-                          .arg(state.instances.size()).arg(state.runtimes)};
+                          .arg(state.runtimes).arg(state.instances.size()).arg(state.limits.maximumInstances)
+                          .arg(faults)};
         const auto generations = module::ModuleManager{}.snapshot();
         if (generations.hasValue()) {
             const auto& catalog = generations.value();
@@ -203,6 +206,8 @@ private:
             });
             const auto label = name == state.names.end() ? QString::number(row.runtime.value()) : QString::fromStdString(name->name);
             auto line = QStringLiteral("%1  #%2  ·  %3").arg(label).arg(row.instance.value()).arg(stateName(row.state));
+            if (row.parent.valid()) line = startupText("startup.childOf").arg(line).arg(row.parent.value());
+            if (row.quarantined) line = startupText("startup.quarantined").arg(line);
             if (row.failure) line = startupText("startup.errorCode").arg(line).arg(static_cast<int>(row.failure->code));
             lines.append(line);
         }

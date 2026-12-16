@@ -298,9 +298,10 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
         if (!logical.hasValue())
             return logical;
         auto checkEntry = [&](const KernelRecord& item) {
-            return item.instance ? item.instance->checkMutation()
-                                 : kernel->checkMount(plugin(item.configuration.plugin).runtime,
-                                                      realmMap(item.configuration), item.requirements);
+            if (item.instance)
+                return item.instance->checkMutation();
+            return plugin_runtime::detail::InstanceOwnershipAccess::checkDefinition(
+                *kernel, plugin(item.configuration.plugin).runtime, realmMap(item.configuration), item.requirements);
         };
         auto own = checkEntry(record);
         if (!own.hasValue())
@@ -442,7 +443,7 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
 
     /** @brief 验证禁用项，并对启用项求解目标依赖。这里不调用可用性回调。 */
     Result<std::shared_ptr<const TargetAnalysis>> analyzeTarget(
-        const ValidatedCandidate& target, const std::shared_ptr<const ValidatedCandidate>& shared = {})
+        const ValidatedCandidate& target, const std::shared_ptr<const ValidatedCandidate>& shared)
     {
         using Output = Result<std::shared_ptr<const TargetAnalysis>>;
         if (shared && analyzedTarget.lock() == shared && analyzedDefinitions.lock() == definitions)
@@ -497,6 +498,53 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
             targetAnalysis = result;
         }
         return Output::success(std::move(result));
+    }
+
+    /** @brief 按计划先移除再创建，计算整批用量。实际挂载仍逐次复核临时注入和换版占用。 */
+    Result<void> checkChanges(const TargetAnalysis& target) const
+    {
+        const auto reject = [](ErrorInfo error, const std::string& path) {
+            error.entryPath = path;
+            return Result<void>::failure(std::move(error));
+        };
+        plugin_runtime::detail::InstanceOwnershipAccess::Capacity capacity(*kernel);
+        for (const auto& entry : records) {
+            if (target.enabled.count(entry.first))
+                continue;
+            auto allowed = entryAccess(entry.second, entry.first);
+            if (!allowed.hasValue())
+                return reject(allowed.error(), entry.first);
+            if (entry.second.instance)
+                capacity.retire(*entry.second.instance);
+        }
+        for (const auto& path : target.order) {
+            const auto& value = target.entries.at(path);
+            const auto& required = target.enabled.at(path);
+            auto kind = kindFor(path, value, required);
+            const auto at = records.find(path);
+            if (at != records.end() && at->second.instance && capacity.released(*at->second.instance))
+                kind = ChangeKind::Add;
+            if (kind == ChangeKind::NoOp)
+                continue;
+            if (at != records.end()) {
+                auto allowed = entryAccess(at->second, path);
+                if (!allowed.hasValue())
+                    return reject(allowed.error(), path);
+                if (kind == ChangeKind::Recreate || kind == ChangeKind::Restart)
+                    capacity.retire(*at->second.instance, kind == ChangeKind::Restart);
+            }
+            const auto& runtime = plugin(value.plugin).runtime;
+            auto gate = plugin_runtime::detail::InstanceOwnershipAccess::checkDefinition(
+                *kernel, runtime, realmMap(value), required);
+            if (!gate.hasValue())
+                return reject(gate.error(), path);
+            if (kind == ChangeKind::Restart)
+                continue;
+            auto allowed = capacity.add(runtime.id(), 1 + std::count(path.begin(), path.end(), '/'));
+            if (!allowed.hasValue())
+                return reject(allowed.error(), path);
+        }
+        return Result<void>::success();
     }
 
     /** @brief 即使目标分析命中缓存，也核对活跃目录、回调、实例及替换占用。 */
@@ -564,31 +612,9 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
                         "service ownership transfer requires an explicit removal target first", entry.first));
             }
         }
-        for (const auto& record : records) {
-            const auto desired = analysis.enabled.find(record.first);
-            const auto kind = desired == analysis.enabled.end()
-                                  ? ChangeKind::Remove
-                                  : kindFor(record.first, analysis.entries.at(record.first), desired->second);
-            if (kind != ChangeKind::NoOp) {
-                auto gate = entryAccess(record.second, record.first);
-                if (!gate.hasValue()) {
-                    auto error = gate.error();
-                    error.entryPath = record.first;
-                    return Output::failure(std::move(error));
-                }
-            }
-        }
-        for (const auto& entry : analysis.enabled) {
-            const auto& value = analysis.entries.at(entry.first);
-            if (kindFor(entry.first, value, entry.second) != ChangeKind::NoOp) {
-                auto gate = kernel->checkMount(plugin(value.plugin).runtime, realmMap(value), entry.second);
-                if (!gate.hasValue()) {
-                    auto error = gate.error();
-                    error.entryPath = entry.first;
-                    return Output::failure(std::move(error));
-                }
-            }
-        }
+        auto changes = checkChanges(analysis);
+        if (!changes.hasValue())
+            return Output::failure(changes.error());
         auto currentClaim = replacementClaims.targetAccess(target);
         if (!currentClaim.hasValue())
             return Output::failure(currentClaim.error());
@@ -761,8 +787,7 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
         };
         if (std::none_of(records.begin(), records.end(), awaitingParent))
             return;
-        // 替换提交可能由更新的宿主作用于旧版静态 SDK 创建的驱动；恢复只读取共同状态。
-        auto analyzed = analyzeTarget(*currentTarget);
+        auto analyzed = analyzeTarget(*currentTarget, currentTarget);
         if (!analyzed.hasValue())
             return;
         const auto& target = *analyzed.value();
@@ -1028,7 +1053,7 @@ Result<PreparedDriverCommit> DriverCommitAccess::prepare(KernelReconcileDriver& 
     if (!admitted.hasValue())
         return Output::failure(admitted.error());
     if (state->replacementPrepared || state->active || state->accesses || state->pendingStops ||
-        !state->definitions->data_->identity || !definitions || !target || !definitions->owns(*target))
+        !definitions || !target || !definitions->owns(*target))
         return Output::failure(driverError(ErrorCode::ConfigConflict, "driver cannot prepare replacement metadata"));
     auto value = std::make_unique<DriverCommitControl>();
     value->baseline = state->definitions;
@@ -1280,7 +1305,7 @@ DriverCommitAccess::inspectReconstruction(KernelReconcileDriver& facade, const R
     auto admitted = state->check();
     if (!admitted.hasValue())
         return Output::failure(admitted.error());
-    if (state->active || state->accesses || state->pendingStops || !state->definitions->data_->identity ||
+    if (state->active || state->accesses || state->pendingStops ||
         !definitions || !target || !definitions->owns(*target))
         return Output::failure(driverError(ErrorCode::ConfigConflict, "driver cannot inspect reconstruction inputs"));
     KernelDriverControl::Access access(*state);
@@ -1508,24 +1533,17 @@ DriverCommitAccess::rebaseDefinitions(KernelReconcileDriver& facade, const Drive
 }
 } // namespace detail
 
-KernelReconcileDriver::KernelReconcileDriver(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
-                                             std::vector<KernelPlugin> plugins, std::map<std::string, RealmId> realms)
-    : KernelReconcileDriver(std::move(scheduler), std::move(kernel),
-                            ConfigurationDefinitions::runtimeOnly(std::move(plugins)), std::move(realms),
-                            DefinitionsTag{})
-{
-}
 std::shared_ptr<KernelReconcileDriver>
 KernelReconcileDriver::configured(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
                                   std::shared_ptr<const ConfigurationDefinitions> definitions,
                                   std::map<std::string, RealmId> realms)
 {
     return std::shared_ptr<KernelReconcileDriver>(new KernelReconcileDriver(
-        std::move(scheduler), std::move(kernel), std::move(definitions), std::move(realms), DefinitionsTag{}));
+        std::move(scheduler), std::move(kernel), std::move(definitions), std::move(realms)));
 }
 KernelReconcileDriver::KernelReconcileDriver(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
                                              std::shared_ptr<const ConfigurationDefinitions> definitions,
-                                             std::map<std::string, RealmId> realms, DefinitionsTag)
+                                             std::map<std::string, RealmId> realms)
 {
     if (!scheduler || !scheduler->isCurrentThread() || !scheduler->isOpen() || !kernel ||
         !kernel->usesScheduler(scheduler))
@@ -1552,7 +1570,7 @@ KernelReconcileDriver::KernelReconcileDriver(std::shared_ptr<IScheduler> schedul
 KernelReconcileDriver::~KernelReconcileDriver() = default;
 std::shared_ptr<const ConfigurationDefinitions> KernelReconcileDriver::configurationDefinitions() const
 {
-    return control_->definitions->data_->identity ? control_->definitions : nullptr;
+    return control_->definitions;
 }
 
 Result<void> KernelReconcileDriver::setPluginAvailability(const std::string& id, PluginModule module,
@@ -1562,7 +1580,7 @@ Result<void> KernelReconcileDriver::setPluginAvailability(const std::string& id,
     auto admitted = state->check();
     if (!admitted.hasValue()) return admitted;
     const auto& base = state->definitions->data_;
-    if (!base->identity || state->accesses || state->active || state->pendingStops)
+    if (state->accesses || state->active || state->pendingStops)
         return Result<void>::failure(driverError(ErrorCode::ConfigConflict, "driver is busy changing instances"));
     auto claim = state->replacementClaims.access({}, {module.alias});
     if (!claim.hasValue()) return claim;

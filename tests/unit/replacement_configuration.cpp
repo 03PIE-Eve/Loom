@@ -1,6 +1,7 @@
 /** @file replacement_configuration.cpp
  * @brief 排他作用域与真实 Session/Kernel 驱动；文件后端仅使用内存回执。
  */
+#include "../support/kernel_definition.hpp"
 #include <plugin_runtime/loader/kernel_driver.hpp>
 #include <plugin_runtime/loader/session.hpp>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
@@ -34,22 +35,18 @@ struct Scene {
     std::shared_ptr<Kernel> kernel = std::make_shared<Kernel>(scheduler);
     std::shared_ptr<Writer> writer = std::make_shared<Writer>();
     std::shared_ptr<ConfigurationSession> session;
-    std::vector<KernelPlugin> plugins;
-    std::vector<PluginDefinition> definitions;
+    std::vector<ConfiguredPlugin> plugins;
     Runtime add(const char* name, Runtime::Activate activate, std::vector<ServiceRequirement> requirements = {})
     {
         auto runtime = kernel->registerPlugin(name, std::move(activate), requirements).value();
-        plugins.push_back({name, runtime});
-        std::vector<InjectSpec> required;
-        for (const auto& item : requirements)
-            required.push_back({item.key.name, item.key.interfaceMajor, item.minimumMinor, item.capabilities});
-        definitions.push_back({name, std::move(required), [](const std::string&) { return Result<void>::success(); }});
+        plugins.push_back(testing::kernelDefinition(name, runtime));
         return runtime;
     }
     void start()
     {
-        auto driver = std::make_shared<KernelReconcileDriver>(scheduler, kernel, plugins);
-        session = std::make_shared<ConfigurationSession>(scheduler, driver, definitions, writer, writer->disk);
+        auto definitions = ConfigurationDefinitions::create(std::move(plugins)).value();
+        auto driver = KernelReconcileDriver::configured(scheduler, kernel, definitions);
+        session = std::make_shared<ConfigurationSession>(scheduler, driver, writer, writer->disk);
     }
     Result<ConfigurationDraft> draft(const std::string& entries) const
     {

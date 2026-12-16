@@ -24,30 +24,15 @@ Result<detail::KernelOwnership> detail::KernelControl::inspectOwnership() const
     if (!scheduler_->isCurrentThread())
         return Output::failure(failure(ErrorCode::WrongThread, "ownership inspection requires owner thread"));
     KernelOwnership owned;
-    std::vector<std::pair<Instance, InstanceId>> pending;
-    for (const auto& entry : instances_)
-        pending.emplace_back(entry.second, InstanceId{});
-    while (!pending.empty()) {
-        auto current = std::move(pending.back());
-        pending.pop_back();
-        auto inspected = current.first.snapshot();
+    for (const auto& instance : members(KernelView::Tree)) {
+        const auto inspected = instance.snapshot();
         if (!inspected.hasValue())
             return Output::failure(inspected.error());
         const auto& value = inspected.value();
-        if (value.state == InstanceState::Disposed)
-            continue;
-        const ReplacementMember member{value.instance, value.runtime,  current.second,
-                                       value.epoch,    value.revision, value.state};
-        if (!owned
-                 .emplace(value.instance, OwnedInstance{current.first, member,
-                                                        value.deliveryBlocked || value.resources.deliveryBlocked})
-                 .second)
+        const ReplacementMember member{value.instance, value.runtime, value.parent,
+                                       value.epoch, value.revision, value.state};
+        if (!owned.emplace(value.instance, OwnedInstance{instance, member, value.quarantined}).second)
             return Output::failure(failure(ErrorCode::DependencyCycle, "duplicate instance ownership", value.instance));
-        auto children = current.first.ownedChildren();
-        if (!children.hasValue())
-            return Output::failure(children.error());
-        for (auto& child : children.value())
-            pending.emplace_back(std::move(child), value.instance);
     }
     return Output::success(std::move(owned));
 }

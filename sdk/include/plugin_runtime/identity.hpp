@@ -10,14 +10,14 @@ namespace plugin_runtime {
 /**
  * @brief 以标签区分的强类型整数标识。
  *
- * 零值无效；分配及溢出检查由 Kernel 负责。
+ * 内核分配的标识以零为无效值。宿主指定的 WorkloadId 以零表示默认任务组。
  * @tparam Tag 用于区分不同标识类别的标签类型。
  */
 template<class Tag>
 class Id final {
 public:
     /**
-     * @brief 创建无效的零值标识。
+     * @brief 创建零值标识。
      */
     constexpr Id() noexcept = default;
     /**
@@ -69,6 +69,8 @@ private:
 
 /** @brief 运行时标识的类型标签。 */
 struct RuntimeTag;
+/** @brief 宿主为一组相关工作分配的稳定标识。同一任务重试时保持不变，零为默认组。 */
+struct WorkloadTag;
 /** @brief 实例标识的类型标签。 */
 struct InstanceTag;
 /** @brief 绑定标识的类型标签。 */
@@ -82,6 +84,7 @@ struct GenerationTag;
 /** @brief effect 标识的类型标签。 */
 struct EffectTag;
 using RuntimeId = Id<RuntimeTag>;
+using WorkloadId = Id<WorkloadTag>;
 using InstanceId = Id<InstanceTag>;
 using BindingId = Id<BindingTag>;
 using RealmId = Id<RealmTag>;

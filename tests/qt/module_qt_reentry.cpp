@@ -113,7 +113,7 @@ int main(int argc, char** argv)
             else if (mode == "create_update") {
                 auto changed = instance->update("new", 1);
                 CHECK(changed.hasValue());
-                update = changed.value();
+                update.emplace(changed.value());
             } else if (mode == "create_busy") {
                 second = Instance::mount(secondRuntime.value(), other);
                 pump([&] { return second->ready().isReady(); });

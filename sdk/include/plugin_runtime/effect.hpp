@@ -13,7 +13,7 @@
 
 namespace plugin_runtime {
 template<class T> class EventBus;
-namespace detail { struct EffectControl; struct ScopeControl; }
+namespace detail { struct EffectControl; struct ScopeControl; struct InstanceControl; }
 
 /**
  * @brief 汇总清理是否已静止以及清理过程中产生的错误。
@@ -153,9 +153,9 @@ public:
 
 private:
     template<class T> friend class EventBus;
-    friend class Instance;
-    /** @brief owner 提交窗口的纯资源门禁；不分配、不调用调度器或生命周期回调。 */
-    bool deliveryBlocked() const noexcept;
+    friend struct detail::InstanceControl;
+    /** @brief 只读检查投递与清理失败，不复制回调或错误正文。 */
+    bool faulted() const noexcept;
     /** @brief 事件资源必须使用同一 scheduler，避免跨线程修改分发屏障。 */
     bool usesScheduler(const std::shared_ptr<IScheduler>& scheduler) const;
     std::shared_ptr<detail::ScopeControl> control_;

@@ -27,6 +27,7 @@ struct InstanceOwnershipAccess;
 struct InstanceStateAccess;
 struct RuntimeStateAccess;
 struct StateAdmission;
+struct MountInput;
 class PreparedInstanceOwnership;
 }
 namespace detail {
@@ -246,6 +247,11 @@ struct InstanceSnapshot {
     /** @brief 末尾清理的独立账目；主资源静止不代表此阶段已完成。 */
     std::optional<ScopeSnapshot> finalizers = {};
     bool finalizing = false;
+    InstanceId parent{};
+    WorkloadId workload{};
+    bool stopping = false;
+    /** @brief 清理失信或投递中断，禁止该任务在同一工厂代继续新建。 */
+    bool quarantined = false;
     /** @brief 包含末尾清理的资源账目；空账目不单独证明调度器或状态有效。 */
     bool hasRetainedResources() const noexcept
     {
@@ -269,12 +275,18 @@ struct StableReport {
     Epoch epoch;
 };
 
-/** @brief 配置操作的可共享观察句柄。 */
+/** @brief 实例签发的只读回执。持有者保留历史结果，实例不另存操作索引。 */
 struct OperationHandle {
-    ConfigRevision revision;
-    Task<StableReport> target;
-    OperationId id;
-    InstanceId instance;
+    const ConfigRevision revision;
+    const Task<StableReport> target;
+    const OperationId id;
+    const InstanceId instance;
+
+private:
+    friend class Instance;
+    /** @brief 绑定操作身份及真实任务，禁止拼接其他实例的结果。 */
+    OperationHandle(ConfigRevision version, Task<StableReport> task, OperationId operation, InstanceId source)
+        : revision(version), target(std::move(task)), id(operation), instance(source) {}
 };
 
 /** @brief 指定代次曾成功进入 Active 的历史结果，不授予当前业务能力。 */
@@ -298,13 +310,13 @@ public:
     Result<OperationHandle> retry() const;
     /** @brief 获取当前操作，包括 mount 的初始操作；仅 owner 线程使用。 */
     Result<OperationHandle> operation() const;
-    /** @brief 查询本实例操作的稳定结果；拒绝其他实例或未知操作。 */
+    /** @brief 在 owner 线程核对回执所属实例，返回该次操作的原始任务。 */
     Task<StableReport> awaitTarget(const OperationHandle& operation) const;
-    /** @brief 查询已经启动的代次，未知/未来代次报错；退役前未激活的代次报取消。 */
+    /** @brief 只查询最近启动的代次，其他编号报错。已取得的任务跨代有效，激活前退役报取消。 */
     Task<ActiveReport> awaitActive(Epoch epoch) const;
     /** @brief owner 观察当前或后续 afterEpoch 后的弱上下文；不回放退役代次，失败可等重试，停止取消。 */
     Task<Context> whenActiveAfter(Epoch afterEpoch = 0) const;
-    /** @brief 兼容的首次有效激活观察；失败后不重置，后续代次通过操作 target 观察。 */
+    /** @brief 首次有效激活的结果。失败后不重置，后续代次通过操作 target 观察。 */
     Task<void> ready() const;
     /** @brief 幂等终结实例，等待激活和所有 effect 清理；错误线程返回失败任务。 */
     Task<CleanupReport> stop() const;
@@ -323,12 +335,9 @@ private:
     friend struct detail::InstanceOwnershipAccess;
     friend class detail::PreparedInstanceOwnership;
     friend struct detail::InstanceStateAccess;
-    static Instance prepareMount(const Runtime& runtime, std::shared_ptr<IScheduler> scheduler, std::string config,
-                                 std::shared_ptr<ServiceRegistry> services, RealmMap realms,
-                                 std::vector<ServiceRequirement> additionalDependencies,
-                                 std::shared_ptr<const detail::InstanceOwnerIdentity> owner = {},
-                                 std::optional<StateSnapshot> state = {},
-                                 std::shared_ptr<detail::StateAdmission> admission = {},
+    /** @brief 调用者已取得所在视图的创建许可，此处只构造并验证实例，不排队。 */
+    static Instance prepareMount(detail::MountInput input, std::shared_ptr<IScheduler> scheduler,
+                                 std::shared_ptr<ServiceRegistry> services,
                                  std::shared_ptr<detail::InstanceControl> parent = {});
     void startMount() const;
     void setReplacement(const std::shared_ptr<detail::ReplacementScopeControl>& claim) const;
@@ -338,15 +347,6 @@ private:
     ReplacementInput captureReplacementInput(InstanceId parent) const;
     Task<CleanupReport> stopForReplacement(const std::shared_ptr<detail::ReplacementScopeControl>& claim) const;
     Task<CleanupReport> stopForShutdown() const;
-    /** @brief 由 Kernel 根登记赋予弱来源，终结后仍可从外部持有的句柄读取。 */
-    void setKernelRoot(std::weak_ptr<detail::KernelControl> kernel) const;
-    /** @brief 只有本 Kernel 曾登记的根可用于重挂，子实例和独立实例没有根来源。 */
-    bool isKernelRoot(const detail::KernelControl& kernel) const;
-    /** @brief Kernel 递归检查真实所有权，不从服务编号猜测子实例。 */
-    Result<std::vector<Instance>> ownedChildren() const;
-    /** @brief Kernel 核对根来源后，以规范注册表和 Runtime 复制终结实例的输入。 */
-    Result<Instance> remount(const Runtime& runtime, const std::shared_ptr<IScheduler>& scheduler,
-                             const std::shared_ptr<ServiceRegistry>& services) const;
     /** @brief 接受配置替换或重试，区分配置修订与操作标识。 */
     Result<OperationHandle> change(std::string config, ConfigRevision expectedRevision, bool revise) const;
     /** @brief 持有实例共享控制块，句柄析构不执行异步停止。 */

@@ -27,9 +27,7 @@ struct SessionDelivery {
 /** @brief 会话保持唯一接受/跟踪顺序，候选仅弱持来源身份。 */
 struct SessionControl : std::enable_shared_from_this<SessionControl> {
     std::shared_ptr<IScheduler> scheduler;
-    std::shared_ptr<IReconcileDriver> driver;
-    std::shared_ptr<IConfiguredReconcileDriver> configured;
-    std::vector<PluginDefinition> definitions;
+    std::shared_ptr<IConfiguredReconcileDriver> driver;
     YamlLimits limits;
     std::unique_ptr<ConfigurationCoordinator> coordinator;
     std::unique_ptr<ConfigurationStore> store;
@@ -41,14 +39,12 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
     bool changing = false, closing = false, closed = false;
     bool coordinatorStarted = false, coordinatorDone = false, storeStarted = false, storeDone = false;
     std::vector<ErrorInfo> closeErrors;
+    /** @brief 获取实际执行目录，拒绝外部驱动抛错或丢失目录。 */
     Result<std::shared_ptr<const ConfigurationDefinitions>> definitionView() const
     {
         using Output = Result<std::shared_ptr<const ConfigurationDefinitions>>;
-        const auto source = configured;
-        if (!source)
-            return Output::success({});
         try {
-            auto view = source->configurationDefinitions();
+            auto view = driver->configurationDefinitions();
             if (view)
                 return Output::success(std::move(view));
         } catch (...) {
@@ -171,8 +167,7 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
         auto observed = definitionView();
         if (!observed.hasValue())
             return Result<ConfigurationDraft>::failure(observed.error());
-        const auto view = std::move(observed).value();
-        auto validated = view ? view->validate(std::move(parsed)) : validateCandidate(std::move(parsed), definitions);
+        auto validated = observed.value()->validate(std::move(parsed));
         if (!validated.hasValue())
             return Result<ConfigurationDraft>::failure(validated.error());
         auto supported = [&]() -> Result<void> {
@@ -193,8 +188,7 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
         auto currentView = definitionView();
         if (!currentView.hasValue())
             return Result<ConfigurationDraft>::failure(currentView.error());
-        if (currentView.value() ? !currentView.value()->owns(validated.value())
-                                : validated.value().hasDefinitionIdentity())
+        if (!currentView.value()->owns(validated.value()))
             return Result<ConfigurationDraft>::failure(
                 makeError(ErrorCode::ConfigConflict, "definitions changed during validation"));
         if (closing)
@@ -317,23 +311,6 @@ Result<Task<void>> SessionClosePreparation::commit()
     return Output::success(std::move(closed));
 }
 
-std::shared_ptr<SessionControl> makeSession(std::shared_ptr<IScheduler> scheduler,
-                                            std::shared_ptr<IReconcileDriver> driver,
-                                            std::shared_ptr<IConfigurationWriter> writer,
-                                            ConfigurationFileSnapshot baseline, YamlLimits limits,
-                                            StoreLimits storeLimits)
-{
-    if (!scheduler || !scheduler->isOpen() || !scheduler->isCurrentThread() || !driver)
-        throw std::invalid_argument("configuration session requires open owner scheduler and driver");
-    auto state = std::make_shared<SessionControl>();
-    state->scheduler = std::move(scheduler);
-    state->driver = std::move(driver);
-    state->limits = limits;
-    state->coordinator = std::make_unique<ConfigurationCoordinator>(state->scheduler, state->driver);
-    state->store =
-        std::make_unique<ConfigurationStore>(state->scheduler, std::move(writer), std::move(baseline), storeLimits);
-    return state;
-}
 struct SessionHoldControl {
     std::shared_ptr<SessionControl> owner;
     bool released = false;
@@ -423,14 +400,14 @@ Result<SessionCommitAccess::View> SessionCommitAccess::inspect(ConfigurationSess
         if (!available.hasValue())
             return Output::failure(available.error());
     }
-    if (state->driver.get() != &driver || !state->configured || !state->latest || state->accesses)
+    if (state->driver.get() != &driver || !state->latest || state->accesses)
         return Output::failure(makeError(ErrorCode::ConfigConflict, "replacement session does not own driver"));
     SessionControl::Access access(*state);
     auto current = state->coordinator->snapshot();
     if (!current.hasValue())
         return Output::failure(current.error());
     auto definitions = state->definitionView();
-    if (!definitions.hasValue() || !definitions.value() || !current.value().desired ||
+    if (!definitions.hasValue() || !current.value().desired ||
         !definitions.value()->owns(*current.value().desired))
         return Output::failure(makeError(ErrorCode::ConfigConflict, "session target definition source differs"));
     if ((state->closing && (!held || activity->released)) || state->delivery->blocked.load() || !state->latest ||
@@ -459,7 +436,7 @@ Result<PreparedSessionCommit> SessionCommitAccess::prepare(ConfigurationSession&
         if (!available.hasValue())
             return Output::failure(available.error());
     }
-    if (state->driver.get() != &driver || !state->configured || !state->latest || state->latest->revision != expected ||
+    if (state->driver.get() != &driver || !state->latest || state->latest->revision != expected ||
         state->changing || state->accesses || (mode != TargetCommitMode::Advance && mode != TargetCommitMode::Preserve))
         return Output::failure(
             makeError(ErrorCode::ConfigConflict, "replacement does not own this configured session"));
@@ -534,33 +511,21 @@ std::optional<AcceptedTarget> PreparedSessionCommit::accepted() const
 
 namespace plugin_runtime::loader {
 ConfigurationSession::ConfigurationSession(std::shared_ptr<IScheduler> scheduler,
-                                           std::shared_ptr<IReconcileDriver> driver,
-                                           std::vector<PluginDefinition> definitions,
-                                           std::shared_ptr<IConfigurationWriter> writer,
-                                           ConfigurationFileSnapshot baseline, YamlLimits limits,
-                                           StoreLimits storeLimits)
-{
-    auto state = detail::makeSession(std::move(scheduler), std::move(driver), std::move(writer), std::move(baseline),
-                                     limits, storeLimits);
-    auto configured = std::dynamic_pointer_cast<IConfiguredReconcileDriver>(state->driver);
-    if (configured && configured->configurationDefinitions())
-        throw std::invalid_argument(
-            "configured driver owns its schemas; use the shared definition session constructor");
-    state->definitions = std::move(definitions);
-    control_ = std::move(state);
-}
-ConfigurationSession::ConfigurationSession(std::shared_ptr<IScheduler> scheduler,
                                            std::shared_ptr<IConfiguredReconcileDriver> driver,
                                            std::shared_ptr<IConfigurationWriter> writer,
                                            ConfigurationFileSnapshot baseline, YamlLimits limits,
                                            StoreLimits storeLimits)
 {
-    auto state =
-        detail::makeSession(std::move(scheduler), driver, std::move(writer), std::move(baseline), limits, storeLimits);
-    if (!driver->configurationDefinitions())
-        throw std::invalid_argument("complete shared definitions required");
-    state->configured = std::move(driver);
-    control_ = std::move(state);
+    if (!scheduler || !scheduler->isOpen() || !scheduler->isCurrentThread() || !driver ||
+        !driver->configurationDefinitions())
+        throw std::invalid_argument("configuration session requires open owner scheduler and configured driver");
+    control_ = std::make_shared<detail::SessionControl>();
+    control_->scheduler = std::move(scheduler);
+    control_->driver = std::move(driver);
+    control_->limits = limits;
+    control_->coordinator = std::make_unique<ConfigurationCoordinator>(control_->scheduler, control_->driver);
+    control_->store = std::make_unique<ConfigurationStore>(control_->scheduler, std::move(writer),
+                                                            std::move(baseline), storeLimits);
 }
 ConfigurationSession::~ConfigurationSession() = default;
 /** @brief scheduler 构造后不替换，可安全比较固定身份。 */
@@ -626,18 +591,10 @@ Result<AcceptedTarget> ConfigurationSession::addInstance(const std::string& id, 
     if (!current.desired && baseline && baseline->version.exists)
         return Result<AcceptedTarget>::failure(
             makeError(ErrorCode::ConfigConflict, "apply existing disk configuration before adding an instance"));
-    auto module = [&]() -> Result<PluginModule> {
-        auto observed = state->definitionView();
-        if (!observed.hasValue())
-            return Result<PluginModule>::failure(observed.error());
-        const auto view = std::move(observed).value();
-        if (view)
-            return view->module(plugin);
-        for (const auto& definition : state->definitions)
-            if (definition.id == plugin)
-                return Result<PluginModule>::success(definition.module);
-        return Result<PluginModule>::failure(makeError(ErrorCode::InvalidArgument, "plugin is not registered"));
-    }();
+    auto observed = state->definitionView();
+    if (!observed.hasValue())
+        return Result<AcceptedTarget>::failure(observed.error());
+    auto module = observed.value()->module(plugin);
     if (!module.hasValue())
         return Result<AcceptedTarget>::failure(module.error());
     auto source = current.desired ? Result<ParsedConfiguration>::success(current.desired->source())
@@ -712,12 +669,7 @@ Result<std::vector<std::string>> ConfigurationSession::registeredPlugins() const
     auto observed = state->definitionView();
     if (!observed.hasValue())
         return Result<std::vector<std::string>>::failure(observed.error());
-    if (observed.value())
-        return Result<std::vector<std::string>>::success(observed.value()->plugins());
-    std::vector<std::string> names;
-    for (const auto& definition : state->definitions)
-        names.push_back(definition.id);
-    return Result<std::vector<std::string>>::success(std::move(names));
+    return Result<std::vector<std::string>>::success(observed.value()->plugins());
 }
 /** @brief 先关闭接受门禁，再等业务栈结束并关闭 Store，最后汇合两个回执。 */
 Task<void> ConfigurationSession::close()

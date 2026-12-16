@@ -100,8 +100,9 @@ void exerciseDesktopLifecycle(Workbench& host)
         const auto report = controls.findChild<QPlainTextEdit*>("WorkbenchHostReport");
         const auto cancel = controls.findChild<QPushButton*>("WorkbenchCancelPendingUpdate");
         expect(report && report->toPlainText().contains(QString::number(module::ModuleManager::generationLimit)) &&
+               report->toPlainText().contains(QString::number(take(kernel->snapshot()).limits.maximumInstances)) &&
                cancel && !cancel->isVisible() && host.updateStatus().isEmpty() && !host.cancelPendingUpdate(),
-               "Missing module capacity or unexpected update in the recovery window.");
+               "Missing instance or module capacity or unexpected update in the recovery window.");
         controls.close();
         expect(controls.isVisible(), "Closing the fallback removed the last recovery entry point.");
     }

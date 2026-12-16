@@ -14,7 +14,6 @@
 #include <atomic>
 #include <cstdint>
 #include <limits>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -23,6 +22,7 @@
 #include <thread>
 #include <typeindex>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace plugin_runtime::detail {
@@ -87,13 +87,16 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     InstanceId id = allocateId<InstanceTag>();
     RuntimeId runtime;
     OperationId operationId = allocateId<OperationTag>();
-    std::map<OperationId, Task<StableReport>> operations;
-    std::map<Epoch, Promise<ActiveReport>> active;
+    std::optional<Promise<ActiveReport>> active;
     std::vector<ActiveContextWaiter> activeContexts;
     std::vector<std::shared_ptr<CommittedLease>> committed;
     std::shared_ptr<ServiceRegistry> services;
     std::weak_ptr<ReplacementScopeControl> replacement;
-    std::weak_ptr<KernelControl> kernelRoot;
+    /** @brief 根的登记来源与注入子的真实父互斥，独立实例没有 Kernel 来源。 */
+    using Root = std::weak_ptr<KernelControl>;
+    using Parent = std::weak_ptr<InstanceControl>;
+    std::variant<std::monostate, Root, Parent> origin;
+    WorkloadId workload;
     std::shared_ptr<const InstanceOwnerIdentity> hostOwner;
     std::vector<ServiceRequirement> dependencies;
     std::vector<ServiceRequirement> additionalDependencies;
@@ -117,6 +120,32 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     bool deliveryBlocked() const noexcept
     {
         return lifecycleBlocked.load() || notificationBlocked.load();
+    }
+
+    /** @brief 清理失败或投递中断才阻止同一任务重建，普通激活失败允许静止后重试。 */
+    bool quarantined() const noexcept
+    {
+        return retirementFailure || deliveryBlocked() || scope.faulted() || (finalizers && finalizers->faulted());
+    }
+
+    /** @brief 沿弱来源定位实际根和当前深度，独立实例不使用 Kernel 的预算。 */
+    Result<void> admitChild(RuntimeId requested)
+    {
+        auto current = shared_from_this();
+        std::size_t depth = 2;
+        while (const auto* parent = std::get_if<Parent>(&current->origin)) {
+            current = parent->lock();
+            if (!current)
+                return Result<void>::failure(makeError(ErrorCode::StaleContext, "parent expired"));
+            ++depth;
+        }
+        const auto* root = std::get_if<Root>(&current->origin);
+        if (!root)
+            return Result<void>::success();
+        const auto kernel = root->lock();
+        if (!kernel || kernel->closing_)
+            return Result<void>::failure(makeError(ErrorCode::ContextClosing, "kernel unavailable"));
+        return kernel->admit(requested, workload, depth);
     }
 
     /** @brief 回调期间关闭准入但延后实际资源释放，返回后拒收重入失效的结果。 */
@@ -153,13 +182,13 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         return services ? services->replacementProviderAccess(id) : Result<void>::success();
     }
 
-    /** @brief 为自动恢复或被覆盖的 Pending 结果建立独立操作，不改变配置修订。 */
+    /** @brief 在更改修订前终结上一目标，调用者已取得的回执保留原结果。 */
     void newOperation()
     {
+        const auto next = allocateId<OperationTag>();
         target.resolve(StableReport{StableOutcome::Superseded, revision, targetEpoch});
         target = Promise<StableReport>();
-        operationId = allocateId<OperationTag>();
-        operations.emplace(operationId, target.task());
+        operationId = next;
         targetEpoch = 0;
     }
 
@@ -244,7 +273,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     /** @brief 创建独立资源作用域。 */
     InstanceControl(std::shared_ptr<IScheduler> target, std::shared_ptr<const Runtime::Activate> callback)
         : scheduler(std::move(target)), scope(scheduler), activate(std::move(callback))
-    { operations.emplace(operationId, this->target.task()); }
+    {}
 
     /** @brief 保留所有权并监视内部 continuation 的投递。 */
     void watch(const Task<void>& receipt)
@@ -267,6 +296,22 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         } catch (...) { lifecycleBlocked.store(true); }
     }
 
+    /** @brief 静止后先摘掉唯一的强所有权，外部旧句柄仍保有原始弱来源。 */
+    void detach()
+    {
+        if (const auto* root = std::get_if<Root>(&origin)) {
+            if (const auto kernel = root->lock())
+                kernel->retireRoot(id);
+        } else if (const auto* parent = std::get_if<Parent>(&origin)) {
+            if (const auto owner = parent->lock()) {
+                auto& siblings = owner->children;
+                siblings.erase(std::remove_if(siblings.begin(), siblings.end(),
+                                              [this](const auto& child) { return child.get() == this; }),
+                               siblings.end());
+            }
+        }
+    }
+
     /** @brief 资源清理及租约调用均静止后，释放 committed 并收敛实例目标。 */
     void finishRetire(const CleanupReport& report)
     {
@@ -284,7 +329,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             subscription.reset();
             if (services) services->forgetInstance(id);
             state = InstanceState::Disposed;
-            if (const auto kernel = kernelRoot.lock()) kernel->retireRoot(id);
+            detach();
             pin.reset();
             target.resolve(StableReport{StableOutcome::Disposed, revision, targetEpoch});
             stopped.resolve(report);
@@ -397,12 +442,15 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             return;
         }
         retiring = true;
-        if (auto it = active.find(epoch); it != active.end())
-            it->second.reject(makeError(ErrorCode::OperationCancelled, "epoch retired before activation"));
+        if (active)
+            active->reject(makeError(ErrorCode::OperationCancelled, "epoch retired before activation"));
         state = InstanceState::Unloading;
         scope.requestCancel();
         std::vector<Task<CleanupReport>> childTasks;
-        for (const auto& child : children) childTasks.push_back(child->stop());
+        // 子停止可以重入。固定广播集合，摘账不会使尚未请求停止的兄弟被跳过。
+        const auto stoppingChildren = children;
+        for (const auto& child : stoppingChildren)
+            childTasks.push_back(child->stop());
         for (const auto& output : outputs)
             output.retireForCleanup();
         auto pending = std::make_shared<std::size_t>(outputs.size());
@@ -544,7 +592,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         if (!stateReceiptEpoch && !stateReceipt.expired())
             stateReceiptEpoch = epoch;
         targetEpoch = epoch;
-        active.emplace(epoch, Promise<ActiveReport>());
+        active.emplace();
         const auto captured = epoch;
         state = InstanceState::Loading;
         epochState.emplace(stateContract, std::move(stateInput));
@@ -553,7 +601,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             auto lease = commit(*services, realms.resolve(dependency.key), dependency.type);
             if (!lease.hasValue()) {
                 failure.emplace(lease.error());
-                ready.reject(lease.error()); active.at(epoch).reject(lease.error());
+                ready.reject(lease.error()); active->reject(lease.error());
                 failed = true; retire(); return;
             }
         }
@@ -593,7 +641,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                 if (self->provisionError) {
                     self->failure.emplace(*self->provisionError);
                     self->ready.reject(*self->provisionError);
-                    self->active.at(captured).reject(*self->provisionError);
+                    self->active->reject(*self->provisionError);
                     self->failed = true; self->retire(); return;
                 }
                 self->state = InstanceState::Active;
@@ -602,7 +650,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                 if (!waiting.empty())
                     published.emplace(Context(self, captured, self->config, self->realms));
                 self->ready.resolve();
-                self->active.at(captured).resolve(ActiveReport{self->id, captured, self->revision});
+                self->active->resolve(ActiveReport{self->id, captured, self->revision});
                 self->target.resolve(StableReport{StableOutcome::Active, self->revision, captured});
                 if (published)
                     self->publishContext(*published, captured, waiting);
@@ -610,7 +658,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                 self->state = InstanceState::Failed;
                 self->failure.emplace(result.error());
                 self->ready.reject(result.error());
-                self->active.at(captured).reject(result.error());
+                self->active->reject(result.error());
                 // 失败也要等待所有业务 effect 回滚，不能只释放激活组。
                 self->failed = true;
                 self->retire();
@@ -823,15 +871,18 @@ Result<Instance> Context::injectWithState(const Runtime& runtime, std::string co
         if (!mutableAccess.hasValue())
             return Result<Instance>::failure(mutableAccess.error());
     }
+    auto capacity = self->admitChild(runtime.id());
+    if (!capacity.hasValue())
+        return Result<Instance>::failure(capacity.error());
     if (self->services) {
         auto admitted = self->services->replacementMountAccess(runtime, realms_, additionalDependencies);
         if (!admitted.hasValue())
             return Result<Instance>::failure(admitted.error());
     }
     try {
-        auto child = Instance::prepareMount(runtime, self->scheduler, std::move(config), self->services, realms_,
-                                            std::move(additionalDependencies), self->hostOwner, std::move(state),
-                                            std::move(admission), self);
+        auto child = Instance::prepareMount({runtime, std::move(config), realms_, std::move(additionalDependencies),
+                                             self->workload, self->hostOwner, std::move(state), std::move(admission)},
+                                            self->scheduler, self->services, self);
         if (self->services) self->services->attachParent(child.control_->id, self->id);
         self->children.push_back(child.control_);
         child.startMount();
@@ -1053,18 +1104,17 @@ Instance Instance::mount(const Runtime& runtime, std::shared_ptr<IScheduler> sch
                          std::shared_ptr<ServiceRegistry> services, RealmMap realms,
                          std::vector<ServiceRequirement> additionalDependencies, std::optional<StateSnapshot> state)
 {
-    auto instance = prepareMount(runtime, std::move(scheduler), std::move(config), std::move(services),
-                                 std::move(realms), std::move(additionalDependencies), {}, std::move(state));
+    if (services && !services->replacementMountAccess(runtime, realms, additionalDependencies).hasValue())
+        throw std::invalid_argument("replacement scope reserves runtime or service key");
+    auto instance = prepareMount({runtime, std::move(config), std::move(realms), std::move(additionalDependencies),
+                                  {}, {}, std::move(state)}, std::move(scheduler), std::move(services));
     instance.startMount();
     return instance;
 }
-Instance Instance::prepareMount(const Runtime& runtime, std::shared_ptr<IScheduler> scheduler, std::string config,
-                                std::shared_ptr<ServiceRegistry> services, RealmMap realms,
-                                std::vector<ServiceRequirement> additionalDependencies,
-                                std::shared_ptr<const detail::InstanceOwnerIdentity> owner,
-                                std::optional<StateSnapshot> state, std::shared_ptr<detail::StateAdmission> admission,
-                                std::shared_ptr<detail::InstanceControl> parent)
+Instance Instance::prepareMount(detail::MountInput input, std::shared_ptr<IScheduler> scheduler,
+                                std::shared_ptr<ServiceRegistry> services, std::shared_ptr<detail::InstanceControl> parent)
 {
+    auto& [runtime, config, realms, additionalDependencies, workload, owner, state, admission] = input;
     if (!runtime.activate_) throw std::invalid_argument("runtime handle moved from");
     if (state && (!runtime.state_ || !detail::checkStateSnapshot(*state).hasValue()))
         throw std::invalid_argument("state input requires a valid snapshot and stateful runtime");
@@ -1085,8 +1135,6 @@ Instance Instance::prepareMount(const Runtime& runtime, std::shared_ptr<ISchedul
     }
     if (services && !services->publicationAccess().hasValue())
         throw std::invalid_argument("publication group aborted");
-    if (services && !services->replacementMountAccess(runtime, realms, additionalDependencies).hasValue())
-        throw std::invalid_argument("replacement scope reserves runtime or service key");
     auto stateAllowed = detail::claimReplacementState(services ? services->publication_ : nullptr, admission);
     if (!stateAllowed.hasValue())
         throw std::invalid_argument(stateAllowed.error().message);
@@ -1105,6 +1153,9 @@ Instance Instance::prepareMount(const Runtime& runtime, std::shared_ptr<ISchedul
         if (services && !services->containsRealm(realms.resolve(dependency.key).realm)) throw std::invalid_argument("dependency uses foreign realm");
     control->config = std::move(config);
     control->hostOwner = std::move(owner);
+    control->workload = workload;
+    if (parent)
+        control->origin = detail::InstanceControl::Parent(parent);
     control->runtime = runtime.id();
     control->stateContract = runtime.state_;
     control->stateReceipt = admission;
@@ -1204,10 +1255,14 @@ Result<InstanceSnapshot> Instance::snapshot() const
             return Result<InstanceSnapshot>::failure(value.error());
         finalizers = value.value();
     }
+    const auto* owner = std::get_if<detail::InstanceControl::Parent>(&control_->origin);
+    const auto parent = owner ? owner->lock() : nullptr;
     return Result<InstanceSnapshot>::success(
         {control_->state, control_->deliveryBlocked() || (finalizers && finalizers->deliveryBlocked), resources.value(),
          control_->epoch, control_->revision, control_->id, control_->runtime, control_->committed.size(),
-         control_->failure, control_->children.size(), std::move(finalizers), control_->finalizing});
+         control_->failure, control_->children.size(), std::move(finalizers), control_->finalizing,
+         parent ? parent->id : InstanceId{}, control_->workload, control_->stopping,
+         control_->state != InstanceState::Disposed && control_->quarantined()});
 }
 
 /** @brief 复用激活预检的精确查找，诊断不调用服务或改变 committed 保留。 */
@@ -1272,12 +1327,7 @@ Result<OperationHandle> Instance::change(std::string config, ConfigRevision expe
     }
     if (expectedRevision != c.revision) return Result<OperationHandle>::failure(makeError(ErrorCode::ConfigConflict, "revision mismatch"));
     if (revise && c.revision == std::numeric_limits<ConfigRevision>::max()) return Result<OperationHandle>::failure(makeError(ErrorCode::InvalidArgument, "revision exhausted"));
-    const auto nextOperation = detail::allocateId<OperationTag>();
-    c.target.resolve(StableReport{StableOutcome::Superseded, c.revision, c.targetEpoch});
-    c.target = Promise<StableReport>();
-    c.targetEpoch = 0;
-    c.operationId = nextOperation;
-    c.operations.emplace(c.operationId, c.target.task());
+    c.newOperation();
     if (revise) ++c.revision;
     c.config = std::move(config);
     c.dirty = true;
@@ -1293,15 +1343,6 @@ Result<OperationHandle> Instance::change(std::string config, ConfigRevision expe
 Result<OperationHandle> Instance::update(std::string config, ConfigRevision expectedRevision) const
 { return change(std::move(config), expectedRevision, true); }
 
-void Instance::setKernelRoot(std::weak_ptr<detail::KernelControl> kernel) const
-{
-    control_->kernelRoot = std::move(kernel);
-}
-
-bool Instance::isKernelRoot(const detail::KernelControl& kernel) const
-{
-    return control_->kernelRoot.lock().get() == &kernel;
-}
 Result<void> Instance::checkMutation() const
 {
     if (!control_)
@@ -1339,8 +1380,8 @@ void Instance::resumeReplacement() const
 bool Instance::preparedForPublication() const noexcept
 {
     const auto& control = control_;
-    return control && control->state == InstanceState::Active && !control->deliveryBlocked() && !control->stopping &&
-           !control->retiring && !control->dirty && !control->scope.deliveryBlocked();
+    return control && control->state == InstanceState::Active && !control->quarantined() && !control->stopping &&
+           !control->retiring && !control->dirty;
 }
 ReplacementInput Instance::captureReplacementInput(InstanceId parent) const
 {
@@ -1350,7 +1391,7 @@ ReplacementInput Instance::captureReplacementInput(InstanceId parent) const
             control->config,       control->realms,
             control->dependencies, control->additionalDependencies,
             control->epoch,        control->revision,
-            control->declarations};
+            control->declarations, control->workload};
 }
 Task<CleanupReport> Instance::stopForReplacement(const std::shared_ptr<detail::ReplacementScopeControl>& claim) const
 {
@@ -1362,35 +1403,111 @@ Task<CleanupReport> Instance::stopForShutdown() const
 {
     return control_->stop();
 }
-Result<std::vector<Instance>> Instance::ownedChildren() const
+
+/** @brief 激活前登记根来源和任务身份。重复挂载由新 InstanceId 区分。 */
+void detail::KernelControl::registerRoot(const Instance& instance)
 {
-    if (!control_ || !control_->scheduler->isCurrentThread())
-        return Result<std::vector<Instance>>::failure(
-            makeError(ErrorCode::WrongThread, "owned children require owner thread"));
-    std::vector<Instance> result;
-    for (const auto& child : control_->children)
-        result.push_back(Instance(child));
-    return Result<std::vector<Instance>>::success(std::move(result));
+    const auto& state = instance.control_;
+    instances_.emplace(state->id, instance);
+    state->origin = weak_from_this();
 }
 
-/** @brief 复制的是宿主输入；只有完整停止的实例才允许重新挂载。 */
-Result<Instance> Instance::remount(const Runtime& runtime, const std::shared_ptr<IScheduler>& scheduler,
-                                   const std::shared_ptr<ServiceRegistry>& services) const
+/** @brief 先枚举根，按父代注入顺序逐层展开。只读真实在册对象，不递归或获取服务。 */
+std::vector<Instance> detail::KernelControl::members(KernelView view) const
 {
-    if (control_->scheduler != scheduler || control_->runtime != runtime.id())
-        return Result<Instance>::failure(makeError(ErrorCode::InvalidArgument, "remount source does not match runtime or scheduler"));
-    auto admitted = checkMutation();
-    if (!admitted.hasValue())
-        return Result<Instance>::failure(admitted.error());
-    auto mountAccess = services->replacementMountAccess(runtime, control_->realms, control_->additionalDependencies);
-    if (!mountAccess.hasValue())
-        return Result<Instance>::failure(mountAccess.error());
-    if (control_->state != InstanceState::Disposed || control_->deliveryBlocked())
-        return Result<Instance>::failure(
-            makeError(ErrorCode::ContextClosing, "remount requires quiescent disposed instance"));
-    return Result<Instance>::success(Instance::prepareMount(runtime, scheduler, control_->config, services,
-                                                            control_->realms, control_->additionalDependencies,
-                                                            control_->hostOwner));
+    std::vector<Instance> result;
+    result.reserve(instances_.size());
+    for (const auto& root : instances_)
+        result.push_back(root.second);
+    if (view == KernelView::Tree)
+        InstanceOwnershipAccess::expand(result);
+    return result;
+}
+
+void detail::InstanceOwnershipAccess::expand(std::vector<Instance>& roots)
+{
+    for (std::size_t i = 0; i < roots.size(); ++i)
+        for (const auto& child : roots[i].control_->children)
+            roots.push_back(Instance(child));
+}
+
+void detail::RuntimeUsage::observe(const InstanceControl& state, WorkloadId workload)
+{
+    ++count;
+    if (!fault.valid() && state.workload == workload && state.quarantined())
+        fault = state.id;
+}
+
+detail::InstanceOwnershipAccess::Capacity::Capacity(const Kernel& kernel) : limits_(kernel.control_->limits_)
+{
+    const auto live = kernel.control_->members(KernelView::Tree);
+    total_ = live.size();
+    for (const auto& instance : live)
+        usage_[instance.control_->runtime].observe(*instance.control_, {});
+}
+
+bool detail::InstanceOwnershipAccess::Capacity::released(const Instance& instance) const
+{
+    return released_.count(instance.control_->id) != 0;
+}
+
+void detail::InstanceOwnershipAccess::Capacity::retire(const Instance& instance, bool keepRoot)
+{
+    if (instance.control_->state == InstanceState::Disposed || released(instance))
+        return;
+    std::vector<Instance> subtree{instance};
+    expand(subtree);
+    for (std::size_t i = keepRoot ? 1 : 0; i < subtree.size(); ++i) {
+        const auto& state = *subtree[i].control_;
+        if (released_.insert(state.id).second) {
+            --usage_.at(state.runtime).count;
+            --total_;
+        }
+    }
+}
+
+Result<void> detail::InstanceOwnershipAccess::Capacity::add(RuntimeId runtime, std::size_t depth)
+{
+    auto& used = usage_[runtime];
+    auto allowed = used.check(limits_, total_, depth);
+    if (allowed.hasValue()) {
+        ++used.count;
+        ++total_;
+    }
+    return allowed;
+}
+
+/** @brief 预检不触发插件，不从配置或全局错误推断任务是否受影响。 */
+Result<void> detail::KernelControl::admit(RuntimeId runtime, WorkloadId workload, std::size_t depth) const
+{
+    const auto live = members(KernelView::Tree);
+    RuntimeUsage usage;
+    for (const auto& instance : live)
+        if (instance.control_->runtime == runtime)
+            usage.observe(*instance.control_, workload);
+    return usage.check(limits_, live.size(), depth);
+}
+
+/** @brief 仅使用真实根的终态输入，重挂与首次挂载复用同一准入及登记路径。 */
+Result<Instance> detail::KernelControl::remount(const Instance& previous)
+{
+    using Output = Result<Instance>;
+    if (!scheduler_->isCurrentThread())
+        return Output::failure(makeError(ErrorCode::WrongThread, "remount requires owner thread"));
+    const auto& state = previous.control_;
+    const auto* source = state ? std::get_if<InstanceControl::Root>(&state->origin) : nullptr;
+    if (!source || source->lock().get() != this)
+        return Output::failure(makeError(ErrorCode::InvalidArgument, "remount needs a root of this kernel"));
+    if (state->state != InstanceState::Disposed || state->deliveryBlocked())
+        return Output::failure(makeError(ErrorCode::ContextClosing, "remount requires a quiescent disposed instance"));
+    auto mutableAccess = previous.checkMutation();
+    if (!mutableAccess.hasValue())
+        return Output::failure(mutableAccess.error());
+    for (const auto& entry : runtimes_)
+        if (entry.second.id() == state->runtime)
+            return mountRoot({entry.second, state->config, state->realms, state->additionalDependencies,
+                              state->workload, state->hostOwner});
+    return Output::failure(makeError(ErrorCode::InvalidArgument, "runtime no longer registered"));
 }
 
 Result<std::shared_ptr<const detail::InstanceOwnerIdentity>>
@@ -1439,11 +1556,8 @@ detail::InstanceOwnershipAccess::prepare(const Instance& instance, std::shared_p
         if (!claim || claim->state != ReplacementScopeState::Prepared || !member.preparedForPublication())
             return Output::failure(
                 makeError(ErrorCode::ConfigConflict, "ownership adoption requires prepared candidate"));
-        auto children = member.ownedChildren();
-        if (!children.hasValue())
-            return Output::failure(children.error());
-        for (auto& child : children.value())
-            pending.push_back(std::move(child));
+        for (const auto& child : member.control_->children)
+            pending.push_back(Instance(child));
         members.push_back({std::move(member), std::move(previous).value()});
     }
     return Output::success(PreparedInstanceOwnership(std::move(owner), std::move(members)));
@@ -1486,14 +1600,13 @@ Result<OperationHandle> Instance::operation() const
     return Result<OperationHandle>::success({control_->revision, control_->target.task(), control_->operationId, control_->id});
 }
 
-/** @brief 根据宿主操作账目查询，避免调用方替换句柄内 Task 影响查询。 */
+/** @brief 只读回执只需核对来源，无需在实例中查询历史。 */
 Task<StableReport> Instance::awaitTarget(const OperationHandle& operation) const
 {
     if (!control_->scheduler->isCurrentThread()) return detail::queryFailure<StableReport>(ErrorCode::WrongThread, "awaitTarget requires owner thread");
-    auto found = control_->operations.find(operation.id);
-    if (operation.instance != control_->id || found == control_->operations.end())
-        return detail::queryFailure<StableReport>(ErrorCode::InvalidArgument, "foreign or unknown operation");
-    return found->second;
+    if (operation.instance != control_->id)
+        return detail::queryFailure<StableReport>(ErrorCode::InvalidArgument, "foreign operation");
+    return operation.target;
 }
 
 /** @brief 只观察当前有效或后续新代次，不保存历史上下文或赋予跨代能力。 */
@@ -1527,12 +1640,12 @@ Task<Context> Instance::whenActiveAfter(Epoch afterEpoch) const
     return result.task();
 }
 
-/** @brief 返回已登记代次的历史激活任务，不隐式创建未来等待项。 */
+/** @brief 新代次启动时替换实例持有的 Promise，既有 Task 仍观察原代次。 */
 Task<ActiveReport> Instance::awaitActive(Epoch epoch) const
 {
     if (!control_->scheduler->isCurrentThread()) return detail::queryFailure<ActiveReport>(ErrorCode::WrongThread, "awaitActive requires owner thread");
-    auto found = control_->active.find(epoch);
-    if (found == control_->active.end()) return detail::queryFailure<ActiveReport>(ErrorCode::InvalidArgument, "unknown epoch");
-    return found->second.task();
+    if (!control_->active || control_->epoch != epoch)
+        return detail::queryFailure<ActiveReport>(ErrorCode::InvalidArgument, "not the latest started epoch");
+    return control_->active->task();
 }
 } // namespace plugin_runtime

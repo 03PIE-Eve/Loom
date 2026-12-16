@@ -1,6 +1,7 @@
 /** @file session.cpp
  * @brief 真实 Kernel/Coordinator/Store 验证候选、期望启停、保存及关闭装配。
  */
+#include "../support/kernel_definition.hpp"
 #include <plugin_runtime/loader/kernel_driver.hpp>
 #include <plugin_runtime/loader/session.hpp>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
@@ -106,19 +107,14 @@ struct Scene {
                                                 : completedTask();
                                  })
                 .value();
-        auto driver = std::make_shared<KernelReconcileDriver>(scheduler, kernel,
-                                                              std::vector<KernelPlugin>{{"demo", runtime, {}, module}});
-        session =
-            std::make_shared<ConfigurationSession>(scheduler, driver,
-                                                   std::vector<PluginDefinition>{{"demo",
-                                                                                  {},
-                                                                                  [&](const std::string&) {
-                                                                                      if (schemaHook)
-                                                                                          schemaHook();
-                                                                                      return Result<void>::success();
-                                                                                  },
-                                                                                  module}},
-                                                   writer, writer->disk);
+        auto schema = [&](const std::string&) {
+            if (schemaHook)
+                schemaHook();
+            return Result<void>::success();
+        };
+        auto definitions = ConfigurationDefinitions::create({{{"demo", {}, schema, module}, runtime}}).value();
+        auto driver = KernelReconcileDriver::configured(scheduler, kernel, definitions);
+        session = std::make_shared<ConfigurationSession>(scheduler, driver, writer, writer->disk);
     }
     /** @brief 不用 sleep 猜测协议阶段。 */
     void pump() { scheduler->runUntilIdle().value(); }
@@ -316,12 +312,9 @@ void reentry()
     auto kernel = std::make_shared<Kernel>(scheduler);
     auto writer = std::make_shared<Writer>();
     auto runtime = kernel->registerPlugin("demo", [](Context) { return completedTask(); }).value();
-    auto driver =
-        std::make_shared<KernelReconcileDriver>(scheduler, kernel, std::vector<KernelPlugin>{{"demo", runtime}});
-    auto session = std::make_shared<ConfigurationSession>(
-        scheduler, driver,
-        std::vector<PluginDefinition>{{"demo", {}, [](const std::string&) { return Result<void>::success(); }}}, writer,
-        writer->disk);
+    auto definitions = ConfigurationDefinitions::create({testing::kernelDefinition("demo", runtime)}).value();
+    auto driver = KernelReconcileDriver::configured(scheduler, kernel, definitions);
+    auto session = std::make_shared<ConfigurationSession>(scheduler, driver, writer, writer->disk);
     auto draft = session->preview("formatVersion: 1\nplugins: [{id: r, plugin: demo}]").value();
     scheduler->onPost = [&] {
         closed.emplace(session->close());

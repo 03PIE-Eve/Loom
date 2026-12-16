@@ -193,6 +193,8 @@ void failedChild()
         return completedTask();
     });
     auto p = kernel.registerPlugin("parent", [&](Context context) {
+        if (context.config() == "healthy")
+            return completedTask();
         CHECK(context.inject(child).hasValue());
         CHECK(context.onCleanup([&](CleanupContext) { parentCleaned = true; return completedTask(); }).hasValue());
         return completedTask();
@@ -210,9 +212,100 @@ void failedChild()
     CHECK(stopped.tryResult()->value().errors[0].message == "child retained");
     const auto parentId = parent.snapshot().value().instance;
     CHECK(kernel.findInstance(parentId).hasValue() && kernel.snapshot().value().instances.size() == 1);
+    const auto tree = kernel.snapshot(KernelView::Tree).value();
+    CHECK(tree.instances.size() == 2 && tree.instances[0].quarantined && tree.instances[1].quarantined);
+    CHECK(tree.instances[1].parent == parentId && tree.instances[1].stopping);
+    CHECK(kernel.checkMount(p).error().code == ErrorCode::InstanceQuarantined);
+    auto group = kernel.holdPublication().value();
+    CHECK(kernel.mountHeld(group, p).error().code == ErrorCode::InstanceQuarantined);
+    CHECK(group.abort().hasValue());
+    scheduler->runUntilIdle().value();
+    for (int i = 0; i < 1024; ++i) {
+        const auto rejected = kernel.mount(p, std::to_string(i));
+        CHECK(!rejected.hasValue() && rejected.error().code == ErrorCode::InstanceQuarantined);
+        CHECK(rejected.error().instance == parentId);
+    }
+    CHECK(scheduler->pending() == 0 && kernel.snapshot(KernelView::Tree).value().instances.size() == 2);
+    auto healthy = kernel.mount(p, "healthy", {}, {}, WorkloadId(7)).value();
+    scheduler->runUntilIdle().value();
+    CHECK(healthy.snapshot().value().state == InstanceState::Active);
+    auto done = healthy.stop();
+    scheduler->runUntilIdle().value();
+    CHECK(done.tryResult()->value().quiescent);
+    auto next = kernel.remount(healthy).value();
+    scheduler->runUntilIdle().value();
+    CHECK(next.snapshot().value().workload == WorkloadId(7));
     auto closed = kernel.close();
     CHECK(scheduler->runUntilIdle().hasValue() && !closed.tryResult()->value().quiescent);
     CHECK(kernel.findInstance(parentId).hasValue() && kernel.snapshot().value().instances.size() == 1);
+}
+
+/** @brief 在激活前、等待清理时和静止后分别检查预算，更新和停止不需要新名额。 */
+void admission()
+{
+    auto scheduler = std::make_shared<FakeScheduler>();
+    Kernel kernel(scheduler, {2, 1, 2});
+    Promise<void> gate;
+    auto delayed = kernel.registerPlugin("delayed", [&](Context context) {
+        CHECK(context.onCleanup([&](CleanupContext) { return gate.task(); }).hasValue());
+        return completedTask();
+    }).value();
+    auto other = kernel.registerPlugin("other", [](Context) { return completedTask(); }).value();
+    auto spare = kernel.registerPlugin("spare", [](Context) { return completedTask(); }).value();
+    auto first = kernel.mount(delayed).value();
+    CHECK(kernel.checkMount(delayed, {}, {}, WorkloadId(9)).error().code == ErrorCode::ResourceExhausted);
+    auto group = kernel.holdPublication().value();
+    auto second = kernel.mountHeld(group, other).value();
+    CHECK(kernel.mount(spare).error().code == ErrorCode::ResourceExhausted);
+    scheduler->runUntilIdle().value();
+    CHECK(group.commit().hasValue());
+    auto changed = second.update("changed", 1).value();
+    auto stop = first.stop();
+    scheduler->runUntilIdle().value();
+    CHECK(changed.target.tryResult()->value().outcome == StableOutcome::Active);
+    const auto draining = first.snapshot().value();
+    CHECK(!stop.isReady() && draining.stopping && !draining.quarantined);
+    CHECK(kernel.checkMount(spare).error().code == ErrorCode::ResourceExhausted);
+    gate.resolve();
+    scheduler->runUntilIdle().value();
+    CHECK(stop.tryResult()->value().quiescent && kernel.checkMount(spare).hasValue());
+    CHECK(kernel.mount(spare).hasValue());
+    CHECK(kernel.remount(first).error().code == ErrorCode::ResourceExhausted);
+    auto closed = kernel.close();
+    scheduler->runUntilIdle().value();
+    CHECK(closed.tryResult()->value().quiescent && kernel.snapshot(KernelView::Tree).value().instances.empty());
+}
+
+/** @brief 长寿命父代反复复用一个子名额，子代只能观察，不能晋升为根。 */
+void turnover()
+{
+    auto scheduler = std::make_shared<FakeScheduler>();
+    Kernel kernel(scheduler, {3, 2, 2});
+    auto runtime = kernel.registerPlugin("node", [](Context) { return completedTask(); }).value();
+    auto root = kernel.mount(runtime, {}, {}, {}, WorkloadId(41)).value();
+    scheduler->runUntilIdle().value();
+    const auto parent = root.whenActiveAfter().tryResult()->value();
+    for (int i = 0; i < 10000; ++i) {
+        auto child = parent.inject(runtime).value();
+        scheduler->runUntilIdle().value();
+        if (i == 0) {
+            const auto tree = kernel.snapshot(KernelView::Tree).value();
+            CHECK(tree.instances.size() == 2 && tree.limits.maximumDepth == 2);
+            CHECK(tree.instances[1].parent == tree.instances[0].instance);
+            CHECK(tree.instances[1].workload == WorkloadId(41));
+            CHECK(!kernel.findInstance(tree.instances[1].instance).hasValue());
+            CHECK(parent.inject(runtime).error().code == ErrorCode::ResourceExhausted);
+            Runtime leaf([](Context) { return completedTask(); });
+            auto nested = child.whenActiveAfter().tryResult()->value().inject(leaf);
+            CHECK(!nested.hasValue() && nested.error().code == ErrorCode::ResourceExhausted);
+        }
+        auto stopped = child.stop();
+        scheduler->runUntilIdle().value();
+        CHECK(stopped.tryResult()->value().quiescent && root.snapshot().value().children == 0);
+    }
+    auto closed = kernel.close();
+    scheduler->runUntilIdle().value();
+    CHECK(closed.tryResult()->value().quiescent);
 }
 
 /** @brief 共享已登记 Runtime 和服务索引的子实例仍不具有根重挂资格。 */
@@ -230,6 +323,12 @@ void rootProvenance()
     auto direct = Instance::mount(runtime, scheduler, {}, std::make_shared<ServiceRegistry>(kernel.services()));
     scheduler->runUntilIdle().value();
     CHECK(child && child->ready().tryResult()->hasValue() && direct.ready().tryResult()->hasValue());
+
+    auto childStop = child->stop();
+    scheduler->runUntilIdle().value();
+    CHECK(childStop.tryResult()->value().quiescent);
+    CHECK(parent.snapshot().value().children == 0);
+    CHECK(!kernel.remount(*child).hasValue());
 
     auto parentStop = parent.stop();
     auto directStop = direct.stop();
@@ -400,6 +499,8 @@ int main(int argc, char** argv)
         else if (name == "cycle") ownershipCycle();
         else if (name == "update_realms") updateAndRealms();
         else if (name == "failure") failedChild();
+        else if (name == "admission") admission();
+        else if (name == "turnover") turnover();
         else if (name == "root_provenance") rootProvenance();
         else if (name == "guards") injectionGuards();
         else if (name == "reentrant_stop") reentrantStop();

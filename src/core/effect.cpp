@@ -362,19 +362,17 @@ Task<CleanupReport> EffectScope::close() const
     return control_->closed.task();
 }
 
-/**
- * @brief 在所属调度器线程读取作用域及其 effect 的状态。
- * @return 成功时返回作用域快照，非所属线程调用时返回错误。
- */
-bool EffectScope::deliveryBlocked() const noexcept
+/** @brief 只把投递失败与已失败的清理计为故障，异步排空期间仍然等待。 */
+bool EffectScope::faulted() const noexcept
 {
     if (!control_)
         return true;
     for (const auto& entry : control_->effects)
-        if (entry.second->deliveryBlocked.load())
+        if (entry.second->deliveryBlocked.load() || !entry.second->failedCleanups.empty())
             return true;
     return false;
 }
+/** @brief 在所属线程复制作用域和清理组诊断。 */
 Result<ScopeSnapshot> EffectScope::snapshot() const
 {
     if (!control_->scheduler->isCurrentThread()) return Result<ScopeSnapshot>::failure(makeError(ErrorCode::WrongThread, "scope snapshot requires owner thread"));

@@ -40,12 +40,6 @@ struct Scene {
                "'}}\nplugins: [{id: one, plugin: plugin, module: " + alias + (disabled ? ", disabled: true" : "") +
                "}]";
     }
-    ValidatedCandidate candidate(bool disabled = false)
-    {
-        return validateCandidate(parseConfiguration(text("native/module.json", "native", disabled)).value(),
-                                 definitions())
-            .value();
-    }
 };
 void registration()
 {
@@ -71,7 +65,8 @@ void registration()
 void catalog()
 {
     Scene s;
-    CHECK(s.candidate().source().structure().modules().size() == 1 && s.schemas == 1 && s.calls == 0);
+    auto parsed = validateCandidate(parseConfiguration(s.text()).value(), s.definitions()).value();
+    CHECK(parsed.source().structure().modules().size() == 1 && s.schemas == 1 && s.calls == 0);
     for (const auto& bad : {s.text("changed.json"), s.text("native/module.json", "builtin"),
                             std::string("formatVersion: 1\nmodules: {unknown: {manifest: x}}\nplugins: []")})
         CHECK(!validateCandidate(parseConfiguration(bad).value(), s.definitions()).hasValue() && s.schemas == 1);
@@ -97,23 +92,27 @@ void availability()
         return ready ? Result<void>::success()
                      : Result<void>::failure(makeError(ErrorCode::ModulePinned, "unavailable"));
     };
-    auto driver = std::make_shared<KernelReconcileDriver>(
-        s.scheduler, s.kernel, std::vector<KernelPlugin>{{"plugin", s.runtime, {}, s.module, gate}});
-    CHECK(driver->preflight(s.candidate()).hasValue() && s.calls == 0);
+    auto definitions = ConfigurationDefinitions::create({{s.definitions().front(), s.runtime, {}, gate}}).value();
+    auto driver = KernelReconcileDriver::configured(s.scheduler, s.kernel, definitions);
+    auto candidate = [&](bool disabled = false) {
+        auto source = parseConfiguration(s.text("native/module.json", "native", disabled)).value();
+        return definitions->validate(std::move(source)).value();
+    };
+    CHECK(driver->preflight(candidate()).hasValue() && s.calls == 0);
     ready = false;
-    CHECK(driver->preflight(s.candidate()).error().code == ErrorCode::ModulePinned);
-    CHECK(driver->preflight(s.candidate(true)).hasValue());
+    CHECK(driver->preflight(candidate()).error().code == ErrorCode::ModulePinned);
+    CHECK(driver->preflight(candidate(true)).hasValue());
     throws = true;
-    CHECK(driver->preflight(s.candidate()).error().code == ErrorCode::ConfigInvalid);
-    CHECK(driver->preflight(s.candidate(true)).hasValue());
+    CHECK(driver->preflight(candidate()).error().code == ErrorCode::ConfigInvalid);
+    CHECK(driver->preflight(candidate(true)).hasValue());
     throws = false;
     ready = true;
     ConfigurationCoordinator coordinator(s.scheduler, driver);
-    auto applied = coordinator.accept(s.candidate(), 0).value();
+    auto applied = coordinator.accept(candidate(), 0).value();
     CHECK(s.scheduler->runUntilIdle().hasValue() &&
           applied.settled.tryResult()->value().outcome == PlanOutcome::Applied);
     ready = false;
-    auto disabled = coordinator.accept(s.candidate(true), applied.revision).value();
+    auto disabled = coordinator.accept(candidate(true), applied.revision).value();
     CHECK(s.scheduler->runUntilIdle().hasValue() && disabled.settled.isReady() && driver->snapshot().value().empty());
     auto closed = coordinator.close();
     CHECK(s.scheduler->runUntilIdle().hasValue() && closed.tryResult()->value().quiescent);
@@ -122,18 +121,16 @@ void budget()
 {
     Scene s;
     CHECK(s.kernel->registerRuntime("runtime", s.runtime).hasValue());
-    KernelReconcileDriver driver(s.scheduler, s.kernel,
-                                 {{"plugin",
-                                   s.runtime,
-                                   {ServiceRequirement::of<int>({"a", 1}), ServiceRequirement::of<int>({"b", 1})},
-                                   s.module,
-                                   {},
-                                   1}});
+    auto definitions = ConfigurationDefinitions::create({
+        {s.definitions().front(), s.runtime, {ServiceRequirement::of<int>({"a", 1}),
+                                             ServiceRequirement::of<int>({"b", 1})}, {}, 1}
+    }).value();
+    auto driver = KernelReconcileDriver::configured(s.scheduler, s.kernel, definitions);
     auto text = "formatVersion: 1\nmodules: {native: {manifest: native/module.json}}\nplugins: [{id: one, plugin: "
                 "plugin, module: native, inject: [a/v1, b/v1]}]";
-    auto candidate = validateCandidate(parseConfiguration(text).value(), s.definitions()).value();
-    CHECK(driver.preflight(candidate).error().message == "plugin dependency budget exceeded" && s.calls == 0);
-    CHECK(driver.close().isReady());
+    auto candidate = definitions->validate(parseConfiguration(text).value()).value();
+    CHECK(driver->preflight(candidate).error().message == "plugin dependency budget exceeded" && s.calls == 0);
+    CHECK(driver->close().isReady());
 }
 int main(int argc, char** argv)
 {
