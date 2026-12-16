@@ -136,6 +136,7 @@ if(BUILD_TESTING)
         set_tests_properties(platform.desktop_lifecycle platform.staged_bundles platform.workspace_recovery platform.bundled_trial_startup platform.bundled_confirmed_logs_recovery
             platform.staged_configuration_archive PROPERTIES
             LABELS "platform;windows;integration" ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 65)
+        set_tests_properties(platform.desktop_lifecycle PROPERTIES TIMEOUT 600)
         set_tests_properties(platform.staged_historical_output platform.staged_values_archive
             platform.staged_notification_archive platform.staged_notification_archive_fault PROPERTIES
             LABELS "platform;windows;integration;logging" ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 105)

@@ -95,6 +95,8 @@ jobs:
       - name: Build and verify the installed SDK
         id: archive
         shell: pwsh
+        env:
+          FULL_CAPACITY: ${{ inputs.plugin-commits && 'ON' || 'OFF' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $vs = $env:SDK_VS_ROOT
@@ -106,13 +108,17 @@ jobs:
             throw 'The SDK must be built with the fixed release compiler.'
           }
 
-          cmake --preset ela-msvc-release -DPLUGIN_RUNTIME_INSTALL_SDK=ON -DPLUGIN_RUNTIME_INSTALL_RUNTIME=OFF -DBUILD_TESTING=ON -DPLUGIN_RUNTIME_BUILD_EXAMPLES=OFF
+          cmake --preset ela-msvc-release -DPLUGIN_RUNTIME_INSTALL_SDK=ON -DPLUGIN_RUNTIME_INSTALL_RUNTIME=OFF -DBUILD_TESTING=ON -DPLUGIN_RUNTIME_BUILD_EXAMPLES=OFF "-DPLUGIN_RUNTIME_MK_CAPACITY=$env:FULL_CAPACITY"
           if ($LASTEXITCODE -ne 0) { throw 'SDK configuration failed.' }
           cmake --build --preset ela-msvc-release
           if ($LASTEXITCODE -ne 0) { throw 'SDK build failed.' }
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
           ctest --preset ela-msvc-release --no-tests=error -R '^(host\.(continuity|continuity_direct|continuity_cycles|lifecycle)|mk_a\.(simple|dynamic|failed_activation)|extensions\.package_companions|sdk\.(manifest_identity|workbench_prefix)|platform\.(configuration_cleanup|desktop_extensions|host_workspace|install_journal|offline_inspection|update_handoff|release_asset_acquisition|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_runtime_data_uninstall)$'
           if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
+          if ($env:FULL_CAPACITY -eq 'ON') {
+            ctest --preset ela-msvc-release -R '^mk_a\.qt_capacity$' --no-tests=error --verbose
+            if ($LASTEXITCODE -ne 0) { throw 'Qt generation capacity check failed.' }
+          }
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { return }
 
           $install = Join-Path $env:RUNNER_TEMP 'plugin_runtime-sdk-install'

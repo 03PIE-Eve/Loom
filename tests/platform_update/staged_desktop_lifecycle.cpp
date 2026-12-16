@@ -3,6 +3,7 @@
  */
 #include "staged_desktop_lifecycle.hpp"
 #include "host_controls.hpp"
+#include <QDebug>
 #include <QElapsedTimer>
 #include <QTest>
 #include <stdexcept>
@@ -36,39 +37,15 @@ void awaitRole(const Task<void>& task)
     const auto result = task.tryResult();
     if (!result->hasValue()) throw std::runtime_error(result->error().message);
 }
-} // namespace
 
-void exerciseDesktopLifecycle(Workbench& host)
+/** @brief 独立撤销旧服务引用，在所有上层插件退出后验证后台任务并恢复桌面。 */
+void exerciseRoleCycle(Workbench& host, const std::shared_ptr<std::optional<Context>>& context)
 {
-#ifdef Q_OS_WIN
-    QTemporaryDir scratch;
-    expect(scratch.isValid(), "No directory for workspace wake test.");
-    WorkspaceWake firstWake(scratch.path(), scratch.path());
-    WorkspaceWake secondWake(scratch.path(), scratch.path());
-    WorkspaceWake otherWake(scratch.path(), QDir(scratch.path()).filePath("other"));
-    expect(firstWake.valid() && !firstWake.existing() && secondWake.existing() &&
-           otherWake.valid() && !otherWake.existing(), "Workspace wake names collided.");
-    Promise<void> awakened;
-    firstWake.listen([awakened] { awakened.resolve(); });
-    expect(secondWake.signal(), "Workspace wake signal failed.");
-    awaitRole(awakened.task());
-#endif
     const auto kernel = host.kernel;
     const auto session = host.session;
-    const auto revision = take(session->snapshot()).coordinator.desiredRevision;
     const auto oldManager = host.extensionControls();
     const auto oldPages = take(kernel->services().find<ui::UiPagesService>({pagesService}));
     std::weak_ptr<DesktopView> original = host.desktop();
-    const auto activations = std::make_shared<int>(0);
-    const auto context = std::make_shared<std::optional<Context>>();
-    const auto background = take(kernel->registerPlugin("test.background", [context, activations](Context owner) {
-        ++*activations;
-        context->emplace(owner);
-        return completedTask();
-    }));
-    auto worker = take(kernel->mount(background));
-    awaitRole(worker.ready());
-    const auto before = take(worker.snapshot());
     Promise<void> gate;
     const auto delivered = gate.task().thenOn(host.scheduler, [context](const Result<void>& ready) {
         expect(ready.hasValue() && context->value().identity().hasValue(), "Background task lost its owner.");
@@ -118,11 +95,47 @@ void exerciseDesktopLifecycle(Workbench& host)
     expect(restored == host.desktop() && host.extensionControls() && host.extensionControls()->list().hasValue() &&
            !oldManager->list().hasValue() && host.writeOutput("desktop restored").hasValue(),
            "A service restart lost the desktop, failed to restore controls, or revived a stale handle.");
-    const auto after = take(worker.snapshot());
-    expect(*activations == 1 && before.instance == after.instance && before.epoch == after.epoch &&
-           after.state == InstanceState::Active, "An unrelated worker restarted during role changes.");
-    expect(host.kernel == kernel && host.session == session &&
-           take(session->snapshot()).coordinator.desiredRevision == revision,
-           "The workbench recreated its session or applied its target twice.");
+}
+} // namespace
+
+void exerciseDesktopLifecycle(Workbench& host)
+{
+#ifdef Q_OS_WIN
+    QTemporaryDir scratch;
+    expect(scratch.isValid(), "No directory for workspace wake test.");
+    WorkspaceWake firstWake(scratch.path(), scratch.path());
+    WorkspaceWake secondWake(scratch.path(), scratch.path());
+    WorkspaceWake otherWake(scratch.path(), QDir(scratch.path()).filePath("other"));
+    expect(firstWake.valid() && !firstWake.existing() && secondWake.existing() &&
+           otherWake.valid() && !otherWake.existing(), "Workspace wake names collided.");
+    Promise<void> awakened;
+    firstWake.listen([awakened] { awakened.resolve(); });
+    expect(secondWake.signal(), "Workspace wake signal failed.");
+    awaitRole(awakened.task());
+#endif
+    const auto kernel = host.kernel;
+    const auto session = host.session;
+    const auto revision = take(session->snapshot()).coordinator.desiredRevision;
+    const auto activations = std::make_shared<int>(0);
+    const auto context = std::make_shared<std::optional<Context>>();
+    const auto background = take(kernel->registerPlugin("test.background", [context, activations](Context owner) {
+        ++*activations;
+        context->emplace(owner);
+        return completedTask();
+    }));
+    auto worker = take(kernel->mount(background));
+    awaitRole(worker.ready());
+    const auto before = take(worker.snapshot());
+    constexpr int cycles = 100;
+    for (int cycle = 1; cycle <= cycles; ++cycle) {
+        exerciseRoleCycle(host, context);
+        const auto after = take(worker.snapshot());
+        expect(*activations == 1 && before.instance == after.instance && before.epoch == after.epoch &&
+               after.state == InstanceState::Active, "An unrelated worker restarted during role changes.");
+        expect(host.kernel == kernel && host.session == session &&
+               take(session->snapshot()).coordinator.desiredRevision == revision,
+               "The workbench recreated its session or applied its target twice.");
+        if (cycle % 10 == 0) qInfo() << "Desktop lifecycle cycles completed" << cycle;
+    }
 }
 } // namespace plugin_runtime::workbench
