@@ -428,15 +428,17 @@ try {
         $modelPreferences = Join-Path $llmFixtureProfile 'history/models.ini'
         $historyLocation = Join-Path $llmFixtureProfile 'history-location.ini'
         $sessionProfile = Join-Path $profilePath ('loom-ai-session/' + ('b' * 64))
-        $settings = @($preferences, $modelPreferences, $historyLocation,
-                      (Join-Path $profilePath 'loom-ai-model.json'), (Join-Path $profilePath 'loom-ai-ui.json'),
-                      (Join-Path $profilePath 'loom-ai-session.json'), (Join-Path $sessionProfile 'history-location.ini'))
-        foreach ($file in $settings) {
+        $pluginPreferences = @($modelPreferences, $historyLocation,
+                               (Join-Path $profilePath 'loom-ai-model.json'), (Join-Path $profilePath 'loom-ai-ui.json'),
+                               (Join-Path $profilePath 'loom-ai-session.json'), (Join-Path $sessionProfile 'history-location.ini'))
+        foreach ($file in ($pluginPreferences + $preferences)) {
             if (Test-Path -LiteralPath $file) { continue }
             $null = [IO.Directory]::CreateDirectory((Split-Path $file -Parent))
             Set-Content -LiteralPath $file -Value $suffix -Encoding UTF8
         }
-        $configurationHashes = @(Get-FileHash -LiteralPath ($settings + $sessionFile))
+        $platformHashes = @(Get-FileHash -LiteralPath @($preferences, $sessionFile))
+        $pluginHashes = @(Get-FileHash -LiteralPath $pluginPreferences)
+        $configurationHashes = $platformHashes + $pluginHashes
     } else {
         $configurationHashes = @()
     }
@@ -471,7 +473,7 @@ try {
                        (Join-Path $sessionProfile 'history/history.sqlite3'), (Join-Path $profilePath 'loom-ai-session/history-locations.json'),
                        (Join-Path $workspace 'user-export.md'), $externalConfig)
         foreach ($file in $preserved) { Set-Content -LiteralPath $file -Value $suffix -Encoding UTF8 }
-        $preservedHashes = @(Get-FileHash -LiteralPath $preserved)
+        $preservedHashes = @(Get-FileHash -LiteralPath $preserved) + $pluginHashes
         Invoke-InteractiveUninstall 'Cancel'
         foreach ($file in $configurationHashes) {
             if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "取消卸载更改了配置：$($file.Path)" }
@@ -485,7 +487,7 @@ try {
         Install-Release $setup 'configuration-delete-install' -FirstInstall
         Invoke-InteractiveUninstall 'Delete'
         $uninstallNeeded = $false
-        foreach ($file in $configurationHashes) {
+        foreach ($file in $platformHashes) {
             if (Test-Path -LiteralPath $file.Path) { throw "明确删除配置后仍存在：$($file.Path)" }
         }
         foreach ($file in $preservedHashes) {

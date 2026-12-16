@@ -1,5 +1,5 @@
 /** @file uninstall_data.cpp
- * @brief 验证平台卸载器的受限删除范围、旧偏好兼容和异常恢复。
+ * @brief 验证平台卸载器的受限删除范围、插件数据保全和异常恢复。
  */
 #include "uninstall_data.hpp"
 
@@ -71,11 +71,11 @@ struct Fixture {
     }
 };
 
-/** @brief 验证平台配置与冻结偏好清理范围，未知文件原样保留。 */
+/** @brief 仅清理平台和登记的工作区配置，插件偏好与其他文件逐字节保留。 */
 void removesOnlyOwnedConfiguration()
 {
     Fixture fixture;
-    const auto legacy = fixture.path("session.yaml");
+    const auto moduleWorkspace = fixture.path("session.yaml");
     const auto registered = fixture.root.filePath("registered project/session.yaml");
     const auto neverRegistered = fixture.root.filePath("unregistered project/session.yaml");
     const auto hashed = QString(64, QLatin1Char('a'));
@@ -84,11 +84,9 @@ void removesOnlyOwnedConfiguration()
     const auto session = QStringLiteral("loom-ai-session/") + hashed;
     const QStringList settings{
         "preferences/settings.json", "preferences/extension-updates.ini", "branding/brand.json",
-        "extensions/desktop-selection.json", bundle + "/state.json",
-        "loom-ai-model.json", "loom-ai-ui.json", "loom-ai-session.json", session + "/history-location.ini",
-        ai + "/history-location.ini", ai + "/history/models.ini"
+        "extensions/desktop-selection.json", bundle + "/state.json"
     };
-    for (const auto& path : {legacy, fixture.builtin, registered, neverRegistered}) write(path, workspaceYaml);
+    for (const auto& path : {moduleWorkspace, fixture.builtin, registered, neverRegistered}) write(path, workspaceYaml);
     for (const auto& path : settings) write(fixture.path(path), "fixture setting");
     fixture.registerPaths({registered, fixture.builtin, registered, fixture.root.filePath("missing/session.yaml")});
     const auto catalog = fixture.path("extensions/extensions.json");
@@ -104,6 +102,11 @@ void removesOnlyOwnedConfiguration()
 
     const QStringList preserved{
         fixture.path("platform-workspace/session.yaml.bak"),
+        fixture.path("loom-ai-model.json"),
+        fixture.path("loom-ai-ui.json"),
+        fixture.path("loom-ai-session.json"),
+        fixture.path(ai + "/history-location.ini"),
+        fixture.path(ai + "/history/models.ini"),
         fixture.path("loom-ai-model.json.bak"),
         fixture.path("loom-ai-new.json"),
         fixture.path("another-plugin/" + hashed + "/history-location.ini"),
@@ -126,13 +129,16 @@ void removesOnlyOwnedConfiguration()
     };
     for (const auto& path : preserved) write(path, "preserved fixture bytes");
     const auto external = fixture.root.filePath("external plugin models");
-    write(fixture.path(session + "/history-location.ini"), "[General]\ndirectory=" + external.toUtf8() + "\n");
+    const auto location = fixture.path(session + "/history-location.ini");
+    const auto preference = "[General]\ndirectory=" + external.toUtf8() + "\n";
+    write(location, preference);
 
     verify(clearPlatformSettings(fixture.profile), "Removing this profile's known configuration failed.");
-    for (const auto& path : {legacy, fixture.builtin, registered, fixture.registry})
+    for (const auto& path : {moduleWorkspace, fixture.builtin, registered, fixture.registry})
         verify(!QFile::exists(path), "Workspace configuration or registry still exists.");
     for (const auto& path : settings)
         verify(!QFile::exists(fixture.path(path)), "A known setting file still exists.");
+    verifyContents(location, preference);
     for (const auto& path : preserved) verifyContents(path, "preserved fixture bytes");
     verifyContents(neverRegistered, workspaceYaml);
     const auto unchangedCatalog = QJsonDocument(catalogContents).toJson(QJsonDocument::Compact);
@@ -140,11 +146,13 @@ void removesOnlyOwnedConfiguration()
 
     verify(clearPlatformSettings(fixture.profile), "Configuration cleanup could not be repeated.");
     verifyContents(catalog, unchangedCatalog);
+    verifyContents(location, preference);
+    for (const auto& path : preserved) verifyContents(path, "preserved fixture bytes");
     verify(clearPlatformSettings(fixture.root.filePath("profile absent")), "An absent profile should require no cleanup.");
 }
 
-/** @brief 验证枚举失败时完整保留原数据并允许重试。 */
-void rejectsIncompleteProfileEnumeration()
+/** @brief 只有平台更新目录的异常阻塞清理，插件路径不参与枚举和校验。 */
+void checksDirectoryOwnership()
 {
     const auto digest = QString(64, QLatin1Char('e'));
     const QStringList roots{"bundle-updates", "loom-ai-session", "loom-ai"};
@@ -160,7 +168,14 @@ void rejectsIncompleteProfileEnumeration()
         write(earlier, "preserve");
         write(catalog, preference);
         fixture.registerPaths({});
-        auto preserved = [&] {
+        const bool owned = relative.startsWith(roots.front());
+        auto verifyScope = [&](bool cleared) {
+            verify(cleared != owned, "An obstruction affected the wrong cleanup scope.");
+            if (cleared) {
+                verify(!QFile::exists(fixture.builtin) && !QFile::exists(earlier) && !QFile::exists(fixture.registry),
+                       "An unrelated plugin directory prevented cleanup.");
+                return;
+            }
             verifyContents(fixture.builtin, workspaceYaml);
             verifyContents(earlier, "preserve");
             verifyContents(catalog, preference);
@@ -168,8 +183,7 @@ void rejectsIncompleteProfileEnumeration()
         };
 
         write(path, "not a directory");
-        verify(!clearPlatformSettings(fixture.profile), "Accepted a file in place of a profile directory.");
-        preserved();
+        verifyScope(clearPlatformSettings(fixture.profile));
         verifyContents(path, "not a directory");
         verify(QFile::remove(path), "Could not release fixture file.");
 
@@ -180,8 +194,7 @@ void rejectsIncompleteProfileEnumeration()
                "Could not create an isolated empty junction.");
         const bool accepted = clearPlatformSettings(fixture.profile);
         verify(RemoveDirectoryW(alias.toStdWString().c_str()), "Could not release the isolated junction.");
-        verify(!accepted, "Accepted an empty junction as a profile directory.");
-        preserved();
+        verifyScope(accepted);
         verify(QDir().mkpath(path), "Could not create empty profile directory.");
         QString setting;
         if (roots.contains(relative)) {
@@ -193,18 +206,23 @@ void rejectsIncompleteProfileEnumeration()
             verify(lock != INVALID_HANDLE_VALUE, "Could not exclusively open the test directory.");
             const bool acceptedBusy = clearPlatformSettings(fixture.profile);
             CloseHandle(lock);
-            verify(!acceptedBusy, "A sharing violation was mistaken for an empty profile.");
-            preserved();
+            verifyScope(acceptedBusy);
             verifyContents(setting, "nested preference");
         }
         verify(clearPlatformSettings(fixture.profile) && !QFile::exists(earlier) && !QFile::exists(fixture.builtin) &&
-               !QFile::exists(fixture.registry) && (setting.isEmpty() || !QFile::exists(setting)),
+               !QFile::exists(fixture.registry),
                "Could not retry after resolving the profile obstruction.");
+        if (!setting.isEmpty()) {
+            if (owned)
+                verify(!QFile::exists(setting), "Update state was not cleared.");
+            else
+                verifyContents(setting, "nested preference");
+        }
     }
 }
 
-/** @brief 旧偏好被硬链接时整个预检必须失败。 */
-void rejectsLinkedAiPreferences()
+/** @brief 平台不打开插件偏好做删除预检，多链接文件和链接目标均保持原样。 */
+void preservesLinkedPluginPreferences()
 {
     const QStringList settings{
         "loom-ai-model.json", "loom-ai-ui.json", "loom-ai-session.json",
@@ -219,8 +237,8 @@ void rejectsLinkedAiPreferences()
         verify(CreateHardLinkW(QDir::toNativeSeparators(document).toStdWString().c_str(),
                                QDir::toNativeSeparators(path).toStdWString().c_str(), nullptr),
                "Could not hard-link the isolated AI setting.");
-        verify(!clearPlatformSettings(fixture.profile), "Cleanup accepted a hard-linked AI setting.");
-        verifyContents(fixture.builtin, workspaceYaml);
+        verify(clearPlatformSettings(fixture.profile) && !QFile::exists(fixture.builtin),
+               "An unrelated plugin preference blocked platform cleanup.");
         verifyContents(document, "preserve these notes");
         verifyContents(path, "preserve these notes");
     }
@@ -276,8 +294,8 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     try {
         removesOnlyOwnedConfiguration();
-        rejectsIncompleteProfileEnumeration();
-        rejectsLinkedAiPreferences();
+        checksDirectoryOwnership();
+        preservesLinkedPluginPreferences();
         rejectsUnsafeTargetsBeforeDeleting();
         return 0;
     } catch (const std::exception& error) {

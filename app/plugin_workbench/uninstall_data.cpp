@@ -1,7 +1,6 @@
 /** @file uninstall_data.cpp
  * @brief 用户明确请求清理平台配置时，先固定并核验全部文件句柄，再提交删除。
  */
-#include "legacy_preferences_p.hpp"
 #include "uninstall_data.hpp"
 #include "platform_update_win.hpp"
 #include "native_file_p.hpp"
@@ -135,8 +134,8 @@ bool readWorkspaceRegistry(const QString& path, QStringList& paths)
     return true;
 }
 
-/** @brief 仅检查直接下属的摘要目录，合并版旧配置另有嵌套文件。 */
-bool planProfiles(const QDir& root, const QString& preference, SettingsFiles& files, bool legacy = false)
+/** @brief 只清理系统包更新目录中以摘要命名的直接子目录内的状态文件。 */
+bool planBundleUpdates(const QDir& root, SettingsFiles& files)
 {
     const OpenedPath parent(root.absolutePath(), true, false);
     if (!parent.valid()) return missing(parent.error());
@@ -151,27 +150,9 @@ bool planProfiles(const QDir& root, const QString& preference, SettingsFiles& fi
         const QDir profile(root.filePath(name));
         const OpenedPath child(profile.absolutePath(), true, false);
         if (!child.valid() || !samePath(profile.absolutePath(), child.finalPath()) ||
-            !planRemoval(profile.filePath(preference), false, files)) return false;
-        if (legacy) {
-            const QDir history(profile.filePath(QLatin1String(legacy_preferences::history)));
-            const OpenedPath pin(history.absolutePath(), true, false);
-            if (!pin.valid() && missing(pin.error())) continue;
-            if (!pin.valid() || !samePath(history.absolutePath(), pin.finalPath()) ||
-                !planRemoval(history.filePath(QLatin1String(legacy_preferences::models)), false, files)) return false;
-        }
+            !planRemoval(profile.filePath("state.json"), false, files)) return false;
     }
     return !error;
-}
-
-/** @brief 即使旧插件已经卸载，也只清理冻结白名单内的偏好。 */
-bool planLegacyPreferences(const QDir& root, SettingsFiles& files)
-{
-    namespace old = legacy_preferences;
-    for (const auto* name : old::files)
-        if (!planRemoval(root.filePath(QLatin1String(name)), false, files)) return false;
-    const auto location = QLatin1String(old::location);
-    return planProfiles(QDir(root.filePath(QLatin1String(old::sessionProfiles))), location, files) &&
-           planProfiles(QDir(root.filePath(QLatin1String(old::combinedProfiles))), location, files, true);
 }
 
 /** @brief 锁定扩展目录并原子移除语言选择，保留其余索引内容。 */
@@ -232,8 +213,7 @@ bool clearPlatformSettings(const QString& profile)
                              "branding/brand.json", "extensions/desktop-selection.json"}) {
         if (!planRemoval(root.filePath(QLatin1String(name)), false, files)) return false;
     }
-    if (!planProfiles(QDir(root.filePath("bundle-updates")), "state.json", files) ||
-        !planLegacyPreferences(root, files)) return false;
+    if (!planBundleUpdates(QDir(root.filePath("bundle-updates")), files)) return false;
     if (!planRemoval(registry, false, files)) return false;
     FILE_DISPOSITION_INFO remove{TRUE};
     const auto marked = std::find_if_not(files.begin(), files.end(), [&](const auto& file) {
