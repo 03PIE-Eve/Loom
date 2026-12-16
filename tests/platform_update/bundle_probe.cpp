@@ -45,11 +45,16 @@ enum class StagedCase {
     NotificationArchive, NotificationArchiveFault, WorkspaceRecovery, Language, DesktopLifecycle, LiveUpdate
 };
 
-/** @brief 将命令行场景映射到测试入口，并指示是否需要第二个进程验证持久化。 */
-struct StagedCaseMode { const char* argument; StagedCase test; bool reopen; };
+/** @brief 指定装配场景是否需要冷启动验证，以及每个子进程的运行时限。 */
+struct StagedCaseMode {
+    const char* argument;
+    StagedCase test;
+    bool reopen;
+    int processSeconds = 45;
+};
 constexpr StagedCaseMode stagedCases[]{
     {"--workbench", StagedCase::Workbench, false},
-    {"--desktop-lifecycle", StagedCase::DesktopLifecycle, false},
+    {"--desktop-lifecycle", StagedCase::DesktopLifecycle, false, PLUGIN_RUNTIME_DESKTOP_LIFECYCLE_SECONDS},
     {"--live-update", StagedCase::LiveUpdate, true},
     {"--language", StagedCase::Language, true},
     {"--trial", StagedCase::Trial, true},
@@ -827,7 +832,7 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
         child.setArguments(childArguments);
         child.start();
         require(child.waitForStarted(5000), "The staged workbench process could not start.");
-        if (!child.waitForFinished(45000)) {
+        if (!child.waitForFinished(test.processSeconds * 1000)) {
             child.kill();
             child.waitForFinished(5000);
             throw std::runtime_error("The staged workbench process did not close: " + child.readAll().toStdString());

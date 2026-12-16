@@ -136,7 +136,12 @@ if(BUILD_TESTING)
         set_tests_properties(platform.desktop_lifecycle platform.staged_bundles platform.workspace_recovery platform.bundled_trial_startup platform.bundled_confirmed_logs_recovery
             platform.staged_configuration_archive PROPERTIES
             LABELS "platform;windows;integration" ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 65)
-        set_tests_properties(platform.desktop_lifecycle PROPERTIES TIMEOUT 600)
+        # 百轮共用一个子进程，外层另外预留暂存目录、启动和回收时间。
+        set(desktop_lifecycle_seconds 180)
+        target_compile_definitions(plugin_runtime_platform_bundle_probe PRIVATE
+            PLUGIN_RUNTIME_DESKTOP_LIFECYCLE_SECONDS=${desktop_lifecycle_seconds})
+        math(EXPR desktop_lifecycle_timeout "${desktop_lifecycle_seconds} + 20")
+        set_tests_properties(platform.desktop_lifecycle PROPERTIES TIMEOUT ${desktop_lifecycle_timeout})
         set_tests_properties(platform.staged_historical_output platform.staged_values_archive
             platform.staged_notification_archive platform.staged_notification_archive_fault PROPERTIES
             LABELS "platform;windows;integration;logging" ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 105)
