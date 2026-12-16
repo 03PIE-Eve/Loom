@@ -1,16 +1,18 @@
 # Windows 安装包
 
-从 [正式发布页](https://github.com/03PIE-Eve/Loom/releases) 下载 Loom 的 Windows x64 安装器，选择简体中文或 English，然后选择目录与快捷方式。安装范围为当前用户，默认目录为 `%LOCALAPPDATA%\Programs\PluginWorkbench-79f2e725`。从开始菜单的 **Loom** 打开工作台。安装包包含工作台、三个锁定的默认插件包和运行库，安装过程可离线完成。
-
-## 从 1.1 升级
-
-先备份工作区、插件自己的数据和原安装包。保存工作并退出所有正在运行的 Loom 实例，随后运行新安装器。Loom 2.0 使用工作台契约 8，原生扩展需重新构建。建议先在新工作区确认桌面和扩展，再打开已有工作区。安装器不包含 AI 插件。
-
-在安装器所在目录运行以下命令，核对结果与同一发行页提供的 `Loom-2.0.0-windows-x64-setup.exe.sha256`中的 SHA-256 是否一致。
+下载 [Loom 2.0.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.0.0/Loom-2.0.0-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.0.0/Loom-2.0.0-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
 
 ```powershell
 Get-FileHash .\Loom-2.0.0-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 从 1.1 升级
+
+先备份工作区、插件自己的数据和原安装包。保存工作并退出所有正在运行的 Loom 实例。Loom 2.0 使用工作台契约 8，原生扩展需重新构建。升级后建议先在新工作区确认桌面和扩展，再打开已有工作区。
+
+## 安装与启动
+
+运行安装器，选择简体中文或 English，然后选择目录与快捷方式。安装范围为当前用户，默认目录为 `%LOCALAPPDATA%\Programs\PluginWorkbench-79f2e725`。工作台、三个默认插件和运行库可以离线安装，无需 AI 套件。安装完成后从开始菜单打开 **Loom**。
 
 ## 打开工作区
 
