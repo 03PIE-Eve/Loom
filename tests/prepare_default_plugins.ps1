@@ -1,4 +1,10 @@
-# Run from the platform checkout with PowerShell and CMake. All GitHub responses are simulated.
+﻿<#
+.SYNOPSIS
+在临时目录模拟 GitHub 响应，验证固定版本下载、清单原始字节、组装与失败清理。
+.OUTPUTS
+全部通过时输出完成提示，失败时抛出断言错误。
+#>
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression
@@ -12,10 +18,28 @@ $script:utf8 = [Text.UTF8Encoding]::new($false)
 $script:routes = @{}
 $script:requested = [Collections.Generic.List[string]]::new()
 
+<#
+.SYNOPSIS
+核对实际结果，在首个失败处停止。
+.PARAMETER Condition
+测试条件。
+.PARAMETER Message
+失败说明。
+.OUTPUTS
+无。
+#>
 function Assert-PluginRuntimeFixture([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw $Message }
 }
 
+<#
+.SYNOPSIS
+为清单独立计算摘要。
+.PARAMETER Bytes
+待验证的归档或文件内容。
+.OUTPUTS
+小写十六进制 SHA-256。
+#>
 function Get-PluginRuntimeFixtureDigest([byte[]]$Bytes) {
     $hash = [Security.Cryptography.SHA256]::Create()
     try {
@@ -25,10 +49,34 @@ function Get-PluginRuntimeFixtureDigest([byte[]]$Bytes) {
     }
 }
 
+<#
+.SYNOPSIS
+在内存中注册 JSON 响应。
+.PARAMETER Address
+模拟请求地址。
+.PARAMETER Value
+响应对象。
+.OUTPUTS
+无。
+#>
 function Set-PluginRuntimeFixtureJson([string]$Address, $Value) {
     $script:routes[$Address] = @{ Body = $script:utf8.GetBytes(($Value | ConvertTo-Json -Depth 8 -Compress)) }
 }
 
+<#
+.SYNOPSIS
+模拟发布附件以及重定向下载。
+.PARAMETER Repository
+仓库全名。
+.PARAMETER Tag
+发行标签。
+.PARAMETER Name
+附件文件名。
+.PARAMETER Bytes
+原始附件内容。
+.OUTPUTS
+带大小和摘要的附件描述。
+#>
 function New-PluginRuntimeFixtureAsset([string]$Repository, [string]$Tag, [string]$Name, [byte[]]$Bytes) {
     $address = "https://github.com/$Repository/releases/download/$Tag/$Name"
     $cdn = "https://release-assets.githubusercontent.com/$Repository/$Name"
@@ -38,6 +86,18 @@ function New-PluginRuntimeFixtureAsset([string]$Repository, [string]$Tag, [strin
         digest = 'sha256:' + (Get-PluginRuntimeFixtureDigest $Bytes) }
 }
 
+<#
+.SYNOPSIS
+生成具有固定成员时间戳的插件归档，供换版测试使用。
+.PARAMETER Plugin
+预装角色定义。
+.PARAMETER Version
+测试版本。
+.PARAMETER Directory
+写入目录，默认使用临时根。
+.OUTPUTS
+写入的完整 ZIP 字节。
+#>
 function New-PluginRuntimeFixtureArchive($Plugin, [string]$Version, [string]$Directory = $fixture) {
     $path = Join-Path $Directory $Plugin.archive
     $library = $script:utf8.GetBytes("Fixture library $($Plugin.moduleId) $Version")
@@ -63,6 +123,16 @@ function New-PluginRuntimeFixtureArchive($Plugin, [string]$Version, [string]$Dir
     return ,([IO.File]::ReadAllBytes($path))
 }
 
+<#
+.SYNOPSIS
+验证下载失败时保留错误原因且不发布目标或遗留暂存目录。
+.PARAMETER Name
+本次测试的输出子目录。
+.PARAMETER Message
+错误应包含的文字。
+.OUTPUTS
+无。
+#>
 function Expect-PluginRuntimeFixtureFailure([string]$Name, [string]$Message) {
     $output = Join-Path $fixture $Name
     $failure = $null
@@ -86,6 +156,20 @@ try {
     . (Join-Path $repoRoot 'tools/prepare-default-plugins.ps1') -Versions $versionsPath `
         -OutputDirectory (Join-Path $fixture 'downloads') -WorkbenchContract $contract
 
+    <#
+    .SYNOPSIS
+    只响应已登记的测试请求，不访问网络。
+    .PARAMETER Client
+    保留调用方的客户端参数。
+    .PARAMETER Address
+    本次请求的地址。
+    .PARAMETER Accept
+    保留调用方的响应类型参数。
+    .PARAMETER Cancellation
+    保留调用方的取消令牌。
+    .OUTPUTS
+    模拟的 HTTP 响应，由调用方释放。
+    #>
     function Send-PluginRuntimeGitHubRequest($Client, [Uri]$Address, [string]$Accept, $Cancellation) {
         $uri = $Address.AbsoluteUri
         $script:requested.Add($uri)
@@ -144,6 +228,8 @@ try {
         -P $stageScript
     Assert-PluginRuntimeFixture ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $profilePath)) `
         'StageDefaultPlugins should consume the acquired artifacts and version lock.'
+    & cmake "-Druntime=$runtime" -P (Join-Path $PSScriptRoot 'platform_update/generic_payload.cmake')
+    Assert-PluginRuntimeFixture ($LASTEXITCODE -eq 0) 'Staging must preserve the base manifests and package set.'
 
     $updatedDownloads = Join-Path $fixture 'updated-downloads'
     [void][IO.Directory]::CreateDirectory($updatedDownloads)

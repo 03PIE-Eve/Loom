@@ -104,6 +104,8 @@ struct ServiceConsumerSnapshot {
     Epoch epoch;
     /** @brief 由 Core 实例提交的租约；仍需 Kernel 核对实际所有权。 */
     bool managed = false;
+    /** @brief 本租约尚未完成的调用，区分共享提供者的无关任务。 */
+    std::size_t activeCalls = 0;
 };
 /** @brief 不授予调用能力的绑定诊断。 */
 struct BindingSnapshot {

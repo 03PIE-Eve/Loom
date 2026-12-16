@@ -265,6 +265,15 @@ Result<void> readCompanions(const QJsonValue& rows, Package& p)
 
 Result<void> readResources(const QJsonObject& json, Package& p)
 {
+    if (json.contains("lifecycle") || json.contains("stateTransfer")) {
+        p.lifecycle = json.value("lifecycle").toString();
+        const auto transfer = json.value("stateTransfer");
+        if (p.kind == "language" || (!transfer.isUndefined() && !transfer.isBool()) ||
+            (p.lifecycle != "restartOnly" && p.lifecycle != "recreate" && p.lifecycle != "replaceWhenIdle") ||
+            (transfer.toBool() && p.lifecycle != "replaceWhenIdle"))
+            return Result<void>::failure(validationError("package.invalidWorkbenchCompatibility"));
+        p.stateTransfer = transfer.toBool();
+    }
     if (json.contains("companions")) {
         const auto companions = readCompanions(json.value("companions"), p);
         if (!companions.hasValue()) return companions;

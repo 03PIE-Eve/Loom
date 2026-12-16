@@ -1,10 +1,10 @@
 # PluginRuntime 仓库外插件 SDK
 
-Loom 1.1.0 提供 PluginRuntime 0.4.0 SDK，使用 Workbench 契约 7。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
+本分支以 Loom 2.0.0、PluginRuntime SDK 0.5.0 和 Workbench 契约 8 为构建目标。版本号标识研发目标，实际可下载的版本以正式发行记录为准。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
 
 ## 重建既有扩展
 
-用 `find_package(PluginRuntime 0.4.0 EXACT CONFIG REQUIRED COMPONENTS QtUiPluginSdk)` 引用新版 SDK，通过 `plugin_runtime_add_qt_ui_plugin` 生成 Qt metadata 和工厂 IID。C++ 头文件使用 `<plugin_runtime/...>`，命名空间使用 `plugin_runtime::`。对于 Native 模块，使用 `<plugin_runtime_abi/...>` 的声明重建并导出 `plugin_runtime_module_query_v1`、`plugin_runtime_query_v1` 和所实现的可选接口。构建助手生成与产物匹配的清单、SHA-256 和 `.pluginpkg`。第三方作者可沿用既有模块和插件 ID，已有工作区按这些 ID 关联实例。
+用 `find_package(PluginRuntime 0.5.0 EXACT CONFIG REQUIRED COMPONENTS QtUiPluginSdk)` 引用新版 SDK，通过 `plugin_runtime_add_qt_ui_plugin` 生成 Qt metadata 和工厂 IID。C++ 头文件使用 `<plugin_runtime/...>`，命名空间使用 `plugin_runtime::`。对于 Native 模块，使用 `<plugin_runtime_abi/...>` 的声明重建并导出 `plugin_runtime_module_query_v1`、`plugin_runtime_query_v1` 和所实现的可选接口。构建助手生成与产物匹配的清单、SHA-256 和 `.pluginpkg`。第三方作者可沿用既有模块和插件 ID，已有工作区按这些 ID 关联实例。
 
 当前交付面向 Windows x64、匹配 MSVC、动态 CRT 与 Qt 5.15.2 的共享 C++ 插件。安装模板的 CMakeLists 指定生产该 SDK 的精确版本。插件和实际宿主使用兼容的同一组 Core/Qt/Ui 共享库，Qt 加载器检查实际 Core 身份和 metadata。
 
@@ -64,7 +64,7 @@ plugin_runtime_add_extension_package(my_plugin PACKAGE_JSON package.json README 
 
 发布前在 `CHANGELOG.md` 增加例如 `## 0.3.4` 的版本标题和正文。插件的同步发布入口会核对成品包，再把这个版本的正文用于 GitHub Release。内置服务可通过最新 SDK 中 `plugin_runtime_add_bundled_service` 的 `README` 和 `CHANGELOG` 参数传入这两份文档。
 
-原生扩展需要重新编译，并把包描述升级到格式 2。语言资源继续使用格式 1。发布前可用目标工作台打开成品，预览名称、正文和变更记录并检查编码。
+原生扩展需要使用匹配 SDK 重新编译并采用格式 2。无论是否传入 `RELEASE`，`plugin_runtime_add_extension_package` 都将构建时的版本与契约写入包描述的 `workbench`。工作台拒绝缺少契约或契约不匹配的原生包。语言资源继续使用独立格式 1。发布前可用目标工作台打开成品，预览名称、正文和变更记录并检查编码。
 
 下面是业务扩展的 `package.json`。模块 ID、插件 ID、模块版本和 DLL 的 SHA-256 都取自生成的 `module.json`。展示名称与发布者由作者填写，单行摘要 `description` 和默认实例配置 `defaultConfig` 可以省略。
 
@@ -119,7 +119,13 @@ plugin_runtime_add_extension_package(my_plugin PACKAGE_JSON package.json README 
 
 ### 为安装器提供插件包
 
-预装插件使用匹配的 `WorkbenchHost` SDK，在自己的仓库构建和测试。平台安装器接收 `.pluginpkg` 和发布锁。独立插件的 `plugin-release.json` 描述包版本、目标平台、工作台契约与附件摘要。所有插件共用的本地官方发布工具安装在 `share/PluginRuntime/workbench/tools`。 [默认插件装配和发布](https://github.com/03PIE-Eve/Loom/blob/main/docs/development.md#默认插件装配) · [Ela 桌面](https://github.com/03PIE-Eve/Loom-Desktop-Ela) · [运行日志](https://github.com/03PIE-Eve/Loom-Runtime-Logs) · [工作区扩展](https://github.com/03PIE-Eve/Loom-Workspace-Extensions)
+预装插件使用匹配的 `WorkbenchHost` SDK，在自己的仓库构建和测试。`WorkbenchHost::HostWorkspace` 与 `WorkbenchHost::HostCatalog` 供独立集成测试模拟宿主使用。插件 DLL 通过注入的接口使用宿主服务，避免把这两个实现链接到 DLL。平台安装器接收 `.pluginpkg` 和发布锁。独立插件的 `plugin-release.json` 描述包版本、目标平台、工作台契约与附件摘要。所有插件共用的本地官方发布工具安装在 `share/PluginRuntime/workbench/tools`。 [默认插件装配和发布](https://github.com/03PIE-Eve/Loom/blob/main/docs/development.md#默认插件装配) · [Ela 桌面](https://github.com/03PIE-Eve/Loom-Desktop-Ela) · [运行日志](https://github.com/03PIE-Eve/Loom-Runtime-Logs) · [工作区扩展](https://github.com/03PIE-Eve/Loom-Workspace-Extensions)
+
+### 三仓源码联调
+
+发布 SDK 之前，可以在平台仓库手动运行 `Workbench SDK artifact` 工作流。在 `plugin-commits` 填入键为 `runtime-logs`、`workspace-extensions` 和 `desktop` 的 JSON 对象，值分别使用三个仓库已审阅的完整小写提交哈希。留空时仅构建和验证独立 SDK。
+
+指定提交后，Windows 作业从本次安装的 SDK 构建三项预装插件，运行各仓测试，装配只有三个预装角色的运行目录，并执行平台验收与外部 SDK 消费者测试。`source-integration-evidence` 包含各仓 JUnit 报告和制品摘要。此流程无需 AI 仓库、预发布标签或已上传的插件包。正式候选安装器仍需独立验证不可变发行、发布锁和安装升级路径。
 
 ### 业务插件
 
@@ -127,7 +133,7 @@ ModuleManager 是唯一动态模块入口。loader root 只做 factory，交给 
 
 支持彻底卸载的 Qt 工厂在 `Q_INTERFACES` 声明可选的 `IQtPluginDataUninstallV1`，并向 `plugin_runtime_add_qt_ui_plugin` 传入 `DATA_UNINSTALL`，让宿主在载入前显示清理选项。宿主验证已安装的包及工厂身份，等待业务实例完整停止，然后在应用线程调用 `deleteLocalData`。回调收到插件 ID 及只读的工作区实例 JSON 配置，须同步完成并支持重试。只删除能验证归属的插件数据，保留工作区文档、显式导出的文件和其他插件的存储。数据仍被占用或无法确认归属时返回错误。普通卸载保留插件数据。
 
-每份业务包声明一个驻留 Qt UI 插件，同一工作区可以启用多个包的实例。宿主提供 `ui.pages`、`ui.commands`、`ui.output` 和 `qt.scheduler`，包括页面注册、命令、持久化输出和受管调度入口。
+每份原生业务包声明一个驻留 Qt 插件，同一工作区可以启用多个包的实例。桌面提供 `ui.pages`、`ui.commands` 和 `ui.output`，宿主提供 `qt.scheduler`。后台任务如需在桌面退出后持续运行，将界面能力交给独立的消费者实例。即使在运行时才成功调用一次 `Context::consume`，提供者退役时也会导致该消费者换代。
 
 通过 `<plugin_runtime/ui/status_bar.hpp>` 使用可选的 `ui.statusBar/v1` 服务。用激活代的 Context 消费服务并登记状态项。状态项支持文字、提示、语义图标、左右对齐、优先级以及同代的命令 ID。可以保存句柄并随业务状态调用 `update()`，或提前调用 `close()`。未提供该服务的桌面返回 `DependencyMissing`。安装 SDK 的 Qt UI 模板演示了可选登记。
 

@@ -3,9 +3,5 @@
   "kind": "desktop",
   "name": "Workshop Desktop",
   "publisher": "Example",
-  "description": "Integration test for a complete external desktop.",
-  "workbench": {
-    "version": "@WorkbenchHost_VERSION@",
-    "contract": "@WorkbenchHost_BUNDLE_CONTRACT@"
-  }
+  "description": "Integration test for a complete external desktop."
 }

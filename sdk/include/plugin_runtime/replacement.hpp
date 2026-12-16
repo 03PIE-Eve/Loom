@@ -14,6 +14,12 @@ struct ReplacementMember {
     Epoch epoch;
     ConfigRevision revision;
     InstanceState state;
+    /** @brief 确认范围与冻结范围必须是同一实例、所有者和配置代次。 */
+    bool operator==(const ReplacementMember& other) const noexcept
+    {
+        return instance == other.instance && runtime == other.runtime && parent == other.parent &&
+               epoch == other.epoch && revision == other.revision && state == other.state;
+    }
 };
 /** @brief 从实际所有权/committed/声明依赖计算的一次快照；后续事务必须重新核对版本。
  * members 与 stopOrder 按消费者/子实例优先排序，startOrder 为反向的提供者/父实例顺序。

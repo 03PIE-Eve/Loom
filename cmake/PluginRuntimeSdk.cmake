@@ -95,6 +95,9 @@ install(DIRECTORY "${PROJECT_SOURCE_DIR}/contracts/workbench/" DESTINATION "${pl
 install(FILES "${PROJECT_SOURCE_DIR}/src/ui/contribution_backend_p.hpp" DESTINATION "${plugin_runtime_workbench_private_includes}")
 install(FILES "${PROJECT_SOURCE_DIR}/src/extensions/include/plugin_runtime/extensions/catalog.hpp"
     DESTINATION "${plugin_runtime_workbench_private_includes}/plugin_runtime/extensions")
+install(FILES "${PROJECT_SOURCE_DIR}/src/host/workspace/include/plugin_runtime/host/workspace.hpp"
+    "${PROJECT_SOURCE_DIR}/src/host/workspace/include/plugin_runtime/host/workspace_purge.hpp"
+    DESTINATION "${plugin_runtime_workbench_private_includes}/plugin_runtime/host")
 install(FILES "${PROJECT_SOURCE_DIR}/src/extensions/package_p.hpp"
     DESTINATION "${plugin_runtime_workbench_private_includes}")
 install(FILES "${CMAKE_BINARY_DIR}/bin/system/packages/messages.en.json"
@@ -104,10 +107,14 @@ set_target_properties(plugin_runtime_config_io_qt PROPERTIES EXPORT_NAME ConfigI
 set_target_properties(plugin_runtime_config_kernel PROPERTIES EXPORT_NAME ConfigKernel)
 set_target_properties(plugin_runtime_config_store_qt PROPERTIES EXPORT_NAME ConfigStoreQt)
 set_target_properties(plugin_runtime_extension_package PROPERTIES EXPORT_NAME ExtensionPackage)
+# 管理器的独立测试可装配真实宿主。两个实现目标只随 WorkbenchHost 提供。
+set_target_properties(plugin_runtime_host_workspace PROPERTIES EXPORT_NAME HostWorkspace)
+target_include_directories(plugin_runtime_host_workspace INTERFACE "$<INSTALL_INTERFACE:${plugin_runtime_workbench_private_includes}>")
 target_include_directories(plugin_runtime_extension_package INTERFACE "$<INSTALL_INTERFACE:${plugin_runtime_workbench_private_includes}>")
 install(TARGETS plugin_runtime_config_session plugin_runtime_config_io_qt plugin_runtime_config_coordinator plugin_runtime_config_definitions
     plugin_runtime_config_store plugin_runtime_config_file_qt plugin_runtime_config_store_qt plugin_runtime_config_yaml plugin_runtime_loader plugin_runtime_libyaml plugin_runtime_config_kernel
     plugin_runtime_extension_package plugin_runtime_zip_reader plugin_runtime_module_install plugin_runtime_module_qt_preflight plugin_runtime_module_preflight plugin_runtime_module
+    plugin_runtime_host_workspace plugin_runtime_host_catalog
     EXPORT WorkbenchHostTargets ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}/WorkbenchHost")
 install(EXPORT WorkbenchHostTargets NAMESPACE WorkbenchHost:: DESTINATION "${plugin_runtime_workbench_cmake_dir}")
 configure_package_config_file("${CMAKE_CURRENT_LIST_DIR}/WorkbenchHostConfig.cmake.in"

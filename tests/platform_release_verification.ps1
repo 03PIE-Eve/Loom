@@ -1,4 +1,9 @@
-# Offline verification report tests; the release publisher and its network credentials are not needed.
+<#
+.SYNOPSIS
+离线检验候选报告、JUnit 结果以及模拟的 GitHub 元数据，测试不需要凭据。
+.OUTPUTS
+验证完成消息，意外放行或拒绝时抛出异常。
+#>
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../tools/platform-release-verification.ps1')
 
@@ -32,6 +37,22 @@ $fixture = @{
 }
 $validJson = $fixture | ConvertTo-Json -Depth 8
 
+<#
+.SYNOPSIS
+验证报告字段的单次修改会触发指定拒绝原因。
+.PARAMETER Case
+用于诊断的用例名称。
+.PARAMETER Change
+修改报告对象的脚本块。
+.PARAMETER ExpectedError
+预期错误内容。
+.PARAMETER Json
+初始报告文本。
+.PARAMETER Arguments
+核验报告时的预期安装器信息。
+.OUTPUTS
+无。错误原因不符时终止测试。
+#>
 function Assert-Refused([string]$Case, [scriptblock]$Change, [string]$ExpectedError,
                         [string]$Json = $validJson, [hashtable]$Arguments = $expected) {
     $sample = $Json | ConvertFrom-Json
@@ -46,6 +67,16 @@ function Assert-Refused([string]$Case, [scriptblock]$Change, [string]$ExpectedEr
     throw "Unexpectedly accepted report case: $Case"
 }
 
+<#
+.SYNOPSIS
+要求传入操作抛出包含预期文本的异常。
+.PARAMETER Action
+待验证的操作。
+.PARAMETER Message
+预期的错误内容。
+.OUTPUTS
+无。意外成功或错误内容不符时终止测试。
+#>
 function Assert-Rejected([scriptblock]$Action, [string]$Message) {
     try { $null = & $Action }
     catch {
@@ -56,6 +87,18 @@ function Assert-Rejected([scriptblock]$Action, [string]$Message) {
 }
 
 try {
+    $item = '<testcase name="host.continuity" status="run"/>'
+    [IO.File]::WriteAllText($reportPath, "<testsuite>$item</testsuite>")
+    $validated = @(Get-PlatformRequiredTestResults $reportPath @('host.continuity'))
+    if ($validated.Count -ne 1 -or $validated[0].status -cne 'passed') { throw 'Expected a passing test.' }
+    Assert-Rejected { Get-PlatformRequiredTestResults $reportPath } 'Required release test'
+    foreach ($bad in @("$item$item", '<testcase name="host.continuity" status="notrun"/>',
+        '<testcase name="host.continuity" status="run"><skipped/></testcase>',
+        '<testcase name="host.continuity" status="run"><failure/></testcase>')) {
+        [IO.File]::WriteAllText($reportPath, "<testsuite>$bad</testsuite>")
+        Assert-Rejected { Get-PlatformRequiredTestResults $reportPath @('host.continuity') } 'Required release test'
+    }
+
     [IO.File]::WriteAllText($reportPath, $validJson)
     $verified = Assert-PlatformReleaseVerification @expected
     $officialPlatformRelease.repositoryId = 0

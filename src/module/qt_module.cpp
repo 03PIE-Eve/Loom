@@ -158,6 +158,20 @@ Result<ModuleLoadReport> detail::loadInstalledQtModule(const std::string& root, 
         return Result<void>::success();
     });
 }
+Result<ModuleLoadReport> detail::stageInstalledQtModule(const std::string& root, const std::string& moduleId,
+    const std::string& pluginId, const std::string& version, const std::string& digest, GenerationId predecessor)
+{
+    if (!predecessor.valid() || version.empty())
+        return Result<ModuleLoadReport>::failure(error(ErrorCode::InvalidArgument, "Missing generation or version"));
+    return loadGeneration(root, "module.json", {}, predecessor, ImageDependencies::ModuleDirectory,
+                          [&](const PreflightArtifact& artifact) {
+        const auto& identity = artifact.manifest();
+        if (identity.moduleId != moduleId || identity.plugins.size() != 1 || identity.plugins.front() != pluginId ||
+            identity.sha256 != digest || identity.moduleVersion != version)
+            return Result<void>::failure(error(ErrorCode::AbiMismatch, "Candidate differs from reviewed package"));
+        return Result<void>::success();
+    });
+}
 Result<ModuleLoadReport> stageQtModule(const std::string& root, const std::string& path, GenerationId predecessor,
                                        PreflightLimits limits)
 {

@@ -1,4 +1,6 @@
-/** @brief Real packaged Qt generations in an isolated host. No product catalog or user workspace is opened. */
+/** @file mk_lifecycle.cpp
+ * @brief 在隔离宿主验证真实 Qt 包的换代与普通文档连续性，使用专用临时目录和合成数据。
+ */
 #include "package_p.hpp"
 #include "../../contracts/workbench/package_compatibility.hpp"
 #include "../support/module_artifacts.hpp"
@@ -23,6 +25,7 @@
         if (!(x))                                                                                                      \
             throw std::runtime_error(std::string(#x) + " at " + std::to_string(__LINE__));                             \
     } while (false)
+#include "../host/continuity/document_work.hpp"
 #include "../support/replacement_subtree.hpp"
 
 namespace {
@@ -30,8 +33,10 @@ using namespace plugin_runtime;
 using namespace plugin_runtime::loader;
 using namespace plugin_runtime::module;
 namespace files = plugin_runtime::testing::modules;
+namespace continuity = plugin_runtime::testing::continuity;
 constexpr auto id = "org.loom.test.lifecycle";
 
+/** @brief 提取测试值，失败时保留原检查阶段和诊断。 */
 template <class T> T take(Result<T> result)
 {
     if (!result.hasValue())
@@ -39,6 +44,7 @@ template <class T> T take(Result<T> result)
     return std::move(result).value();
 }
 
+/** @brief 推进 Qt 事件和延迟销毁，支持调用方验证预期失败。 */
 template <class T> auto settled(const Task<T>& task)
 {
     QElapsedTimer elapsed;
@@ -51,6 +57,7 @@ template <class T> auto settled(const Task<T>& task)
     return task.tryResult();
 }
 
+/** @brief 在宿主线程等待成功回执，失败时报告来源。 */
 template <class T> auto wait(const Task<T>& task)
 {
     auto result = settled(task);
@@ -59,15 +66,18 @@ template <class T> auto wait(const Task<T>& task)
     return result;
 }
 
+/** @brief 同时保留安装包身份和可写入工作区的相对清单路径。 */
 struct Artifact {
     extensions::Package package;
     std::string locator;
+    /** @brief 通过正常加载入口校验映像及其安装身份。 */
     Result<ModuleLoadReport> load() const
     {
         return extensions::loadQtExtension(package.manifestPath, package.moduleId, package.pluginId, package.sha256);
     }
 };
 
+/** @brief 热启动时按摘要解包，独立冷启动进程只复用已经安装的制品。 */
 Artifact install(const QString& root, const QString& file, int version, bool cold)
 {
     auto p = take(extensions::Catalog::preview(file));
@@ -88,8 +98,7 @@ Artifact install(const QString& root, const QString& file, int version, bool col
     return {p, (relative + "/module.json").toStdString()};
 }
 
-// A deliberately small test index. Cold reads expose gaps between the real ConfigurationSession save
-// and the host's last durable choice. Production index transactions belong to phase B.
+/** @brief 测试索引只记录最后确认的摘要，用于检出配置保存和安装选择之间的中断。 */
 void selectImage(const QString& root, const Artifact& image, bool fail = false)
 {
     QSaveFile file(root + "/selected.sha256");
@@ -100,16 +109,19 @@ void selectImage(const QString& root, const Artifact& image, bool fail = false)
     CHECK(file.commit() != fail);
 }
 
+/** @brief 夹具仅接收对象形式的配置。 */
 Result<void> schema(const std::string& config)
 {
     return !config.empty() && config.front() == '{' ? Result<void>::success()
         : Result<void>::failure(makeError(ErrorCode::ConfigInvalid, "Expected object configuration"));
 }
+/** @brief 将同一业务身份映射到指定代次及其相对清单。 */
 ConfiguredPlugin definition(const Runtime& runtime, const std::string& path)
 {
     return {{id, {}, schema, {"business", path}}, runtime};
 }
 
+/** @brief 建立一个启用实例、一个停用实例和独立心跳的初始工作区。 */
 std::string document(const Artifact& artifact, bool fail)
 {
     return "formatVersion: 1\nmodules: {business: {manifest: " + artifact.locator +
@@ -118,6 +130,7 @@ std::string document(const Artifact& artifact, bool fail)
            ", module: business, config: {}, disabled: true}\n- {id: stay, plugin: heartbeat, config: {}}\n";
 }
 
+/** @brief 显式持有内核、配置会话及独立于待换版插件的导出任务。 */
 struct Host {
     std::shared_ptr<qt::QtScheduler> scheduler = std::make_shared<qt::QtScheduler>();
     std::shared_ptr<Kernel> kernel = std::make_shared<Kernel>(scheduler);
@@ -127,17 +140,23 @@ struct Host {
     QTimer heartbeat;
     int ticks = 0, starts = 0, stops = 0;
     std::vector<ServiceRef<int>> observations;
+    continuity::DocumentWork work = continuity::DocumentWork::start(*kernel, [](const auto& task) { return wait(task); });
+    bool rejectThird = false;
+    int rejections = 0;
 
+    /** @brief 由实际 Qt 模块代创建导出相同服务契约的运行定义。 */
     Runtime factory(GenerationId generation)
     {
         return take(qtRuntime(generation, {id, {}, {ServiceOutput::of<int>({"mk.version"})}}, scheduler));
     }
 
+    /** @brief 心跳用于确认候选就绪期间仍能处理事件。 */
     Host()
     {
         QObject::connect(&heartbeat, &QTimer::timeout, [&] { ++ticks; });
     }
 
+    /** @brief 应用配置，随后挂载同时消费文档和版本服务的独立增强实例。 */
     void open(const Runtime& runtime, const Artifact& image, const std::string& text, const QString& path)
     {
         const auto pulse = take(kernel->registerPlugin("heartbeat", [&](Context context) {
@@ -158,12 +177,22 @@ struct Host {
         auto initial = take(session->apply(take(session->preview(text))));
         CHECK(wait(initial.settled)->value().outcome == PlanOutcome::Applied);
         const auto reader = take(kernel->registerPlugin("reader", [&](Context context) {
-            observations.push_back(take(context.consume<int>({"mk.version"})));
+            continuity::readDraft(context);
+            const auto ref = take(context.consume<int>({"mk.version"}));
+            int version = 0;
+            ref.withService([&](int& value) { version = value; }).value();
+            if (rejectThird && version == 3) {
+                ++rejections;
+                return failedTask(makeError(ErrorCode::ActivationFailed, "reader refused C"));
+            }
+            observations.push_back(ref);
             return completedTask();
-        }, {ServiceRequirement::of<int>({"mk.version"})}));
+        }, {ServiceRequirement::of<int>({"mk.version"}),
+            ServiceRequirement::of<continuity::Document>(continuity::documentKey)}));
         wait(take(kernel->mount(reader)).ready());
     }
 
+    /** @brief 返回目标的活跃实例，并确认停用项始终未激活。 */
     InstanceId active(const std::string& name) const
     {
         InstanceId result;
@@ -176,14 +205,17 @@ struct Host {
         return result;
     }
 
-    void verify(int expected) const
+    /** @brief 检查当前 DLL 服务返回值，使用原始的文档引用继续编辑。 */
+    void verify(int expected)
     {
         int actual = 0;
         CHECK(!observations.empty());
         CHECK(observations.back().withService([&](int& value) { actual = value; }).hasValue());
         CHECK(actual == expected);
+        work.edit();
     }
 
+    /** @brief 先验证配置会话关闭，再完成独立导出并关闭内核。 */
     void close(bool expectConflict = false)
     {
         const auto result = settled(session->close());
@@ -194,12 +226,16 @@ struct Host {
         } else {
             CHECK(result->hasValue());
         }
+        work.edit();
+        CHECK(work.finish.resolve());
+        wait(work.job);
         CHECK(wait(kernel->close())->value().quiescent);
         CHECK(starts == 1 && stops == 1 && !heartbeat.isActive());
         CHECK(scheduler->close().hasValue());
     }
 };
 
+/** @brief 运行一个隔离场景，冷启动时核对上次确认的制品、配置和实际服务。 */
 void probe(const QString& mode, const QString& root, const QStringList& paths, bool cold)
 {
     CHECK(paths.size() == 3);
@@ -228,7 +264,7 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
         if (mode == "save_conflict")
             CHECK(original == files::read(root + "/confirmed.yaml") + "\n# external\n");
         const auto runtime = take(host.kernel->registerRuntime(id, host.factory(take(expected.load()).generation)));
-        // close() flushes the accepted target. Never replay an old choice into the user's conflicting file.
+        // 关闭会话会刷新已接受的目标，冲突时仅在副本上重放已确认的选择。
         const auto conflict = mismatch || mode == "save_conflict";
         const auto replay = conflict ? root + "/replay.yaml" : yaml;
         if (conflict)
@@ -263,6 +299,7 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
         const auto disabled = take(host.session->setEnabled("item", false, 1));
         CHECK(wait(disabled.settled)->value().outcome == PlanOutcome::Applied);
         CHECK(!oldRef.withService([](int&) {}).hasValue());
+        host.work.edit();
         const auto normal = b.load();
         CHECK(!normal.hasValue() && normal.error().phase == "module.identity");
         std::cout << "disabled + regular load rejected " << normal.error().phase << " " << normal.error().message << '\n';
@@ -312,6 +349,20 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
         CHECK(wait(take(host.session->save(4)))->value().outcome == SaveOutcome::Written);
         selectImage(root, b);
         std::cout << "replaced while disabled, explicitly enabled version=2 revision=4\n";
+
+        // C 本身可以发布服务，但增强消费者拒绝它。整个替换必须恢复 B 的新实例。
+        const auto before = host.observations.back();
+        const auto activeB = host.active("item");
+        host.rejectThird = true;
+        const auto third = stage(c, candidate);
+        const auto retry = take(ReplacementOperation::begin(requestFor(c, next, host.factory(third), candidate, third, 4)));
+        const auto recovery = wait(retry.settled())->value();
+        CHECK(host.rejections == 1 && recovery.outcome == ReplacementOutcome::Restored);
+        CHECK(!recovery.committed && recovery.recovered && !recovery.resourcesRetained);
+        CHECK(!before.withService([](int&) {}).hasValue());
+        CHECK(host.active("item") != activeB && host.active("stay") == stay);
+        CHECK(take(host.session->snapshot()).coordinator.desiredRevision == 4);
+        host.verify(2);
         host.close();
         return;
     }
@@ -420,8 +471,11 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
             CHECK(!back.hasValue() && back.error().code == ErrorCode::ConfigConflict);
             const auto third = stage(c, candidate);
             const auto after = host.factory(third);
+            const auto refB = host.observations.back();
             const auto advance = take(ReplacementOperation::begin(requestFor(c, next, after, candidate, third, 2)));
             CHECK(wait(advance.settled())->value().committed);
+            CHECK(!refB.withService([](int&) {}).hasValue());
+            CHECK(!oldRef.withService([](int&) {}).hasValue());
             host.verify(3);
             CHECK(host.active("stay") == stay && host.starts == 1 && host.stops == 0);
             CHECK(wait(take(host.session->save(3)))->value().outcome == SaveOutcome::Written);
@@ -433,6 +487,7 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
 }
 } // namespace
 
+/** @brief 分别启动热运行和冷重开进程，允许指定中断场景在提交后直接退出。 */
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);

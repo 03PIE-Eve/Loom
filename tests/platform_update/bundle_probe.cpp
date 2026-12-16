@@ -1,10 +1,12 @@
 /** @file bundle_probe.cpp
- * @brief Exercise the real platform with independently built plugin packages staged by the release tooling.
+ * @brief 在隔离进程中使用独立构建的预装包验证真实工作台。
  */
 #include "product_profile.hpp"
 #include "package_p.hpp"
 #include "../workbench_test_session.hpp"
+#include "../host/live/live_update.hpp"
 #include "staged_notifications.hpp"
+#include "staged_desktop_lifecycle.hpp"
 #include "staged_output_archive.hpp"
 #include "workbench.hpp"
 #include "workspace_extension_contract.hpp"
@@ -40,12 +42,15 @@ using namespace plugin_runtime::workbench;
 
 enum class StagedCase {
     Workbench, Trial, VersionedLogsTrial, ConfirmedLogsRecovery, ConfigurationArchive, HistoricalOutput, PublicationArchive,
-    NotificationArchive, NotificationArchiveFault, WorkspaceRecovery, Language
+    NotificationArchive, NotificationArchiveFault, WorkspaceRecovery, Language, DesktopLifecycle, LiveUpdate
 };
 
+/** @brief 将命令行场景映射到测试入口，并指示是否需要第二个进程验证持久化。 */
 struct StagedCaseMode { const char* argument; StagedCase test; bool reopen; };
 constexpr StagedCaseMode stagedCases[]{
     {"--workbench", StagedCase::Workbench, false},
+    {"--desktop-lifecycle", StagedCase::DesktopLifecycle, false},
+    {"--live-update", StagedCase::LiveUpdate, true},
     {"--language", StagedCase::Language, true},
     {"--trial", StagedCase::Trial, true},
     {"--versioned-logs-trial", StagedCase::VersionedLogsTrial, true},
@@ -58,6 +63,7 @@ constexpr StagedCaseMode stagedCases[]{
     {"--workspace-recovery", StagedCase::WorkspaceRecovery, true}
 };
 
+/** @brief 按完整参数名选择场景，未知名称由入口处理。 */
 const StagedCaseMode* stagedCase(const QString& argument)
 {
     const auto found = std::find_if(std::begin(stagedCases), std::end(stagedCases), [&](const auto& sample) {
@@ -68,11 +74,13 @@ const StagedCaseMode* stagedCase(const QString& argument)
 constexpr auto privateDisk = "# STAGED_ARCHIVE_PRIVATE_DISK\nformatVersion: 1\nplugins: []\n";
 constexpr auto privateDraft = "STAGED_ARCHIVE_PRIVATE_DRAFT";
 
+/** @brief 发布构建也检查所有验收条件。 */
 void require(bool condition, const char* description)
 {
     if (!condition) throw std::runtime_error(description);
 }
 
+/** @brief 提取宿主结果值，保留失败阶段和诊断。 */
 template<class T>
 T checked(Result<T> result)
 {
@@ -81,12 +89,14 @@ T checked(Result<T> result)
     return std::move(result).value();
 }
 
+/** @brief 断言无返回值的宿主调用成功。 */
 void checked(Result<void> result)
 {
     if (!result.hasValue())
         throw std::runtime_error(result.error().phase + " " + result.error().message);
 }
 
+/** @brief 推进 Qt 调度器并等待成功回执。 */
 template<class T>
 typename Task<T>::Snapshot await(const Task<T>& task)
 {
@@ -101,6 +111,7 @@ typename Task<T>::Snapshot await(const Task<T>& task)
     return result;
 }
 
+/** @brief 在有界时间内等待指定条件成立，包括预期的失败终态。 */
 template<class Predicate>
 void until(Predicate condition, const char* description)
 {
@@ -112,6 +123,7 @@ void until(Predicate condition, const char* description)
     }
 }
 
+/** @brief 检查管理器在工作台隔离域中的输入租约和会话发布情况。 */
 void verifyPublishedContracts(const Workbench& host)
 {
     const auto graph = checked(host.kernel->services().dependencyGraph());
@@ -127,6 +139,7 @@ void verifyPublishedContracts(const Workbench& host)
     require(binding(workspaceSessionKey).managedProvider, "The extension module did not publish the current session ABI.");
 }
 
+/** @brief 按三个预装角色逐项核验扩展清单和当前桌面身份。 */
 void verifyInventory(const Workbench& host)
 {
     using ui::ExtensionKind;
@@ -134,6 +147,7 @@ void verifyInventory(const Workbench& host)
     require(controls && controls->list && controls->findGitHub && controls->previewGitHub && controls->checkUpdates,
             "The installed workspace extension controls did not publish the online capabilities.");
     const auto items = checked(controls->list());
+    /** @brief 已安装角色应具有的模块、插件及类型。 */
     struct Identity { const char* module; const char* plugin; ExtensionKind kind; };
     const Identity expected[]{
         {desktopLogModuleId, desktopLogPluginId, ExtensionKind::Service},
@@ -151,6 +165,7 @@ void verifyInventory(const Workbench& host)
     }
 }
 
+/** @brief 首个进程启用语言包，重开时检查实际命令文本。 */
 void verifyLanguage(const Workbench& host, const QString& archive, bool reader)
 {
     using namespace plugin_runtime::extensions;
@@ -254,6 +269,7 @@ void verifyTrialBundle(const Workbench& host, const extensions::Package& candida
             "The candidate DLL did not load from the verified overlay directory.");
 }
 
+/** @brief 模拟已确认日志包损坏，恢复时保留无关的桌面确认记录。 */
 void rejectBrokenConfirmedLogs(const QString& workspace, const QString& applicationData)
 {
     const auto installation = QCoreApplication::applicationDirPath();
@@ -294,10 +310,11 @@ void rejectBrokenConfirmedLogs(const QString& workspace, const QString& applicat
     const auto repaired = checked(retried.select(BundleLaunch::Trial));
     require(repaired.size() == 2 && QFile::exists(first.front().manifestPath),
             "Retrying the same official package did not restore its missing runtime manifest.");
-    // The read phase checks the original fallback set. Release this separately tested retry first.
+    // 读阶段核验原回退组合，先撤销这里单独验证的重试。
     checked(retried.reject(logs.moduleId));
 }
 
+/** @brief 在各顶层窗口中查找可见的目标控件。 */
 template<class T>
 T* visibleWidget(const char* name)
 {
@@ -307,6 +324,7 @@ T* visibleWidget(const char* name)
     return nullptr;
 }
 
+/** @brief 保留原始字节以检查工作区文件是否被意外改写。 */
 QByteArray readFile(const QString& path)
 {
     QFile file(path);
@@ -316,12 +334,14 @@ QByteArray readFile(const QString& path)
     return bytes;
 }
 
+/** @brief 保留关闭后检查归档所需的运行身份和冲突记录。 */
 struct ConfigurationArchiveRun {
     ui::detail::DesktopArchiveHandle archive;
     QString run;
     ui::detail::LogRecord conflict;
 };
 
+/** @brief 在真实桌面上制造配置冲突，并验证恢复后的保存流程。 */
 ConfigurationArchiveRun exerciseConfigurationArchive(Workbench& host, const QString& workspace)
 {
     const auto bindings = checked(host.kernel->services().snapshot());
@@ -404,6 +424,7 @@ ConfigurationArchiveRun exerciseConfigurationArchive(Workbench& host, const QStr
     return {std::move(archive), run, conflict};
 }
 
+/** @brief 检查工作台关闭后冲突、恢复与落盘记录仍然关联到同一操作。 */
 void verifyClosedConfigurationArchive(const ConfigurationArchiveRun& receipt, const QString& workspace)
 {
     const auto runs = receipt.archive->runs();
@@ -436,6 +457,7 @@ void verifyClosedConfigurationArchive(const ConfigurationArchiveRun& receipt, co
             "The closed archive lost one of the correlated configuration events.");
 }
 
+/** @brief 仅在临时工作区装配三件预装插件，按场景选择是否复用父进程准备的用户目录。 */
 void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, const QString& updatePackage,
                         const QString& trialProfile)
 {
@@ -446,11 +468,12 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
     const bool language = test == StagedCase::Language;
     const bool bundleTrial = versionedTrial || workspaceRecovery || test == StagedCase::Trial;
     const bool recoverLogs = test == StagedCase::ConfirmedLogsRecovery;
-    QCoreApplication::setApplicationName(bundleTrial || recoverLogs || language ? QFileInfo(trialProfile).fileName()
+    const bool sharedProfile = bundleTrial || recoverLogs || language || test == StagedCase::LiveUpdate;
+    QCoreApplication::setApplicationName(sharedProfile ? QFileInfo(trialProfile).fileName()
         : "PluginRuntime-Bundles-" + QUuid::createUuid().toString(QUuid::WithoutBraces));
     const auto data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
     QVector<extensions::Package> candidates;
-    if (bundleTrial || recoverLogs || language) {
+    if (sharedProfile) {
         const auto expected = QFileInfo(trialProfile).canonicalFilePath();
         require(!expected.isEmpty() && QFileInfo(data).canonicalFilePath().compare(expected, Qt::CaseInsensitive) == 0,
                 "The child did not resolve the parent-owned test profile.");
@@ -462,7 +485,7 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
             candidates.push_back(versionedLogsTrial(updatePackage, data, reader));
         } else if (recoverLogs || workspaceRecovery) {
             candidates.push_back(installedBundleTrial(data, ProductRole::Desktop, reader));
-        } else if (!language) {
+        } else if (test == StagedCase::Trial) {
             for (const auto role : {ProductRole::Logs, ProductRole::Extensions, ProductRole::Desktop})
                 candidates.push_back(installedBundleTrial(data, role, reader));
         }
@@ -524,6 +547,16 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
                 "Opening the default workspace failed.");
         verifyPublishedContracts(host);
         verifyInventory(host);
+        if (test == StagedCase::DesktopLifecycle) {
+            checked(host.confirmBundledStartup());
+            exerciseDesktopLifecycle(host);
+            verifyInventory(host);
+        }
+        if (test == StagedCase::LiveUpdate) {
+            checked(host.confirmBundledStartup());
+            exerciseLiveUpdate(host, reader);
+            verifyInventory(host);
+        }
         if (language) verifyLanguage(host, updatePackage, reader);
         checked(host.writeOutput("Staged plugin integration probe"));
         if (test == StagedCase::ConfigurationArchive) archive = exerciseConfigurationArchive(host, workspace);
@@ -551,6 +584,7 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
     if (notification) cleanupStagedNotification(workspace, *notification);
 }
 
+/** @brief 复制独立装配的系统目录，不跟随符号链接。 */
 void copySystem(const QDir& source, const QDir& destination)
 {
     QDirIterator entries(source.absoluteFilePath("system"), QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
@@ -562,6 +596,7 @@ void copySystem(const QDir& source, const QDir& destination)
     }
 }
 
+/** @brief 修改临时安装副本的固定摘要，核验载入时确实拒绝不匹配。 */
 void verifyPinnedDigest(const QDir& runtime)
 {
     QFile profileFile(runtime.absoluteFilePath("system/packages/profile.json"));
@@ -589,6 +624,7 @@ void verifyPinnedDigest(const QDir& runtime)
             "The launcher accepted a package whose digest differed from its release pin.");
 }
 
+/** @brief 验证预装更新的单次试用、确认、损坏及独立回退。 */
 void verifyOverlayState(const QString& installation)
 {
     QTemporaryDir data;
@@ -626,7 +662,7 @@ void verifyOverlayState(const QString& installation)
     require(selected.size() == 1 && selected.front().packageHash == logs.packageHash &&
             QFile::exists(selected.front().manifestPath) && !trial->messages().isEmpty(), "The candidate was not selected.");
     require(checked(open()->select(BundleLaunch::Trial)).isEmpty(), "A concurrent launch also acquired the trial.");
-    // Destroying the process owner without a ready receipt leaves the testing marker.
+    // 未收到就绪回执就销毁进程所有者会留下试用标记。
     trial.reset();
     require(checked(open()->select(BundleLaunch::Trial)).isEmpty(), "An interrupted trial was attempted again.");
 
@@ -681,6 +717,7 @@ void verifyOverlayState(const QString& installation)
     checked(trial->confirm());
 }
 
+/** @brief 验证多个预装角色合并试用和共同确认。 */
 void verifyOverlayBatch(const QString& installation)
 {
     QTemporaryDir data;
@@ -735,6 +772,7 @@ void verifyOverlayBatch(const QString& installation)
             subsequent->selected() == BundleLaunch::Confirmed, "The ready batch was not confirmed together.");
 }
 
+/** @brief 在隔离安装目录中运行测试，两个子进程结束后才删除它们共用的目录。 */
 void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& test, const QString& updatePackage)
 {
     require(arguments.size() >= 4, "Specify the composed runtime root, Qt platform plugin and dependency libraries.");
@@ -747,7 +785,8 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
     QString candidate;
     std::optional<QTemporaryDir> trialProfile;
     if (test.test == StagedCase::Trial || test.test == StagedCase::VersionedLogsTrial || test.test == StagedCase::Language ||
-        test.test == StagedCase::ConfirmedLogsRecovery || test.test == StagedCase::WorkspaceRecovery) {
+        test.test == StagedCase::ConfirmedLogsRecovery || test.test == StagedCase::WorkspaceRecovery ||
+        test.test == StagedCase::LiveUpdate) {
         QStandardPaths::setTestModeEnabled(true);
         const auto testData = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
         require(!testData.isEmpty() && QDir().mkpath(testData), "The Qt test profile base is unavailable.");
@@ -775,7 +814,7 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
     environment.insert("QT_QPA_PLATFORM", "offscreen");
     environment.insert("QT_QPA_PLATFORM_PLUGIN_PATH", platforms);
     environment.insert("QT_PLUGIN_PATH", runtime.absolutePath());
-    // Use distinct processes so recovered views can only come from the persisted archive.
+    // 冷启动使用新进程，避免复用第一阶段的内存状态。
     const auto phases = test.reopen ? QStringList{"seed", "read"} : QStringList{"seed"};
     for (const auto& phase : phases) {
         QProcess child;
@@ -803,6 +842,7 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
 }
 }
 
+/** @brief 先隔离 Windows 登录会话，再分派准备、热运行和冷启动检查。 */
 int main(int argc, char** argv)
 {
     if (const auto status = plugin_runtime::test::isolatedWorkbenchSession(argc, argv)) return *status;

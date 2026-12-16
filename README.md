@@ -2,6 +2,8 @@
 
 Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需装配界面、命令、服务与运行日志，各工作区保存自己的插件实例和配置。平台使用 C++17，Core 可独立构建。Windows 发行附带 Ela 桌面、Run Logs 和 Workspace Extensions。[架构概览](docs/architecture.md)
 
+本分支面向 [2.0 通用宿主候选](docs/independent-host.md)。源码使用 PluginRuntime 0.5.0 和工作台契约 8。下方下载链接及 AI 安装说明适用于已发布的 1.1.0。
+
 ## 安装与使用
 
 1. 下载 [Loom 1.1.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v1.1.0/Loom-1.1.0-windows-x64-setup.exe)。校验文件随[正式发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v1.1.0)提供。

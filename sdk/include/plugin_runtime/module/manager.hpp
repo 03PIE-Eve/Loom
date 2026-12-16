@@ -5,6 +5,7 @@
 #include <plugin_runtime/module/ledger.hpp>
 #include <plugin_runtime/module/manifest.hpp>
 #include <plugin_runtime/module/replacement.hpp>
+#include <cstddef>
 #include <optional>
 #include <thread>
 
@@ -65,6 +66,8 @@ struct ModuleGenerationSnapshot {
  */
 class ModuleManager {
 public:
+    /** @brief 进程目录中占用驻留预算的模块代次上限，排除已卸载历史。 */
+    static constexpr std::ptrdiff_t generationLimit = 64;
     ModuleManager();
     ModuleManager(const ModuleManager&) = delete;
     ModuleManager& operator=(const ModuleManager&) = delete;

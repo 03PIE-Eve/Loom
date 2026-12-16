@@ -111,6 +111,10 @@ struct ReplacementRequest {
     std::vector<ReplacementConfiguration> configurations;
     /** @brief 键必须是实际闭包根，不允许用任意实例编号授权另一拥有单元。 */
     std::map<InstanceId, std::shared_ptr<IReplacementOwner>> owners;
+    /** @brief 已装包的旧代可位于独立摘要根。缺省仍用 pluginRoot，两个定位均须匹配真实代。 */
+    std::optional<std::string> previousPluginRoot = {};
+    /** @brief 已确认的实例范围。提供时冻结后必须相同，否则在停止任何实例前拒绝。 */
+    std::optional<std::vector<ReplacementMember>> confirmedMembers = {};
 };
 struct ReplacementSnapshot {
     ReplacementPhase phase;

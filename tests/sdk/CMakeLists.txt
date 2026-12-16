@@ -24,6 +24,7 @@ add_test(NAME sdk.workbench_prefix COMMAND "${CMAKE_COMMAND}"
     "-DHOST_QT_DIR=${Qt5_DIR}"
     "-DQT_PREFLIGHT=$<TARGET_FILE:plugin_runtime_module_qt_preflight_tests>"
     "-DSDK_SHARE_DIR=${plugin_runtime_sdk_share}"
+    "-DHOST_CONTRACT=${PLUGIN_RUNTIME_BUNDLE_CONTRACT}" "-DHOST_VERSION=${PROJECT_VERSION}"
     "-DSTAGE_SDK_SCRIPT=${CMAKE_CURRENT_BINARY_DIR}/stage_consumer_sdk.cmake"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/workbench_prefix.cmake")
 set_tests_properties(sdk.workbench_prefix PROPERTIES LABELS "sdk;module;qt;ui" TIMEOUT 120)

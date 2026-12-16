@@ -2,6 +2,11 @@ name: Workbench SDK artifact
 
 on:
   workflow_dispatch:
+    inputs:
+      plugin-commits:
+        description: Optional JSON map of exact runtime-logs, workspace-extensions and desktop commits for source integration
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -18,6 +23,8 @@ on:
       - 'third_party/**'
       - 'tools/install-release-msvc.ps1'
       - 'tools/platform-release-verification.ps1'
+      - 'tools/test-platform-sources.ps1'
+      - 'tools/test-platform-release-candidate.ps1'
       - 'tools/publish-platform-release.ps1'
   pull_request:
     branches: [main]
@@ -35,6 +42,8 @@ on:
       - 'third_party/**'
       - 'tools/install-release-msvc.ps1'
       - 'tools/platform-release-verification.ps1'
+      - 'tools/test-platform-sources.ps1'
+      - 'tools/test-platform-release-candidate.ps1'
       - 'tools/publish-platform-release.ps1'
 
 permissions:
@@ -43,12 +52,26 @@ permissions:
 jobs:
   sdk:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: ${{ inputs.plugin-commits && 120 || 45 }}
     steps:
       - name: Check out platform
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Require full revisions for the optional source integration
+        if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
+        shell: pwsh
+        env:
+          PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
+        run: |
+          $pins = $env:PLUGIN_COMMITS | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+          if ($pins.Count -ne 3) { throw 'Expected three source commits.' }
+          foreach ($role in 'runtime-logs', 'workspace-extensions', 'desktop') {
+            if ($pins[$role] -isnot [string] -or $pins[$role] -cnotmatch '\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z') {
+              throw "Expected the full lowercase commit hash for $role."
+            }
+          }
 
       - name: Install Qt 5.15.2
         shell: pwsh
@@ -88,7 +111,7 @@ jobs:
           cmake --build --preset ela-msvc-release
           if ($LASTEXITCODE -ne 0) { throw 'SDK build failed.' }
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
-          ctest --preset ela-msvc-release -R '^(extensions\.package_companions|sdk\.(manifest_identity|workbench_prefix)|platform\.(configuration_cleanup|offline_inspection|update_handoff|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_runtime_data_uninstall)$'
+          ctest --preset ela-msvc-release --no-tests=error -R '^(host\.(continuity|continuity_direct|continuity_cycles|lifecycle)|mk_a\.(simple|dynamic|failed_activation)|extensions\.package_companions|sdk\.(manifest_identity|workbench_prefix)|platform\.(configuration_cleanup|desktop_extensions|host_workspace|install_journal|offline_inspection|update_handoff|release_asset_acquisition|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_runtime_data_uninstall)$'
           if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { return }
 
@@ -108,6 +131,7 @@ jobs:
           $bundle = Join-Path $env:RUNNER_TEMP "$name.zip"
           [IO.Compression.ZipFile]::CreateFromDirectory($install, $bundle, [IO.Compression.CompressionLevel]::Optimal, $false)
           "path=$bundle" >> $env:GITHUB_OUTPUT
+          "sdk=$install" >> $env:GITHUB_OUTPUT
 
       - name: Upload SDK ZIP
         if: github.event_name != 'pull_request'
@@ -116,3 +140,53 @@ jobs:
           path: ${{ steps.archive.outputs.path }}
           if-no-files-found: error
           archive: false
+
+      - name: Check out Loom-Runtime-Logs for source integration
+        if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 03PIE-Eve/Loom-Runtime-Logs
+          ref: ${{ fromJSON(inputs.plugin-commits)['runtime-logs'] }}
+          path: build/peers/Loom-Runtime-Logs
+          persist-credentials: false
+
+      - name: Check out Loom-Workspace-Extensions for source integration
+        if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 03PIE-Eve/Loom-Workspace-Extensions
+          ref: ${{ fromJSON(inputs.plugin-commits)['workspace-extensions'] }}
+          path: build/peers/Loom-Workspace-Extensions
+          persist-credentials: false
+
+      - name: Check out Loom-Desktop-Ela for source integration
+        if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 03PIE-Eve/Loom-Desktop-Ela
+          ref: ${{ fromJSON(inputs.plugin-commits)['desktop'] }}
+          path: build/peers/Loom-Desktop-Ela
+          persist-credentials: false
+
+      - name: Build and test the three source plugins with this SDK
+        if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
+        shell: pwsh
+        env:
+          PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
+          PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.archive.outputs.sdk }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = $env:SDK_VS_ROOT
+          Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
+          .\tools\test-platform-sources.ps1 -PluginRoot build/peers -ExpectedCommits $env:PLUGIN_COMMITS
+
+      - name: Keep pre-release source test evidence
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: source-integration-evidence
+          path: |
+            build/source-integration/*/*.xml
+            build/source-integration/*/*.json
+          if-no-files-found: warn
