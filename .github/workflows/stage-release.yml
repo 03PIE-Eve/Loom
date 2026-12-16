@@ -1,0 +1,133 @@
+# 手动将当前主线的已验证制品交给指定草稿。构建作业不持有发布写权限。
+name: Stage release assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact-id:
+        description: Verified Actions artifact ID
+        required: true
+        type: string
+      draft-id:
+        description: Existing draft release ID
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      artifact-id:
+        required: true
+        type: string
+      draft-id:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  stage:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Verify the source run and fill missing draft assets
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ inputs.artifact-id }}
+          DRAFT_ID: ${{ inputs.draft-id }}
+        run: |
+          import hashlib, io, json, os, re, subprocess, zipfile
+          from pathlib import PurePosixPath
+
+          repo, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
+          artifact, draft = os.environ["ARTIFACT_ID"], os.environ["DRAFT_ID"]
+          if not all(re.fullmatch(r"[1-9][0-9]*", value) for value in (artifact, draft)):
+              raise ValueError("Expected numeric artifact and draft IDs")
+
+          def read(path):
+              """只读取当前仓库的 GitHub 元数据。"""
+              return json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/{path}"]))
+
+          meta = read(f"actions/artifacts/{artifact}")
+          run = read(f"actions/runs/{meta['workflow_run']['id']}")
+          release = read(f"releases/{draft}")
+          if (run["event"] != "workflow_dispatch" or run["conclusion"] != "success"
+                  or run["head_repository"]["full_name"] != repo or run["head_branch"] != "main"
+                  or run["head_sha"] != sha or read("branches/main")["commit"]["sha"] != sha
+                  or not release["draft"] or release["prerelease"] or release["target_commitish"] != sha):
+              raise ValueError("Expected a successful manual build and a draft for current main")
+
+          tag = re.fullmatch(r"(sdk-)?v([0-9]+\.[0-9]+\.[0-9]+)", release["tag_name"])
+          if not tag:
+              raise ValueError("Expected a stable release tag")
+          sdk, version = tag.groups()
+          platform = repo == "03PIE-Eve/Loom"
+          if sdk:
+              workflow, name = "sdk-artifact", f"Workbench-SDK-{version}-windows-x64.zip"
+          elif platform:
+              workflow, name = "platform-release-candidate", "verified-platform-candidate"
+          else:
+              workflow, name = "release-artifacts", "plugin-release-assets"
+          if ((sdk and not platform) or run["path"] != f".github/workflows/{workflow}.yml"
+                  or meta["name"] != name or meta["expired"]):
+              raise ValueError("Unexpected release artifact or source workflow")
+
+          data = subprocess.check_output(["gh", "api", f"repos/{repo}/actions/artifacts/{artifact}/zip"])
+          if "sha256:" + hashlib.sha256(data).hexdigest() != meta["digest"]:
+              raise ValueError("Artifact digest mismatch")
+          assets = {name: data}
+          if not sdk:
+              # 仅从内存中读取清单指定的附件。验证报告和测试记录留在 Actions。
+              manifest = "platform-release.json" if platform else "plugin-release.json"
+              with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                  def extract(filename):
+                      """同名附件必须唯一，忽略制品内的构建目录前缀。"""
+                      entry, = [i for i in archive.infolist() if PurePosixPath(i.filename).name == filename]
+                      return archive.read(entry)
+
+                  assets = {manifest: extract(manifest)}
+                  descriptor = json.loads(assets[manifest].decode("utf-8-sig"))
+                  if descriptor["version"] != version:
+                      raise ValueError("Manifest version differs from draft")
+                  if platform:
+                      filename = f"Loom-{version}-windows-x64-setup.exe"
+                      assets[filename + ".sha256"] = extract(filename + ".sha256")
+                  else:
+                      filename = descriptor["asset"]["name"]
+                      if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.pluginpkg", filename):
+                          raise ValueError("Invalid plugin archive name")
+                  assets[filename] = extract(filename)
+                  if hashlib.sha256(assets[filename]).hexdigest() != descriptor["asset"]["sha256"]:
+                      raise ValueError("Manifest asset digest mismatch")
+
+          def identity(filename):
+              """按正式发布规程固定附件的大小、摘要和媒体类型。"""
+              media = ("application/vnd.plugin-runtime.platform-release+json"
+                       if filename == "platform-release.json" else "application/octet-stream")
+              return (len(assets[filename]), "sha256:" + hashlib.sha256(assets[filename]).hexdigest(), media)
+
+          def verified():
+              """重跑时拒绝所有未知、未完成或与制品不符的附件。"""
+              present = set()
+              for item in read(f"releases/{draft}/assets?per_page=100"):
+                  key = item["name"]
+                  if (key not in assets or key in present or item["state"] != "uploaded"
+                          or (item["size"], item["digest"], item["content_type"]) != identity(key)):
+                      raise ValueError(f"Conflicting draft asset: {key}")
+                  present.add(key)
+              return present
+
+          for key in sorted(assets.keys() - verified()):
+              current = read(f"releases/{draft}")
+              if any(current[k] != release[k] for k in ("draft", "prerelease", "target_commitish", "tag_name")):
+                  raise ValueError("Release draft changed during staging")
+              url = f"https://uploads.github.com/repos/{repo}/releases/{draft}/assets?name={key}"
+              subprocess.run(["gh", "api", url, "--method", "POST", "--input", "-", "--silent",
+                              "-H", "Content-Type: " + identity(key)[2]], check=True, input=assets[key])
+          if verified() != assets.keys():
+              raise ValueError("Incomplete draft")
+          for key in assets:
+              print(key, *identity(key))
