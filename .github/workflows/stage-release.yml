@@ -39,7 +39,7 @@ jobs:
           ARTIFACT_ID: ${{ inputs.artifact-id }}
           DRAFT_ID: ${{ inputs.draft-id }}
         run: |
-          import hashlib, io, json, os, re, subprocess, zipfile
+          import hashlib, http.client, io, json, os, re, subprocess, zipfile
           from pathlib import PurePosixPath
 
           repo, sha = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_SHA"]
@@ -124,9 +124,21 @@ jobs:
               current = read(f"releases/{draft}")
               if any(current[k] != release[k] for k in ("draft", "prerelease", "target_commitish", "tag_name")):
                   raise ValueError("Release draft changed during staging")
-              url = f"https://uploads.github.com/repos/{repo}/releases/{draft}/assets?name={key}"
-              subprocess.run(["gh", "api", url, "--method", "POST", "--input", "-", "--silent",
-                              "-H", "Content-Type: " + identity(key)[2]], check=True, input=assets[key])
+              # GitHub 拒绝没有确定长度的分块上传。发送已经核对过的原始字节。
+              size, _, media = identity(key)
+              path = f"/repos/{repo}/releases/{draft}/assets?name={key}"
+              client = http.client.HTTPSConnection("uploads.github.com", timeout=120)
+              try:
+                  client.request("POST", path, body=assets[key], headers={
+                      "User-Agent": "Loom-Release-Staging",
+                      "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                      "Content-Type": media, "Content-Length": str(size),
+                  })
+                  with client.getresponse() as response:
+                      if response.status != 201:
+                          raise RuntimeError(f"Upload {key} returned HTTP {response.status}")
+              finally:
+                  client.close()
           if verified() != assets.keys():
               raise ValueError("Incomplete draft")
           for key in assets:

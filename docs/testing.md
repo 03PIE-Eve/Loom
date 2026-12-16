@@ -29,6 +29,8 @@ ctest --preset ela-msvc-release -R '^(sdk\.(manifest_identity|workbench_prefix)|
 - Ela 控件、界面交互和主题的回归由桌面仓库运行。 [Ela 桌面测试](https://github.com/03PIE-Eve/Loom-Desktop-Ela/tree/main/tests)
 - GitHub 请求、账号以及扩展安装和更新的回归入口由工作区扩展插件维护。 [工作区扩展仓库](https://github.com/03PIE-Eve/Loom-Workspace-Extensions)
 
+`platform.desktop_lifecycle` 在同一个子进程中连续运行 100 轮。原有的 45 秒上限曾在第 90 轮后终止仍有进展的进程。仅延长 CTest 的总等待时间无法解决这个问题。现在由测试目标定义整组运行时限，CTest 另留启动和回收时间。每次服务启停仍独立检查 8 秒超时，其他场景保留原时限。
+
 正式 Windows 候选将成品组合的离线诊断、实际装配、工作区恢复、候选试用、已确认覆盖项恢复、覆盖状态和更新交接设为必测，并用同一份安装器分别执行全新安装与托管升级。首发的升级项使用同一发行的独立演练制品，后续版本使用上一正式版。报告绑定实际交付的安装器摘要。`platform.release_verification_report` 在本地测试和 SDK 工作流中校验通过及拒绝条件。 [正式候选验收](windows-installer.md#正式候选验收)
 
 本地体验使用空工作区启动平台，检查概览、设置、输出、问题和通知。正常关闭并用同一工作区重开，在「输出」切换历史运行，或用独立工具读取归档。 [启动方式](development.md) · [运行日志接入](runtime-logging.md)
