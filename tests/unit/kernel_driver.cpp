@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <initializer_list>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -71,16 +72,23 @@ struct Scene {
     }
     /** @brief 只推进显式队列，不用时间推测异步操作已经结束。 */
     void pump() { CHECK(scheduler->runUntilIdle(30000).hasValue()); }
-    /** @brief 协调器先排空所拥有资源，再关闭 Kernel 和调度器。 */
-    void close()
+    /** @brief 协调器停止所有消费者后，由夹具收回直接发布的外部服务。 */
+    void close(std::initializer_list<ProviderHandle> external = {})
     {
         auto stopped = coordinator->close();
         pump();
         CHECK(stopped.isReady() && stopped.tryResult()->hasValue() && stopped.tryResult()->value().quiescent);
         CHECK(driver->snapshot().value().empty());
+        for (const auto& provider : external) {
+            provider.retire().value();
+            const auto unused = provider.whenUnused();
+            CHECK(unused.isReady() && unused.tryResult()->hasValue());
+            provider.release().value();
+        }
         auto all = kernel->close();
         pump();
         CHECK(all.isReady() && all.tryResult()->value().quiescent);
+        CHECK(kernel->services().snapshot().value().empty());
         scheduler->close();
     }
 };
@@ -1247,7 +1255,7 @@ void treePending()
     scene.pump();
     CHECK(childCalls == 2 && leafCalls == 2 && running(scene, "r/c").instance != child);
     CHECK(first.settled.tryResult()->value().outcome == PlanOutcome::Pending);
-    scene.close();
+    scene.close({store, replacement});
 }
 
 /** @brief 附加契约沿父域继承，局部覆盖仍精确匹配，不错误使用全局服务。 */
@@ -1303,7 +1311,7 @@ void treeRealms()
     scene.pump();
     CHECK(moved.settled.tryResult()->value().outcome == PlanOutcome::Applied &&
           running(scene, "r").instance != root.instance && seen.size() == before + 2);
-    scene.close();
+    scene.close({foreign, other});
 }
 
 /** @brief 所有权与依赖联合检查拒绝父依赖后代、重复输出及禁用子项的未知域。 */
@@ -1415,10 +1423,7 @@ void treeShutdown()
     activation.resolve();
     scene.pump();
     CHECK(closed.tryResult()->value().quiescent && scene.driver->snapshot().value().empty() && leaves == 0);
-    auto all = scene.kernel->close();
-    scene.pump();
-    CHECK(all.tryResult()->value().quiescent);
-    scene.scheduler->close();
+    scene.close({trigger});
 }
 
 /** @brief 子清理残留阻挡父重启，关闭必须报告非静止并保留资源账目。 */
@@ -1579,7 +1584,7 @@ void treeDeferredChanges()
     extra.publish().value();
     scene.pump();
     CHECK(oldCalls == 0 && newCalls == 1 && running(scene, "r/x").state == InstanceState::Active);
-    scene.close();
+    scene.close({trigger, extra});
 
     Scene partial;
     partial.add("root", [](Context) { return completedTask(); }, {ServiceRequirement::of<int>({"missing"})});
