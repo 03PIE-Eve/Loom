@@ -302,7 +302,14 @@ function Start-Workbench([string]$Executable, [string]$BrandName, [string]$Modul
         (Get-FileHash -LiteralPath $Executable -Algorithm SHA256).Hash -ine $WorkbenchSha256) {
         throw "安装后的工作台程序与候选构建不一致：$Executable"
     }
-    $process = Start-Process -FilePath $Executable -ArgumentList @('--workspace', ('"{0}"' -f $workspace)) `
+    # 旧版本不识别前台模式参数，当前候选的关窗测试须明确请求完整退出。
+    $launchArguments = @('--workspace', ('"{0}"' -f $workspace))
+    $messages = Join-Path $app 'system/startup/messages.en.json'
+    if ($ModuleEvidencePhase -or ((Test-Path -LiteralPath $messages) -and
+        (Select-String -LiteralPath $messages -SimpleMatch '"startup.exitOnClose"' -Quiet))) {
+        $launchArguments += '--exit-on-close'
+    }
+    $process = Start-Process -FilePath $Executable -ArgumentList $launchArguments `
         -WorkingDirectory $evidence -WindowStyle Normal -PassThru
     try {
         $clock = [Diagnostics.Stopwatch]::StartNew()

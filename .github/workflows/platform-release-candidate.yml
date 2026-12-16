@@ -4,10 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       plugin-versions:
-        description: Exact immutable release version for each default plugin role
+        description: JSON map of published immutable versions for runtime-logs, workspace-extensions and desktop
         required: true
         type: string
-        default: '{"runtime-logs":"1.1.0","workspace-extensions":"1.1.0","desktop":"1.1.0"}'
 
 permissions:
   contents: read

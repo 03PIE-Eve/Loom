@@ -1,3 +1,19 @@
+<#
+.SYNOPSIS
+在隔离目录构建并验证当前提交的 Windows 安装候选。
+.PARAMETER ReleaseLock
+已锁定预装包版本和摘要的 JSON 文件。
+.PARAMETER LogQuery
+匹配日志插件的查询工具路径。
+.PARAMETER PreviousInstaller
+已有正式版时必须提供通过摘要校验的基线安装器。
+.PARAMETER SmokeCredential
+可选的隔离桌面测试账号。
+.PARAMETER VerifyConfigurationRemoval
+在安装器测试中验证显式清理配置的边界。
+.OUTPUTS
+通过全部检查后输出验证报告路径。
+#>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$ReleaseLock,
@@ -13,11 +29,29 @@ $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'invoke-platform-installer-smoke.ps1')
 Assert-PlatformReleaseSourceConfigured
 
+<#
+.SYNOPSIS
+运行候选构建命令，非零退出码使本次验证失败。
+.PARAMETER Command
+外部命令名。
+.PARAMETER Arguments
+按实参传递的字符串序列。
+.OUTPUTS
+外部命令的标准输出。
+#>
 function Invoke-ReleaseCommand([string]$Command, [string[]]$Arguments) {
     & $Command @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Command exited with code ${LASTEXITCODE}: $($Arguments -join ' ')" }
 }
 
+<#
+.SYNOPSIS
+确认候选验证前后使用同一份干净源码。
+.PARAMETER ExpectedCommit
+候选提交的完整哈希。
+.OUTPUTS
+无。提交变化或存在未提交改动时抛出异常。
+#>
 function Assert-ReleaseCheckout([string]$ExpectedCommit) {
     $current = git -C $root rev-parse HEAD
     if ($LASTEXITCODE -ne 0 -or $current -cne $ExpectedCommit) { throw 'The release checkout changed.' }
@@ -69,6 +103,14 @@ Copy-Item -LiteralPath $lock.FullName -Destination $lockSnapshot
 $pluginLock = Get-Content -LiteralPath $lockSnapshot -Raw -Encoding UTF8 | ConvertFrom-Json
 Write-Host "Release candidate evidence: $run"
 
+<#
+.SYNOPSIS
+仅在首次发行时构建本地后继版本，演练安装器升级。
+.PARAMETER Parameters
+当前安装器的冒烟测试参数。
+.OUTPUTS
+升级测试结果保存在隔离的证据目录中。
+#>
 function Invoke-FirstUpgradeRehearsal([hashtable]$Parameters) {
     $releaseVersion = [version]$version
     $nextVersion = "$($releaseVersion.Major).$($releaseVersion.Minor).$($releaseVersion.Build + 1)"
@@ -113,7 +155,11 @@ try {
     }
     Invoke-ReleaseCommand cmake $configure
     Invoke-ReleaseCommand cmake @('--build', $build, '--target',
-        'plugin_runtime_windows_installer', 'plugin_runtime_platform_bundle_probe', 'plugin_runtime_platform_handoff_tests')
+        'plugin_runtime_windows_installer', 'plugin_runtime_platform_bundle_probe', 'plugin_runtime_platform_handoff_tests',
+        'plugin_runtime_host_continuity_tests', 'plugin_runtime_host_lifecycle_tests',
+        'plugin_runtime_package_companion_tests', 'plugin_runtime_mk_lifecycle', 'plugin_runtime_install_journal_tests',
+        'plugin_runtime_desktop_extension_tests', 'plugin_runtime_host_workspace_tests',
+        'workbench_uninstall_data_tests', 'plugin_runtime_platform_product_plugins_tests')
     Invoke-ReleaseCommand cmake @('--install', $build, '--config', 'Release', '--component', 'PluginRuntimeRuntime', '--prefix', $runtime)
     Invoke-ReleaseCommand cmake @("-DBUNDLE_INPUT=$assets", "-DBUNDLE_DESTINATION=$runtime",
         "-DBUNDLE_LOCK=$lockSnapshot", "-DBUNDLE_WORKBENCH_CONTRACT=$contract",
@@ -123,16 +169,7 @@ try {
     $env:Path = "$(Join-Path $env:PLUGIN_RUNTIME_QT5152_ROOT 'bin');$savedPath"
     Invoke-ReleaseCommand ctest @('--test-dir', $build, '-R', $pattern, '--no-tests=error',
         '--output-on-failure', '--output-junit', $testXml)
-    [xml]$results = Get-Content -LiteralPath $testXml -Raw
-    $cases = $results.SelectNodes('//testcase')
-    $tests = foreach ($name in $platformReleaseRequiredTests) {
-        $matchingCases = @($cases | Where-Object { $_.GetAttribute('name') -ceq $name })
-        if ($matchingCases.Count -ne 1 -or $matchingCases[0].GetAttribute('status') -cne 'run' -or
-            $matchingCases[0].SelectSingleNode('failure|error|skipped')) {
-            throw "Required release test did not pass: $name"
-        }
-        @{ name = $name; status = 'passed' }
-    }
+    $tests = @(Get-PlatformRequiredTestResults $testXml)
 
     $dist = Join-Path $build 'dist'
     $manifestPath = Join-Path $dist 'platform-release.json'

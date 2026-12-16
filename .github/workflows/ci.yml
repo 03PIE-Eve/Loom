@@ -20,6 +20,8 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check the standalone base profile
+        run: cmake -P tests/platform_update/generic_payload.cmake
       - name: Configure Core
         run: cmake --preset core-gcc-debug
       - name: Build Core
