@@ -1179,8 +1179,9 @@ void Instance::startMount() const
     const auto control = control_;
     if (control->services) {
         std::weak_ptr<detail::InstanceControl> weak = control;
+        // 声明图可在 owner 线程直接请求排队。发布通知仍经调度器交付，激活只从队列进入。
         ScheduledJob activationJob{[weak] {
-                                       if (auto self = weak.lock())
+                                       if (auto self = weak.lock(); self && self->dirty && !self->stopping)
                                            self->enqueue();
                                    },
                                    [weak] {

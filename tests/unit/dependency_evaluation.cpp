@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -158,55 +159,76 @@ void unrelatedKeys()
     CHECK(scene.registry.snapshot().value().empty());
 }
 
-void releaseCycle()
+/** @brief 无必供边的批量挂载只排入各自的首次激活，退出时不重算无关 Pending。 */
+void declarationBatch()
 {
     Scene scene;
-    // 原索引中的外部 Staged x 尚不可用，却会遮蔽声明提供者 C。
-    const auto external = scene.registry.stage({"x"}, std::make_shared<int>(1)).value();
+    const auto start = [](Context) { return completedTask(); };
+    const auto waiting = scene.kernel.registerPlugin("waiting", start, {ServiceRequirement::of<int>({"x"})}).value();
+    const auto consumer = scene.kernel.mount(waiting).value();
+    scene.run();
+    const auto plain = scene.kernel.registerPlugin("plain", start, {}, {ServiceOutput::of<int>({"x"}, false)}).value();
+    constexpr unsigned count = 64;
+    std::vector<Instance> batch;
+    for (unsigned i = 0; i < count; ++i)
+        batch.push_back(scene.kernel.mount(plain).value());
+    CHECK(scene.scheduler->pending() == count && scene.count() == 1);
+    scene.run();
+    for (const auto& item : batch) {
+        CHECK(item.ready().tryResult()->hasValue());
+        item.stop();
+    }
+    scene.run();
+    CHECK(scene.count() == count + 1 && !consumer.ready().isReady());
+    CHECK(scene.kernel.snapshot().value().instances.size() == 1);
+    scene.close();
+}
+
+/** @brief 实际绑定或重复声明消失后，唯一提供者让整个等待环一起可见。 */
+void releaseCycle(bool duplicate)
+{
+    Scene scene;
     int activations = 0;
-    const auto a = scene.kernel
-                       .registerPlugin("a",
-                                       [&](Context) {
-                                           ++activations;
-                                           return completedTask();
-                                       },
-                                       {ServiceRequirement::of<int>({"x"})}, {ServiceOutput::of<int>({"a"})})
-                       .value();
-    const auto b = scene.kernel
-                       .registerPlugin("b",
-                                       [&](Context) {
-                                           ++activations;
-                                           return completedTask();
-                                       },
-                                       {ServiceRequirement::of<int>({"a"})}, {ServiceOutput::of<int>({"b"})})
-                       .value();
-    const auto c = scene.kernel
-                       .registerPlugin("c",
-                                       [&](Context) {
-                                           ++activations;
-                                           return completedTask();
-                                       },
-                                       {ServiceRequirement::of<int>({"b"})}, {ServiceOutput::of<int>({"x"})})
-                       .value();
+    const auto node = [&](const char* input, const char* output) {
+        return scene.kernel.registerPlugin(output, [&](Context) {
+            ++activations;
+            return completedTask();
+        }, {ServiceRequirement::of<int>({input})}, {ServiceOutput::of<int>({output})}).value();
+    };
+    const auto a = node("x", "a");
+    const auto b = node("a", "b");
+    const auto c = node("b", "x");
+    std::optional<ProviderHandle> external;
+    if (!duplicate)
+        external.emplace(scene.registry.stage({"x"}, std::make_shared<int>(1)).value());
     const auto first = scene.kernel.mount(a).value();
     const auto second = scene.kernel.mount(b).value();
+    scene.run();
+    CHECK(scene.count() == 2 && activations == 0);
     const auto third = scene.kernel.mount(c).value();
+    std::optional<Instance> shadow;
+    if (duplicate)
+        shadow.emplace(scene.kernel.mount(c).value());
+    const auto expected = duplicate ? 4u : 3u;
+    CHECK(scene.scheduler->pending() <= expected);
     scene.run();
-    for (const auto& instance : {first, second, third})
-        CHECK(instance.snapshot().value().state == InstanceState::Pending && instance.snapshot().value().epoch == 0 &&
-              !instance.ready().isReady());
-    const auto initialEvaluations = scene.count();
-    std::cout << "staged-x initial evaluations=" << initialEvaluations << " pending=3 activations=" << activations
-              << '\n';
-    // 逐次登记声明会排入结构通知；每个 Pending 不保证只评估一次。
-    CHECK(initialEvaluations >= 3 && activations == 0);
-    external.retire().value();
-    scene.run();
-    // Retiring 仍占原键；按 x 唤醒 A 也不能提前虚构 B/C 的声明环。
-    for (const auto& instance : {first, second, third})
-        CHECK(instance.snapshot().value().state == InstanceState::Pending && !instance.ready().isReady());
+    const auto pending = [&] {
+        for (const auto& instance : {first, second, third})
+            CHECK(instance.snapshot().value().state == InstanceState::Pending &&
+                  instance.snapshot().value().epoch == 0 && !instance.ready().isReady());
+    };
+    pending();
+    CHECK(activations == 0);
+    if (external) {
+        external->retire().value();
+        scene.run();
+        pending();
+    }
     const auto beforeRelease = scene.count();
-    external.release().value();
+    if (shadow)
+        shadow->stop();
+    else
+        external->release().value();
     scene.run();
     for (const auto& instance : {first, second, third})
         CHECK(instance.snapshot().value().state == InstanceState::Failed && instance.snapshot().value().epoch == 0 &&
@@ -560,8 +582,10 @@ int main(int argc, char** argv)
             pendingCoalescing();
         else if (name == "unrelated_keys")
             unrelatedKeys();
-        else if (name == "release_cycle")
-            releaseCycle();
+        else if (name == "declaration_batch")
+            declarationBatch();
+        else if (name == "release_cycle" || name == "declaration_cycle")
+            releaseCycle(name == "declaration_cycle");
         else if (name == "stopped_keys")
             stoppedKeys();
         else if (name == "keyed_publish_failure")
