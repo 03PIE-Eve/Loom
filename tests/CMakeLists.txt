@@ -145,6 +145,10 @@ if(TARGET plugin_runtime_module_preflight)
     set_tests_properties(p4.manifest_junction PROPERTIES LABELS "p4;module;manifest" TIMEOUT 20)
 endif()
 
+add_executable(plugin_runtime_baseline EXCLUDE_FROM_ALL benchmarks/runtime_baseline.cpp)
+target_link_libraries(plugin_runtime_baseline PRIVATE PluginRuntime::Core)
+plugin_runtime_target_defaults(plugin_runtime_baseline)
+
 add_executable(plugin_runtime_sdk_contract unit/sdk_contract.cpp unit/header_isolation.cpp)
 target_link_libraries(plugin_runtime_sdk_contract PRIVATE PluginRuntime::Core)
 plugin_runtime_target_defaults(plugin_runtime_sdk_contract)
