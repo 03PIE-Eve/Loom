@@ -1,88 +1,86 @@
-# P2 · Loom AI 插件重构与适配计划
+# P2 · Loom AI 插件实施记录
 
-**2026-12-17 · 待实施，下一步为 P2-0。** [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) 与 P1 五项服务已独立发布。八个 AI 插件完成工作台契约 8 整套产品验收的数量为 **0/8**。现有 [1.1.0 正式包](ai-1.1.0.md)使用契约 7，只供历史复现。
+**2026-12-17 · 已完成 P2-0 至 P2-5，工作项 00–17 共 18/18。** [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) 的三个默认角色不变。八个 AI 插件已按工作台契约 8 分仓发布，另有一个可选能力桥。AI Contracts 只用于开发。
 
-[项目总计划（P0–P3）](roadmap.md) · [八个插件的现有职责](ai-architecture.md) · [拟议的能力桥与执行协议](ai-platform-bridge.md) · [模型环境和十二组验收](ai-acceptance.md) · [配套安装](ai-plugin-installation.md)
+[项目总计划](roadmap.md) · [插件职责](ai-architecture.md) · [能力桥与回执](ai-platform-bridge.md) · [组合验收方法](ai-acceptance.md) · [发行和实测证据](ai-p2-acceptance.md)
 
 ## 接续入口
 
-1. 先读 [Loom 开发规范](../AGENTS.md)和[贡献指南](../CONTRIBUTING.md)。以下为开发计划，未勾选项目均待验证。开始前复核各仓 `main`、在审 PR、正式版本和最近一次通过的验收记录。
-2. 将 Loom、AI Contracts 和下表八仓放在同级目录。已有的 `03pie/contract8-candidate` 是本地候选，未推送到九个 AI 仓。新机器可直接从各仓最新 `main` 按 00–02 准备，不要求能检出本地分支。
-3. 若已有候选差异，先对照当前主线再复用。Contracts、Agent、Harness、Session、Tool-Files、Tool-Materials 的文档已更新。除 Session 外，另五仓的 README 在试合并时有冲突。保留最新说明，逐项核对版本、命令与验证范围。
-4. 先完成无需真实模型的 P2-0。P2-1 的目标是在全新工作区只装 LLM、Session、UI，验证流式问答、桌面重挂与历史只结算一次。模型在另一台电脑时，先看[模型测试环境](ai-acceptance.md#模型测试环境)。
+1. 使用时按[配套安装](ai-plugin-installation.md)选择下表的 B 批版本。短问答只需 LLM、UI 和 Session。安装 Agent 会同时列出 Harness。需要调用普通业务能力时，再装桥、对应 P1 服务和业务插件。
+2. 复现时先读 [AGENTS.md](../AGENTS.md) 和[贡献指南](../CONTRIBUTING.md)，再按[验收记录](ai-p2-acceptance.md)固定提交、SDK、包摘要和模型环境。A 批用于独立交付与跨批升级对照。旧的 [1.1.0](ai-1.1.0.md) 归档仅供历史复现。
+3. 后续变更仍按仓提交、测试、审查和发布。工作台长稳与 Materials 热换版单列在[独立验证](#独立验证)，后续研究见 [P3](roadmap.md#p3-swarm-科研基础设施)。
 
 ## 两次独立交付
 
-| 批次 | 交付内容 | 预计人日 | 通过条件 |
-| --- | --- | --- | --- |
-| P2-0 | 冻结构建基线，修正安装测试宿主 | 3–4 | 独立消费者通过，错误 SDK 和旧原生包被拒绝 |
-| P2-1 | Materials 启停与最小三包 | 4–6 | 工具旧引用失效，真实短问答无需 P1 或压缩 |
-| P2-2 | 八插件联装、降级、恢复与卸载 | 6–9 | A01–A06 通过，可发布独立 AI 套件 |
-| P2-3 | 新增可选能力桥，先接只读业务 | 5–8 | 无附件也能调用普通文档能力，拒绝时零执行 |
-| P2-4 | 受管任务、审批、回执与中断恢复 | 5–8 | 进度与真实结果一致，效果不明时不重放 |
-| P2-5 | 跨仓复验与桥接插件发行 | 4–6 | A、B 两组均通过，撤桥后文档和直接问答仍可用 |
-
-按一名熟悉代码、有 Windows 构建与推理环境的开发者估算，共 27–41 人日。首批 Windows 实测后校准。A 线可先发，B 线不改变工作台默认安装内容。审批等待、长稳补验和换版试点另计。
+| 批次 | 已验证的交付 | 验收范围 |
+| --- | --- | --- |
+| P2-0 | SDK 2.1.0、PluginRuntime 0.5.0、契约 8 和安装测试宿主 | 安装式消费者和错误版本拒绝 |
+| P2-1 | Materials 动态绑定与最小三包 | 工具换代、真实短问答、停止与重挂 |
+| P2-2 | A 批 AI Contracts 3.0.0 和八个独立插件 | A01–A06，普通应用和 AI 套件可各自运行 |
+| P2-3 | B 批 AI Contracts 3.1.0 和独立桥 | B01，文档统计与结果分享分次批准 |
+| P2-4 | 同一文档导出端点、操作回执与故障恢复 | B02–B06，提交后停止不覆盖结果 |
+| P2-5 | 重新安装契约，重建全部消费者，按依赖顺序发版 | A01–B06、本地升级与 GitHub 正式制品安装 |
 
 ## A 线版本与工作项
 
-使用 [Workbench SDK 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0)、PluginRuntime 0.5.0、Workbench Contract 8。AI Contracts 只交付构建接口。下表目标版本取自本地候选，正式版列记录核对日的 GitHub Release。
+两批都使用 [Workbench SDK 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0)。B 批重建后仍能脱离 P1 独立运行。安装新环境时按同一列选包。每个版本链接均指向对应仓的正式发布页。
 
-| 仓库 | 正式版 | A 线目标 | 本批重点 |
+| 仓库 | A 批独立版 | B 批推荐版 | 边界 |
 | --- | --- | --- | --- |
-| [AI Contracts](https://github.com/03PIE-Eve/Loom-AI-Contracts) | 2.10.0 | 3.0.0 | 保留业务端口布局，验证安装导出和多实例隔离 |
-| [Materials](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials) | 0.2.0 | 0.3.0 | 动态子实例、授权快照和绑定代次 |
-| [LLM](https://github.com/03PIE-Eve/Loom-AI-LLM) | 1.3.0 | 1.4.0 | 计量、流式取消、释放连接，重绑不重发 |
-| [Session](https://github.com/03PIE-Eve/Loom-AI-Session) | 0.11.1 | 0.12.0 | 历史库单写、任务唯一结算与冷启动恢复 |
-| [UI](https://github.com/03PIE-Eve/Loom-AI-UI) | 0.11.1 | 0.12.0 | 视图重挂只恢复显示与订阅 |
-| [Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction) | 0.3.0 | 0.4.0 | 生成候选摘要，提交与原文归 Session |
-| [Harness](https://github.com/03PIE-Eve/Loom-AI-Harness) | 0.15.0 | 0.16.0 | 动作授权、预算、日志、调度写锁和防重 |
-| [Agent](https://github.com/03PIE-Eve/Loom-AI-Agent) | 0.23.0 | 0.24.0 | Wuwe 回合、团队与工作流的安全停点 |
-| [Files](https://github.com/03PIE-Eve/Loom-AI-Tool-Files) | 0.7.0 | 0.8.0 | 释放句柄与线程，分开核对浏览、读取和发送 |
+| [AI Contracts](https://github.com/03PIE-Eve/Loom-AI-Contracts) | [3.0.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/releases/tag/v3.0.0) | [3.1.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/releases/tag/v3.1.0) | 开发依赖，单独安装，无运行时实例 |
+| [Materials](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials) | [0.3.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.3.0) | [0.4.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.4.0) | 不可变快照与一次授权 |
+| [LLM](https://github.com/03PIE-Eve/Loom-AI-LLM) | [1.4.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v1.4.0) | [1.5.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v1.5.0) | 本机模型、计量、流式推理及取消 |
+| [Session](https://github.com/03PIE-Eve/Loom-AI-Session) | [0.12.0](https://github.com/03PIE-Eve/Loom-AI-Session/releases/tag/v0.12.0) | [0.13.0](https://github.com/03PIE-Eve/Loom-AI-Session/releases/tag/v0.13.0) | 历史、上下文、工具冻结与唯一结算 |
+| [UI](https://github.com/03PIE-Eve/Loom-AI-UI) | [0.12.0](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.12.0) | [0.13.0](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.13.0) | 开始页会话、进度和结果视图 |
+| [Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction) | [0.4.0](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.4.0) | [0.5.0](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.5.0) | 可取消选择，仅生成候选摘要 |
+| [Harness](https://github.com/03PIE-Eve/Loom-AI-Harness) | [0.16.0](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.16.0) | [0.17.0](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.17.0) | 动作授权、去重、派发、回执与恢复 |
+| [Agent](https://github.com/03PIE-Eve/Loom-AI-Agent) | [0.24.0](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.24.0) | [0.25.0](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.25.0) | Wuwe 编排、真实调用编号与停点 |
+| [Files](https://github.com/03PIE-Eve/Loom-AI-Tool-Files) | [0.8.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.8.0) | [0.9.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.9.0) | 目录、预览、查找与只读授权 |
+| [Capability Bridge](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge) | — | [0.1.0](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge/releases/tag/v0.1.0) | 可选，通过公开接口连接 P1 与 AI |
 
 ### P2-0 构建基线
 
-- [ ] **00**　在 AI Contracts 开发记录中明确契约归属、备选方案和删除项。以新主线为准合入仍适用的候选改动。只维护首版接口，不增加旧版转发或双轨读写。
-- [ ] **01**　先独立安装 AI Contracts，再逐仓构建。统一精确依赖、模块身份、清单、配套来源与范围。验证旧契约、缺失声明、错误版本的拒绝路径。不能重新封装旧 DLL 充当新包。
-- [ ] **02**　修复 [LLM 和 Files 的安装测试](ai-acceptance.md#安装测试基线)。统一宿主版本，明确同提交私有模块库只供测试宿主使用，准备工作区来源与真实运行目录。
+- [x] **00**　[契约 8 决策](https://github.com/03PIE-Eve/Loom-AI-Contracts/blob/v3.0.0/docs/workbench8.md)记录了接口归属和删除项。在最新主线复核候选差异，移除旧依赖，不保留旧 ABI 转发。
+- [x] **01**　先安装 AI Contracts，再从空构建目录逐仓构建。核对 SDK、模块、清单、仓库身份和范围。旧契约、缺失声明和错误版本均被拒绝。
+- [x] **02**　[安装宿主](ai-acceptance.md#安装测试基线)按同批 SDK 声明取得运行版本和契约。测试宿主使用同提交装载库与 `HostWorkspace::originLookup()`。Files 面板归 Files 仓，开始页集成测试统一在 LLM 仓运行。
 
 ### P2-1 真实装载
 
-- [ ] **03**　先用 Materials 的 `.pluginpkg` 验证安装、停用、重挂。等 `activateMaterials` 的子服务实际发布后才读取。错误摘要和取消均拒读，旧代引用失效。接入 Harness 后复测旧授权失效和重新授权只读一次。
-- [ ] **04**　验证 A02。审阅配套时取消 Compaction，区分从未安装与安装后停用。覆盖在途取消、桌面离开后继续、历史写锁交接及进程重开。
+- [x] **03**　Materials 从安装包挂载，等待动态子服务实际发布后再用。摘要错误、取消和旧代请求均被拒绝。Harness 授权重建后只读一次。
+- [x] **04**　只装 LLM、UI、Session，审阅时取消 Compaction。真实短问答、在途停止、桌面离开后继续、历史写锁和冷重开通过。另验已安装再停用压缩的情况。
 
 ### P2-2 八插件与首次发布
 
-- [ ] **05**　加入 Compaction，验证摘要作废、取消保留原文、停用后短问答与超预算提示。
-- [ ] **06**　加入 Harness 和 Agent，先测无文件和资料的纯分析，再测审批前、派发后、回执写入后的停止与恢复。核对计划与定时动作没有重复执行。
-- [ ] **07**　Files 面板改用 `LOOM_AI_TEST_FILE_PANEL`。使用两套契约 8 测试包覆盖升级、撤销、重开与故障回退，逐项接替旧夹具断言后删除过期依赖。
-- [ ] **08**　完整八包在无 P1 的工作区验证 A01–A06。先发 AI Contracts，UI、Session 和可选的 Compaction 先于 LLM，Harness 先于 Agent。Materials 和 Files 可单独发布。组合通过后更新推荐清单。
+- [x] **05**　验证摘要预览作废、取消保留原文、停用压缩后的短问答和超预算提示。
+- [x] **06**　无文件或资料工具的六包组合完成纯分析。扩展组合覆盖审批、派发、回执、停止、计划与定时动作，重开不重播。
+- [x] **07**　`LOOM_AI_TEST_FILE_PANEL` 接替旧入口。用独立编译的契约 8 包核对升级、撤下、恢复、损坏副本和跨进程重开。
+- [x] **08**　无桥组合通过 A01–A06，独立发布 3.0.0 契约与八个插件。在线审阅和本地归档的身份、版本、摘要均匹配。
 
 ## B 线工作项
 
-只新增一个可选原生包 `Loom-AI-Capability-Bridge`。原八插件仍通过 AI 契约协作。按[桥接方案](ai-platform-bridge.md)隔离通用业务与模型协议，首次接入无需扩张 Core 或更改 P1 公共接口。
+只新增 [Loom-AI-Capability-Bridge](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge)。原八插件仅消费 AI 契约。普通文档和平台服务不链接模型协议。工作台 Core、公开 P1 接口和默认安装内容均保持不变。
 
 ### P2-3 只读能力
 
-- [ ] **09**　先用测试提供者验证两个可选端口及撤销。建议使用 AI Contracts 3.1.0，同步所有第一方消费者、检查脚本和安装范围。重新验证无桥组合。
-- [ ] **10**　将 P1 工具桥原型的可复用部分迁入独立桥仓。使用公开契约与真实安装身份，生成单独的 `.pluginpkg`。
-- [ ] **11**　Harness 分离材料校验与平台路由，用既有动作日志登记运行、调用代次和回执。保留原资料、检索、清理及调度测试。
-- [ ] **12**　Session 冻结本轮工具，Agent 增加按需出现的平台预设，UI 显示状态，LLM 复用模型网关。检验工具计量、派发和续写使用同一快照。
-- [ ] **13**　以拟新增的只读夹具 `document.stats` 通过 B01。新仓承接原桥测试后，清理平台仓旧桥目标、构建选项与重复说明。
+- [x] **09**　[AI Contracts 3.1.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/blob/v3.1.0/docs/platform-tools.md)新增两个可选端口。测试替身证明撤销后旧绑定失效。八仓同步精确依赖和配套范围，并重跑无桥组合。
+- [x] **10**　能力桥从两套已安装的公开接口构建，按真实工作区根身份调用 P1，独立生成原生包。
+- [x] **11**　Harness 单独登记平台动作，在原日志目录持久化运行、调用、代次和回执。材料、检索、清理与调度保持原有授权和回归。
+- [x] **12**　Session 冻结工具并验证续写。Agent 按可用性提供平台预设，UI 显示进度，LLM 复用模型网关。计量、推理与工具派发使用同一组描述。
+- [x] **13**　只读 `document.stats` 无附件完成 B01。新仓承接桥验证后，[平台 PR #4](https://github.com/03PIE-Eve/Loom-Platform/pull/4)移除了旧目标、编译选项和私有适配。
 
 ### P2-4 受管执行
 
-- [ ] **14**　复用 [document.export](https://github.com/03PIE-Eve/Loom-Platform/blob/v0.1.0/tests/native/export.cpp)，让桌面、脚本与 AI 分别发起同一能力，比较审批、进度、取消与实际文件。
-- [ ] **15**　对审批期间退役、同名能力重发、并发运行、外部提交后进程中断和回执写失败注入故障，核对 B03–B05。
-- [ ] **16**　分别撤下观测、存储、任务、权限与桥，验证 B06。不得中断无关文档实例或丢失草稿。
+- [x] **14**　菜单、脚本和 Agent 分别经审批调用同一 [document.export](https://github.com/03PIE-Eve/Loom-Platform/blob/a154c67f475339f32eedc9227fafd196c71c4780/tests/native/export.cpp)。核对进度、取消时机和实际文件。
+- [x] **15**　覆盖审批期间退役、换代后重新审阅、并发运行错配、外部提交前后中断和回执写失败。未知效果不会自动重试。
+- [x] **16**　逐项撤下和重挂观测、存储、任务、权限和桥。普通文档实例、未保存草稿和直接问答保持可用。
 
 ### P2-5 组合发布
 
-- [ ] **17**　从安装前缀重建同批消费者，重跑 A01–B06，覆盖本地和在线安装。按[配套规则](ai-plugin-installation.md)先发依赖，再发入口，最后发桥。每仓 PR 分列生产、测试、构建和文档增删，关联制品与验收记录。审核通过并合入主线后清理相应分支。
+- [x] **17**　从正式 SDK 及独立契约安装树重建同批消费者，复验 A01–B06、本地与在线安装。依赖先于入口、桥最后发行。[逐仓清单](ai-p2-acceptance.md)关联 PR、提交、制品和验收证据，各 PR 分列生产、测试、构建和文档增删。
 
 ## 独立验证
 
-- **L1 · 工作台长稳。** [2.1.0 连续运行 24 小时](mk-implementation.md#210-发布后补验)单独留证，可与 P2 开发并行。发现持续增长、重复执行或数据丢失时暂停相关发布。
-- **H1 · Materials 换版。** 首批八包统一 `restartOnly`、`stateTransfer=false`。先证明同镜像重建，再由实际根所有者用 `IReplacementOwner` 证明候选与恢复子树均可重建。验证 A → B、C 激活失败恢复 B、忙时取消与超时。缺少恢复计划须在[预检](../src/replacement/preflight.cpp)时拒绝。LLM、Agent 保持配套声明，按重启后实际版本验收。
+- **L1 · 工作台长稳。** [2.1.0 连续运行 24 小时](mk-implementation.md#210-发布后补验)仍待单独留证。短时重挂和多进程测试不能替代连续运行。
+- **H1 · Materials 换版。** 本批原生包均声明 `restartOnly`、`stateTransfer=false`。Materials 已验证相同镜像下的停用、重挂与授权失效。跨镜像在线替换仍需实际根所有者通过 `IReplacementOwner` 验证候选和恢复子树，覆盖 A → B、C 激活失败恢复 B、忙时停止和超时。缺少恢复计划时要在[预检](../src/replacement/preflight.cpp)拒绝。
 
-[拆分记录](ai-plugin-split.md)与[旧版实测](ai-1.1.0.md)用于回归选例。[后续扩展](ai05-extension-backlog.md)单独立项。
+[拆分记录](ai-plugin-split.md)与[旧版实测](ai-1.1.0.md)保留用于回归选例。[后续扩展](ai05-extension-backlog.md)单独立项。
