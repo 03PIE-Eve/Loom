@@ -28,7 +28,7 @@ jobs:
         run: cmake --build --preset core-gcc-debug
       - name: Test Core
         run: |
-          ctest --preset core-gcc-debug --output-junit "$RUNNER_TEMP/core.xml"
+          ctest --preset core-gcc-debug --test-output-size-passed 65536 --output-junit "$RUNNER_TEMP/core.xml"
           python3 tools/runtime_baseline.py --preset core-gcc-debug --junit "$RUNNER_TEMP/core.xml" \
             --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --output "$RUNNER_TEMP/core.json"
       - name: Keep GCC test evidence
@@ -88,7 +88,7 @@ jobs:
           call "%PLUGIN_RUNTIME_VS_DEV_CMD%" -no_logo -arch=x64 -host_arch=x64 || exit /b 1
           cmake --preset core-msvc-debug || exit /b 1
           cmake --build --preset core-msvc-debug || exit /b 1
-          ctest --preset core-msvc-debug --output-junit "%RUNNER_TEMP%/core-debug.xml" || exit /b 1
+          ctest --preset core-msvc-debug --test-output-size-passed 65536 --output-junit "%RUNNER_TEMP%/core-debug.xml" || exit /b 1
           python tools/runtime_baseline.py --preset core-msvc-debug --junit "%RUNNER_TEMP%/core-debug.xml" --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --output "%RUNNER_TEMP%/core-debug.json" || exit /b 1
           cmake --preset core-msvc-release -DPLUGIN_RUNTIME_SHARED_CORE=ON -DPLUGIN_RUNTIME_INSTALL_SDK=ON || exit /b 1
           cmake --build --preset core-msvc-release --target plugin_runtime_core || exit /b 1
