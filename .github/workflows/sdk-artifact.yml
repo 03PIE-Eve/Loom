@@ -113,7 +113,7 @@ jobs:
           cmake --build --preset ela-msvc-release
           if ($LASTEXITCODE -ne 0) { throw 'SDK build failed.' }
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
-          ctest --preset ela-msvc-release --no-tests=error -R '^(host\.(continuity|continuity_direct|continuity_cycles|lifecycle)|mk_a\.(simple|dynamic|failed_activation)|extensions\.package_companions|sdk\.(manifest_identity|workbench_prefix)|platform\.(configuration_cleanup|desktop_extensions|host_workspace|install_journal|offline_inspection|update_handoff|release_asset_acquisition|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_runtime_data_uninstall)$'
+          ctest --preset ela-msvc-release --no-tests=error -R '^(host\.(continuity|continuity_direct|continuity_cycles|lifecycle)|mk_a\.(simple|dynamic|failed_activation)|extensions\.package_companions|sdk\.(manifest_identity|workbench_prefix|fixture|installed_core_consumer|composition_.*|registration|scoped_timer)|p3\.qt_resources_scoped_timer|p3\.qt_connection_epochs|w6\.events_epoch|platform\.(configuration_cleanup|desktop_extensions|host_workspace|install_journal|offline_inspection|update_handoff|release_asset_acquisition|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_runtime_data_uninstall)$'
           if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
           if ($env:FULL_CAPACITY -eq 'ON') {
             ctest --preset ela-msvc-release -R '^mk_a\.qt_capacity$' --no-tests=error --verbose
