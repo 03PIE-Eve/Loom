@@ -1,6 +1,6 @@
 # Loom 1.1.0 与八个 AI 插件（发行档案）
 
-**仅供历史复现。** 此组合使用工作台契约 7 和 PluginRuntime 0.4.0。请勿把表中的原生包用于 2.0。现行安装入口见 [Windows 安装指南](windows-installer.md)，新包进度见[契约 8 适配](ai-implementation.md)。
+**仅供历史复现。** 此组合使用工作台契约 7 和 PluginRuntime 0.4.0。表中的原生包不能用于契约 8 工作台。现行安装入口见 [Windows 安装指南](windows-installer.md)，新包进度见 [P2 适配计划](ai-implementation.md)。
 
 本页保留正式包的版本、摘要和验收条件。需要复现旧环境时查阅[原版安装、升级与卸载步骤](https://github.com/03PIE-Eve/Loom/blob/v2.0.0/docs/ai-1.1.0.md)，按下表核对具体制品。预览包与正式包可能同版本号，不能据此推断内容相同。
 
