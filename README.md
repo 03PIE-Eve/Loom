@@ -29,7 +29,7 @@ Workbench SDK 2.1.0 包含 PluginRuntime SDK 0.5.0，使用工作台契约 8。�
 | --- | --- |
 | 哪些插件可以在线更新，发行版验证了什么 | [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
 | 谁负责开始页、会话、模型调用和工具授权 | [八个 AI 插件的边界](docs/ai-architecture.md) · [开始页交互](docs/ai07-start-page-ui.md) |
-| AI 插件何时能装入 2.1，如何逐仓验证 | [契约 8 适配计划](docs/ai-implementation.md) · [配套安装](docs/ai-plugin-installation.md) |
+| 如何接续 P2，八个 AI 插件如何适配 2.1 并按需使用平台服务 | [P2 计划与进度](docs/ai-implementation.md) · [能力桥设计](docs/ai-platform-bridge.md) · [模型与组合验收](docs/ai-acceptance.md) · [配套安装](docs/ai-plugin-installation.md) |
 
 ## 构建与参与
 

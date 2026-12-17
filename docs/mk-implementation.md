@@ -2,7 +2,7 @@
 
 **Loom 2.1.0 已发布。** 常驻宿主统一处理七类工作区操作。安装器包含桌面、日志和扩展管理器。通用服务和 AI 套件按各自进度交付。
 
-[正式版安装](windows-installer.md) · [源码构建与测试](independent-host.md) · [AI 适配顺序](ai-implementation.md)
+[正式版安装](windows-installer.md) · [源码构建与测试](independent-host.md) · [P2 计划与接续入口](ai-implementation.md)
 
 ## 使用哪一版
 
@@ -24,7 +24,7 @@
 | MK-06 模块换代 | 单包切换、取消、失败回退及安装中断恢复已有自动化验证 | 配套安装不提供整组在线换版 |
 | MK-07 预装角色 | 同一宿主可卸下并恢复桌面、管理器、日志 | 恢复原桌面与换用另一桌面分别处理。切换桌面或语言仍需重启 |
 | MK-08 SDK | [Workbench SDK 2.1.0](sdk-consumer.md)、PluginRuntime 0.5.0、工作台契约 8 已发布 | 宿主私有服务按对应源码版本构建 |
-| MK-09 业务插件 | 三个预装角色已适配，独立业务样例通过源码验证 | [AI Contracts 与八个业务插件](ai-implementation.md)逐仓适配 |
+| MK-09 业务插件 | 三个预装角色已适配，独立业务样例通过源码验证 | [P2 分批验收](ai-acceptance.md)先覆盖八插件独立运行，再验证可选平台能力桥 |
 | MK-10 综合验收 | [2.1.0 发行验收](independent-host.md#210-发行验收)已覆盖全新安装和从 2.0.0 升级 | 同一制品连续 24 小时组合运行待补验 |
 
 ## 2.1.0 发布后补验
