@@ -149,6 +149,42 @@ void failures()
     CHECK(closed.tryResult()->value().quiescent);
 }
 
+/** @brief 其他计时器的清理期间跳过该周期，门禁解除后按原周期继续。 */
+void siblingCleanup()
+{
+    auto scheduler = std::make_shared<FakeScheduler>();
+    auto clock = std::make_shared<FakeClock>();
+    auto instance = Instance::mount(Runtime([](Context) { return completedTask(); }), scheduler);
+    scheduler->runUntilIdle().value();
+    auto owner = instance.whenActiveAfter().tryResult()->value();
+    Promise<void> gate;
+    auto first = ScopedTimer::after(owner, scheduler, clock, 1ms, [&](CancellationToken) {
+        return gate.task();
+    }).value();
+    int calls = 0;
+    auto sibling = ScopedTimer::interval(owner, scheduler, clock, 2ms, [&](CancellationToken) {
+        ++calls;
+        return completedTask();
+    }).value();
+    clock->advance(1ms).value();
+    scheduler->runUntilIdle().value();
+    auto closing = first.close();
+    scheduler->runUntilIdle().value();
+    CHECK(!closing.isReady() && owner.identity().error().code == ErrorCode::ContextClosing);
+    CHECK(clock->advance(1ms).value() == 1);
+    scheduler->runUntilIdle().value();
+    CHECK(!sibling.finished().isReady() && calls == 0);
+    gate.resolve();
+    scheduler->runUntilIdle().value();
+    CHECK(closing.tryResult()->value().quiescent && clock->advance(1ms).value() == 0);
+    CHECK(clock->advance(1ms).value() == 1);
+    scheduler->runUntilIdle().value();
+    CHECK(calls == 1 && !sibling.finished().isReady());
+    auto stopped = instance.stop();
+    scheduler->runUntilIdle().value();
+    CHECK(stopped.tryResult()->value().quiescent);
+}
+
 /** @brief 拒绝唤醒时不进入插件，业务回调重入 stop 后仍须等本轮工作排空。 */
 void rejectedAndReentrant()
 {
@@ -159,7 +195,24 @@ void rejectedAndReentrant()
     scheduler->queue.runUntilIdle().value();
     auto owner = active.tryResult()->value();
     int calls = 0;
-    auto rejected = ScopedTimer::after(owner, scheduler, clock, 0ms, [&](CancellationToken) {
+    const auto baseline = instance.snapshot().value().resources.effects.size();
+    auto payload = std::make_shared<int>();
+    std::weak_ptr<int> weak = payload;
+    auto rejected = ScopedTimer::after(owner, scheduler, clock, 0ms, [&, payload](CancellationToken) {
+        ++calls;
+        return completedTask();
+    }).value();
+    scheduler->queue.runUntilIdle().value();
+    payload.reset();
+    int attempts = 0;
+    scheduler->onPost = [&] { scheduler->reject = ++attempts == 1; };
+    CHECK(clock->advance(0ms).value() == 1);
+    scheduler->onPost = {};
+    scheduler->reject = false;
+    scheduler->queue.runUntilIdle().value();
+    CHECK(weak.expired() && instance.snapshot().value().resources.effects.size() == baseline);
+    CHECK(calls == 0 && rejected.finished().tryResult()->error().code == ErrorCode::SchedulerClosed);
+    auto persistent = ScopedTimer::after(owner, scheduler, clock, 0ms, [&](CancellationToken) {
         ++calls;
         return completedTask();
     }).value();
@@ -167,8 +220,8 @@ void rejectedAndReentrant()
     scheduler->reject = true;
     CHECK(clock->advance(0ms).value() == 1);
     scheduler->reject = false;
-    CHECK(calls == 0 && rejected.finished().tryResult()->error().code == ErrorCode::SchedulerClosed);
-    auto released = rejected.close();
+    CHECK(calls == 0 && persistent.finished().tryResult()->error().code == ErrorCode::SchedulerClosed);
+    auto released = persistent.close();
     scheduler->queue.runUntilIdle().value();
     CHECK(released.tryResult()->value().quiescent);
 
@@ -197,6 +250,7 @@ int main()
         singleAndGuards();
         fixedDelay();
         failures();
+        siblingCleanup();
         rejectedAndReentrant();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

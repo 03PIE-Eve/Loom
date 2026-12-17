@@ -18,7 +18,7 @@ public:
     /** @brief 仅调用一次，零延迟也不内联。返回成功表示已登记 effect。 */
     static Result<ScopedTimer> after(const Context& owner, std::shared_ptr<IScheduler> scheduler,
                                      std::shared_ptr<IClock> clock, std::chrono::milliseconds delay, Callback callback);
-    /** @brief 每次成功完成后再等待一个正周期，首轮同样延迟执行，失败时终止。 */
+    /** @brief 每次成功后等待一个正周期，首轮同样延迟。业务暂时冻结时跳过该轮，回调失败时终止。 */
     static Result<ScopedTimer> interval(const Context& owner, std::shared_ptr<IScheduler> scheduler,
                                         std::shared_ptr<IClock> clock, std::chrono::milliseconds period, Callback callback);
     /** @brief 观察首次计时登记，包括时钟拒绝或初始化期间取消。 */

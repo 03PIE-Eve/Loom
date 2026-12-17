@@ -25,13 +25,27 @@ struct Timer : std::enable_shared_from_this<Timer> {
     Promise<void> finished;
     Promise<void> drained;
 
-    /** @brief 拒投可能发生在工作线程。只完成回执，丢失在途回调结算时保留资源。 */
+    /** @brief 未进入业务时尝试回 owner 撤销资源。丢失在途回调结算时仍须保留资源。 */
     void watch(const Task<void>& receipt, bool inFlight) const
     {
-        detail::TaskAccess::observe(receipt, [result = finished, barrier = drained, inFlight](Task<void>::Snapshot r) {
+        std::weak_ptr<IScheduler> queue = scheduler;
+        detail::TaskAccess::observe(receipt, [queue, weak = weak_from_this(), result = finished,
+                                              barrier = drained, inFlight](Task<void>::Snapshot r) {
             if (r->hasValue()) return;
-            result.reject(r->error());
-            if (inFlight) barrier.reject(r->error());
+            const bool first = result.reject(r->error());
+            if (inFlight) {
+                barrier.reject(r->error());
+                return;
+            }
+            // 拒投可能发生在工作线程，不能在这里强持或析构插件闭包。
+            if (!first) return;
+            if (auto target = queue.lock()) {
+                try {
+                    target->post({[weak] {
+                        if (auto self = weak.lock(); self && self->effect) self->effect->close();
+                    }, {}});
+                } catch (...) { /* 调度器仍然拒投，由显式 close 或实例停止接管。 */ }
+            }
         });
     }
 
@@ -61,7 +75,12 @@ struct Timer : std::enable_shared_from_this<Timer> {
         if (cancellation.isCancellationRequested()) return;
         if (!wake.hasValue()) return finish(wake);
         auto access = owner.identity();
-        if (!access.hasValue()) return finish(Result<void>::failure(access.error()));
+        if (!access.hasValue()) {
+            // 兄弟 effect 清理或换版冻结可能暂时阻止业务。跳过这一轮，不补发或绕过门禁。
+            if (repeat && access.error().code == ErrorCode::ContextClosing)
+                return finish(Result<void>::success());
+            return finish(Result<void>::failure(access.error()));
+        }
         running = true;
         try {
             auto work = callback(cancellation);
