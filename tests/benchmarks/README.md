@@ -32,3 +32,30 @@ build/core-gcc-release/tests/plugin_runtime_baseline > runtime-baseline.csv
 
 单轮运行仅用于检查可复现性。正式比较应在空闲环境先预热两版各 5 轮，再交替跑各 50 轮。
 按图形和规模分别统计各计时列的中位数与 P95，保留原始样本。调度步数不代表墙钟耗时。
+
+## M0-02 同程序校准
+
+正式对比前先量化机器噪声。使用本机静态链接的同一个 Release 程序，两侧可以传同一路径。
+当前 M0 / M1 对照若要分别链接两版 Core，在两棵工作树构建 `plugin_runtime_core`，
+再用相同测量对象链接旧库。以下例子假定 M0 工作树在 `../loom-baseline`，
+两侧都按上文的 Release 预设构建，已确认探针使用的头和二进制接口一致。
+
+```sh
+out=build/core-gcc-release
+g++ -O3 -DNDEBUG "$out/tests/CMakeFiles/plugin_runtime_baseline.dir/benchmarks/runtime_baseline.cpp.o" \
+    "../loom-baseline/$out/src/core/libplugin_runtime_core.a" -o "$out/tests/baseline-old"
+# 按机器的可用核选择逻辑 CPU，避开并行编译和其他高负载任务。
+taskset -c 2 python3 tests/benchmarks/calibrate.py \
+    "$out/tests/baseline-old" "$out/tests/plugin_runtime_baseline" "$out/calibration"
+```
+
+工具要求 Linux、单一 CPU 亲和性、全新输出目录和相同的两个程序摘要。共采集三组，每组
+运行 5 轮预热和 50 轮正式采样。每轮先基线再候选，分别启动新进程。共 4,800 条正式记录，
+另保留 480 条预热记录。归档 `data.csv`、`comparison.csv` 和 `machine.json`。
+采样前后对照 `/proc/stat` 中该核的 steal 字段及 cgroup 的节流计数。绑定单核无法阻止宿主机抢占。
+
+按[计划的复测条件](../../docs/plugin-runtime-1.0.md#part-15)，每组每侧的 P95 取 50 条升序值中的第 48 条。
+候选相对基线同时增加超过 15% 且超过 100,000 ns 时记一次正向超限。
+同一指标有两组正向超限时不能据此环境做性能验收。由于两侧执行相同程序，校准还要检查反向超限两组
+及三组基线 P95 极差相对最小值越过同一双阈值。任一异常均非零退出，保留原始报告。
+这两项仅用来识别不稳定的测量环境，不作为产品退化判断。该程序不覆盖新增能力启用后的开销。
