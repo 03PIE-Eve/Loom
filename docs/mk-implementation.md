@@ -1,8 +1,8 @@
 # MK · 微内核与插件生命周期进度
 
-**Loom 2.1.0 已发布。** 常驻宿主统一处理七类工作区操作。安装器包含桌面、日志和扩展管理器。通用服务和 AI 套件按各自进度交付。
+**Loom 2.1.0 已发布。** 常驻宿主统一处理七类工作区操作。安装器包含桌面、日志和扩展管理器。通用服务和 AI 套件独立发布。
 
-[项目总计划（P0–P3）](roadmap.md) · [正式版安装](windows-installer.md) · [源码构建与测试](independent-host.md) · [P2 计划与接续入口](ai-implementation.md)
+[项目总计划（P0–P3）](roadmap.md) · [正式版安装](windows-installer.md) · [源码构建与测试](independent-host.md) · [P2 实施记录](ai-implementation.md)
 
 ## 使用哪一版
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | [2.1.0 正式安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) | 关闭桌面后宿主继续运行，可从托盘或恢复窗口重新挂载桌面。扩展管理器提供[重建和恢复](extensions.md#重建与恢复) | 工作台契约仍为 8。三个预装角色使用 2.1.0 配套包 |
 | [通用服务 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) | 权限、能力、任务、存储和观测服务可独立安装 | 需要 2.1.0。开发时使用 [Platform Contracts 1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0)，运行时不需要 AI |
-| [八个 AI 插件](ai-architecture.md) | 已完成独立拆分和 1.1 的联装验证 | 尚未完成契约 8 重建和组合验收。不得将旧包或平台样例测试列为新版 AI 的交付证据 |
+| [八个 AI 插件](ai-architecture.md) | 已在 2.1.0 按契约 8 重建，另有可选桥 | [无桥与有桥组合](ai-p2-acceptance.md)均已验收，不随工作台预装 |
 
 ## 专项状态
 
@@ -24,7 +24,7 @@
 | MK-06 模块换代 | 单包切换、取消、失败回退及安装中断恢复已有自动化验证 | 配套安装不提供整组在线换版 |
 | MK-07 预装角色 | 同一宿主可卸下并恢复桌面、管理器、日志 | 恢复原桌面与换用另一桌面分别处理。切换桌面或语言仍需重启 |
 | MK-08 SDK | [Workbench SDK 2.1.0](sdk-consumer.md)、PluginRuntime 0.5.0、工作台契约 8 已发布 | 宿主私有服务按对应源码版本构建 |
-| MK-09 业务插件 | 三个预装角色已适配，独立业务样例通过源码验证 | [P2 分批验收](ai-acceptance.md)先覆盖八插件独立运行，再验证可选平台能力桥 |
+| MK-09 业务插件 | 三个预装角色已适配，独立业务样例通过源码验证 | [P2 分批验收](ai-acceptance.md)已覆盖八插件独立运行与可选平台能力桥 |
 | MK-10 综合验收 | [2.1.0 发行验收](independent-host.md#210-发行验收)已覆盖全新安装和从 2.0.0 升级 | 同一制品连续 24 小时组合运行待补验 |
 
 ## 2.1.0 发布后补验

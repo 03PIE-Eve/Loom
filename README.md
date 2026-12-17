@@ -4,7 +4,7 @@
 
 Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需装配界面、命令、服务与运行日志，各工作区保存自己的插件实例和配置。平台使用 C++17，Core 可独立构建。Windows 发行附带 Ela 桌面、Run Logs 和 Workspace Extensions。[架构概览](docs/architecture.md)
 
-[Loom 2.1.0](docs/independent-host.md) 可独立运行。安装器只包含通用工作台和三个预装角色。AI 套件另行适配。原有八个 AI 插件使用工作台契约 7，不能直接装到 2.1。
+[Loom 2.1.0](docs/independent-host.md) 可独立运行。安装器只包含通用工作台和三个预装角色。[AI 套件](docs/ai-plugin-installation.md)独立发布。在扩展视图安装 LLM 时会列出 UI、Session 和可选压缩。调用普通业务能力可另装 [Agent 与能力桥](docs/ai-platform-bridge.md)。
 
 ## 安装与使用
 
@@ -31,7 +31,7 @@ Workbench SDK 2.1.0 包含 PluginRuntime SDK 0.5.0，使用工作台契约 8。�
 | --- | --- |
 | 哪些插件可以在线更新，发行版验证了什么 | [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
 | 谁负责开始页、会话、模型调用和工具授权 | [八个 AI 插件的边界](docs/ai-architecture.md) · [开始页交互](docs/ai07-start-page-ui.md) |
-| 如何接续 P2，八个 AI 插件如何适配 2.1 并按需使用平台服务 | [P2 计划与进度](docs/ai-implementation.md) · [能力桥设计](docs/ai-platform-bridge.md) · [模型与组合验收](docs/ai-acceptance.md) · [配套安装](docs/ai-plugin-installation.md) |
+| 如何选择 AI 插件，验收了哪些组合 | [P2 版本矩阵](docs/ai-implementation.md) · [实测与制品](docs/ai-p2-acceptance.md) · [能力桥设计](docs/ai-platform-bridge.md) · [模型与组合验收](docs/ai-acceptance.md) · [配套安装](docs/ai-plugin-installation.md) |
 
 ## 构建与参与
 

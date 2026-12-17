@@ -1,6 +1,6 @@
 # Loom AI 的八个插件
 
-**适用范围**　八个插件已在 [Loom 1.1.0](ai-1.1.0.md) 分仓交付。Loom 2.1.0 安装器只附带桌面、扩展管理器和日志。下文说明现有职责。[P2 计划](ai-implementation.md)先适配八插件，后续拟新增的[可选能力桥](ai-platform-bridge.md)不计入这八个插件。
+**适用范围**　Loom 2.1.0、工作台契约 8。八个插件构成可独立安装的 AI 套件。另有第九个[可选能力桥](ai-platform-bridge.md)。工作台安装器只附带桌面、扩展管理器和日志。[版本矩阵](ai-implementation.md) · [组合验收](ai-p2-acceptance.md)
 
 ## 一条消息经过哪里
 
@@ -25,11 +25,15 @@
 
 [AI Contracts](https://github.com/03PIE-Eve/Loom-AI-Contracts) 只提供构建接口。[Desktop Ela](https://github.com/03PIE-Eve/Loom-Desktop-Ela) 管理开始页、动画和控件寿命。二者均不计入八个 AI 插件。业务仓从已安装的 SDK 和接口包构建，不依赖相邻仓库的私有文件。
 
+### 第九个插件何时参与
+
+[Capability Bridge](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge) 同时消费 AI 与平台公开契约。用户选择「调用平台能力」后，Session 固定本轮可用的工具，Agent 通过 Wuwe 发起动作，Harness 登记并防止重复执行。桥用本工作区的真实身份向 P1 申请批准。执行完成后，用户再决定是否把允许分享的结果字段发送给模型。撤下桥只撤销这条路径。材料、文件、会话和模型仍由各自的插件管理。
+
 ## 安装、停用与更新
 
 - LLM 的配套清单列出必需的 UI 和 Session，默认勾选可取消的 Compaction。Agent 配套 Harness。Materials 和 Files 独立选择。[配套安装规则](ai-plugin-installation.md)
 - 运行时以服务就绪和视图发布为准。缺少任一基础插件时收回会话入口。缺少增强能力时保留直接问答。[开始页场景](ai07-start-page-ui.md)
 - 关闭页面、停用实例、卸载安装包和删除数据有不同的结果。普通卸载保留业务数据。用户明确选择完全卸载时，各插件只清理可证明归属的数据。[数据清理边界](adr/0002-native-data-removal.md)
-- 配套安装不承诺整组热换。只有满足[宿主换版条件](independent-host.md)且完成业务验证的插件才能按已验证范围声明在线更新。
+- 本批九个原生包均为 `restartOnly`，重启后按新的安装版本运行。只有满足[宿主换版条件](independent-host.md)且完成业务验证的插件才能按已验证范围声明在线更新。
 
 [与 dsh 的能力对照](ai-dsh-capabilities.md) · [后续独立扩展](ai05-extension-backlog.md) · [平台专项](mk-implementation.md)
