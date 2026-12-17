@@ -7,6 +7,7 @@
 #include "provider.hpp"
 #include "workbench.hpp"
 #include "workspace_extension_contract.hpp"
+#include <plugin_runtime/loader/qt_file.hpp>
 #include <plugin_runtime/module/manager.hpp>
 #include <QCoreApplication>
 #include <QDir>
@@ -173,6 +174,30 @@ std::pair<ui::ExtensionPreview, ui::ExtensionPreview> installEnhancement(Workben
     return {first, bridge};
 }
 
+/** @brief 对同一预编译 B 只改变工作台契约。管理器必须在审阅阶段拒绝，不能启动工厂或改写工作区。 */
+void rejectIncompatiblePackage(Workbench& host, const Context& a)
+{
+    const auto path = archive(2, "incompatible");
+    const auto wrong = extensions::Catalog::preview(path).value();
+    const auto valid = extensions::Catalog::preview(archive(2)).value();
+    CHECK(wrong.moduleId == identity && wrong.version == valid.version && wrong.sha256 == valid.sha256);
+    CHECK(wrong.workbenchVersion == valid.workbenchVersion && wrong.workbenchContract != valid.workbenchContract);
+    const auto session = host.session;
+    const auto before = session->snapshot().value();
+    CHECK(before.store.baseline && before.store.baseline->version.exists);
+    const auto file = QString::fromStdString(before.store.baseline->version.path);
+    const auto disk = loader::readConfigurationFile(file).value();
+    CHECK(disk.version.exists && disk.text == before.store.baseline->text);
+    const auto rejected = settled(host.extensionControls()->preview(path));
+    CHECK(!rejected->hasValue() && rejected->error().code == ErrorCode::ConfigConflict);
+    CHECK(!host.activeOperation() && host.session == session && a.identity().hasValue());
+    const auto after = session->snapshot().value();
+    CHECK(after.coordinator.desiredRevision == before.coordinator.desiredRevision);
+    CHECK(after.store.persistedRevision == before.store.persistedRevision && after.store.baseline == before.store.baseline);
+    CHECK(loader::readConfigurationFile(file).value().text == disk.text);
+    CHECK(running(host, 1, "1111").identity().value().instance == a.identity().value().instance);
+}
+
 /** @brief 旧预览、范围篡改与等待期取消均不可影响 A 和它的消费者。 */
 void verifyReview(Workbench& host, const ui::ExtensionPreview& second, const Context& a)
 {
@@ -265,6 +290,7 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
         const auto beforeBridge = enhanced(host, draft, 1);
         const auto second = wait(controls->preview(archive(2)))->value();
         CHECK(second.installedHash == first.sha256);
+        rejectIncompatiblePackage(host, a);
         verifyReview(host, second, a);
         complete(host, controls->installReviewed(second), host::Action::Update);
         const auto b = running(host, 2, "11112");
