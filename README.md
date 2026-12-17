@@ -2,7 +2,7 @@
 
 Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需装配界面、命令、服务与运行日志，各工作区保存自己的插件实例和配置。平台使用 C++17，Core 可独立构建。Windows 发行附带 Ela 桌面、Run Logs 和 Workspace Extensions。[架构概览](docs/architecture.md)
 
-[Loom 2.0.0](docs/independent-host.md) 可独立运行。安装器只包含通用工作台和三个预装角色。AI 套件另行适配。
+[Loom 2.0.0](docs/independent-host.md) 可独立运行。安装器只包含通用工作台和三个预装角色。AI 套件另行适配。原有八个 AI 插件使用工作台契约 7，不能直接装到 2.0。
 
 ## 安装与使用
 
@@ -18,6 +18,14 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 Workbench SDK 2.0.0 包含 PluginRuntime SDK 0.5.0，使用工作台契约 8。旧版原生插件（包括 AI 扩展）需用匹配的 SDK 重新构建。业务插件可使用 Native C ABI，或通过 C++ 与 Qt SDK 贡献页面、命令及运行输出。安装与目标工作台匹配的 SDK，再从模板开始构建和打包。
 
 [下载 Windows x64 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.0.0/Workbench-SDK-2.0.0-windows-x64.zip) · [SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.0.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
+
+## 开发进度与验收
+
+| 想了解的内容 | 阅读入口 |
+| --- | --- |
+| 正式版与主线有哪些差异，哪些插件可以在线更新 | [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
+| 谁负责开始页、会话、模型调用和工具授权 | [八个 AI 插件的边界](docs/ai-architecture.md) · [开始页交互](docs/ai07-start-page-ui.md) |
+| AI 插件何时能装入 2.0，如何逐仓验证 | [契约 8 适配计划](docs/ai-implementation.md) · [配套安装](docs/ai-plugin-installation.md) |
 
 ## 构建与参与
 

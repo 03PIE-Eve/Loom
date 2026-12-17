@@ -1,32 +1,8 @@
-# Loom 1.1.0 与八个 AI 插件
+# Loom 1.1.0 与八个 AI 插件（发行档案）
 
-> 本文记录 Loom 1.x 的 AI 套件。Loom 2.0 独立发布，旧原生包需按工作台契约 8 重建。参见[当前安装指南](windows-installer.md)。
+**仅供历史复现。** 此组合使用工作台契约 7 和 PluginRuntime 0.4.0。请勿把表中的原生包用于 2.0。现行安装入口见 [Windows 安装指南](windows-installer.md)，新包进度见[契约 8 适配](ai-implementation.md)。
 
-## 从「开始」页发出第一条消息
-
-1. 安装 [Loom 1.1.0 Windows x64](https://github.com/03PIE-Eve/Loom/releases/tag/v1.1.0)。桌面、工作区扩展和运行日志已随平台安装。按需安装[简体中文语言包 1.0.3](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.3)并重启。
-2. 在扩展管理中从 GitHub 添加 `https://github.com/03PIE-Eve/Loom-AI-LLM/releases/latest`。核对安装列表中的 UI、Session 和默认勾选的 Compaction。短问答可以取消勾选压缩。
-3. 离线安装时，将前四个 `.pluginpkg` 放在同一目录，保留文件名，先导入 `loom_ai_llm.pluginpkg`。使用合包时先完整解压。已安装的配套包如在兼容范围内会被复用，需在扩展管理里分别检查版本。
-4. 启用 LLM、UI 和 Session 后，点击「开始」页的箭头展开会话。任一必需插件缺失、停用或初始化失败时，入口隐藏，品牌动画仍可用。旧的 AI 页签已移除。
-5. 在模型设置中选择本机 vLLM 的模型 ID 并核对回环聊天端点。发送一条简短消息即可验证，无需先选文件夹。使用图片前需确认服务端支持图片输入。
-6. 按需添加 Agent，确认配套的 Harness。使用离线包时两者放在一起。Files 和 Materials 可分别安装、启停和卸载。
-
-| 插件与版本 | 安装包 | 职责 |
-| --- | --- | --- |
-| [LLM 1.3.0](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/tag/v1.3.0) | [loom_ai_llm.pluginpkg](https://github.com/03PIE-Eve/Loom-AI-LLM/releases/download/v1.3.0/loom_ai_llm.pluginpkg) | 模型连接、流式输出和用量 |
-| [UI 0.11.1](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.11.1) | [loom_ai_ui.pluginpkg](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.11.1/loom_ai_ui.pluginpkg) | 会话抽屉、输入、审批与报告 |
-| [Session 0.11.1](https://github.com/03PIE-Eve/Loom-AI-Session/releases/tag/v0.11.1) | [loom_ai_session.pluginpkg](https://github.com/03PIE-Eve/Loom-AI-Session/releases/download/v0.11.1/loom_ai_session.pluginpkg) | 历史、任务、重试和回看 |
-| [Compaction 0.3.0](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.3.0) | [loom_ai_compaction.pluginpkg](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/download/v0.3.0/loom_ai_compaction.pluginpkg) | 上下文摘要，可单独停用 |
-| [Agent 0.23.0](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/tag/v0.23.0) | [loom_ai_agent.pluginpkg](https://github.com/03PIE-Eve/Loom-AI-Agent/releases/download/v0.23.0/loom_ai_agent.pluginpkg) | 任务编排、技能与计划 |
-| [Harness 0.15.0](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/tag/v0.15.0) | [loom_ai_harness.pluginpkg](https://github.com/03PIE-Eve/Loom-AI-Harness/releases/download/v0.15.0/loom_ai_harness.pluginpkg) | 执行、权限、预算与取消 |
-| [Files 0.7.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.7.0) | [loom_ai_tool_files.pluginpkg](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/download/v0.7.0/loom_ai_tool_files.pluginpkg) | 工作区只读浏览与检索 |
-| [Materials 0.2.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.2.0) | [loom_ai_tool_materials.pluginpkg](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/download/v0.2.0/loom_ai_tool_materials.pluginpkg) | 读取获准的资料快照 |
-
-## 升级与卸载
-
-- 本版使用工作台契约 7 和原生包格式 2。旧原生插件需重建，不迁移旧版 AI 的历史或模型设置。正式安装器沿用旧版的安装身份，升级前请备份需要保留的配置和会话。
-- **预览版与正式版的版本号可能相同。** 同版本不会收到更新提示。请按文末 SHA-256 核对安装包，尤其是 1.1.0 预览安装器。正式安装器包含后续修复，建议使用正式包重新安装。第八批预览的八个 AI 包与本批逐字节一致。
-- 平台手动卸载时可以取消、保留配置或删除配置。选择删除配置会清除受管理的扩展实例、启用状态和模型偏好等配置，保留会话历史与用户文档。若还要清除某个插件的业务数据，先在平台内对该插件选择完全卸载。
+本页保留正式包的版本、摘要和验收条件。需要复现旧环境时查阅[原版安装、升级与卸载步骤](https://github.com/03PIE-Eve/Loom/blob/v2.0.0/docs/ai-1.1.0.md)，按下表核对具体制品。预览包与正式包可能同版本号，不能据此推断内容相同。
 
 ## 发布与验收记录
 
@@ -63,4 +39,4 @@
 | [AI-Tool-Files 0.7.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.7.0) | [`7aba468d`](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/commit/7aba468dfa6ed3ec089cbaca9bccb7efb88dd869) | `60fc79d76b194914f8a826cd9574babf3cd6b3d21fcb99f309f604c64373c903` |
 | [AI-Tool-Materials 0.2.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.2.0) | [`9ca6b6d2`](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/commit/9ca6b6d27c8ae9e359ac8dd4754ecd5f75e77d50) | `ed6d7d4a00b8780ae892cd314a037f03bf994addf2119eb8923e9ec631569e28` |
 
-[专项进度与各仓 PR](ai-plugin-split.md) · [配套安装协议](ai-plugin-installation.md) · [安装器验证流程](windows-installer.md)
+[拆分与各仓 PR 记录](ai-plugin-split.md) · [配套安装协议](ai-plugin-installation.md) · [安装器验证流程](windows-installer.md)
