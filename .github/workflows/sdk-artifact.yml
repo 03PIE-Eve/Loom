@@ -119,6 +119,7 @@ jobs:
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
           . ./tools/platform-release-verification.ps1
           $required = @(
+            'core.lifecycle_observation', 'core.dependency_diagnostics', 'host.diagnostics', 'p3.kernel_driver_cleanup_failure'
             'host.continuity', 'host.continuity_direct', 'host.continuity_cycles', 'host.lifecycle'
             'mk_a.simple', 'mk_a.dynamic', 'mk_a.failed_activation', 'extensions.package_companions'
             'sdk.manifest_identity', 'sdk.workbench_prefix', 'sdk.installed_core_consumer', 'sdk.fixture'

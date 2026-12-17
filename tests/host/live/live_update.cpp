@@ -259,7 +259,11 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
     }
 
     const auto doc = wait(controls->preview(archive(1, "document")))->value();
-    complete(host, controls->installReviewed(doc), host::Action::Install);
+    const auto installed = complete(host, controls->installReviewed(doc), host::Action::Install);
+    const auto installedRows = host.desktop()->output()->snapshot().value();
+    CHECK(std::any_of(installedRows.begin(), installedRows.end(), [&](const auto& row) {
+        return row.text.rfind("runtime receipt=Installation operation=" + std::to_string(installed.id.value()) + " ", 0) == 0;
+    }));
     const auto original = host.lifecycle()->inspect(editorId).value().instances.at(0);
     const auto document = kernel->services().find<Document>(documentKey).value();
     const QString initial = QStringLiteral("Unsaved document");
@@ -315,6 +319,22 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
         CHECK(host.lifecycle()->inspect(identity).value().update == host::UpdateState::Failed);
         CHECK(!b.identity().hasValue() && restored.identity().value().instance != before.instance);
         CHECK(session->snapshot().value().coordinator.desiredRevision == revision);
+        // 外层安装编号连接失败的换版与回退，不能把恢复成功写成候选成功。
+        const auto rows = host.desktop()->output()->snapshot().value();
+        const auto related = " related=" + std::to_string(failed.id.value()) + " ";
+        const auto receipt = [&](const std::string& action, InstanceId instance, const std::string& error) {
+            const auto prefix = "runtime receipt=" + action + " operation=";
+            const auto suffix = " instance=" + std::to_string(instance.value()) + " error=" + error;
+            for (const auto& row : rows) {
+                if (row.text.rfind(prefix, 0) != 0 || row.text.find(suffix) == std::string::npos) continue;
+                const auto link = row.text.find(related);
+                if (link != std::string::npos) return row.text.substr(prefix.size(), link - prefix.size());
+            }
+            return std::string{};
+        };
+        const auto replacement = receipt("Replacement", before.instance, "ActivationFailed");
+        CHECK(!replacement.empty() && replacement != "0" &&
+              receipt("Recovery", restored.identity().value().instance, "none") == replacement);
         enhanced(host, draft, 2);
         complete(host, controls->apply(ExtensionAction::UninstallAndRemoveWorkspaceConfig, bridgeId, {}, bridge.sha256),
                  host::Action::Uninstall);

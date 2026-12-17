@@ -2,6 +2,7 @@
  * @brief 使用真实 Kernel、服务租约及显式 gate 验证配置驱动，不以受控驱动冒充插件运行。
  */
 #include "../support/kernel_definition.hpp"
+#include "diagnostics.hpp"
 #include <plugin_runtime/loader/kernel_driver.hpp>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
 
@@ -388,10 +389,62 @@ void retry()
     scene.close();
 }
 
+/** @brief 同一会话先等待外部输入，再丢弃失败候选并提交旧定义，核验真实换版编号。 */
+void recoveryTrace(Scene& scene, host::RuntimeDiagnostics& diagnostics)
+{
+    const ServiceKey key{"secret-token"};
+    auto old = scene.kernel->registerPlugin("private-path", [](Context) { return completedTask(); },
+                                            {ServiceRequirement::of<int>(key)}).value();
+    auto instance = scene.kernel->mount(old, "secret-prompt").value();
+    scene.pump();
+    const auto pending = diagnostics.resync().value();
+    CHECK(pending.instances.size() == 1 && pending.instances.front().error == ErrorCode::DependencyMissing);
+    auto input = scene.kernel->services().stage(key, std::make_shared<int>(1)).value();
+    input.publish().value();
+    scene.pump();
+    CHECK(instance.snapshot().value().state == InstanceState::Active);
+    Runtime candidate([](Context) {
+        return failedTask(makeError(ErrorCode::ActivationFailed, "secret-body"));
+    });
+    auto scope = scene.kernel->reserveReplacement({old.id()}).value();
+    const auto operation = scope.snapshot().value().operation;
+    scope.prepareDefinitions({{old.id(), candidate}}).value();
+    auto stopped = scope.stop();
+    scene.pump();
+    CHECK(stopped.tryResult()->value().quiescent);
+    auto failed = scope.stage(candidate).value();
+    scene.pump();
+    CHECK(!failed.ready().tryResult()->hasValue());
+    diagnostics.receipt(host::DiagnosticAction::Replacement, operation, failed.operation().value().id, 0,
+                        failed.ready().tryResult()->error().code, failed.snapshot().value().instance);
+    auto discarded = scope.discard();
+    scene.pump();
+    CHECK(discarded.tryResult()->value().quiescent);
+    auto restored = scope.stage(old).value();
+    scene.pump();
+    scope.prepareCommit(ReplacementCommitMode::Recovery).value();
+    scope.commitPrepared().value();
+    scope.release().value();
+    scene.pump();
+    CHECK(restored.ready().tryResult()->hasValue());
+    diagnostics.receipt(host::DiagnosticAction::Recovery, operation, restored.operation().value().id, 0, {},
+                        restored.snapshot().value().instance);
+    auto closed = restored.stop();
+    scene.pump();
+    CHECK(closed.tryResult()->value().quiescent);
+    input.retire().value();
+    input.release().value();
+    scene.pump();
+}
+
 /** @brief 清理失败保留实际账目、冻结协调器，关闭不虚报资源已经释放。 */
 void cleanupFailure()
 {
     Scene scene;
+    host::RuntimeDiagnostics diagnostics(scene.kernel, scene.scheduler);
+    std::string trace;
+    diagnostics.setSink([&](const auto& line) { trace += line.text + "\n"; });
+    recoveryTrace(scene, diagnostics);
     scene.add("demo", [](Context context) {
         context
             .onCleanup(
@@ -413,6 +466,24 @@ void cleanupFailure()
     auto kernel = scene.kernel->close();
     scene.pump();
     CHECK(kernel.isReady() && !kernel.tryResult()->value().quiescent);
+    const auto readback = diagnostics.resync().value();
+    const auto tree = scene.kernel->snapshot(KernelView::Tree).value();
+    CHECK(tree.instances.size() == 1 && readback.instances.size() == tree.instances.size());
+    const auto& retained = readback.instances.front();
+    CHECK(retained.instance == tree.instances.front().instance && retained.state == tree.instances.front().state);
+    CHECK(retained.quarantined && retained.error == ErrorCode::CleanupFailed);
+    const auto cleanup = trace.find("event=CleanupFailed");
+    CHECK(trace.find("event=Waiting") < trace.find("event=Activated"));
+    CHECK(trace.find("event=Failed") < trace.find("receipt=Replacement"));
+    CHECK(trace.find("receipt=Replacement") < trace.find("receipt=Recovery"));
+    CHECK(trace.find("receipt=Recovery") < trace.rfind("event=Retiring"));
+    CHECK(trace.rfind("event=Retiring") < cleanup && cleanup != std::string::npos);
+    CHECK(trace.find("instance=" + std::to_string(retained.instance.value()), cleanup) != std::string::npos);
+    CHECK(trace.find("secret-") == std::string::npos && trace.find("private-path") == std::string::npos);
+    std::cout << trace;
+    auto subscription = diagnostics.close();
+    scene.pump();
+    CHECK(subscription.tryResult()->value().quiescent);
     scene.scheduler->close();
 }
 

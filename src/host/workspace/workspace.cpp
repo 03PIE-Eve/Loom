@@ -2,6 +2,8 @@
  * @brief 工作区运行目录和配置会话的长期所有者，隔离管理器代次与业务实例。
  */
 #include <plugin_runtime/host/workspace.hpp>
+#include "diagnostics.hpp"
+#include "session_commit_p.hpp"
 #include "startup_result.hpp"
 #include "desktop_text.hpp"
 #include <algorithm>
@@ -26,6 +28,7 @@ HostWorkspace::HostWorkspace(std::shared_ptr<IScheduler> scheduler, std::shared_
       protection_(std::move(protection)), load_(std::move(load)), log_(std::move(log)), bundled_(std::move(bundled)), language_(std::move(language)),
       policy_(std::move(policy)), lifecycle_(kernel_, scheduler_, [this](const std::string& id) { return readState(id); })
 {
+    lifecycle_.setDiagnostics(policy_.diagnostics);
     if (policy_.contract.isEmpty()) policy_.contract = QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT);
 }
 
@@ -119,12 +122,63 @@ Result<void> HostWorkspace::open(const loader::ParsedConfiguration& target, cons
         checked(driver_->configurationDefinitions()->validate(target));
         session_ = std::make_shared<loader::ConfigurationSession>(scheduler_, driver_, std::move(writer),
                                                                    std::move(baseline), limits);
+        if (!policy_.diagnostics.expired()) {
+            loader::detail::SessionCommitAccess::observePlans(*session_, [weak = weak_from_this()](
+                OperationId operation, ConfigRevision revision, const Result<loader::PlanReport>& result) {
+                if (const auto owner = weak.lock()) owner->recordPlan(operation, revision, result);
+            });
+        }
         return Result<void>::success();
     } catch (const StartupError& error) {
         return Result<void>::failure(error.detail);
     } catch (const std::exception& error) {
         return Result<void>::failure(makeError(ErrorCode::ConfigInvalid, error.what()));
     }
+}
+
+void HostWorkspace::recordPlan(OperationId operation, ConfigRevision revision, const Result<loader::PlanReport>& result) const
+{
+    const auto diagnostics = policy_.diagnostics.lock();
+    if (!diagnostics) return;
+    const auto write = [&](OperationId runtime, InstanceId instance, std::optional<ErrorCode> code) {
+        // 独立桌面编辑没有外层事务号，直接沿用实际内核操作。无实例时只保留修订。
+        diagnostics->receipt(host::DiagnosticAction::Configuration, operation.valid() ? operation : runtime,
+                             operation.valid() ? runtime : OperationId{}, revision, code, instance);
+    };
+    if (!result.hasValue() || !result.value().errors.empty()) {
+        const auto& error = result.hasValue() ? result.value().errors.front() : result.error();
+        return write(error.operation, error.instance.value_or(InstanceId{}), error.code);
+    }
+    const auto& plan = result.value();
+    if (plan.outcome == loader::PlanOutcome::Cancelled || plan.outcome == loader::PlanOutcome::Superseded)
+        return write({}, {}, ErrorCode::OperationCancelled);
+    if (plan.entries.empty()) return write({}, {}, {});
+    const auto state = snapshot();
+    if (!state.hasValue() || state.value().coordinator.desiredRevision != revision)
+        return write({}, {}, {});
+    // 路径只用于内存匹配。后台已重试或换代的实例不能归到旧计划的等待或激活动作。
+    std::map<std::string, loader::EntryStatus> changed;
+    for (const auto& entry : plan.entries) {
+        if (entry.status == loader::EntryStatus::Applied || entry.status == loader::EntryStatus::Pending)
+            changed.emplace(entry.operation.path, entry.status);
+    }
+    bool recorded = false;
+    for (const auto& entry : state.value().coordinator.running) {
+        const auto found = changed.find(entry.path);
+        if (found == changed.end() || !entry.instance.valid()) continue;
+        const auto instance = kernel_->findInstance(entry.instance);
+        if (!instance.hasValue()) continue;
+        const auto active = instance.value().operation();
+        if (!active.hasValue()) continue;
+        const auto target = active.value().target.tryResult();
+        if (!target || !target->hasValue()) continue;
+        const auto expected = found->second == loader::EntryStatus::Pending ?
+            StableOutcome::PendingMissingDependency : StableOutcome::Active;
+        if (target->value().outcome != expected) continue;
+        write(active.value().id, entry.instance, {});
+        recorded = true;
+    }
+    if (!recorded) write({}, {}, {});
 }
 
 std::optional<HostResident> HostWorkspace::resident(const QString& moduleId) const

@@ -6,6 +6,7 @@
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QTest>
+#include <algorithm>
 #include <stdexcept>
 #ifdef Q_OS_WIN
 #include "workspace_wake.hpp"
@@ -28,7 +29,7 @@ template<class T> T take(Result<T> result)
 }
 
 /** @brief 仅在测试中推进 Qt 队列，防止未完成的清理被当作成功。 */
-void awaitRole(const Task<void>& task)
+template<class T> void awaitRole(const Task<T>& task)
 {
     QElapsedTimer timer;
     timer.start();
@@ -36,6 +37,53 @@ void awaitRole(const Task<void>& task)
     expect(task.isReady(), "Role change timed out.");
     const auto result = task.tryResult();
     if (!result->hasValue()) throw std::runtime_error(result->error().message);
+}
+
+/** @brief 在日志离线期间等待并恢复，重挂后由真实桌面验证序号、事件及脱敏。 */
+void exerciseOfflineDiagnostics(Workbench& host)
+{
+    awaitRole(host.stopLogs());
+    auto calls = std::make_shared<int>(0);
+    const auto runtime = take(host.kernel->registerPlugin("test.diagnostics", [calls](Context) {
+        ++*calls;
+        return completedTask();
+    }, {ServiceRequirement::of<int>({"test.private.provider"})}));
+    auto reader = take(host.kernel->mount(runtime, "PRIVATE_TOKEN_AND_BODY"));
+    const auto waiting = take(reader.operation());
+    awaitRole(waiting.target);
+    expect(*calls == 0 && waiting.target.tryResult()->value().outcome == StableOutcome::PendingMissingDependency,
+           "Missing dependency did not block activation.");
+    auto source = take(host.kernel->services().stage({"test.private.provider"}, std::make_shared<int>(1)));
+    expect(source.publish().hasValue(), "Unable to publish diagnostics fixture.");
+    awaitRole(reader.ready());
+    const auto active = take(reader.operation());
+    awaitRole(host.resumeLogs());
+    const auto rows = take(host.desktop()->output()->snapshot());
+    const auto instance = " instance=" + std::to_string(active.instance.value()) + " ";
+    std::uint64_t marker = 0, pending = 0, recovered = 0, snapshot = 0;
+    for (const auto& row : rows) {
+        if (row.text == "WORKBENCH_LOGS_RESUMED") marker = row.sequence;
+        if (row.text.rfind("runtime ", 0) != 0) continue;
+        expect(row.text.find("PRIVATE_TOKEN_AND_BODY") == std::string::npos &&
+               row.text.find("test.private.provider") == std::string::npos, "Private runtime input reached the log.");
+        if (row.text.rfind("runtime snapshot ", 0) == 0) snapshot = row.sequence;
+        if (row.text.find(instance) == std::string::npos) continue;
+        if (row.text.rfind("runtime event=Waiting ", 0) == 0 &&
+            row.text.find(" operation=" + std::to_string(waiting.id.value()) + " ") != std::string::npos &&
+            row.text.find("error=DependencyMissing") != std::string::npos) pending = row.sequence;
+        if (row.text.rfind("runtime event=Activated ", 0) == 0 &&
+            row.text.find(" operation=" + std::to_string(active.id.value()) + " ") != std::string::npos)
+            recovered = row.sequence;
+    }
+    expect(marker && marker < pending && pending < recovered && recovered < snapshot && *calls == 1,
+           "Log resume did not preserve the ordered diagnostics or replayed work.");
+    const auto cursor = take(host.kernel->lifecycleSnapshot()).cursor;
+    QTest::qWait(10);
+    expect(cursor == take(host.kernel->lifecycleSnapshot()).cursor && *calls == 1, "Diagnostics produced lifecycle events.");
+    const auto stopped = reader.stop();
+    awaitRole(stopped);
+    expect(stopped.tryResult()->value().quiescent && source.retire().hasValue() && source.release().hasValue(),
+           "Diagnostics fixture retained a resource.");
 }
 
 /** @brief 独立撤销旧服务引用，在所有上层插件退出后验证后台任务并恢复桌面。 */
@@ -116,6 +164,7 @@ void exerciseDesktopLifecycle(Workbench& host)
     const auto kernel = host.kernel;
     const auto session = host.session;
     const auto revision = take(session->snapshot()).coordinator.desiredRevision;
+    exerciseOfflineDiagnostics(host);
     const auto activations = std::make_shared<int>(0);
     const auto context = std::make_shared<std::optional<Context>>();
     const auto background = take(kernel->registerPlugin("test.background", [context, activations](Context owner) {

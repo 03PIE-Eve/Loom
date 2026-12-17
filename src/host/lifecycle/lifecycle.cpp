@@ -2,6 +2,7 @@
  * @brief 用实际替换闭包和在途调用核验影响范围，不建立业务租约。
  */
 #include "lifecycle.hpp"
+#include "diagnostics.hpp"
 #include <algorithm>
 #include <stdexcept>
 
@@ -174,7 +175,27 @@ void LifecycleService::finish(Phase phase, std::optional<ErrorInfo> error)
     auto done = active_->done;
     history_.push_back({active_->id, phase, error, active_->preview.request});
     if (history_.size() > historyLimit) history_.pop_front();
+    const auto operation = active_->id;
+    const auto action = active_->preview.request.action;
+    auto affected = std::move(active_->preview.affected);
     active_.reset();
+    if (auto output = diagnostics_.lock()) {
+        DiagnosticAction kind = DiagnosticAction::Installation;
+        switch (action) {
+        case Action::Install: break;
+        case Action::Enable: kind = DiagnosticAction::Enable; break;
+        case Action::Disable: kind = DiagnosticAction::Disable; break;
+        case Action::Recreate: kind = DiagnosticAction::Recreate; break;
+        case Action::Update: kind = DiagnosticAction::Replacement; break;
+        case Action::Uninstall: kind = DiagnosticAction::Uninstall; break;
+        case Action::Recover: kind = DiagnosticAction::Recovery; break;
+        }
+        std::optional<ErrorCode> code;
+        if (error) code = error->code;
+        if (affected.empty()) output->receipt(kind, operation, {}, 0, code);
+        for (const auto& member : affected)
+            output->receipt(kind, operation, {}, member.revision, code, member.instance);
+    }
     if (error) done.reject(*error);
     else done.resolve();
 }

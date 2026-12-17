@@ -1,4 +1,4 @@
-add_library(plugin_runtime_host_lifecycle STATIC lifecycle.cpp)
+add_library(plugin_runtime_host_lifecycle STATIC lifecycle.cpp diagnostics.cpp)
 add_library(PluginRuntime::HostLifecycle ALIAS plugin_runtime_host_lifecycle)
 target_include_directories(plugin_runtime_host_lifecycle PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>"

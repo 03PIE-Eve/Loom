@@ -4,6 +4,7 @@
 #include "workbench.hpp"
 #include "desktop_text.hpp"
 #include "lifecycle.hpp"
+#include "diagnostics.hpp"
 #include "package_compatibility.hpp"
 #include "qt_artifact_load_p.hpp"
 #include "startup_result.hpp"
@@ -39,9 +40,9 @@ public:
     /** @brief 管理器只交付已确认的归档信息，长操作由宿主的关闭屏障持有。 */
     InstalledUpdate(std::shared_ptr<Kernel> kernel, std::shared_ptr<qt::QtScheduler> scheduler,
                     HostWorkspace& workspace, std::shared_ptr<extensions::Catalog> catalog,
-                    ReviewedPackage review)
+                    ReviewedPackage review, std::weak_ptr<host::RuntimeDiagnostics> diagnostics)
         : kernel_(std::move(kernel)), scheduler_(std::move(scheduler)), workspace_(workspace),
-          catalog_(std::move(catalog)), review_(std::move(review))
+          catalog_(std::move(catalog)), review_(std::move(review)), diagnostics_(std::move(diagnostics))
     {
     }
 
@@ -113,7 +114,7 @@ public:
 
 private:
     /** @brief 运行事实先于持久选择。只有新工厂和实际来源都通过验证后才保存。 */
-    void publishRuntime()
+    void publishRuntime(OperationId replacement)
     {
         const auto& next = prepared_->packages.first();
         const auto origin = checked(modules_->runtimeOrigin(next_->runtime.id()));
@@ -124,6 +125,9 @@ private:
             {origin->runtime, candidate_, origin->moduleId, next.version.toStdString(), origin->pluginId}));
         const auto state = checked(workspace_.snapshot());
         savedRevision_ = state.coordinator.desiredRevision;
+        if (const auto diagnostics = diagnostics_.lock())
+            diagnostics->receipt(host::DiagnosticAction::Configuration, workspace_.current().value_or(OperationId{}),
+                                 replacement, savedRevision_);
         save_.emplace(checked(workspace_.save(savedRevision_)));
     }
 
@@ -140,6 +144,25 @@ private:
         result_.reject(std::move(error));
     }
 
+    /** @brief 按换版回执的实际映射报告候选结果和恢复实例。两种结果共享同一换版与安装操作号。 */
+    void reportReplacement(const ReplacementReport& report, std::optional<ErrorCode> error) const
+    {
+        const auto diagnostics = diagnostics_.lock();
+        if (!diagnostics) return;
+        const auto related = workspace_.current().value_or(OperationId{});
+        if (report.instances.empty()) {
+            const auto instance = report.errors.empty() ? InstanceId{}
+                : report.errors.front().instance.value_or(InstanceId{});
+            diagnostics->receipt(host::DiagnosticAction::Replacement, report.operation, related, 0, error, instance);
+        }
+        for (const auto& mapping : report.instances) {
+            diagnostics->receipt(host::DiagnosticAction::Replacement, report.operation, related, 0, error,
+                                 report.committed ? mapping.current : mapping.previous);
+            if (report.recovered)
+                diagnostics->receipt(host::DiagnosticAction::Recovery, report.operation, related, 0, {}, mapping.current);
+        }
+    }
+
     /** @brief 只结算一次。旧服务恢复成功也应向更新调用者报告候选失败。 */
     void settle()
     {
@@ -147,17 +170,26 @@ private:
         if (!committed_) {
             auto report = replacement_->settled().tryResult();
             if (!report) return;
-            if (!report->hasValue()) return fail(report->error());
+            if (!report->hasValue()) {
+                const auto& error = report->error();
+                if (const auto diagnostics = diagnostics_.lock())
+                    diagnostics->receipt(host::DiagnosticAction::Replacement, error.operation,
+                        workspace_.current().value_or(OperationId{}), 0, error.code, error.instance.value_or(InstanceId{}));
+                return fail(error);
+            }
             const auto& value = report->value();
             committed_ = value.committed;
             if (!committed_) {
                 const auto code = value.outcome == ReplacementOutcome::Cancelled ? ErrorCode::OperationCancelled
                     : value.recovered ? ErrorCode::ActivationFailed : ErrorCode::RecoveryFailed;
+                reportReplacement(value, code);
                 auto error = makeError(code, "Candidate was not applied.");
+                error.operation = value.operation;
                 error.causes = value.errors;
                 return fail(std::move(error));
             }
-            publishRuntime();
+            reportReplacement(value, {});
+            publishRuntime(value.operation);
         }
         const auto saved = save_->tryResult();
         if (!saved) return;
@@ -176,6 +208,7 @@ private:
     HostWorkspace& workspace_;
     std::shared_ptr<extensions::Catalog> catalog_;
     ReviewedPackage review_;
+    std::weak_ptr<host::RuntimeDiagnostics> diagnostics_;
     std::shared_ptr<module::ModuleManager> modules_ = std::make_shared<module::ModuleManager>();
     RuntimeId previous_;
     GenerationId candidate_;
@@ -192,9 +225,10 @@ private:
 WorkspacePolicy Workbench::workspacePolicy()
 {
     WorkspacePolicy policy;
+    policy.diagnostics = diagnostics_;
     policy.admit = [this] { return checkRoleChange(); };
     policy.replace = [this](const ReviewedPackage& review, const host::OperationPreview& preview) {
-        return std::make_shared<InstalledUpdate>(kernel, scheduler, *workspace_, catalog_, review)->start(preview);
+        return std::make_shared<InstalledUpdate>(kernel, scheduler, *workspace_, catalog_, review, diagnostics_)->start(preview);
     };
     policy.releaseDesktop = [this](const QString& id) {
         if (selection_.selected() == id) return Result<void>::failure(conflict());

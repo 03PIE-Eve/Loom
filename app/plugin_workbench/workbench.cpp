@@ -2,6 +2,7 @@
  * @brief 装配工作区的模块、配置会话与 UI 服务，协调保存和关闭。
  */
 #include "workbench.hpp"
+#include "runtime_log_sink.hpp"
 #include "distribution_identity.hpp"
 #include "platform_update.hpp"
 #include "workspace_extension_contract.hpp"
@@ -246,6 +247,7 @@ Workbench::~Workbench()
 
 Workbench::Workbench(bool safeDesktop, BundleLaunch launch)
     : scheduler(std::make_shared<qt::QtScheduler>()), kernel(std::make_shared<Kernel>(scheduler)),
+      diagnostics_(std::make_shared<host::RuntimeDiagnostics>(kernel, scheduler)),
       bootstrap_(std::make_shared<DesktopBootstrap>()), selection_(extensions::Catalog::defaultRoot()),
       safeDesktop_(safeDesktop), bundleLaunch_(launch),
       overlays_(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation),
@@ -343,6 +345,7 @@ Task<void> Workbench::open(const std::optional<QString>& manifestPath, const QSt
                 }
                 std::cerr << "[WORKBENCH_LOGS_UNAVAILABLE]: " << active.error().message << '\n';
             }
+            if (runLog_) diagnostics_->setSink(runtimeLogSink(runLog_));
             openServices(manifestPath, workspaceDir, logPackage, selected, ready);
         };
         if (!inspected.hasValue()) afterLogs(Result<void>::failure(inspected.error()));
@@ -874,15 +877,18 @@ Task<void> Workbench::stopLogs()
     if (!logInstance_ || !runLog_) return completedTask();
     Promise<void> stopped;
     roleChange_ = stopped.task();
-    // 先写入最后一条宿主记录，桌面随后从归档领取内存输出的起始序号。
+    // 交接前先暂停诊断。桌面用最后一条宿主记录确定内存输出起始序号。
+    diagnostics_->setSink({});
     const auto marker = writeOutput("WORKBENCH_LOGS_STOPPING", ui::OutputLevel::Info, {{}, "WORKBENCH_LOGS_STOPPING"});
     if (!marker.hasValue()) {
+        diagnostics_->setSink(runtimeLogSink(runLog_));
         stopped.reject(marker.error());
         return stopped.task();
     }
     if (const auto view = desktop()) {
         const auto detached = callDesktop([&] { return view->setArchive({}); });
         if (!detached.hasValue()) {
+            diagnostics_->setSink(runtimeLogSink(runLog_));
             stopped.reject(detached.error());
             return stopped.task();
         }
@@ -922,6 +928,8 @@ Task<void> Workbench::resumeLogs()
         });
         if (bound.hasValue()) {
             const auto marker = writeOutput("WORKBENCH_LOGS_RESUMED", ui::OutputLevel::Info, {{}, "WORKBENCH_LOGS_RESUMED"});
+            // 桌面已先设置新归档的序号下界。恢复标记之后才能补写停用期间的诊断。
+            diagnostics_->setSink(runtimeLogSink(runLog_));
             if (!marker.hasValue()) ready.reject(marker.error());
             else ready.resolve();
             return;
@@ -1019,6 +1027,7 @@ void Workbench::finishClosePreparation()
 
 void Workbench::failCleanup(ErrorInfo error, const char* phase)
 {
+    (void)diagnostics_->close();
     if (runLog_) {
         ui::OutputDiagnostic diagnostic{{}, phase};
         if (error.operation.valid()) diagnostic.operation = error.operation;
@@ -1097,27 +1106,36 @@ void Workbench::closeKernel()
             if (!released.hasValue()) { failCleanup(released.error(), "WORKBENCH_PROVIDER_CLEANUP_FAILED"); return; }
         }
         providers_.clear();
-        logInstance_.reset();
-        workspace_.reset();
-        session.reset();
-        kernel.reset();
-        if (runLog_) {
-            const auto message = QStringLiteral("WORKBENCH_CLEANUP_COMPLETE: ") +
-                plugin_runtime::startupText("startup.pluginAndKernelResourcesReleased");
-            auto marker = writeOutput(message.toStdString(), ui::OutputLevel::Info, {{}, "WORKBENCH_CLEANUP_COMPLETE"});
-            auto archived = finishArchive(*runLog_, marker.hasValue());
-            if (!marker.hasValue() || !archived.hasValue()) {
-                auto error = makeError(ErrorCode::CleanupFailed, "Workbench run archive did not finish cleanly.");
-                error.phase = "WORKBENCH_ARCHIVE_CLEANUP_FAILED";
-                if (!marker.hasValue()) error.causes.push_back(marker.error());
-                if (!archived.hasValue()) error.causes.push_back(archived.error());
-                closed_.reject(std::move(error));
-                return;
-            }
-            runLog_.reset();
-        }
-        closePhase_ = ClosePhase::Closed;
-        closed_.resolve();
+        // 等订阅退役后再封存归档。诊断结算的成败不改写内核清理结果。
+        observeDelivery(diagnostics_->close().thenOn(scheduler, [this](const Result<CleanupReport>&) {
+            finishKernelClose();
+        }), closed_, "WORKBENCH_KERNEL_CLEANUP_DELIVERY_FAILED");
     }), closed_, "WORKBENCH_KERNEL_CLEANUP_DELIVERY_FAILED");
+}
+
+void Workbench::finishKernelClose()
+{
+    diagnostics_.reset();
+    logInstance_.reset();
+    workspace_.reset();
+    session.reset();
+    kernel.reset();
+    if (runLog_) {
+        const auto message = QStringLiteral("WORKBENCH_CLEANUP_COMPLETE: ") +
+            plugin_runtime::startupText("startup.pluginAndKernelResourcesReleased");
+        auto marker = writeOutput(message.toStdString(), ui::OutputLevel::Info, {{}, "WORKBENCH_CLEANUP_COMPLETE"});
+        auto archived = finishArchive(*runLog_, marker.hasValue());
+        if (!marker.hasValue() || !archived.hasValue()) {
+            auto error = makeError(ErrorCode::CleanupFailed, "Workbench run archive did not finish cleanly.");
+            error.phase = "WORKBENCH_ARCHIVE_CLEANUP_FAILED";
+            if (!marker.hasValue()) error.causes.push_back(marker.error());
+            if (!archived.hasValue()) error.causes.push_back(archived.error());
+            closed_.reject(std::move(error));
+            return;
+        }
+        runLog_.reset();
+    }
+    closePhase_ = ClosePhase::Closed;
+    closed_.resolve();
 }
 } // namespace plugin_runtime::workbench

@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**2026-12-17 更新。** 工作台、五项通用服务和 [P2 可选 AI 套件](ai-implementation.md)已分别发布。P2 工作项 00–17 已完成，当前推进 [PluginRuntime 1.0](#pluginruntime-10) 的 M0 与 M1。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。[Windows 24 小时长稳补验](mk-implementation.md#210-发布后补验)仍待完成，可并行安排。
+**2026-12-17 更新。** 工作台、五项通用服务和 [P2 可选 AI 套件](ai-implementation.md)已分别发布。P2 工作项 00–17 已完成，当前推进 [PluginRuntime 1.0](#pluginruntime-10) 的 M2-01 至 M2-03，同时收尾 M0 和 M1。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。[Windows 24 小时长稳补验](mk-implementation.md#210-发布后补验)仍待完成，可并行安排。
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
@@ -11,7 +11,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | 2.1.0 已发布 | 同一宿主连续运行 24 小时 |
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | 契约 1.1.0、服务 0.1.0 已发布 | 持续验证无 AI 的原生文档与服务退役 |
 | [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | 已发布。契约 8 验收 8/8，另有桥 1/1 | [A01–B06 已通过](ai-p2-acceptance.md)，Materials 热换版另行试点 |
-| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | M0、M1 实施中 | 复跑 A02–A05，在稳定环境校准耗时，完成独立复核 |
+| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | M2-01 至 M2-03 已通过定向测试 | 复核 Windows 工作台重挂和内存基线，继续 M0、M1 独立复核 |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先复现消息、状态和恢复，再做两种协作策略的对照实验 |
 
 **交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独安装在 P0 上。P2 的能力桥同时依赖两边的契约。P3 可先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
@@ -82,7 +82,9 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 [完整计划与逐项验收](plugin-runtime-1.0.md) · [实施记录与下一项验证](runtime-progress.md) · [组合与所有权决策](adr/0011-sdk-composition.md)
 
-已锁定 [6b358006 和 16 个关联仓的基线](runtime-baseline.md)，完成两版四仓联调。[独立工程](runtime-fixture.md) 和 [SDK 指南](sdk-consumer.md#先运行不依赖-qt-的组合示例) 演示服务撤回、恢复和异步保存。Session 与 UI 已在配套分支迁移 39 处绑定，同一份候选 SDK 下通过 47 项测试。仍需按 [A02–A05](ai-acceptance.md) 验证整套装配时会话、草稿和在途请求的连续性。
+已锁定 [6b358006 和 16 个关联仓的基线](runtime-baseline.md)，完成两版四仓联调。[独立工程](runtime-fixture.md) 和 [SDK 指南](sdk-consumer.md#先运行不依赖-qt-的组合示例) 演示服务撤回、恢复和异步保存。Session 与 UI 已在配套分支迁移 39 处绑定，同一份候选 SDK 下通过 47 项测试。本轮缺少 LLM 环境，[A02–A05](ai-acceptance.md) 暂缓，沿用上轮历史记录。
+
+[生命周期观察决策](adr/0012-runtime-observation.md)将事件、快照和宿主回执分层。[依赖对照](runtime-dependencies.md)解释缺失、类型、版本、能力和环，以及动态消费的退役范围。M0、M1 已补[试点技术评审及独立工程复验](runtime-consumer-review.md)。共享 CPU 复测仍受干扰，耗时验收保留。
 
 | 阶段 | 交付和验收 |
 | --- | --- |

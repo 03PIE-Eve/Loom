@@ -32,6 +32,7 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
     std::unique_ptr<ConfigurationCoordinator> coordinator;
     std::unique_ptr<ConfigurationStore> store;
     std::optional<AcceptedTarget> latest;
+    SessionCommitAccess::PlanObserver planObserver;
     std::shared_ptr<SessionDelivery> delivery = std::make_shared<SessionDelivery>();
     std::shared_ptr<SessionControl> pin;
     std::size_t accesses = 0, replacementHolds = 0;
@@ -202,7 +203,7 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
             std::move(changes)));
     }
     /** @brief Coordinator 接受是唯一修订来源，Store 的跟踪在同一 owner 栈内完成。 */
-    Result<AcceptedTarget> accept(const ConfigurationDraft& draft, ReconcileIntent intent = {})
+    Result<AcceptedTarget> accept(const ConfigurationDraft& draft, ReconcileIntent intent = {}, OperationId operation = {})
     {
         if (draft.owner_.lock().get() != this || !draft.candidate_ || !draft.candidate_->source().isValid())
             return Result<AcceptedTarget>::failure(
@@ -221,6 +222,15 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
         // 重入关闭后，自持只由关闭路径管理，迟返回的接受回执不能再次取得它。
         if (!closing)
             pin = shared_from_this();
+        // 结算后再投递观察。诊断回执不接入会话关闭屏障，投递失败也不能撤销已跟踪目标。
+        if (planObserver) {
+            try {
+                (void)latest->settled.thenOn(scheduler, [observer = planObserver, operation, revision = latest->revision](
+                    const Result<PlanReport>& result) { observer(operation, revision, result); });
+            } catch (...) {
+                // 只丢弃本次诊断，不改变接受结果。
+            }
+        }
         return accepted;
     }
 };
@@ -547,14 +557,26 @@ Result<ConfigurationDraft> ConfigurationSession::preview(const std::string& text
     return state->prepare(std::move(parsed).value());
 }
 /** @brief 旧候选不会覆盖已经变化的期望目标。 */
+void detail::SessionCommitAccess::observePlans(ConfigurationSession& session, PlanObserver observer)
+{
+    if (session.control_->scheduler->isCurrentThread())
+        session.control_->planObserver = std::move(observer);
+}
+
 Result<AcceptedTarget> ConfigurationSession::apply(const ConfigurationDraft& draft, ReconcileIntent intent)
 {
-    auto state = control_;
+    return detail::SessionCommitAccess::apply(*this, draft, std::move(intent), {});
+}
+
+Result<AcceptedTarget> detail::SessionCommitAccess::apply(ConfigurationSession& session, const ConfigurationDraft& draft,
+                                                           ReconcileIntent intent, OperationId operation)
+{
+    auto state = session.control_;
     auto checked = state->check();
     if (!checked.hasValue())
         return Result<AcceptedTarget>::failure(checked.error());
     detail::SessionControl::Access access(*state);
-    return state->accept(draft, std::move(intent));
+    return state->accept(draft, std::move(intent), operation);
 }
 /** @brief 改变配置启用标志，不能绕过协调器直接停止配置拥有的实例。 */
 Result<AcceptedTarget> ConfigurationSession::setEnabled(const std::string& path, bool enabled, std::uint64_t expected)

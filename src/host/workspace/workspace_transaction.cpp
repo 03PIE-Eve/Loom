@@ -4,6 +4,7 @@
 #include <plugin_runtime/host/workspace.hpp>
 #include "package_compatibility.hpp"
 #include "startup_result.hpp"
+#include "session_commit_p.hpp"
 
 namespace plugin_runtime::workbench {
 namespace {
@@ -125,7 +126,8 @@ private:
     {
         save_.reset();
         const auto draft = checked(owner_.session_->preview(source.normalizedYaml()));
-        accepted_.emplace(checked(owner_.session_->apply(draft, intent_)));
+        accepted_.emplace(checked(loader::detail::SessionCommitAccess::apply(
+            *owner_.session_, draft, intent_, owner_.current().value_or(OperationId{}))));
     }
 
     /** @brief 先登记同代工厂，再按显式意图编辑目标。重新安装保留原启用选择和实例配置。 */

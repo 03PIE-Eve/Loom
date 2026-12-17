@@ -2,7 +2,8 @@ add_library(plugin_runtime_host_workspace STATIC workspace.cpp workspace_purge.c
 add_library(PluginRuntime::HostWorkspace ALIAS plugin_runtime_host_workspace)
 target_include_directories(plugin_runtime_host_workspace PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
-    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/contracts/workbench>")
+    "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/contracts/workbench>"
+    PRIVATE "${PROJECT_SOURCE_DIR}/src/loader")
 target_link_libraries(plugin_runtime_host_workspace PUBLIC PluginRuntime::HostLifecycle PluginRuntime::ConfigSession
     PluginRuntime::ConfigKernel PluginRuntime::ConfigFileQt PluginRuntime::Qt PluginRuntime::ExtensionPackage)
 target_compile_definitions(plugin_runtime_host_workspace PRIVATE PLUGIN_RUNTIME_BUNDLE_CONTRACT="${PLUGIN_RUNTIME_BUNDLE_CONTRACT}")
