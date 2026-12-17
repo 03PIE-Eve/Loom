@@ -172,18 +172,21 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
         auto validated = observed.value()->validate(std::move(parsed));
         if (!validated.hasValue())
             return Result<ConfigurationDraft>::failure(validated.error());
-        using Operations = Result<std::vector<EntryOperation>>;
-        auto planned = [&]() -> Operations {
+        // 保留驱动装饰器的预检入口。一次预检同时取得真实动作，不提前执行协调器的 plan。
+        auto actions = std::make_shared<std::vector<EntryOperation>>();
+        ReconcileIntent intent;
+        intent.preview = actions;
+        auto supported = [&]() -> Result<void> {
             try {
-                return driver->plan(validated.value());
+                return driver->preflight(validated.value(), intent);
             } catch (const std::exception& error) {
-                return Operations::failure(makeError(ErrorCode::ConfigInvalid, error.what()));
+                return Result<void>::failure(makeError(ErrorCode::ConfigInvalid, error.what()));
             } catch (...) {
-                return Operations::failure(makeError(ErrorCode::ConfigInvalid, "driver planning threw"));
+                return Result<void>::failure(makeError(ErrorCode::ConfigInvalid, "driver preflight threw"));
             }
         }();
-        if (!planned.hasValue())
-            return Result<ConfigurationDraft>::failure(planned.error());
+        if (!supported.hasValue())
+            return Result<ConfigurationDraft>::failure(supported.error());
         // snapshot 也会进入外部 driver；所有回调返回后才核对定义和关闭状态。
         auto state = coordinator->snapshot();
         if (!state.hasValue())
@@ -201,7 +204,7 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
         const auto& base = state.value().desired ? state.value().desired->source().structure() : empty;
         auto changes = previewChanges(base, validated.value().source().structure(), state.value().desiredRevision);
         // 目标变化按文档比较。仅借用驱动在预检时据实判定的动作，执行时重新规划。
-        for (const auto& operation : planned.value()) {
+        for (const auto& operation : *actions) {
             auto row = std::lower_bound(changes.entries.begin(), changes.entries.end(), operation.path,
                                         [](const EntryChange& entry, const std::string& path) { return entry.path < path; });
             if (row != changes.entries.end() && row->path == operation.path)

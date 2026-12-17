@@ -1654,12 +1654,15 @@ Result<void> KernelReconcileDriver::preflight(const ValidatedCandidate& target, 
     auto checked = state->check();
     if (!checked.hasValue())
         return checked;
-    // Coordinator 在原位准备回调内仍可被同步重入。提交结束前不得接受新的期望修订。
-    if (state->accesses && state->active && state->active->operation.kind == ChangeKind::InPlace)
-        return Result<void>::failure(driverError(ErrorCode::ConfigConflict, "in-place configuration in progress"));
     detail::KernelDriverControl::Access access(*state);
-    auto analyzed = state->preflight(target, {}, intent);
-    return analyzed.hasValue() ? Result<void>::success() : Result<void>::failure(analyzed.error());
+    auto preview = intent.preview.lock();
+    std::vector<EntryOperation> updates;
+    auto analyzed = state->preflight(target, {}, intent, preview ? &updates : nullptr);
+    if (!analyzed.hasValue())
+        return Result<void>::failure(analyzed.error());
+    if (preview)
+        preview->swap(updates);
+    return Result<void>::success();
 }
 
 Result<std::vector<EntryOperation>> KernelReconcileDriver::plan(const ValidatedCandidate& target, const ReconcileIntent& intent)

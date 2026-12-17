@@ -80,7 +80,7 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
     std::function<void()> onPreflight;
     mutable std::function<void()> onRead;
     mutable std::function<void()> onSnapshot;
-    int preflights = 0;
+    int preflights = 0, plans = 0;
     /** @brief 允许在读目录时重入一次，以复核返回值和会话寿命。 */
     std::shared_ptr<const ConfigurationDefinitions> configurationDefinitions() const override
     {
@@ -98,12 +98,10 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
             hook();
         return Result<void>::success();
     }
-    /** @brief 预览和执行均先预检，再以空计划隔离实际运行时动作。 */
-    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate& target, const ReconcileIntent& intent) override
+    /** @brief 与 Desktop 的装饰器保持相同边界。计划不能替代预检的同步重入回调。 */
+    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&, const ReconcileIntent&) override
     {
-        auto checked = preflight(target, intent);
-        if (!checked.hasValue())
-            return Result<std::vector<EntryOperation>>::failure(checked.error());
+        ++plans;
         return Result<std::vector<EntryOperation>>::success({});
     }
     /** @brief 同步结算驱动回执，不创建业务实例。 */
@@ -356,8 +354,10 @@ void staleDraft(bool duringPreview)
     if (duringPreview) {
         CHECK(!session.preview(text()).hasValue());
         driver->current = s.table();
+        const auto before = driver->preflights;
         driver->onPreflight = [&] { driver->current = next; };
         CHECK(session.preview(text()).error().code == ErrorCode::ConfigConflict && !driver->onPreflight);
+        CHECK(driver->preflights == before + 1 && driver->plans == 0);
     } else {
         auto draft = session.preview(text()).value();
         driver->current = next;

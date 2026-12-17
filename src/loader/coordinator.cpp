@@ -366,6 +366,11 @@ Result<AcceptedTarget> ConfigurationCoordinator::accept(ValidatedCandidate targe
     auto state = control_;
     auto checked = state->business();
     if (!checked.hasValue()) return Result<AcceptedTarget>::failure(checked.error());
+    // 允许同步预览，禁止在原位准备函数内接受另一份目标。驱动返回后按原规则替代。
+    const auto& current = state->active;
+    if (state->driverDepth && current && current->inFlight &&
+        current->operations.at(current->next).kind == ChangeKind::InPlace)
+        return Result<AcceptedTarget>::failure(makeError(ErrorCode::ConfigConflict, "in-place configuration in progress"));
     if (!target.source().isValid()) return Result<AcceptedTarget>::failure(makeError(ErrorCode::ConfigInvalid, "candidate was moved from"));
     if (state->revision != expected || state->revision == std::numeric_limits<std::uint64_t>::max())
         return Result<AcceptedTarget>::failure(makeError(ErrorCode::ConfigConflict, "desired revision conflict or exhausted"));
