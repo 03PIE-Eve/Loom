@@ -1,7 +1,7 @@
 {
   "formatVersion": 2,
   "kind": "business",
-  "name": "Live update fixture",
+  "name": "Sample Provider",
   "publisher": "Loom Tests",
   "lifecycle": "replaceWhenIdle"
 }
