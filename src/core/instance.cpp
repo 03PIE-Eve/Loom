@@ -4,6 +4,7 @@
 #include "instance_ownership_p.hpp"
 #include "instance_state_p.hpp"
 #include "kernel_p.hpp"
+#include "lifecycle_p.hpp"
 #include "replacement_scope_p.hpp"
 #include "service_contract_p.hpp"
 #include "service_p.hpp"
@@ -192,6 +193,26 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         targetEpoch = 0;
     }
 
+    /** @brief 未被观察时直接跳过。独立挂载即便借用同一注册表也不属于内核树。 */
+    std::shared_ptr<LifecycleJournal> journal() const noexcept
+    {
+        if (!services || !services->control_->lifecycle) return {};
+        const auto* current = this;
+        std::shared_ptr<InstanceControl> owner;
+        while (const auto* parent = std::get_if<Parent>(&current->origin)) {
+            owner = parent->lock();
+            if (!owner) return {};
+            current = owner.get();
+        }
+        return std::holds_alternative<Root>(current->origin) ? services->control_->lifecycle : nullptr;
+    }
+
+    /** @brief 仅向所属内核写入本代事实，不传递配置、错误正文和能力。 */
+    void record(LifecycleKind kind, std::optional<ErrorCode> error = {}, BindingId binding = {}) const noexcept
+    {
+        recordLifecycle(journal(), {0, kind, id, epoch, operationId, binding, error});
+    }
+
     /** @brief 依赖退役立即关闭本代业务，保留最新配置并等待可恢复目标。 */
     void invalidate()
     {
@@ -218,13 +239,17 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                             : Result<void>::failure(makeError(ErrorCode::StaleContext, "instance expired"));
             },
             std::move(invalidated), true);
-        if (lease.hasValue()) committed.push_back(lease.value());
+        if (lease.hasValue()) {
+            committed.push_back(lease.value());
+            record(LifecycleKind::LeaseAcquired, {}, lease.value()->binding->id);
+        }
         return lease;
     }
 
     /** @brief 在激活作用域内保留输出，插件不获得发布或释放控制。 */
     Result<BindingId> provide(ServiceKey key, std::shared_ptr<void> object, std::type_index type)
     {
+        LifecycleTurn turn(journal());
         if (!services) return Result<BindingId>::failure(makeError(ErrorCode::InvalidArgument, "no managed registry"));
         if (state != InstanceState::Loading) return Result<BindingId>::failure(makeError(ErrorCode::InvalidArgument, "provide requires activation setup"));
         ServiceMetadata metadata;
@@ -241,10 +266,9 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             }
             metadata = found->metadata;
         }
-        auto staged = services->stageErased(std::move(key), std::move(object), type, std::move(metadata));
+        auto staged = services->stageErased(std::move(key), std::move(object), type, std::move(metadata), id, epoch, operationId);
         if (!staged.hasValue()) { provisionError.emplace(staged.error()); return Result<BindingId>::failure(staged.error()); }
         auto output = staged.value();
-        output.setOwner(id);
         const auto binding = output.snapshot().value().id;
         outputs.push_back(std::move(output));
         outputs.back().markManaged();
@@ -322,8 +346,12 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     /** @brief 资源清理及租约调用均静止后，释放 committed 并收敛实例目标。 */
     void finishRetire(const CleanupReport& report)
     {
-        for (const auto& lease : committed)
+        LifecycleTurn turn(journal());
+        for (const auto& lease : committed) {
+            const auto binding = lease->binding->id;
             releaseCommitted(lease);
+            record(LifecycleKind::LeaseReleased, {}, binding);
+        }
         committed.clear();
         children.clear();
         finalizers.reset();
@@ -337,6 +365,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             if (services) services->forgetInstance(id);
             state = InstanceState::Disposed;
             detach();
+            record(LifecycleKind::Disposed);
             pin.reset();
             target.resolve(StableReport{StableOutcome::Disposed, revision, targetEpoch});
             stopped.resolve(report);
@@ -345,6 +374,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             enqueue();
         } else {
             state = InstanceState::Failed;
+            record(LifecycleKind::RolledBack);
             target.resolve(StableReport{StableOutcome::Failed, revision, epoch});
         }
     }
@@ -352,10 +382,12 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     /** @brief 子实例或本代清理未静止时保留资源，并向当前目标及后到 stop 报告。 */
     void failRetire(const CleanupReport& report)
     {
+        LifecycleTurn turn(journal());
         auto error = makeError(ErrorCode::CleanupFailed, "epoch or child cleanup did not quiesce");
         error.causes = report.errors;
         failure.emplace(std::move(error));
         retirementFailure.emplace(report);
+        record(LifecycleKind::CleanupFailed, ErrorCode::CleanupFailed);
         target.resolve(StableReport{StableOutcome::Failed, revision, targetEpoch});
         if (stopping) stopped.resolve(report);
     }
@@ -443,6 +475,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     /** @brief 先广播取消与依赖失效，再等待输出的全部消费者，最后清理自身。 */
     void retire()
     {
+        LifecycleTurn turn(journal());
         if (retiring) return;
         if (stateCalling) {
             retireDeferred = true;
@@ -451,7 +484,10 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         retiring = true;
         if (active)
             active->reject(makeError(ErrorCode::OperationCancelled, "epoch retired before activation"));
+        if (failure && !target.task().isReady() && (state == InstanceState::Loading || state == InstanceState::Failed))
+            record(LifecycleKind::Failed, failure->code);
         state = InstanceState::Unloading;
+        record(LifecycleKind::Retiring);
         scope.requestCancel();
         std::vector<Task<CleanupReport>> childTasks;
         // 子停止可以重入。固定广播集合，摘账不会使尚未请求停止的兄弟被跳过。
@@ -545,6 +581,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         dirty = false;
         state = InstanceState::Failed;
         failure.emplace(error);
+        record(LifecycleKind::Failed, error.code);
         ready.reject(error);
         target.resolve(StableReport{StableOutcome::Failed, revision, 0});
     }
@@ -552,6 +589,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     /** @brief 在队列中登记激活屏障，setup 同步重入 stop 也受其保护。 */
     void start()
     {
+        LifecycleTurn turn(journal());
         if (stopping || retiring || !dirty) return;
         if (!replacementAllowsActivation(replacement, services ? services->publication_ : nullptr))
             return;
@@ -575,6 +613,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             if (!binding.hasValue()) {
                 if (binding.error().code == ErrorCode::DependencyMissing) {
                     state = InstanceState::Pending;
+                    if (!target.task().isReady()) record(LifecycleKind::Waiting, binding.error().code);
                     target.resolve(StableReport{StableOutcome::PendingMissingDependency, revision, 0});
                 } else {
                     failPreflight(binding.error());
@@ -593,6 +632,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             target.resolve(StableReport{StableOutcome::Failed, revision, epoch});
             failed = true;
             state = InstanceState::Failed;
+            record(LifecycleKind::Failed, failure->code);
             return;
         }
         ++epoch;
@@ -602,6 +642,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         active.emplace();
         const auto captured = epoch;
         state = InstanceState::Loading;
+        record(LifecycleKind::Activating);
         epochState.emplace(stateContract, std::move(stateInput));
         stateInput.reset();
         for (const auto& dependency : dependencies) {
@@ -624,6 +665,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         if (!accepted.hasValue()) { failure.emplace(accepted.error()); ready.reject(accepted.error()); stop(); return; }
         activation.emplace(accepted.value());
         watch(activation->ready().thenOn(scheduler, [self, captured](const Result<void>& result) {
+            LifecycleTurn delivery(self->journal());
             if (self->stopping || self->retiring || self->dirty || self->epoch != captured) return;
             if (result.hasValue()) {
                 auto stateReady = self->epochState->ready();
@@ -652,6 +694,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                     self->failed = true; self->retire(); return;
                 }
                 self->state = InstanceState::Active;
+                self->record(LifecycleKind::Activated);
                 const auto waiting = self->activeContexts;
                 std::optional<Context> published;
                 if (!waiting.empty())
@@ -1184,6 +1227,8 @@ Instance Instance::prepareMount(detail::MountInput input, std::shared_ptr<ISched
 void Instance::startMount() const
 {
     const auto control = control_;
+    detail::LifecycleTurn turn(control->journal());
+    control->record(LifecycleKind::Mounted);
     if (control->services) {
         std::weak_ptr<detail::InstanceControl> weak = control;
         // 声明图可在 owner 线程直接请求排队。发布通知仍经调度器交付，激活只从队列进入。
@@ -1289,6 +1334,27 @@ Result<std::vector<DependencySnapshot>> Instance::dependencies() const
         result.push_back(std::move(item));
     }
     return Result<std::vector<DependencySnapshot>>::success(std::move(result));
+}
+
+/** @brief 固定和附加需求已按解析后的键合并排序；提交路径已按注册表、键和类型复用租约。 */
+Result<std::vector<DynamicDependencySnapshot>> Instance::dynamicDependencies() const
+{
+    using Output = Result<std::vector<DynamicDependencySnapshot>>;
+    if (!control_->scheduler->isCurrentThread())
+        return Output::failure(makeError(ErrorCode::WrongThread, "dependency snapshot requires owner thread"));
+    const auto& declared = control_->dependencies;
+    std::vector<DynamicDependencySnapshot> result;
+    for (const auto& lease : control_->committed) {
+        if (!lease->active) continue;
+        const auto& binding = *lease->binding;
+        const auto match = std::lower_bound(declared.begin(), declared.end(), binding.key,
+            [](const ServiceRequirement& requirement, const ServiceKey& key) { return requirement.key < key; });
+        if (control_->services && match != declared.end() &&
+            detail::matchesCommitted(lease, match->key, match->type, control_->services->control_))
+            continue;
+        result.push_back({lease->instance, lease->epoch, binding.id, binding.key, static_cast<bool>(lease->invalidated)});
+    }
+    return Output::success(std::move(result));
 }
 
 /** @brief 检查弱上下文后登记业务资源。 */

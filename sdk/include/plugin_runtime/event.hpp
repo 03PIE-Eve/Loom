@@ -3,6 +3,7 @@
  */
 #pragma once
 #include <plugin_runtime/instance.hpp>
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -372,6 +373,9 @@ private:
             auto added = setup.addCleanup([record] { return record->close(); });
             if (!added.hasValue()) return failedTask(added.error());
             auto& listeners = control->events.at(key).listeners;
+            // 没有发生过分发的反复挂接也需清除已经释放的订阅。
+            listeners.erase(std::remove_if(listeners.begin(), listeners.end(),
+                                           [](const auto& weak) { return weak.expired(); }), listeners.end());
             if (record->options.prepend) listeners.insert(listeners.begin(), record);
             else listeners.push_back(record);
             return completedTask();

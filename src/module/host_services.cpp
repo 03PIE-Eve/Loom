@@ -255,10 +255,10 @@ PluginRuntimeStatus NativeServices::add(PluginRuntimeHandle effect, const Plugin
     endpoint->metadata = std::move(metadata);
     endpoint->lease = std::move(retained.value());
     endpoint->retired = resources->retirement();
-    auto staged = index().stage(serviceKey, endpoint, endpoint->metadata);
+    auto staged = index().stageErased(serviceKey, endpoint, typeid(NativeServiceEndpoint), endpoint->metadata,
+                                      self->instance, self->epoch);
     if (!staged.hasValue())
         return statusOf(staged.error());
-    staged.value().setOwner(self->instance);
     if (self->managed) {
         auto adopted = self->managed->adoptOutput(staged.value(), typeid(NativeServiceEndpoint));
         if (!adopted.hasValue()) {

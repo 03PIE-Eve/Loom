@@ -205,8 +205,6 @@ private:
     friend struct detail::InstanceControl;
     friend class PublicationGroup;
     friend class Context;
-    /** @brief 为托管输出标记实例所有者，用于依赖环诊断。 */
-    void setOwner(InstanceId owner) const;
     /** @brief 只有 Core 接纳为本代输出后才记录资源所有权，不由原生编号推断。 */
     void markManaged() const;
     /** @brief owner 在请求入账前检查主动退役准入，保留绑定当前状态。 */
@@ -286,9 +284,12 @@ private:
     commitErased(const ServiceKey& key, std::type_index type, const std::shared_ptr<IScheduler>& scheduler,
                  InstanceId instance, Epoch epoch, std::function<Result<void>()> businessGuard,
                  std::function<void()> invalidated = {}, bool managed = false) const;
-    /** @brief 擦除对象类型后登记，检查参数、完整键冲突与归属域。 */
+    /** @brief 检查提供者是否允许在替换期间变更原有输出。 */
     Result<void> replacementProviderAccess(InstanceId instance) const;
-    Result<ProviderHandle> stageErased(ServiceKey key, std::shared_ptr<void> object, std::type_index type, ServiceMetadata metadata = {}) const;
+    /** @brief 擦除类型后连同提供者来源登记；只有后续接纳输出才标为托管。 */
+    Result<ProviderHandle> stageErased(ServiceKey key, std::shared_ptr<void> object, std::type_index type,
+                                       ServiceMetadata metadata, InstanceId provider = {}, Epoch epoch = 0,
+                                       OperationId operation = {}) const;
     /** @brief 在生成弱业务引用之前检查发布状态和 C++ 类型。 */
     Result<std::shared_ptr<detail::BindingControl>> findErased(const ServiceKey& key, std::type_index type,
         std::uint32_t minimumMinor = 0, const std::vector<std::string>& capabilities = {}) const;

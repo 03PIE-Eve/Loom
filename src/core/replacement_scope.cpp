@@ -1,6 +1,7 @@
 /** @file replacement_scope.cpp
  * @brief 原子占用现有闭包、冻结旧业务并等待有序停止；不切换模块定义。
  */
+#include "lifecycle_p.hpp"
 #include "replacement_scope_p.hpp"
 #include "service_p.hpp"
 #include <algorithm>
@@ -420,6 +421,11 @@ void ReplacementScopeControl::removeClaims(bool resume)
         staging && staging->control_->state == PublicationState::Published ? staging->control_ : nullptr;
     const auto previous = state;
     state = ReplacementScopeState::Released;
+    // 对外开放后、清除换版操作号前才写入观察队列，避免既有分发任务提前读到发布。
+    if (publication && resume)
+        for (const auto& binding : preparedBindings)
+            if (binding->state == BindingState::Published)
+                recordBinding(*binding);
     statePlan.reset();
     releasing = true;
     struct Finish {
@@ -485,6 +491,8 @@ void ReplacementScopeControl::removeClaims(bool resume)
                 blocked.store(true);
         }
     finish.completed = true;
+    if (publication && resume)
+        flushLifecycle(registry->lifecycle);
 }
 void ReplacementScopeControl::shutdown(bool finished, const CleanupReport& outcome)
 {

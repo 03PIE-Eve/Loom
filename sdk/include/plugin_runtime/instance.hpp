@@ -260,12 +260,24 @@ struct InstanceSnapshot {
     }
 };
 
-/** @brief 声明强依赖的当前解析状态；key 已应用实例 realm，error 为空表示可发现。 */
+/** @brief 声明强依赖的当前解析状态；key 已应用实例 realm，error 为空表示可发现。
+ * 注册表查找失败时，phase 用 service.missing、service.type、service.minor、service.capability 区分契约问题。
+ */
 struct DependencySnapshot {
     ServiceKey key;
     std::uint32_t minimumMinor;
     std::vector<std::string> capabilities;
     std::optional<ErrorInfo> error;
+};
+
+/** @brief 已提交但未在本实例声明的依赖。只保存值，不延长服务或插件的寿命。 */
+struct DynamicDependencySnapshot {
+    InstanceId instance;
+    Epoch epoch;
+    BindingId binding;
+    ServiceKey key;
+    /** @brief 提供者退役会触发消费实例退役；显式消费外部注册表时仅保留租约。 */
+    bool invalidatesOwner;
 };
 
 /** @brief 一次配置操作的稳定结果；epoch 为实际启动代，未启动时为零。 */
@@ -324,6 +336,8 @@ public:
     Result<InstanceSnapshot> snapshot() const;
     /** @brief owner 只读检查依赖的精确域、类型、minor 和 capability；不提交新租约。 */
     Result<std::vector<DependencySnapshot>> dependencies() const;
+    /** @brief owner 读取本代未声明的实际租约，每个绑定一行。包含退役中仍未释放的租约。 */
+    Result<std::vector<DynamicDependencySnapshot>> dynamicDependencies() const;
     /** @brief 只读检查逻辑占用，不证明实例状态允许更新；实际变更仍重验。 */
     Result<void> checkMutation() const;
 

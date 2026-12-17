@@ -16,6 +16,7 @@ add_library(plugin_runtime_core ${plugin_runtime_core_type}
     state.cpp
     state_budget.cpp
     kernel.cpp
+    lifecycle.cpp
     service.cpp
     service_notifications.cpp
     service_contract.cpp

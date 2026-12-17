@@ -1,6 +1,7 @@
 /** @file publication.cpp
  * @brief 同一注册表的发布视图与全部成员就绪后的可见性提交。
  */
+#include "lifecycle_p.hpp"
 #include "replacement_scope_p.hpp"
 #include "service_p.hpp"
 
@@ -52,6 +53,7 @@ Result<PreparedPublication> preparePublication(const std::shared_ptr<Publication
 void applyPublication(const std::shared_ptr<PublicationControl>& control,
                       const std::vector<std::shared_ptr<BindingControl>>& bindings) noexcept
 {
+    // 换版还需等待宿主释放占用。两个调用方分别在输出对外可用时记录发布。
     for (const auto& binding : bindings)
         binding->state = BindingState::Published;
     control->state = PublicationState::Published;
@@ -128,11 +130,14 @@ Result<void> PublicationGroup::commit() const
         return Result<void>::failure(batch.error());
     const auto registry = batch.value().registry;
     detail::applyPublication(batch.value().control, batch.value().bindings);
+    for (const auto& binding : batch.value().bindings)
+        detail::recordBinding(*binding);
     struct Delivery {
         detail::PublicationControl& state;
         ~Delivery() { state.notifying = false; }
     } delivery{*control};
     control->deliveryBlocked = !detail::notifyRegistry(registry);
+    detail::flushLifecycle(registry->lifecycle);
     if (control->deliveryBlocked)
         return Result<void>::failure(
             makeError(ErrorCode::SchedulerClosed, "published outputs but notification delivery failed"));

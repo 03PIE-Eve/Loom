@@ -1,6 +1,7 @@
 /** @file service.cpp
  * @brief 实现服务键保留、发布退役、同步/异步调用屏障及显式释放。
  */
+#include "lifecycle_p.hpp"
 #include "replacement_scope_p.hpp"
 #include "service_p.hpp"
 #include <algorithm>
@@ -11,6 +12,28 @@
 #include <stdexcept>
 
 namespace plugin_runtime::detail {
+/** @brief 替换期间优先关联本次切换，普通变更沿用登记输出的激活操作。 */
+void recordBinding(const BindingControl& binding) noexcept
+{
+    const auto registry = binding.owner.lock();
+    if (!registry || !registry->lifecycle)
+        return;
+    LifecycleEvent event;
+    switch (binding.state) {
+    case BindingState::Staged: event.kind = LifecycleKind::BindingStaged; break;
+    case BindingState::Held: event.kind = LifecycleKind::BindingHeld; break;
+    case BindingState::Published: event.kind = LifecycleKind::BindingPublished; break;
+    case BindingState::Retiring: event.kind = LifecycleKind::BindingRetiring; break;
+    case BindingState::Released: event.kind = LifecycleKind::BindingReleased; break;
+    }
+    event.binding = binding.id;
+    event.instance = binding.provider;
+    event.epoch = binding.providerEpoch;
+    const auto replacement = binding.replacement.lock();
+    event.operation = replacement ? replacement->operation : binding.providerOperation;
+    recordLifecycle(registry->lifecycle, event, true);
+}
+
 /** @brief 退役绑定没有保留与调用时才完成提供者清理前置屏障。 */
 void checkUnused(const std::shared_ptr<BindingControl>& binding)
 {
@@ -470,7 +493,9 @@ Result<RealmId> ServiceRegistry::createRealm() const
 }
 
 /** @brief 检查参数和冲突后才将对象纳入资源账目。 */
-Result<ProviderHandle> ServiceRegistry::stageErased(ServiceKey key, std::shared_ptr<void> object, std::type_index type, ServiceMetadata metadata) const
+Result<ProviderHandle> ServiceRegistry::stageErased(ServiceKey key, std::shared_ptr<void> object, std::type_index type,
+                                                   ServiceMetadata metadata, InstanceId provider, Epoch epoch,
+                                                   OperationId operation) const
 {
     if (!control_->scheduler->isCurrentThread()) return Result<ProviderHandle>::failure(makeError(ErrorCode::WrongThread, "stage requires owner thread"));
     if (!control_->scheduler->isOpen()) return Result<ProviderHandle>::failure(makeError(ErrorCode::SchedulerClosed, "scheduler closed"));
@@ -507,11 +532,16 @@ Result<ProviderHandle> ServiceRegistry::stageErased(ServiceKey key, std::shared_
     binding->object = std::move(object);
     binding->type = type;
     binding->metadata = std::move(metadata);
+    binding->provider = provider;
+    binding->providerEpoch = epoch;
+    binding->providerOperation = operation;
     binding->publication = publication_;
     if (publication_)
         binding->replacement = publication_->replacement;
     control_->bindings.emplace(binding->key, binding);
     control_->pin = control_;
+    detail::recordBinding(*binding);
+    detail::flushLifecycle(control_->lifecycle);
     return Result<ProviderHandle>::success(ProviderHandle(std::move(binding)));
 }
 
@@ -527,15 +557,23 @@ Result<std::shared_ptr<detail::BindingControl>> ServiceRegistry::findErased(cons
         return Output::failure(access.error());
     if (key.name.empty() || key.interfaceMajor == 0 || !containsRealm(key.realm))
         return Output::failure(makeError(ErrorCode::InvalidArgument, "invalid service key or foreign realm"));
+    auto unavailable = [](ErrorCode code, const char* phase, std::string message) {
+        auto error = makeError(code, std::move(message));
+        error.phase = phase;
+        return Output::failure(std::move(error));
+    };
     auto found = control_->bindings.find(key);
     if (found == control_->bindings.end() || !detail::availableBinding(*found->second, publication_))
-        return Output::failure(makeError(ErrorCode::DependencyMissing, "published service missing"));
-    if (found->second->type != type) return Output::failure(makeError(ErrorCode::DependencyVersion, "service type mismatch"));
-    if (found->second->metadata.minor < minimumMinor) return Output::failure(makeError(ErrorCode::DependencyVersion, "service minor too low: " + key.name));
+        return unavailable(ErrorCode::DependencyMissing, "service.missing", "published service missing");
+    if (found->second->type != type)
+        return unavailable(ErrorCode::DependencyVersion, "service.type", "service type mismatch");
+    if (found->second->metadata.minor < minimumMinor)
+        return unavailable(ErrorCode::DependencyVersion, "service.minor", "service minor too low: " + key.name);
     for (const auto& capability : capabilities) {
         const auto& available = found->second->metadata.capabilities;
         if (std::find(available.begin(), available.end(), capability) == available.end())
-            return Output::failure(makeError(ErrorCode::DependencyVersion, "service capability missing: " + key.name + ":" + capability));
+            return unavailable(ErrorCode::DependencyVersion, "service.capability",
+                               "service capability missing: " + key.name + ":" + capability);
     }
     return Output::success(found->second);
 }
@@ -598,11 +636,16 @@ Result<void> ProviderHandle::publish() const
     if (binding_->state != BindingState::Staged && binding_->state != BindingState::Published &&
         binding_->state != BindingState::Held)
         return Result<void>::failure(makeError(ErrorCode::ServiceRetiring, "cannot republish retired binding"));
+    const auto previous = binding_->state;
     binding_->state = binding_->publication && binding_->publication->state == PublicationState::Open
                           ? BindingState::Held
                           : BindingState::Published;
-    if (auto owner = binding_->owner.lock())
+    if (binding_->state != previous)
+        detail::recordBinding(*binding_);
+    if (auto owner = binding_->owner.lock()) {
         detail::notifyRegistry(owner, binding_->key);
+        detail::flushLifecycle(owner->lifecycle);
+    }
     return Result<void>::success();
 }
 
@@ -625,18 +668,20 @@ Result<void> ProviderHandle::retireForCleanup() const
     if (!binding_->scheduler->isCurrentThread()) return Result<void>::failure(makeError(ErrorCode::WrongThread, "retire requires owner thread"));
     if (binding_->state == BindingState::Released || binding_->state == BindingState::Retiring) return Result<void>::success();
     binding_->state = BindingState::Retiring;
+    detail::recordBinding(*binding_);
     detail::invalidateReplacementInputs(binding_);
     std::vector<std::shared_ptr<detail::CommittedLease>> consumers;
     for (const auto& weak : binding_->consumers) if (auto lease = weak.lock()) if (lease->active) consumers.push_back(lease);
     for (const auto& lease : consumers) if (lease->invalidated) lease->invalidated();
     detail::checkUnused(binding_);
-    if (auto owner = binding_->owner.lock())
+    if (auto owner = binding_->owner.lock()) {
         detail::notifyRegistry(owner, binding_->key);
+        detail::flushLifecycle(owner->lifecycle);
+    }
     return Result<void>::success();
 }
 
-/** @brief 托管绑定只记录非零实例标识，不暴露给插件操纵。 */
-void ProviderHandle::setOwner(InstanceId owner) const { binding_->provider = owner; }
+/** @brief 标记本代已接纳的托管输出，原生提供者也必须经过接纳。 */
 void ProviderHandle::markManaged() const
 {
     binding_->managedProvider = true;
@@ -664,13 +709,17 @@ Result<void> ProviderHandle::release() const
         return Result<void>::failure(makeError(ErrorCode::ContextClosing, "binding not retired or calls in flight"));
     binding->state = BindingState::Released;
     auto object = std::move(binding->object);
-    if (auto owner = binding->owner.lock()) {
+    const auto owner = binding->owner.lock();
+    if (owner) {
         owner->bindings.erase(binding->key);
+        detail::recordBinding(*binding);
         if (owner->interestedInstances.count(binding->key))
             detail::recheckDependencies(*owner);
         if (owner->bindings.empty()) owner->pin.reset();
     }
     object.reset();
+    if (owner)
+        detail::flushLifecycle(owner->lifecycle);
     return Result<void>::success();
 }
 
