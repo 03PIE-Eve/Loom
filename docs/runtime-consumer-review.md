@@ -70,3 +70,16 @@ g++ -std=c++17 -O1 -DNDEBUG -Wall -Wextra -Wpedantic -Werror \
 [工作台 SDK 运行 50124961069](https://github.com/03PIE-Eve/Loom/actions/runs/50124961069) 对应 `0e4fcd6`。包内 include 目录的 71 个 C++ 头文件（含独立测试目标）、宿主私有的 diagnostics.hpp 和 composition_demo.cpp 与对应提交逐字节一致。示例运行到第二次服务恢复，保持草稿。
 
 另外在仅含该 ZIP 的头文件和同提交 Linux Release 静态 Core 的临时目录中，以 GCC 14.2 严格编译并执行编辑器、独立夹具、生命周期观察、依赖诊断四个入口，4/4 通过。检查编译依赖清单没有 Loom 源码路径。只跨平台复用源码和头文件。Windows DLL 的装载由 Windows 工作流验证，未计为独立开发者签核。
+
+## 原位配置教程复验
+
+M1-09 B 与 M2-06 使用同一份[编辑器和追踪示例](../examples/runtime/)。在 `f6f6202` 上，两个 Windows 作业均在搬迁后的 SDK 安装树关闭 Qt 查找，实际编译并运行夹具、编辑器和追踪示例。保留两个工具链各自的结果，避免混用二进制文件。
+
+| Windows Release 来源 | 编译器 | plugin_runtime_core.dll SHA-256 |
+| --- | --- | --- |
+| [源码独立安装树](https://github.com/03PIE-Eve/Loom/actions/runs/50132764467) | MSVC 19.44.35230.0 | `491fa65699fa090651de81e300214c92477d20a5699a8232f99905ce4115f9d4` |
+| [工作台 SDK ZIP](https://github.com/03PIE-Eve/Loom/actions/runs/50132756773) | MSVC 19.44.35222.0 | `3edd57dda1bd2593e27ff253f1b5220903085f04c157e48a08c390cc176d9af7` |
+
+ZIP 中的 72 个公开 C++ 头、宿主 diagnostics.hpp、两个示例源文件、trace_buffer.hpp 和生成 Qt 元数据的 QtPluginContract.cmake 均与同提交源码一致。另在临时目录用 ZIP 中的头和同提交 Linux GCC Debug 静态 Core 编译，依赖清单未引用源码目录。编辑器、追踪示例、测试夹具、原位提交、生命周期观察、依赖诊断 6 个入口均成功退出。追踪输出为 `Trace epoch 1: 512 -> 4 -> 8, retained 9..12, listener closed`。
+
+对同一目录的追踪示例分别用强制包含的包装头模拟 `Context::bindConfig`、`Instance::updateInPlace`、`Context::runningConfig`、`ConfigCell::read` 改名。四次均以相应成员缺失编译失败，示例和原头文件保持不变。以上为自动检查，M1-09 A 仍需未参与实现的开发者按教程独立复现。

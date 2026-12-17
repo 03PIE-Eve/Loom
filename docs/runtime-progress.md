@@ -2,7 +2,7 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 的 3 项、M1 的 9 项和 M2 的 6 项。36 条技术断言已验证 31 条，14 项任务的两条断言均已验证。基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 版本。**新增接口只在候选源码及配套 SDK 中可用。** 旧的 2.1.0 ZIP 无法编译迁移后的插件。M2 六项必做任务的技术断言均已验证。另有三项候选试验按需启动。M3 尚待验收。
+本轮跟踪 M0 的 3 项、M1 的 9 项和 M2 的 6 项。36 条技术断言已验证 32 条，14 项任务的两条断言均已验证。基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 版本。**新增接口只在候选源码及配套 SDK 中可用。** 旧的 2.1.0 ZIP 无法编译迁移后的插件。M2 六项必做任务的技术断言均已验证。另有三项候选试验按需启动。M3 尚待验收。
 
 **验收范围。** [M2 观察](plugin-runtime-1.0.md#part-7)和[原位配置](plugin-runtime-1.0.md#part-8)与 M0、M1 收尾并行。M0-02 的稳定计时和 M0-03 的消费者评审尚缺证据，保留前置风险。本轮只执行无模型测试，未启用 AI 消费者作业。[A02–A05](ai-acceptance.md) 暂缓，下面的 AI 结果来自上一轮。
 
@@ -23,7 +23,7 @@
 | M1-06 监听清理 | 通过 | 复用 [EventBus 与 QtConnection](runtime-ownership.md#已有适配器)。`w6.events_once_filter`、`snapshot`、`epoch`、`async_edges` 等检查重入、域、分发中注销、代次、抛错和排空。Qt 检查队列、在途数与载荷归零。 |
 | M1-07 声明入口 | 通过 | [definePlugin](../sdk/include/plugin_runtime/composition.hpp) 产出 Runtime。`sdk.composition_declarations` 用同一个激活函数对照手写与类型化声明，检查依赖边、发布屏障、输出、停止和旧引用。GCC 严格编译分别单独包含 4 个新增头，普通 Core 的包含路径不能引入夹具。独立示例无需私有头。 |
 | M1-08 消费者 | 待整套联装 | [Session](https://github.com/03PIE-Eve/Loom-AI-Session/pull/15) 22 处及 [UI](https://github.com/03PIE-Eve/Loom-AI-UI/pull/13) 17 处逐项核对。压缩反复切换、Agent 与 Harness 撤回后直接问答、草稿保留和视图重挂均已验证。桌面重挂、重试及强依赖撤下需 LLM 环境，暂缓 [A02–A05](ai-acceptance.md)。 |
-| M1-09 开发指南 | 待独立复核 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例) 与 [CI 所用源码](../examples/runtime/composition_demo.cpp) 一致，演示导出服务缺席、出现、撤回、恢复及等待保存。[独立消费复验](runtime-consumer-review.md#m1-09-独立消费复验)使用 M1 的 70 个公开头，在 Linux 完成 11 次执行和 4 个接口改名负例。仍需未参与开发的使用者在干净目录复现。[追踪示例](sdk-consumer.md#只调整追踪容量)已通过搬迁后的无 Qt 安装树检查。 |
+| M1-09 开发指南 | 待独立复核 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例) 与 [CI 所用源码](../examples/runtime/composition_demo.cpp) 一致，演示导出服务缺席、出现、撤回、恢复及等待保存。[独立消费复验](runtime-consumer-review.md#m1-09-独立消费复验)使用 M1 的 70 个公开头，在 Linux 完成 11 次执行和 4 个接口改名负例。仍需未参与开发的使用者在干净目录复现。[追踪示例](sdk-consumer.md#只调整追踪容量)已通过搬迁后的无 Qt 安装树检查。[本轮对照](runtime-consumer-review.md#原位配置教程复验)补充 6 个独立入口和 4 个配置接口改名负例，完成验收 B。 |
 | M2-01 生命周期 | 通过 | [协议](runtime-diagnostics.md)与 `core.lifecycle_observation` 覆盖顺序、退订、抛错、重入停止、无监听、拒投、异线程丢弃、环覆盖和快照对账。队列已有任务时，换版释放前仍显示 Held，释放后只报告一次发布。清理失败见下行。 |
 | M2-02 宿主日志 | 通过 | [同一脚本](../tests/unit/kernel_driver.cpp)的 `p3.kernel_driver_cleanup_failure` 复现等待、恢复、换版失败、旧版恢复和隔离。记录与实时树对账。`host.diagnostics` 验证安装、失败回执、日志中断、丢失计数、重挂和脱敏。`platform.host_workspace`、`platform.desktop_lifecycle` 和 `host.live_update` 分别验证配置、离线日志与桌面重挂、失败换版与旧服务恢复。 |
 | M2-03 依赖解释 | 通过 | [图与样本](runtime-dependencies.md)展示父直接消费与子观察。`core.dependency_diagnostics` 对照已声明、附加、隔离域、跨注册表和代次，区分缺失、类型、最低版本、能力和环。查询前后租约、图和激活次数相同。 |
@@ -37,6 +37,7 @@
 - Linux GCC 14.2 Debug 全量 503/503。新增 7 项各连续运行 20 次，共 140 次通过。Qt 5.15.2 连接、资源与计时器 56/56，单独构建的工作区与日志归档冒烟 2/2，内存报告校验器 10/10。各组有重叠，数量不相加。
 - [内存对照](p1-memory.md#长期运行与故障隔离)的 457 项退出无报告。46 项保留场景的原始进程非零退出，3,831 个对象逐项符合预估。新增 7 项均无保留。单实例连续原位提交 10 万次，最终修订 100,001，同一代的首次回执仍有效。
 - 另用 Linux Qt 5.15.2 的 `QtConfigurationWriter`、临时文件与独立重开进程验证两轮。保存 4 后原位改为 8，独立进程仍读到 4。外部改写为 2 后保存冲突，原文未变，运行仍为 8 且保留记录 9–12。过期重定基被拒，重新读取后显式重定基并保存，独立进程读到 8。试验使用真实同步文件事务，未覆盖异步文件监视。
+- [Windows SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50132756773) 同一代码提交，SDK 45/45，完整容量 1/1。含仅缺 `contextAbi` 的旧布局拒绝、实际搬迁的安装工程和五项配置会话用例。SDK ZIP SHA-256 为 `f5f54314079face1c0d3128636fdc42a0f837c98f81d1cdd785cfc51e99ff0c4`。
 - 下一步先复核 M0-02 的稳定计时环境，并准备 [M3-01 与 M3-02](plugin-runtime-1.0.md#part-10) 的固定种子序列、状态对照及故障注入。消费者维护者、独立开发者复核分别归 M0-03 与 M1-09。M1-08 的 LLM 联装继续暂缓。
 
 ## M2 复验

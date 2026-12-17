@@ -84,7 +84,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 已锁定 [6b358006 和 16 个关联仓的基线](runtime-baseline.md)，完成两版四仓联调。[独立工程](runtime-fixture.md) 和 [SDK 指南](sdk-consumer.md#先运行不依赖-qt-的组合示例) 演示服务撤回、恢复和异步保存。Session 与 UI 已在配套分支迁移 39 处绑定，同一份候选 SDK 下通过 47 项测试。本轮缺少 LLM 环境，[A02–A05](ai-acceptance.md) 暂缓，沿用上轮历史记录。
 
-[M2-01 至 M2-03 的六条断言](plugin-runtime-1.0.md#part-7)已验证。[事件与宿主日志](runtime-diagnostics.md)覆盖缺服务、恢复、换版回退、清理失败和重挂，原始记录见[逐项证据](runtime-progress.md#m2-复验)。[依赖对照](runtime-dependencies.md)解释缺失、类型、版本、能力和环，以及动态消费的退役范围。M0、M1 已补[试点技术评审及独立工程复验](runtime-consumer-review.md)。共享 CPU 复测仍受干扰，耗时验收保留。
+[M2-01 至 M2-03 的六条断言](plugin-runtime-1.0.md#part-7)已验证。[事件与宿主日志](runtime-diagnostics.md)覆盖缺服务、恢复、换版回退、清理失败和重挂，原始记录见[逐项证据](runtime-progress.md#m2-复验)。[依赖对照](runtime-dependencies.md)解释缺失、类型、版本、能力和环，以及动态消费的退役范围。M0、M1 已补[试点技术评审及独立工程复验](runtime-consumer-review.md)。M1-09 B 的配置示例通过安装树及接口改名检查。M0 至 M2 的 36 条技术断言已验证 32 条。共享 CPU 复测仍受干扰，耗时验收保留。
 
 [M2-04 至 M2-06](plugin-runtime-1.0.md#part-8)已通过六条技术断言。[原位配置](runtime-configuration.md)只对目录和本代插件共同声明的兼容变更开放。普通更新继续换代。独立追踪示例验证 512 → 4 → 8、保存冲突和换版恢复。正式 Platform 仍固定 512。候选 Qt 插件须以配套 SDK 重编，旧布局在加载前拒绝。详见[配置复验](runtime-progress.md#配置复验)。
 
