@@ -51,7 +51,7 @@
 | 支持 | `Ui`、`QtUiPluginSdk` 的 `ui/*` 贡献接口，`DesktopSdk` 的 `desktop/*` 布局接口 | Desktop-Ela、AI UI、LLM、Workspace-Extensions，`sdk.installed_qt_consumer`、`platform.desktop_lifecycle` |
 | 支持 | [Native C11 接口](abi-v1.md) `plugin_runtime_abi/{module_query,plugin,state}.h`，独立入口和表协议 | Native 业务模块与 [C、C++ 夹具](../tests/abi/)，`p4.query_layout`、`p4.business_layout`、`p4.business_negotiation`、`p5.native_state_*` |
 | 宿主私有 | `loader/*`、模块目录及加载器、`publication`、`replacement*`、`WorkbenchHost::*` 和 [工作台装配](../contracts/workbench/) | 预装角色及集成宿主，`p3.kernel_driver_*`、`p5.*`、`platform.*`。禁止将宿主目录或工作区实现链接进业务 DLL |
-| 试验 | `testing/*` 仅供测试。M1 新增 `Core` 组合与定时器、`Testing` 测试夹具由 [ADR-0011](adr/0011-sdk-composition.md) 跟踪 | 内核单测、独立安装工程、Session 和 UI 迁移验证。正式纳入前单列测试依赖 |
+| 试验 | `testing/*` 仅供测试。M1 在 `Core` 上增加 `composition`、`registration`（`registerOwned`）与 `scoped_timer`。独立 `Testing` 目标提供 `testing/fixture`，接口由 [ADR-0011](adr/0011-sdk-composition.md) 跟踪 | 内核单测、独立安装工程、Session 和 UI 迁移验证。正式纳入前单列测试依赖 |
 
 Platform Contracts 和 AI Contracts 单独安装，能力桥同时消费两套接口。简体中文包只有资源，沿用格式 1。原生扩展包用格式 2。模板的 `find_package(PluginRuntime … EXACT CONFIG REQUIRED)` 使用 SDK 版本，`package.json` 的 `workbench` 记录产品版本与契约。1.x 计划保证经签核的源接口与行为。预编译 C++ 插件仍按配套工具链重建。
 
@@ -60,7 +60,7 @@ Platform Contracts 和 AI Contracts 单独安装，能力桥同时消费两套�
 - 可移植 Core 用 CMake 3.21 以上、Ninja、C++17 和 GCC 或 MSVC。Windows 安装 SDK 要求 MSVC x64、共享 Core、同一编译器完整版本、单配置和动态 CRT，Release 为 `/MD`，Debug 为 `/MDd`。2.1.0 发行工具集为 14.44.35207。Qt 组件依赖 Qt 5.15.2，校验迭代器调试级别、指针宽度、SDK 及运行库身份。Linux 源码测试只覆盖相应的可移植路径。
 - Native 业务、模块发现、状态表当前分别为 1.0。显式卸载另有模块发现 minor 1 条件，仍须独立核准。校验 major、已知前缀长度、保留字段为零、能力位和必需函数指针。`SERVICES` 要求 `EFFECTS`。新 minor 仅允许可识别的兼容扩展。升级 SDK 不自动改变 ABI、产品版本或工作台契约。
 - 在 Windows 先运行 `ctest --preset ela-msvc-release -R '^p4[.]qt_preflight_sdk$' --no-tests=error`。已有[反例](../tests/qt/qt_preflight.cmake)在真实 DLL 元数据写入 SDK 9.0.0，应报 `AbiMismatch`、`module.qt.preflight`，无 DLL 映射或新增模块记录。`sdk.workbench_prefix` 检查混合安装前缀，`sdk.installed_qt_consumer` 另检错误桌面及恢复。
-- M0-01 还需在隔离工作区走真实安装入口。预置可用版和草稿，记录 `session.yaml`、安装索引和草稿摘要、实例 ID、epoch 与调用计数。用清单及包摘要正确、仅所需 SDK 不匹配的预编译包尝试安装和启用。记录失败阶段、包摘要、未调用 activate 的证据和前后快照，重开确认原选择、草稿与运行能力可恢复。单独的元数据预检无法证明工作区未变。
+- 工作台契约冲突另由 [host.live_update](../tests/host/live/live_update.cpp) 验证。在隔离工作区让提供者 A 运行，把同一份预编译 B 分别打成正常包和工作台契约加一的包。核对 DLL 摘要、模块与版本一致，错误包在管理器 preview 阶段收到 `ConfigConflict`。检查 A 身份与激活轨迹、会话对象、期望和持久化修订以及工作区文件内容均未改变，再继续安装正常包。该用例和 SDK 元数据预检分别覆盖两层拒绝。
 
 ### 迁移和恢复
 

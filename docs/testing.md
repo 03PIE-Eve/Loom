@@ -4,13 +4,14 @@
 | --- | --- |
 | 可移植 Core、配置和模块数据契约 | `ctest --preset core-gcc-debug` |
 | [Linux 内存报告、实例准入与万轮启停](p1-memory.md) | 配置并构建 `core-gcc-sanitize`，再运行 `python3 tools/check_core_memory.py` |
+| [PluginRuntime 1.0 的 M0 与 M1](runtime-progress.md) | [基线采集](runtime-baseline.md)、[独立工程](runtime-fixture.md)、[所有权与监听](runtime-ownership.md)、[计时器](runtime-timers.md) |
 | Windows x64 Core 和 Native 模块 | `ctest --preset core-msvc-debug` |
 | Qt 平台集成、模块加载和运行日志接口 | `ctest --preset ela-msvc-release` |
 | [MK 插件动态生命周期验证](mk-a-report.md) | `ctest --preset ela-msvc-release -L "^mk_a$"`。完整容量边界另在配置时启用 `PLUGIN_RUNTIME_MK_CAPACITY=ON` |
 | 安装树 SDK、插件编译和离线诊断 | 配置桌面预设时启用 `PLUGIN_RUNTIME_INSTALL_SDK=ON`，构建后运行下文的 SDK 工作流用例 |
 | 真实桌面装配和跨仓消费者 | 另设 `PLUGIN_RUNTIME_TEST_PLUGIN_ASSETS` 为已装配运行目录，构建后运行 `ctest --preset ela-msvc-release -L 'sdk\|integration'` |
 
-先用同一预设配置并构建，Qt 用例需要匹配的 Qt DLL。源码 CI 验证 Linux GCC 和 Windows MSVC Core。Workbench SDK 工作流在相关变更的 PR 和分支推送中使用以下用例，外部消费者从临时安装树独立编译并打出 `.pluginpkg`。 [工具链和命令](development.md)
+先用同一预设配置并构建，Qt 用例需要匹配的 Qt DLL。源码 CI 验证 Linux GCC 和 Windows MSVC Core。源码工作流另在无 Qt 的共享 Core Release 安装树编译并运行夹具和服务组合示例。[Workbench SDK 工作流](../.github/workflows/sdk-artifact.yml) 逐名核验必测清单。以下命令用于局部复查。 [工具链和命令](development.md)
 
 ```powershell
 ctest --preset ela-msvc-release -R '^(sdk\.(manifest_identity|workbench_prefix)|platform\.(offline_inspection|update_handoff|release_verification_report))$'
