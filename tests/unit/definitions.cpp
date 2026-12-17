@@ -98,9 +98,12 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
             hook();
         return Result<void>::success();
     }
-    /** @brief 空计划隔离目录校验与实际运行时动作。 */
-    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&, const ReconcileIntent&) override
+    /** @brief 预览和执行均先预检，再以空计划隔离实际运行时动作。 */
+    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate& target, const ReconcileIntent& intent) override
     {
+        auto checked = preflight(target, intent);
+        if (!checked.hasValue())
+            return Result<std::vector<EntryOperation>>::failure(checked.error());
         return Result<std::vector<EntryOperation>>::success({});
     }
     /** @brief 同步结算驱动回执，不创建业务实例。 */
@@ -156,6 +159,11 @@ void invalid()
     CHECK(!ConfigurationDefinitions::create({{{"p", {}, {}}, s.runtime}}).hasValue());
     CHECK(
         !ConfigurationDefinitions::create({{{"p", {}, schema}, s.runtime}, {{"p", {}, schema}, s.runtime}}).hasValue());
+    ConfiguredPlugin policy{{"p", {}, schema}, s.runtime};
+    policy.inPlaceFields = {""};
+    CHECK(!ConfigurationDefinitions::create({policy}).hasValue());
+    policy.inPlaceFields = {"capacity", "other", "capacity"};
+    CHECK(!ConfigurationDefinitions::create({policy}).hasValue());
     CHECK(!ConfigurationDefinitions::create({{{"p", {}, schema, {"builtin", "wrong.json"}}, s.runtime}}).hasValue());
     auto moved = s.runtime;
     auto valid = std::move(moved);
@@ -345,9 +353,12 @@ void staleDraft(bool duringPreview)
     } else
         driver->current = s.table();
     ConfigurationSession session(s.scheduler, driver, s.writer, s.writer->disk);
-    if (duringPreview)
+    if (duringPreview) {
         CHECK(!session.preview(text()).hasValue());
-    else {
+        driver->current = s.table();
+        driver->onPreflight = [&] { driver->current = next; };
+        CHECK(session.preview(text()).error().code == ErrorCode::ConfigConflict && !driver->onPreflight);
+    } else {
         auto draft = session.preview(text()).value();
         driver->current = next;
         CHECK(session.apply(draft).error().code == ErrorCode::ConfigConflict);

@@ -68,7 +68,7 @@ public:
     virtual ~IReconcileDriver() = default;
     /** @brief 无副作用检查驱动是否支持整个目标，拒绝未实现的子树、域或依赖能力。 */
     virtual Result<void> preflight(const ValidatedCandidate& target, const ReconcileIntent& intent = {}) = 0;
-    /** @brief 从实际运行资源规划完整有序动作，负责消费者先移除/提供者先添加及父子归属。 */
+    /** @brief 无副作用地预检目标并按实际运行资源规划动作，负责消费者先移除、提供者先添加及父子归属。 */
     virtual Result<std::vector<EntryOperation>> plan(const ValidatedCandidate& target, const ReconcileIntent& intent = {}) = 0;
     /** @brief 执行单个原子协调动作并返回稳定结果；异步期间自行保留目标，关闭必须终结在途动作。 */
     virtual Task<StepReport> apply(EntryOperation operation, std::shared_ptr<const ValidatedCandidate> target,

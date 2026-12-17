@@ -19,6 +19,8 @@ struct ConfiguredPlugin {
     std::vector<ServiceRequirement> configurableInject{};
     std::function<Result<void>()> available{};
     std::size_t maximumDependencies = 0;
+    /** @brief 允许本代绑定值原位替换的 config 顶层字段。空列表、未绑定或混合变更均按普通更新处理。 */
+    std::vector<std::string> inPlaceFields{};
 };
 /** @brief 创建后不修改。不同目录即使内容相同也不是同一次定义校验的权限来源。 */
 class ConfigurationDefinitions {

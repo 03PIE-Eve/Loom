@@ -223,7 +223,8 @@ struct CoordinatorControl : std::enable_shared_from_this<CoordinatorControl> {
                 for (const auto& operation : result.value()) {
                     switch (operation.kind) {
                     case ChangeKind::NoOp: case ChangeKind::Add: case ChangeKind::Remove:
-                    case ChangeKind::Disable: case ChangeKind::Restart: case ChangeKind::Recreate: break;
+                    case ChangeKind::Disable: case ChangeKind::Restart: case ChangeKind::Recreate:
+                    case ChangeKind::InPlace: break;
                     default: throw std::invalid_argument("driver returned invalid operation kind");
                     }
                     if (operation.path.empty() || !paths.insert(operation.path).second)

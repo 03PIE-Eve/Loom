@@ -38,6 +38,10 @@ Result<std::shared_ptr<const detail::DefinitionsData>> prepare(std::vector<Confi
         const auto id = plugin.configuration.id;
         if (!plugin.runtime.id().valid())
             return Output::failure(error("invalid or moved runtime definition"));
+        auto& fields = plugin.inPlaceFields;
+        std::sort(fields.begin(), fields.end());
+        if ((!fields.empty() && fields.front().empty()) || std::adjacent_find(fields.begin(), fields.end()) != fields.end())
+            return Output::failure(error("empty or duplicate in-place configuration field"));
         plugin.configuration = std::move(checked.value().at(id));
         std::set<std::pair<std::string, std::uint32_t>> known;
         for (const auto& requirement : plugin.runtime.requirements())

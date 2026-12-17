@@ -2,6 +2,7 @@
  * @brief 从 LibYAML 事件构造有界配置树，拒绝引用/标记并生成确定性的 JSON/YAML 文本。
  */
 #include "configuration_limits_p.hpp"
+#include "in_place_fields_p.hpp"
 #include "replacement_target_p.hpp"
 #include <algorithm>
 #include <charconv>
@@ -415,6 +416,31 @@ EntrySpec entry(const Node& node, const std::string& parent, std::size_t depth, 
     return value;
 }
 } // namespace
+
+/** @brief 复用规范编码比较剩余字段，保留数字原文、缺失与 null 的差异；无法判定时不放行。 */
+bool detail::onlyInPlaceFieldsChanged(const std::string& before, const std::string& after,
+                                      const std::vector<std::string>& fields)
+{
+    if (fields.empty() || before == after || before.find('{') != 0 || after.find('{') != 0)
+        return false;
+    const auto retained = [&](const std::string& config) {
+        // 此处只接收已校验的规范 JSON。节点数和解码后的标量总长均不超过规范字节数。
+        YamlLimits limits;
+        limits.maximumDepth = maximumConfigurationDepth;
+        limits.maximumNodes = limits.maximumScalarBytes = config.size();
+        auto root = readTree(config, limits);
+        for (const auto& field : fields)
+            root->mapping.erase(field);
+        std::string result;
+        encode(*root, result, config.size());
+        return result;
+    };
+    try {
+        return retained(before) == retained(after);
+    } catch (const ParseFailure&) {
+        return false;
+    }
+}
 
 /** @brief 先解析为受限树，再提取结构并复用 Q4a 校验；成功结果不保留库节点。 */
 Result<ParsedConfiguration> parseConfiguration(const std::string& text, YamlLimits limits)
