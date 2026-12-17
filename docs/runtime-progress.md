@@ -2,7 +2,9 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮覆盖 M0 的 3 项和 M1 的 9 项。24 条技术断言已验证 19 条，8 项任务的两条断言均已验证。基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 版本。**新增接口只在候选源码及配套 SDK 中可用。** 旧的 2.1.0 ZIP 无法编译迁移后的插件。M2、M3 和候选试验尚未完成。
+本轮跟踪 M0 的 3 项、M1 的 9 项和 M2-01 至 M2-03。30 条技术断言已验证 24 条，10 项任务的两条断言均已验证。基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 版本。**新增接口只在候选源码及配套 SDK 中可用。** 旧的 2.1.0 ZIP 无法编译迁移后的插件。M2、M3 和候选试验尚未完成。
+
+**验收范围。** [M2-01 至 M2-03](plugin-runtime-1.0.md#part-7) 与 M0、M1 收尾并行。M0-02 的稳定计时和 M0-03 的消费者评审尚缺证据，保留前置风险。本轮只执行无模型测试，未启用 AI 消费者作业。[A02–A05](ai-acceptance.md) 暂缓，下面的 AI 结果来自上一轮。
 
 ## 逐项验收
 
@@ -12,7 +14,7 @@
 | --- | --- | --- |
 | M0-01 版本与范围 | 通过 | [矩阵](runtime-baseline.md#接口与消费者)覆盖版本、目标、调用仓、恢复顺序和 16 个关联仓。DLL 元数据错误走 `p4.qt_preflight_sdk`。同一 DLL 的工作台契约冲突走 [host.live_update](../tests/host/live/live_update.cpp)，在激活前核对拒绝原因、运行实例、激活轨迹、会话修订和磁盘文本。 |
 | M0-02 基线 | 待性能校准 | [脚本](../tools/runtime_baseline.py)核对实际发现清单、跳过项、原始 JUnit、编译器与制品摘要。负例覆盖漏跑、重复、跳过和包摘要不符。原始工作流的部分组只有日志与汇总，新工作流才逐组存档。需在稳定设备补齐同口径样本。 |
-| M0-03 试点 | 待消费者评审 | [ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。用 `w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。Session 维护者负责可选压缩，平台维护者负责能力订阅，Loader 负责人用受控追踪缓冲样例验证配置。后者保留普通更新的换代语义，原位提交由 M2 验收。 |
+| M0-03 试点 | 待消费者评审 | [三个试点按调用方复核](runtime-consumer-review.md#m0-03-三个试点)，仍待对应维护者确认。[ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。用 `w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。Session 维护者负责可选压缩，平台维护者负责能力订阅，Loader 负责人用受控追踪缓冲样例验证配置。后者保留普通更新的换代语义，原位提交由 M2 验收。 |
 | M1-01 测试夹具 | 通过 | [独立工程](runtime-fixture.md)复用真实内核，连续两次得到 Pending → Failed → Active → Pending → Active → Disposed。保留租约、阻塞清理、步骤超限、一次拒投均有反例。安装测试搬迁前缀、禁用 Qt 查找并运行外部工程。 |
 | M1-02 可选服务 | 通过 | [observeService](../sdk/include/plugin_runtime/composition.hpp) 在子实例内先登记撤销。用 `sdk.composition_observer` 核对两次附着、两次解绑、旧引用失效及父停止。`sdk.composition_incompatible` 核对类型、minor、能力不符和失败重试。 |
 | M1-03 多依赖组合 | 通过 | `whenServices` 使用同一子代的附加契约。[两个到达顺序](../tests/unit/composition.cpp) 均只在输入齐备时启动，替换会等待旧清理，父与兄弟代次稳定。`contracts`、`declarations` 场景核对已解析键合并、异型冲突、域隔离、环、预算和暂存输出。 |
@@ -20,8 +22,30 @@
 | M1-05 计时器 | 通过 | [ScopedTimer](runtime-timers.md) 的虚拟时间检查覆盖非内联、非正周期、无重叠、停止后十周期无调用。真实 Qt 覆盖排队后取消、时钟关闭和执行中停止。弱引用证明底层仍有唤醒时业务捕获已析构。 |
 | M1-06 监听清理 | 通过 | 复用 [EventBus 与 QtConnection](runtime-ownership.md#已有适配器)。`w6.events_once_filter`、`snapshot`、`epoch`、`async_edges` 等检查重入、域、分发中注销、代次、抛错和排空。Qt 检查队列、在途数与载荷归零。 |
 | M1-07 声明入口 | 通过 | [definePlugin](../sdk/include/plugin_runtime/composition.hpp) 产出 Runtime。`sdk.composition_declarations` 用同一个激活函数对照手写与类型化声明，检查依赖边、发布屏障、输出、停止和旧引用。GCC 严格编译分别单独包含 4 个新增头，普通 Core 的包含路径不能引入夹具。独立示例无需私有头。 |
-| M1-08 消费者 | 待整套联装 | [Session](https://github.com/03PIE-Eve/Loom-AI-Session/pull/15) 22 处及 [UI](https://github.com/03PIE-Eve/Loom-AI-UI/pull/13) 17 处逐项核对。压缩反复切换、Agent 与 Harness 撤回后直接问答、草稿保留和视图重挂均已验证。完整桌面重挂、重试及强依赖撤下仍需用本轮候选完成 [A02–A05](ai-acceptance.md)。 |
-| M1-09 开发指南 | 待独立复核 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例) 与 [CI 所用源码](../examples/runtime/composition_demo.cpp) 一致，演示导出服务缺席、出现、撤回、恢复及等待保存。仍需未参与开发的使用者在干净目录复现。M2-06 后补原位配置实测。 |
+| M1-08 消费者 | 待整套联装 | [Session](https://github.com/03PIE-Eve/Loom-AI-Session/pull/15) 22 处及 [UI](https://github.com/03PIE-Eve/Loom-AI-UI/pull/13) 17 处逐项核对。压缩反复切换、Agent 与 Harness 撤回后直接问答、草稿保留和视图重挂均已验证。桌面重挂、重试及强依赖撤下需 LLM 环境，暂缓 [A02–A05](ai-acceptance.md)。 |
+| M1-09 开发指南 | 待独立复核 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例) 与 [CI 所用源码](../examples/runtime/composition_demo.cpp) 一致，演示导出服务缺席、出现、撤回、恢复及等待保存。[独立消费复验](runtime-consumer-review.md#m1-09-独立消费复验)使用 M1 的 70 个公开头，在 Linux 完成 11 次执行和 4 个接口改名负例。仍需未参与开发的使用者在干净目录复现。M2-06 后补原位配置实测。 |
+| M2-01 生命周期 | 通过 | [协议](runtime-diagnostics.md)与 `core.lifecycle_observation` 覆盖顺序、退订、抛错、重入停止、无监听、拒投、异线程丢弃、环覆盖和快照对账。队列已有任务时，换版释放前仍显示 Held，释放后只报告一次发布。清理失败见下行。 |
+| M2-02 宿主日志 | 待桌面联调 | [同一脚本](../tests/unit/kernel_driver.cpp)的 `p3.kernel_driver_cleanup_failure` 复现等待、恢复、换版失败、旧版恢复和隔离。记录与实时树对账。`host.diagnostics` 验证安装、失败回执、日志中断、丢失计数、重挂和脱敏。 |
+| M2-03 依赖解释 | 通过 | [图与样本](runtime-dependencies.md)展示父直接消费与子观察。 `core.dependency_diagnostics` 对照已声明、附加、隔离域、跨注册表和代次，区分缺失、类型、最低版本、能力和环。查询前后租约、图和激活次数相同。 |
+
+## M2 复验
+
+- `b9bf71c` 在 Linux GCC 14.2 Debug 上执行 496/496，未跳过。另跑 Qt 5.15.2 连接、资源和计时器组 56/56。内存报告校验器 10/10。不同组可能重复覆盖同一测试，数量不相加。
+- 以固定的 Runtime Logs `516b1f9e` 与宿主代码直接编译 Linux Qt 验证工程。工作区、归档冒烟和 9 个日志用例共 11 项通过。停用期间只激活一次，恢复时报告丢失 36 条。写入 261 条后排空不再增长，关闭后核对 278 条落盘。
+- 另外运行的 `logging.l5_retention` 在 Linux 失败。该版本[存活进程检查](https://github.com/03PIE-Eve/Loom-Runtime-Logs/blob/516b1f9e9a8b95e70cf488837186f71a4f797869/runtime_log_archive.cpp#L274-L294)在 Linux 无法识别另一个活跃 PID，断言要求返回 Active。保留这项失败，不把它计入上述 11 项。
+
+### 无订阅与单订阅的工作量
+
+以同一份测量源码对照 M0、M1、M2 无订阅与 M2 单订阅。每组各跑 3 轮 × 16 种规模。未订阅时，48 对 M0 与 M2 的调度、租约、绑定和调用计数相同。以下只列 `b9bf71c` 的单订阅结果。初始队列增加 2 项，包含订阅登记和一次合并投递。关闭后另用 3 步退订。墙钟时间仍受机器干扰。
+
+| 形状 | 初始队列 / 启动步数 / 关闭步数 | 启动批次 / 关闭批次 | 交付条数 / 缺失条数 | 快照补齐次数 |
+| --- | --- | --- | --- | ---: |
+| 空实例 4096 | 4098 / 12292 / 24578 | 3 / 2 | 1280 / 19200 | 5 |
+| 依赖链 32 | 34 / 224 / 256 | 65 / 33 | 381 / 0 | 0 |
+| 单根扇出 257 | 259 / 1289 / 1801 | 5 / 3 | 1540 / 1541 | 5 |
+| 64 组菱形 | 258 / 1224 / 1796 | 7 / 4 | 2432 / 576 | 5 |
+
+所有缺口均已识别，补取快照后实例、租约和绑定与真实树一致。大批量同步挂载时 256 条缓冲不能保留完整历史。需要逐操作回溯时应同时保留宿主回执。
 
 ## 可复核的构建
 
@@ -52,6 +76,8 @@ Linux x86-64，Xeon Platinum 8573C，容器可见 5 个逻辑 CPU、配额 4 核
 
 静态链接下，未用到新增能力的两个 Release 测量程序 SHA-256 均为 `7dbd6692ac89a8fd08ead1015dcb98057a5663444b788d3a1d54503ee7e266b8`。工作量相同。51 个计时指标中有 8 个至少两组触发 [P95 复测阈值](plugin-runtime-1.0.md#part-15)。例如同一程序的 4,096 实例挂载 P95 在不同组为 483–872 ms。机器波动已超过阈值，不判定耗时通过或回归。下一步在稳定负载的专用机器上复测，并单列新功能启用成本。
 
+**同程序复校。** 再固定 CPU 2 对同一摘要程序做 3 组复测，每组每侧预热 5 轮、正式 50 轮，共 4,800 条正式样本。三组被宿主机占用的 CPU 时间占比为 33.33%、37.68%、38.16%。51 个指标中，6 个至少两组正向超限，15 个反向超限，40 个基线组间极差超限。三类可重叠。即使程序相同也会触发阈值，因此不能据此推断 M2 耗时退化，也不能通过 M0-02 A。新增[校准工具](../tests/benchmarks/calibrate.py)，保留异常退出和原始数据。
+
 ### 局部行为与跨仓迁移
 
 - Linux Qt 5.15.2 的 55 项连接与资源测试和 `sdk.scoped_timer` 全部通过。两个回归专门验证同代另一个 effect 清理时跳过当前周期和唤醒拒投后回到所属线程回收。若清理投递再次被拒，显式关闭或实例停止负责接管。独立 Linux 动态库探针 50 轮均在卸载前释放捕获，卸载后迟到调用为零。此结果不授予 Windows 模块物理卸载资格。
@@ -71,4 +97,4 @@ Linux x86-64，Xeon Platinum 8573C，容器可见 5 个逻辑 CPU、配额 4 核
 {"contracts":"425920f8c3c9eb9b55adf7610f0941bcb71d2a97","session":"e67b08dca2ac7df9654493c18cdf8f6bd705d993","ui":"7c9aa7e6eb115fae5a74c86d6d4e1cdb5eb750e8"}
 ```
 
-将第一个对象填入 `plugin-commits`，第二个填入 `ai-commits`。记录平台提交、两仓提交和 `inputs.json` 中的 SDK 摘要。核对 `sdk-checks`、`source-integration-evidence`、`ai-consumer-tests` 里的清单与 XML。最初的基线工作流只上传角色摘要及测试报告，后续工作流另存三份预装包，供离线复算。禁止混用不同构建的包、报告和旧发行摘要。
+本轮只将第一个对象填入 `plugin-commits`，保持 `ai-commits` 为空。第二个对象保留上轮输入，待具备环境后另跑。记录平台提交、两仓提交和 `inputs.json` 中的 SDK 摘要。核对 `sdk-checks`、`source-integration-evidence`、`ai-consumer-tests` 里的清单与 XML。最初的基线工作流只上传角色摘要及测试报告，后续工作流另存三份预装包，供离线复算。禁止混用不同构建的包、报告和旧发行摘要。
