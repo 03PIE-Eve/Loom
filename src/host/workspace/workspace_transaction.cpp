@@ -50,6 +50,8 @@ public:
         try {
             const auto& source = original_->source();
             const auto action = change_.action;
+            intent_ = {change_.candidate ? change_.candidate->pluginId.toStdString() : preview.before.pluginId,
+                       action == Action::Recreate};
             if (change_.candidate) {
                 install(source, preview.request.mode);
                 return;
@@ -74,7 +76,7 @@ public:
             } else {
                 if (!workspacePackage(*item)) throw StartupError(conflict());
                 if (action == Action::Recreate || action == Action::Recover)
-                    accept(source, action == Action::Recreate ? preview.before.pluginId : std::string{});
+                    accept(source);
                 else accept(configure(*item, source));
             }
         } catch (const StartupError& error) {
@@ -119,11 +121,11 @@ public:
 
 private:
     /** @brief 经会话接受完整目标。重建意图不写入配置，也不短暂停用其他实例。 */
-    void accept(const ParsedConfiguration& source, const std::string& recreate = {})
+    void accept(const ParsedConfiguration& source)
     {
         save_.reset();
         const auto draft = checked(owner_.session_->preview(source.normalizedYaml()));
-        accepted_.emplace(checked(owner_.session_->apply(draft, recreate)));
+        accepted_.emplace(checked(owner_.session_->apply(draft, intent_)));
     }
 
     /** @brief 先登记同代工厂，再按显式意图编辑目标。重新安装保留原启用选择和实例配置。 */
@@ -261,6 +263,7 @@ private:
     HostWorkspace& owner_;
     const WorkspaceChange& change_;
     std::shared_ptr<const loader::ValidatedCandidate> original_;
+    loader::ReconcileIntent intent_;
     std::optional<extensions::PreparedInstall> staged_;
     std::optional<loader::AcceptedTarget> accepted_;
     std::optional<Task<loader::SaveReport>> save_;

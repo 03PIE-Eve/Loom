@@ -35,6 +35,7 @@ void addInstance(PluginSnapshot& state, const InstanceSnapshot& instance, const 
     if (instance.quarantined || instance.deliveryBlocked) state.resources = ResourceState::CleanupFailed;
     if (running == Running::Draining && state.resources != ResourceState::CleanupFailed)
         state.resources = ResourceState::Draining;
+    if (instance.state == InstanceState::Failed) state.canRecover = true;
     if (instance.failure) state.diagnostics.push_back(*instance.failure);
     state.instances.push_back(instance);
 }
@@ -114,6 +115,11 @@ Result<WorkspaceInventory> HostWorkspace::collect(const QString& requested) cons
         state.busy = coordinator.activeRevision.has_value() || view.store.writing || view.store.queuedWrites != 0;
         state.blocked = state.blocked || !target || view.closing || coordinator.unsafe || view.store.external ||
                         view.deliveryBlocked || state.resources == ResourceState::CleanupFailed;
+        const bool available = !state.blocked && !state.missingFile && !state.unavailable &&
+            state.installation == Installation::Installed && state.update != UpdateState::RestartRequired &&
+            (state.enablement == Enablement::Enabled || state.enablement == Enablement::Mixed);
+        state.canRecreate = state.canRecreate && available && state.runningVersion.has_value();
+        state.canRecover = state.canRecover && available;
     }
     return Output::success(std::move(result));
 }

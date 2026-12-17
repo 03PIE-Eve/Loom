@@ -81,7 +81,7 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
             hook();
         return current;
     }
-    Result<void> preflight(const ValidatedCandidate&) override
+    Result<void> preflight(const ValidatedCandidate&, const ReconcileIntent&) override
     {
         ++preflights;
         auto hook = std::exchange(onPreflight, {});
@@ -89,7 +89,7 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
             hook();
         return Result<void>::success();
     }
-    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&) override
+    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&, const ReconcileIntent&) override
     {
         return Result<std::vector<EntryOperation>>::success({});
     }

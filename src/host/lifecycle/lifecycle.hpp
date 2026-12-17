@@ -42,8 +42,6 @@ public:
     Result<OperationSnapshot> observe(OperationId id) const;
     /** @brief 等待期间可直接取消，已启动操作由底层事务裁决。 */
     Result<void> cancel(OperationId id);
-    /** @brief 仅接受经复核的恢复预览。 */
-    Result<OperationId> recover(const OperationPreview& confirmed, Start start);
     /** @brief 由宿主事件循环推进，等待空闲期间不占用目录锁。 */
     Result<void> advance();
     /** @brief 取得完成信号，管理器退出不影响操作。 */

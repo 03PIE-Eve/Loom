@@ -202,12 +202,12 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
             std::move(changes)));
     }
     /** @brief Coordinator 接受是唯一修订来源，Store 的跟踪在同一 owner 栈内完成。 */
-    Result<AcceptedTarget> accept(const ConfigurationDraft& draft, std::string recreatePlugin = {})
+    Result<AcceptedTarget> accept(const ConfigurationDraft& draft, ReconcileIntent intent = {})
     {
         if (draft.owner_.lock().get() != this || !draft.candidate_ || !draft.candidate_->source().isValid())
             return Result<AcceptedTarget>::failure(
                 makeError(ErrorCode::InvalidArgument, "draft belongs to another session"));
-        auto accepted = coordinator->accept(*draft.candidate_, draft.baseRevision(), std::move(recreatePlugin));
+        auto accepted = coordinator->accept(*draft.candidate_, draft.baseRevision(), std::move(intent));
         if (!accepted.hasValue())
             return accepted;
         // 接受流程可能重入 close，但 Store 直到 Access 返回后才关门。
@@ -547,14 +547,14 @@ Result<ConfigurationDraft> ConfigurationSession::preview(const std::string& text
     return state->prepare(std::move(parsed).value());
 }
 /** @brief 旧候选不会覆盖已经变化的期望目标。 */
-Result<AcceptedTarget> ConfigurationSession::apply(const ConfigurationDraft& draft, std::string recreatePlugin)
+Result<AcceptedTarget> ConfigurationSession::apply(const ConfigurationDraft& draft, ReconcileIntent intent)
 {
     auto state = control_;
     auto checked = state->check();
     if (!checked.hasValue())
         return Result<AcceptedTarget>::failure(checked.error());
     detail::SessionControl::Access access(*state);
-    return state->accept(draft, std::move(recreatePlugin));
+    return state->accept(draft, std::move(intent));
 }
 /** @brief 改变配置启用标志，不能绕过协调器直接停止配置拥有的实例。 */
 Result<AcceptedTarget> ConfigurationSession::setEnabled(const std::string& path, bool enabled, std::uint64_t expected)

@@ -141,7 +141,7 @@ ServiceRef<Enhancement> enhanced(Workbench& host, const QString& draft, int vers
 }
 
 /** @brief 安装 A 后主动制造一次同代重建失败，确认可由管理器恢复到同一映像。 */
-ui::ExtensionPreview installProvider(Workbench& host)
+std::pair<ui::ExtensionPreview, ui::ExtensionPreview> installEnhancement(Workbench& host)
 {
     const auto controls = host.extensionControls();
     const auto first = wait(controls->preview(archive(1)))->value();
@@ -155,10 +155,15 @@ ui::ExtensionPreview installProvider(Workbench& host)
     const auto failed = host.lifecycle()->inspect(identity).value();
     CHECK(failed.running == host::Running::Failed && !failed.runningVersion && !failed.diagnostics.empty());
     CHECK(!provider.withService([](const Provider&) {}).hasValue() && !initial.identity().hasValue());
+    const auto bridge = wait(controls->preview(archive(1, "enhancement")))->value();
+    complete(host, controls->installReviewed(bridge), host::Action::Install);
+    // 安装消费者不能隐式重试故障提供者，只有显式恢复才使双方重新提供服务。
+    CHECK(host.lifecycle()->inspect(identity).value().canRecover);
+    CHECK(!host.kernel->services().find<Enhancement>(enhancementKey).hasValue());
     complete(host, controls->apply(ExtensionAction::Recover, identity, {}, first.sha256), host::Action::Recover);
     running(host, 1, "111");
     CHECK(host.lifecycle()->inspect(identity).value().generation == generation);
-    return first;
+    return {first, bridge};
 }
 
 /** @brief 旧预览、范围篡改与等待期取消均不可影响 A 和它的消费者。 */
@@ -223,9 +228,7 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
     });
     try {
         edit(host, document, original, job, draft);
-        const auto first = installProvider(host);
-        const auto bridge = wait(controls->preview(archive(1, "enhancement")))->value();
-        complete(host, controls->installReviewed(bridge), host::Action::Install);
+        const auto [first, bridge] = installEnhancement(host);
         const auto oldBridge = enhanced(host, draft, 1);
         complete(host, controls->apply(ExtensionAction::Disable, identity, {}, first.sha256), host::Action::Disable);
         const auto disabled = host.lifecycle()->inspect(identity).value();

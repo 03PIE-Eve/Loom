@@ -28,8 +28,8 @@ struct PluginSnapshot {
     UpdateState update = UpdateState::Idle;
     ResourceState resources = ResourceState::Released;
     std::size_t configured = 0;
-    bool busy = false, unavailable = false, blocked = false, canRecreate = false;
-    bool missingFile = false;
+    bool busy = false, unavailable = false, blocked = false, missingFile = false;
+    bool canRecreate = false, canRecover = false;
     std::optional<OperationId> operation;
     std::vector<ErrorInfo> diagnostics;
     std::vector<InstanceSnapshot> instances;

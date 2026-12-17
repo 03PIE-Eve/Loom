@@ -33,9 +33,9 @@ public:
     /** @brief 禁止覆盖仍有实例的驱动。 */
     KernelReconcileDriver& operator=(const KernelReconcileDriver&) = delete;
     /** @brief 检查整个目标的能力、域及依赖图，无实例副作用。 */
-    Result<void> preflight(const ValidatedCandidate& target) override;
+    Result<void> preflight(const ValidatedCandidate& target, const ReconcileIntent& intent = {}) override;
     /** @brief 按实际记录规划：消费者先删除，提供者先添加/更新，动作路径唯一。 */
-    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate& target) override;
+    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate& target, const ReconcileIntent& intent = {}) override;
     /** @brief 最多一个动作在途，使用真实稳定操作及完整 stop 回执。 */
     Task<StepReport> apply(EntryOperation operation, std::shared_ptr<const ValidatedCandidate> target,
                            std::uint64_t revision) override;

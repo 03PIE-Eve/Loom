@@ -54,8 +54,9 @@ struct Work {
     Promise<PlanReport> done;
     PlanReport report;
     std::vector<EntryOperation> operations;
-    std::string recreatePlugin;
-    std::size_t next = 0;
+    // 只有定向操作在排队期间需要额外意图。规划前移出，避免随故障回执长期驻留。
+    std::unique_ptr<ReconcileIntent> intent;
+    std::uint32_t next = 0; // 计划至多 65536 个动作。
     bool planned = false;
     bool inFlight = false;
     bool superseded = false;
@@ -210,12 +211,16 @@ struct CoordinatorControl : std::enable_shared_from_this<CoordinatorControl> {
     void plan(const std::shared_ptr<Work>& work)
     {
         try {
-            auto result = [&] { DriverAccess access(*this); return driver->plan(*work->target); }();
+            auto intent = std::move(work->intent);
+            auto result = [&] {
+                DriverAccess access(*this);
+                return intent ? driver->plan(*work->target, *intent) : driver->plan(*work->target);
+            }();
             if (!result.hasValue()) work->report.errors.push_back(result.error());
             else {
                 if (result.value().size() > 65536) throw std::invalid_argument("driver plan exceeds operation limit");
                 std::set<std::string> paths;
-                for (auto& operation : result.value()) {
+                for (const auto& operation : result.value()) {
                     switch (operation.kind) {
                     case ChangeKind::NoOp: case ChangeKind::Add: case ChangeKind::Remove:
                     case ChangeKind::Disable: case ChangeKind::Restart: case ChangeKind::Recreate: break;
@@ -223,14 +228,6 @@ struct CoordinatorControl : std::enable_shared_from_this<CoordinatorControl> {
                     }
                     if (operation.path.empty() || !paths.insert(operation.path).second)
                         throw std::invalid_argument("driver plan contains empty or duplicate path");
-                    if (!work->recreatePlugin.empty() &&
-                        (operation.kind == ChangeKind::NoOp || operation.kind == ChangeKind::Restart)) {
-                        const auto& entries = work->target->source().structure().entries();
-                        const auto entry = entries.find(operation.path);
-                        if (entry != entries.end() && entry->second.plugin == work->recreatePlugin &&
-                            !entry->second.effectiveDisabled)
-                            operation.kind = ChangeKind::Recreate;
-                    }
                     work->report.entries.push_back({operation, EntryStatus::NotStarted, {}});
                 }
                 work->operations = std::move(result).value();
@@ -363,7 +360,7 @@ ConfigurationCoordinator::ConfigurationCoordinator(std::shared_ptr<IScheduler> s
 ConfigurationCoordinator::~ConfigurationCoordinator() = default;
 /** @brief 同步预检之后再次比较修订，接受后执行失败也保留该目标。 */
 Result<AcceptedTarget> ConfigurationCoordinator::accept(ValidatedCandidate target, std::uint64_t expected,
-                                                        std::string recreatePlugin)
+                                                        ReconcileIntent intent)
 {
     auto state = control_;
     auto checked = state->business();
@@ -377,7 +374,7 @@ Result<AcceptedTarget> ConfigurationCoordinator::accept(ValidatedCandidate targe
         auto definitions = detail::checkDefinitionSource(*state->driver, *candidate);
         if (!definitions.hasValue())
             return Result<AcceptedTarget>::failure(definitions.error());
-        auto supported = state->driver->preflight(*candidate);
+        auto supported = state->driver->preflight(*candidate, intent);
         if (!supported.hasValue()) return Result<AcceptedTarget>::failure(supported.error());
         auto after = detail::checkDefinitionSource(*state->driver, *candidate);
         if (!after.hasValue())
@@ -389,7 +386,7 @@ Result<AcceptedTarget> ConfigurationCoordinator::accept(ValidatedCandidate targe
     if (state->revision != expected) return Result<AcceptedTarget>::failure(makeError(ErrorCode::ConfigConflict, "desired changed during preflight"));
     auto work = std::make_shared<detail::Work>();
     work->target = candidate;
-    work->recreatePlugin = std::move(recreatePlugin);
+    if (!intent.plugin.empty()) work->intent = std::make_unique<ReconcileIntent>(std::move(intent));
     work->report.revision = state->revision + 1;
     if (!state->delivery->add(work->report.revision, work->done))
         return Result<AcceptedTarget>::failure(makeError(ErrorCode::SchedulerClosed, "coordinator delivery unavailable"));

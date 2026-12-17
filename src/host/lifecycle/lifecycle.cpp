@@ -167,13 +167,6 @@ Result<void> LifecycleService::cancel(OperationId id)
     return Result<void>::success();
 }
 
-Result<OperationId> LifecycleService::recover(const OperationPreview& confirmed, Start start)
-{
-    if (confirmed.request.action != Action::Recover)
-        return Result<OperationId>::failure(makeError(ErrorCode::InvalidArgument, "Recovery preview required"));
-    return submit(confirmed, std::move(start));
-}
-
 void LifecycleService::finish(Phase phase, std::optional<ErrorInfo> error)
 {
     constexpr std::size_t historyLimit = 128;

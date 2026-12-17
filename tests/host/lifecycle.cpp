@@ -255,7 +255,7 @@ void restore()
     const auto ref = scene.kernel->services().find<int>(key).value();
     const auto original = scene.current.snapshot().value();
     const auto plan = service.preview(update).value();
-    CHECK(rejected(service.recover(plan, scene.start), ErrorCode::InvalidArgument));
+    CHECK(rejected(service.submit(plan, {}), ErrorCode::InvalidArgument));
     const auto id = service.submit(plan, scene.start).value();
     service.advance().value();
     CHECK(scene.wait(scene.current.stop())->value().quiescent);
@@ -266,8 +266,8 @@ void restore()
     const auto old = service.preview(recover).value();
     CHECK(old.affected.empty() && !old.before.runningVersion);
     ++scene.catalog.revision;
-    CHECK(rejected(service.recover(old, scene.start), ErrorCode::ConfigConflict));
-    const auto retry = service.recover(service.preview(recover).value(), scene.start).value();
+    CHECK(rejected(service.submit(old, scene.start), ErrorCode::ConfigConflict));
+    const auto retry = service.submit(service.preview(recover).value(), scene.start).value();
     const auto done = service.completion(retry).value();
     service.advance().value();
     CHECK(service.observe(retry).value().phase == Phase::Executing && !done.isReady());
@@ -279,6 +279,36 @@ void restore()
     CHECK(!ref.withService([](int&) {}).hasValue());
     CHECK(scene.kernel->services().find<int>(key).value().withService([](int& value) { CHECK(value == 2); }).hasValue());
     scene.failed(id, Phase::Failed, ErrorCode::ActivationFailed);
+    scene.close();
+}
+
+/** @brief 只保留最近 128 条值回执。执行器拥有的下载目录和回调必须在结算前释放。 */
+void history()
+{
+    Scene scene;
+    auto& service = scene.service;
+    const auto plan = service.preview(update).value();
+    std::vector<OperationId> ids;
+    for (int n = 0; n < 129; ++n) {
+        auto owned = std::make_shared<int>(n);
+        const auto weak = std::weak_ptr<int>{owned};
+        auto id = service.submit(plan, [owned](const OperationPreview&) {
+            return Result<Execution>::success({completedTask(), {}, [owned] { CHECK(*owned >= 0); }});
+        }).value();
+        owned.reset();
+        CHECK(!weak.expired() && service.current() == id);
+        auto state = scene.catalog;
+        service.describe(state);
+        CHECK(state.operation == id && state.busy && state.update == UpdateState::Waiting);
+        service.advance().value();
+        CHECK(weak.expired() && !service.current());
+        CHECK(service.observe(id).value().request.action == Action::Update);
+        ids.push_back(id);
+    }
+    CHECK(rejected(service.observe(ids.front()), ErrorCode::InvalidArgument));
+    CHECK(rejected(service.completion(ids.front()), ErrorCode::InvalidArgument));
+    for (auto it = ids.begin() + 1; it != ids.end(); ++it)
+        CHECK(service.observe(*it).value().phase == Phase::Applied);
     scene.close();
 }
 
@@ -295,7 +325,7 @@ void wrongThread()
     std::thread other([&] {
         constexpr auto code = ErrorCode::WrongThread;
         refused = rejected(service.inspect(update.moduleId), code) && rejected(service.preview(update), code) &&
-                  rejected(service.submit(plan, scene.start), code) && rejected(service.recover(recovery, scene.start), code) &&
+                  rejected(service.submit(plan, scene.start), code) && rejected(service.submit(recovery, scene.start), code) &&
                   rejected(service.advance(), code) && rejected(service.observe(id), code) &&
                   rejected(service.cancel(id), code) && rejected(service.completion(id), code);
     });
@@ -316,6 +346,7 @@ int main()
         reconfirm();
         cancellation();
         restore();
+        history();
         wrongThread();
         return 0;
     } catch (const std::exception& error) {

@@ -95,12 +95,11 @@ Result<host::OperationPreview> HostWorkspace::plan(const WorkspaceChange& change
             return reject();
         break;
     case Action::Recreate:
-        if (!before.canRecreate || before.instances.empty()) return reject();
-        [[fallthrough]];
+        if (!before.canRecreate) return reject();
+        break;
     case Action::Recover:
-        if (before.enablement == Enablement::Disabled || before.enablement == Enablement::Unconfigured)
-            return reject();
-        [[fallthrough]];
+        if (!before.canRecover) return reject();
+        break;
     case Action::Enable:
     case Action::Disable:
         if (!present || before.update == UpdateState::RestartRequired || before.missingFile) return reject();
