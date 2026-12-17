@@ -426,6 +426,10 @@ void Workbench::openServices(const std::optional<QString>& manifestPath, const Q
             }, [this](std::string text, ui::OutputLevel level, ui::OutputDiagnostic diagnostic) {
                 (void)writeOutput(std::move(text), level, std::move(diagnostic));
             }, bundled_, activeLanguage_, workspacePolicy());
+        publishWorkbenchService(*kernel, workbenchServices_, providers_, schedulerService,
+                                std::make_shared<std::shared_ptr<qt::QtScheduler>>(scheduler));
+        publishWorkbenchService(*kernel, workbenchServices_, providers_, module::workspaceOriginService,
+                                std::make_shared<module::OriginLookup>(workspace_->originLookup()));
         openWorkspace(manifestPath, workspaceDir);
         auto mounting = extensionPackage.hasValue() ? mountWorkspaceExtensions() : failedTask(extensionPackage.error());
         observeDelivery(mounting.thenOn(scheduler, [this, ready, workspaceDir](const Result<void>& mounted) {
@@ -605,8 +609,6 @@ void Workbench::openDesktop(const QString& workspaceDir, Promise<void> ready)
         QLocale::setDefault(QLocale(activeLanguage_.locale));
         translator_ = std::make_unique<plugin_runtime::detail::DesktopMessageTranslator>(activeLanguage_.messages);
         QCoreApplication::installTranslator(translator_.get());
-        publishWorkbenchService(*kernel, workbenchServices_, providers_, schedulerService,
-                                std::make_shared<std::shared_ptr<qt::QtScheduler>>(scheduler));
         publishWorkbenchService(*kernel, workbenchServices_, providers_, desktopBootstrapKey, bootstrap_);
         const auto external = selection_.attemptedExternal();
         const auto loaded = external

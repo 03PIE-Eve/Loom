@@ -4,6 +4,7 @@
 #pragma once
 #include <plugin_runtime/module/ledger.hpp>
 #include <plugin_runtime/module/manifest.hpp>
+#include <plugin_runtime/module/origin.hpp>
 #include <plugin_runtime/module/replacement.hpp>
 #include <cstddef>
 #include <optional>
@@ -29,13 +30,6 @@ using NativeUnloadWhitelist = std::vector<NativeUnloadApproval>;
 struct ModuleLoadReport {
     GenerationId generation;
     bool reused;
-};
-/** @brief 实际后端工厂的来源历史值；不含工厂引用，也不授予创建或换代权限。 */
-struct ModuleRuntimeOrigin {
-    RuntimeId runtime;
-    GenerationId generation;
-    std::string moduleId;
-    std::string pluginId;
 };
 /** @brief 一代模块的宿主纯值快照；nativeMapped 指本目录取得的映射引用，不盘点外部加载器。
  * 失败也可能已映射，不能据失败推断已卸载。

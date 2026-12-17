@@ -6,6 +6,7 @@
 #include "lifecycle.hpp"
 #include <plugin_runtime/host/workspace_purge.hpp>
 #include <plugin_runtime/loader/kernel_driver.hpp>
+#include <plugin_runtime/module/origin.hpp>
 
 namespace plugin_runtime::workbench {
 /** @brief 宿主原生加载器完成登记并核验实际模块来源后的交接结果。 */
@@ -55,6 +56,8 @@ public:
     /** @brief 仅在真实内存换代提交后发布候选，拒绝过期通知。 */
     Result<void> publishReplacement(RuntimeId expected, extensions::Package package, loader::ConfiguredPlugin next,
                                     ui::ExtensionOutputSource outputSource);
+    /** @brief 只读来源查询随工作区失效，既不延长会话寿命也不暴露驻留表。 */
+    module::OriginLookup originLookup() const;
     /** @brief 管理视图只获得拷贝，不能取得运行工厂。 */
     std::map<QString, WorkspaceResident> residents() const override;
     /** @brief 合并目录、会话及真实内核状态，查询不触发回收。 */

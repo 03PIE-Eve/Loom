@@ -97,7 +97,14 @@ Context running(Workbench& host, int version, const QString& trace)
     });
     CHECK(row != state.instances.end());
     CHECK(QCoreApplication::instance()->property("loom.test.live.activations").toString() == trace);
-    return wait(host.kernel->findInstance(row->instance).value().whenActiveAfter())->value();
+    const auto context = wait(host.kernel->findInstance(row->instance).value().whenActiveAfter())->value();
+    const auto origin = host.kernel->services().find<module::OriginLookup>({module::workspaceOriginService}).value();
+    CHECK(origin.withService([&](const module::OriginLookup& lookup) {
+        const auto actual = lookup(context);
+        CHECK(actual && actual->moduleId == identity && actual->pluginId == identity);
+        CHECK(actual->runtime == source->runtime && actual->generation == source->generation);
+    }).hasValue());
+    return context;
 }
 /** @brief 通过宿主回执确认实际受理、终态和可追溯的操作编号。 */
 host::OperationSnapshot complete(Workbench& host, const Task<void>& task, host::Action action, bool success = true)

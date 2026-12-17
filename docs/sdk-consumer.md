@@ -143,6 +143,8 @@ ModuleManager 是唯一动态模块入口。loader root 只做 factory，交给 
 
 [三个独立包的源码](https://github.com/03PIE-Eve/Loom/tree/main/tests/host/live) 展示了可选增强的写法。文档和提供者各自发布服务，只有增强包在依赖列表中声明两者。提供者退出会撤销增强能力，文档可以保留草稿并继续导出。服务接口定义应放在双方共享的契约头中，异步工作通过 `ServiceRef::invoke` 持有租约直到任务真正完成。
 
+主线宿主在工作区首次协调前发布 `qt.scheduler` 和 `workspace.origin`。需要按安装身份区分调用方的服务可包含 `<plugin_runtime/module/origin.hpp>`，声明 `ServiceRequirement::of<module::OriginLookup>({module::workspaceOriginService})`，通过 `Context::consume` 取得引用，在 `withService` 内把调用方的有效 `Context` 传给查询函数。开发清单、内置实例、未发布候选或已退役实例查不到来源。持久记录按 `moduleId` 和 `pluginId` 共同区分，运行定义与模块代次仅用于本进程核对。此接口不判断发布者可信度，2.0.0 发布制品未提供。
+
 每份原生业务包声明一个驻留 Qt 插件，同一工作区可以启用多个包的实例。桌面提供 `ui.pages`、`ui.commands` 和 `ui.output`，宿主提供 `qt.scheduler`。后台任务如需在桌面退出后持续运行，将界面能力交给独立的消费者实例。即使在运行时才成功调用一次 `Context::consume`，提供者退役时也会导致该消费者换代。
 
 通过 `<plugin_runtime/ui/status_bar.hpp>` 使用可选的 `ui.statusBar/v1` 服务。用激活代的 Context 消费服务并登记状态项。状态项支持文字、提示、语义图标、左右对齐、优先级以及同代的命令 ID。可以保存句柄并随业务状态调用 `update()`，或提前调用 `close()`。未提供该服务的桌面返回 `DependencyMissing`。安装 SDK 的 Qt UI 模板演示了可选登记。
