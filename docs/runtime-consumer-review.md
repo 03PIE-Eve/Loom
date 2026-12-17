@@ -26,7 +26,7 @@
 2. 调用 `instance.update("4", first.revision)`，排空队列，核对 `target` 返回 Active。实测实例编号不变，代次 1 → 2，旧引用失效，新服务历史为空。该结果重现了普通更新会丢失本代内存状态的问题。
 3. 写入 13–18，使用第一次的修订请求容量 8。实测返回 `ConfigConflict`，代次和修订不变，仍保留 15–18。`finish()` 成功。
 
-M2-06 的目标另行验证。兼容的原位更新应在 512 → 4 → 8 后两次均保留 9–12，拒绝 0、513 和非整数后仍保持记录和运行修订。普通更新的结果不能计入这项验收。
+[M2-06 的独立试点](runtime-configuration.md)另行验证。兼容的原位更新在 512 → 4 → 8 后两次均保留 9–12，拒绝 0、513 和非整数后仍保持记录和运行修订。普通更新的结果不能计入这项验收。
 
 跨域和拒投分别用 [sdk.composition_contracts](../tests/unit/composition.cpp) 与 [sdk.fixture](../tests/sdk/fixture/main.cpp) 复核。外域同名服务的租约始终为零。调度器拒投后返回 `SchedulerClosed`，用户回调未执行。仍有租约和未完成的清理时，夹具报告阻塞资源，解除后才能正常结束。
 
@@ -60,10 +60,10 @@ g++ -std=c++17 -O1 -DNDEBUG -Wall -Wextra -Wpedantic -Werror \
 - 另运行组合测试的 observer、incompatible、forward、reverse、contracts、declarations，注册测试和受控缓冲。连同两个版本的编辑器及夹具，共 11 次进程执行均正常退出。
 - 去掉 Testing 包含目录后，编译在夹具头失败。另用强制包含的包装头逐次模拟单个 API 改名，不修改 SDK。编辑器在 `definePlugin`、`observeService` 两处分别编译失败，夹具在 `registerOwned`、`ScopedTimer::interval` 两处分别编译失败。四项为本地负例。
 
-### 验收仍缺的证据
+### 教程验收进展
 
-- **A**　[安装树脚本](../tests/sdk/installed_core_consumer.cmake)将夹具与安装包中的编辑器分别配置、构建和执行。50112636513 的 Windows 通过日志截断于编译阶段，基线只记录了 cmake.exe 的可执行文件摘要。独立开发者仍需用含新版示例的同一构建按[指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)复现，保留构建提交、包或安装树摘要、编译器完整版本、Core DLL 摘要、程序输出和退出码。
-- **B**　上述安装检查覆盖组合示例和夹具。完成 M2-06 后，还须补充配置教程并从干净安装树复跑，验证拒绝更新时原有记录和修订均保持不变。
+- **A**　[安装树脚本](../tests/sdk/installed_core_consumer.cmake)将夹具与安装包中的编辑器、追踪示例分别配置、构建和执行。50112636513 的 Windows 通过日志截断于编译阶段，基线只记录了 cmake.exe 的可执行文件摘要。独立开发者仍需用含新版示例的同一构建按[指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)复现，保留构建提交、包或安装树摘要、编译器完整版本、Core DLL 摘要、程序输出和退出码。
+- **B**　M1 的安装检查覆盖组合示例和夹具。M2-06 已增加[原位配置教程](sdk-consumer.md#只调整追踪容量)，在独立安装树中复验拒绝更新时原有记录和修订均保持不变。详见[本轮复验](runtime-progress.md#配置复验)。
 
 ## M2 候选安装文件对照
 
