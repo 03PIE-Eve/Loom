@@ -62,7 +62,7 @@ public:
     /** @brief 未安装、无配置或无运行代均返回可区分的值快照。 */
     Result<host::PluginSnapshot> inspect(const QString& moduleId) const override;
     /** @brief 所有管理操作共用同一确认协议。 */
-    Result<ui::ExtensionImpact> preview(const WorkspaceChange& change) const override;
+    Result<WorkspacePreview> preview(const WorkspaceChange& change) const override;
     /** @brief 宿主保留操作所需的审阅文件和执行器直到真实结算。 */
     Result<OperationId> submit(WorkspaceChange change, const QString& fingerprint) override;
     /** @brief 仅在未关闭的宿主线程查询活动编号。 */

@@ -72,7 +72,8 @@ Result<OperationPreview> LifecycleService::validate(const OperationPreview& conf
     if (a.moduleId != b.moduleId || a.pluginId != b.pluginId || a.runtime != b.runtime ||
         a.generation != b.generation || a.revision != b.revision || a.installedHash != b.installedHash ||
         a.installation != b.installation || a.enablement != b.enablement || a.unavailable != b.unavailable ||
-        a.configured != b.configured || a.installedVersion != b.installedVersion || a.runningVersion != b.runningVersion ||
+        a.configured != b.configured || a.missingFile != b.missingFile ||
+        a.installedVersion != b.installedVersion || a.runningVersion != b.runningVersion ||
         confirmed.affected != current.affected)
         return Result<OperationPreview>::failure(makeError(ErrorCode::ConfigConflict,
             "Lifecycle target or dependency scope changed. Review the new preview."));

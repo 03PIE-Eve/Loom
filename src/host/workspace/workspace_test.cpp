@@ -205,8 +205,29 @@ void verify()
     CHECK(disabled.enablement == host::Enablement::Disabled && !disabled.runningVersion);
     CHECK(disabled.resources == host::ResourceState::Resident && disabled.installation == host::Installation::Installed);
     CHECK(!disabled.canRecover && !disabled.canRecreate);
+    const auto installed = catalog->package;
+    catalog->package.version = "2.0.0";
+    catalog->package.sha256 = "b";
+    catalog->package.packageHash = "package-b";
+    const auto staged = host->inspect("test.module").value();
+    CHECK(staged.update == host::UpdateState::RestartRequired && staged.installedVersion == "2.0.0");
+    CHECK(staged.nextVersion == staged.installedVersion && !staged.runningVersion && !staged.canRecreate);
+    catalog->package = installed;
     const auto enabled = change(host::Action::Enable);
     CHECK(enabled.running == host::Running::Active && enabled.generation == original.generation && registrations == 1);
+    // 同一插件可同时作为父项和子项。快照覆盖完整树，重建每个实例只激活一次。
+    const auto nested = parseConfiguration(
+        "formatVersion: 1\nmodules: {test.module: {manifest: module.json}}\n"
+        "plugins: [{id: doc, plugin: test.document, module: test.module, config: {}, "
+        "children: [{id: page, plugin: test.document, module: test.module, config: {}}]}]\n").value();
+    const auto mounted = host->apply(nested).value();
+    pump();
+    CHECK(mounted.settled.tryResult()->value().outcome == PlanOutcome::Applied);
+    const auto count = activations;
+    const auto tree = change(host::Action::Recreate);
+    CHECK(tree.configured == 2 && tree.instances.size() == 2 && activations == count + 2);
+    CHECK(tree.instances.back().parent == tree.instances.front().instance);
+    CHECK(tree.instances.front().instance != enabled.instances.front().instance);
     const auto missing = host->inspect("test.unknown").value();
     CHECK(missing.installation == host::Installation::Absent && missing.resources == host::ResourceState::Released);
     CHECK(missing.enablement == host::Enablement::Unconfigured && missing.running == host::Running::Stopped);

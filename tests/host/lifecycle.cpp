@@ -197,6 +197,9 @@ void reconfirm()
     changed = plan;
     changed.before.installedHash = update.candidateHash;
     CHECK(rejected(service.submit(changed, scene.start), ErrorCode::ConfigConflict));
+    scene.catalog.missingFile = true;
+    CHECK(rejected(service.submit(plan, scene.start), ErrorCode::ConfigConflict));
+    scene.catalog.missingFile = false;
     ++scene.catalog.revision;
     CHECK(rejected(service.submit(plan, scene.start), ErrorCode::ConfigConflict));
     const auto fresh = service.preview(update).value();

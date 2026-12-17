@@ -63,13 +63,6 @@ struct ExtensionItem {
     std::optional<ExtensionUpdate> update;
 };
 
-/** @brief 空闲换版的只读预览。实例名称用于展示，指纹由宿主按实际代次复核。 */
-struct ExtensionImpact {
-    QString fingerprint;
-    QStringList instances;
-    bool waitingForIdle = false;
-};
-
 /** @brief 归档与已安装状态的审阅结果，提交时原样传回受影响范围。 */
 struct ExtensionPreview {
     ExtensionItem item;

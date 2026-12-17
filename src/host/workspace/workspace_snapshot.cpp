@@ -54,7 +54,7 @@ Result<WorkspaceInventory> HostWorkspace::collect(const QString& requested) cons
     auto installed = catalog_->installed(&result.language);
     if (!installed.hasValue()) return Output::failure(installed.error());
     result.installed = std::move(installed).value();
-    const auto kernel = kernel_->snapshot();
+    const auto kernel = kernel_->snapshot(KernelView::Tree);
     if (!kernel.hasValue()) return Output::failure(kernel.error());
 
     std::map<std::string, QString> modules;

@@ -57,6 +57,14 @@ struct WorkspaceChange {
     std::vector<std::shared_ptr<void>> downloads = {};
 };
 
+/** @brief 宿主私有的操作预览。生效方式来自同一个计划，只有在线换代需要桌面呈现影响范围。 */
+struct WorkspacePreview {
+    host::ApplyMode mode;
+    QString fingerprint;
+    QStringList instances;
+    bool waitingForIdle;
+};
+
 /** @brief 一次读取取得安装目录、配置目标与内核实际代次。 */
 struct WorkspaceInventory {
     QVector<extensions::Package> installed;
@@ -76,7 +84,7 @@ public:
     /** @brief 读取单个模块的安装、启用、运行、更新和资源状态。 */
     virtual Result<host::PluginSnapshot> inspect(const QString& moduleId) const = 0;
     /** @brief 只读计算影响范围和需确认的指纹。 */
-    virtual Result<ui::ExtensionImpact> preview(const WorkspaceChange& change) const = 0;
+    virtual Result<WorkspacePreview> preview(const WorkspaceChange& change) const = 0;
     /** @brief 确认后复核摘要、会话修订及真实受影响代次。 */
     virtual Result<OperationId> submit(WorkspaceChange change, const QString& fingerprint) = 0;
     /** @brief 查询活动操作或有界终态记录。 */

@@ -25,6 +25,8 @@ QString fingerprint(const WorkspaceChange& change, const host::OperationPreview&
            << QByteArray::fromStdString(preview.request.moduleId)
            << QByteArray::fromStdString(preview.request.candidateHash)
            << QByteArray::fromStdString(target.pluginId) << QByteArray::fromStdString(target.installedHash)
+           << target.missingFile << target.unavailable << QByteArray::fromStdString(target.installedVersion)
+           << QByteArray::fromStdString(target.runningVersion.value_or(std::string{}))
            << quint64(target.runtime.value()) << quint64(target.generation.value()) << quint64(target.revision);
     for (const auto& package : change.packages)
         stream << package.moduleId << package.archiveHash << package.installedHash.value_or(QString{}) << package.reuse;
@@ -109,13 +111,13 @@ Result<host::OperationPreview> HostWorkspace::plan(const WorkspaceChange& change
     return preview;
 }
 
-Result<ui::ExtensionImpact> HostWorkspace::preview(const WorkspaceChange& change) const
+Result<WorkspacePreview> HostWorkspace::preview(const WorkspaceChange& change) const
 {
-    using Output = Result<ui::ExtensionImpact>;
+    using Output = Result<WorkspacePreview>;
     const auto reviewed = plan(change);
     if (!reviewed.hasValue()) return Output::failure(reviewed.error());
     const auto& scope = reviewed.value();
-    ui::ExtensionImpact impact{fingerprint(change, scope), {}, scope.waiting};
+    WorkspacePreview impact{scope.request.mode, fingerprint(change, scope), {}, scope.waiting};
     if (!scope.affected.empty()) {
         const auto actual = kernel_->snapshot();
         if (!actual.hasValue()) return Output::failure(actual.error());

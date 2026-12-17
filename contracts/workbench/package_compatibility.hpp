@@ -15,7 +15,7 @@ inline bool supportsWorkbenchContract(const extensions::Package& package, const 
 /** @brief 同一工作区内普通单包的安装方式，冲突时禁止改用重启路径。 */
 enum class InstalledUpdateMode { OnRestart, WhenIdle, Conflict };
 
-/** @brief 管理器在预览时判定，宿主持锁后按实际制品复核。旧版只能在重启后装载。 */
+/** @brief 宿主在预览时判定，持锁后按实际制品复核。旧版只能在重启后装载。 */
 inline InstalledUpdateMode installedUpdateMode(const extensions::Package& current,
                                                const extensions::Package& next, const QString& contract)
 {
