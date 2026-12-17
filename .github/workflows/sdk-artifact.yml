@@ -117,11 +117,28 @@ jobs:
           cmake --build --preset ela-msvc-release
           if ($LASTEXITCODE -ne 0) { throw 'SDK build failed.' }
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
-          ctest --preset ela-msvc-release --no-tests=error --output-junit "$env:RUNNER_TEMP/sdk-checks.xml" -R '^(host\.(continuity|continuity_direct|continuity_cycles|lifecycle)|mk_a\.(simple|dynamic|failed_activation)|extensions\.package_companions|sdk\.(manifest_identity|workbench_prefix|fixture|installed_core_consumer|composition_.*|registration|scoped_timer)|p3\.qt_resources_scoped_timer|p3\.qt_connection_epochs|w6\.events_epoch|platform\.(configuration_cleanup|desktop_extensions|host_workspace|install_journal|offline_inspection|update_handoff|release_asset_acquisition|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_(preflight_sdk|runtime_data_uninstall))$'
+          . ./tools/platform-release-verification.ps1
+          $required = @(
+            'host.continuity', 'host.continuity_direct', 'host.continuity_cycles', 'host.lifecycle'
+            'mk_a.simple', 'mk_a.dynamic', 'mk_a.failed_activation', 'extensions.package_companions'
+            'sdk.manifest_identity', 'sdk.workbench_prefix', 'sdk.installed_core_consumer', 'sdk.fixture'
+            'sdk.composition_observer', 'sdk.composition_incompatible', 'sdk.composition_forward'
+            'sdk.composition_reverse', 'sdk.composition_contracts', 'sdk.composition_declarations'
+            'sdk.registration', 'sdk.scoped_timer', 'p3.qt_resources_scoped_timer', 'p3.qt_connection_epochs'
+            'w6.events_epoch', 'p3.config_file_parsed_removal', 'p4.qt_preflight_sdk', 'p4.qt_runtime_data_uninstall'
+            'platform.configuration_cleanup', 'platform.desktop_extensions', 'platform.host_workspace'
+            'platform.install_journal', 'platform.offline_inspection', 'platform.update_handoff'
+            'platform.release_asset_acquisition', 'platform.release_verification_report'
+          )
+          $pattern = '^(' + (($required | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
+          $report = "$env:RUNNER_TEMP/sdk-checks.xml"
+          ctest --preset ela-msvc-release --no-tests=error --output-junit $report -R $pattern
           if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
+          $null = Get-PlatformRequiredTestResults $report $required
           if ($env:FULL_CAPACITY -eq 'ON') {
             ctest --preset ela-msvc-release -R '^mk_a\.qt_capacity$' --no-tests=error --output-junit "$env:RUNNER_TEMP/sdk-capacity.xml" --verbose
             if ($LASTEXITCODE -ne 0) { throw 'Qt generation capacity check failed.' }
+            $null = Get-PlatformRequiredTestResults "$env:RUNNER_TEMP/sdk-capacity.xml" @('mk_a.qt_capacity')
           }
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { return }
 
@@ -207,6 +224,7 @@ jobs:
           path: |
             build/source-integration/*/*.xml
             build/source-integration/*/*.json
+            build/source-integration/*/packages/*.pluginpkg
           if-no-files-found: warn
 
       - name: Test Session and UI against the same installed SDK
