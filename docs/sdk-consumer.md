@@ -139,6 +139,10 @@ ModuleManager 是唯一动态模块入口。loader root 只做 factory，交给 
 
 支持彻底卸载的 Qt 工厂在 `Q_INTERFACES` 声明可选的 `IQtPluginDataUninstallV1`，并向 `plugin_runtime_add_qt_ui_plugin` 传入 `DATA_UNINSTALL`，让宿主在载入前显示清理选项。宿主验证已安装的包及工厂身份，等待业务实例完整停止，然后在应用线程调用 `deleteLocalData`。回调收到插件 ID 及只读的工作区实例 JSON 配置，须同步完成并支持重试。只删除能验证归属的插件数据，保留工作区文档、显式导出的文件和其他插件的存储。数据仍被占用或无法确认归属时返回错误。普通卸载保留插件数据。
 
+源码版 SDK 可在工厂根对象上实现 `module::IQtServicePluginV1`，并将接口列入 `Q_INTERFACES`。工厂的 `services(pluginId)` 在创建实例之前返回 `module::QtServices`。每个插件的强依赖和输出各限 128 项，同一代只协商一次。常规工作区业务包和服务包可以声明类型化服务，桌面、布局和预装角色使用宿主固定契约。开发时使用同一修订构建 SDK 和宿主，2.0.0 发布制品没有这个新增接口。
+
+[三个独立包的源码](https://github.com/03PIE-Eve/Loom/tree/main/tests/host/live) 展示了可选增强的写法。文档和提供者各自发布服务，只有增强包在依赖列表中声明两者。提供者退出会撤销增强能力，文档可以保留草稿并继续导出。服务接口定义应放在双方共享的契约头中，异步工作通过 `ServiceRef::invoke` 持有租约直到任务真正完成。
+
 每份原生业务包声明一个驻留 Qt 插件，同一工作区可以启用多个包的实例。桌面提供 `ui.pages`、`ui.commands` 和 `ui.output`，宿主提供 `qt.scheduler`。后台任务如需在桌面退出后持续运行，将界面能力交给独立的消费者实例。即使在运行时才成功调用一次 `Context::consume`，提供者退役时也会导致该消费者换代。
 
 通过 `<plugin_runtime/ui/status_bar.hpp>` 使用可选的 `ui.statusBar/v1` 服务。用激活代的 Context 消费服务并登记状态项。状态项支持文字、提示、语义图标、左右对齐、优先级以及同代的命令 ID。可以保存句柄并随业务状态调用 `update()`，或提前调用 `close()`。未提供该服务的桌面返回 `DependencyMissing`。安装 SDK 的 Qt UI 模板演示了可选登记。

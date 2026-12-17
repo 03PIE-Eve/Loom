@@ -47,7 +47,8 @@ struct Scene {
     LifecycleService service{kernel, scheduler, [this](const std::string&) {
         ++reads;
         return Result<PluginSnapshot>::success(catalog);
-    }, [this](const OperationPreview& preview) {
+    }, [this] { return now; }};
+    LifecycleService::Start start = [this](const OperationPreview& preview) {
         ++starts;
         if (preview.request.action == Action::Recover) {
             current = kernel->remount(current).value();
@@ -58,7 +59,7 @@ struct Scene {
             ++cancels;
             return Result<void>::success();
         }});
-    }, [this] { return now; }};
+    };
 
     /** @brief 建立与真实运行定义关联的已装记录。 */
     Scene()
@@ -163,7 +164,7 @@ void timeout()
     const auto pending = ref.invoke([&](int&) { return finished.task(); });
     const auto plan = scene.service.preview(update).value();
     CHECK(plan.waiting);
-    const auto id = scene.service.submit(plan).value();
+    const auto id = scene.service.submit(plan, scene.start).value();
     const auto done = scene.service.completion(id).value();
     scene.now += 119s;
     scene.service.advance().value();
@@ -189,21 +190,24 @@ void reconfirm()
     const auto plan = service.preview(update).value();
     auto changed = plan;
     changed.affected.clear();
-    CHECK(rejected(service.submit(changed), ErrorCode::ConfigConflict));
+    CHECK(rejected(service.submit(changed, scene.start), ErrorCode::ConfigConflict));
     changed = plan;
     changed.before.generation = GenerationId{2};
-    CHECK(rejected(service.submit(changed), ErrorCode::ConfigConflict));
+    CHECK(rejected(service.submit(changed, scene.start), ErrorCode::ConfigConflict));
     changed = plan;
     changed.before.installedHash = update.candidateHash;
-    CHECK(rejected(service.submit(changed), ErrorCode::ConfigConflict));
+    CHECK(rejected(service.submit(changed, scene.start), ErrorCode::ConfigConflict));
+    scene.catalog.missingFile = true;
+    CHECK(rejected(service.submit(plan, scene.start), ErrorCode::ConfigConflict));
+    scene.catalog.missingFile = false;
     ++scene.catalog.revision;
-    CHECK(rejected(service.submit(plan), ErrorCode::ConfigConflict));
+    CHECK(rejected(service.submit(plan, scene.start), ErrorCode::ConfigConflict));
     const auto fresh = service.preview(update).value();
     scene.wait(scene.current.update("edited", scene.current.snapshot().value().revision).value().target);
-    CHECK(rejected(service.submit(fresh), ErrorCode::ConfigConflict));
+    CHECK(rejected(service.submit(fresh, scene.start), ErrorCode::ConfigConflict));
 
     scene.catalog.busy = true;
-    const auto id = service.submit(service.preview(update).value()).value();
+    const auto id = service.submit(service.preview(update).value(), scene.start).value();
     service.advance().value();
     CHECK(service.observe(id).value().phase == Phase::Waiting);
     const auto reader = scene.kernel->registerPlugin("late", [](Context) {
@@ -224,13 +228,13 @@ void cancellation()
     auto& service = scene.service;
     scene.catalog.busy = true;
     const auto plan = service.preview(update).value();
-    const auto queued = service.submit(plan).value();
-    CHECK(rejected(service.submit(plan), ErrorCode::ConfigConflict));
+    const auto queued = service.submit(plan, scene.start).value();
+    CHECK(rejected(service.submit(plan, scene.start), ErrorCode::ConfigConflict));
     service.cancel(queued).value();
     scene.failed(queued, Phase::Cancelled, ErrorCode::OperationCancelled);
     CHECK(scene.starts == 0 && scene.cancels == 0);
 
-    const auto active = service.submit(plan).value();
+    const auto active = service.submit(plan, scene.start).value();
     const auto done = service.completion(active).value();
     scene.catalog.busy = false;
     service.advance().value();
@@ -254,8 +258,8 @@ void restore()
     const auto ref = scene.kernel->services().find<int>(key).value();
     const auto original = scene.current.snapshot().value();
     const auto plan = service.preview(update).value();
-    CHECK(rejected(service.recover(plan), ErrorCode::InvalidArgument));
-    const auto id = service.submit(plan).value();
+    CHECK(rejected(service.submit(plan, {}), ErrorCode::InvalidArgument));
+    const auto id = service.submit(plan, scene.start).value();
     service.advance().value();
     CHECK(scene.wait(scene.current.stop())->value().quiescent);
     scene.catalog.runningVersion.reset();
@@ -265,8 +269,8 @@ void restore()
     const auto old = service.preview(recover).value();
     CHECK(old.affected.empty() && !old.before.runningVersion);
     ++scene.catalog.revision;
-    CHECK(rejected(service.recover(old), ErrorCode::ConfigConflict));
-    const auto retry = service.recover(service.preview(recover).value()).value();
+    CHECK(rejected(service.submit(old, scene.start), ErrorCode::ConfigConflict));
+    const auto retry = service.submit(service.preview(recover).value(), scene.start).value();
     const auto done = service.completion(retry).value();
     service.advance().value();
     CHECK(service.observe(retry).value().phase == Phase::Executing && !done.isReady());
@@ -281,6 +285,36 @@ void restore()
     scene.close();
 }
 
+/** @brief 只保留最近 128 条值回执。执行器拥有的下载目录和回调必须在结算前释放。 */
+void history()
+{
+    Scene scene;
+    auto& service = scene.service;
+    const auto plan = service.preview(update).value();
+    std::vector<OperationId> ids;
+    for (int n = 0; n < 129; ++n) {
+        auto owned = std::make_shared<int>(n);
+        const auto weak = std::weak_ptr<int>{owned};
+        auto id = service.submit(plan, [owned](const OperationPreview&) {
+            return Result<Execution>::success({completedTask(), {}, [owned] { CHECK(*owned >= 0); }});
+        }).value();
+        owned.reset();
+        CHECK(!weak.expired() && service.current() == id);
+        auto state = scene.catalog;
+        service.describe(state);
+        CHECK(state.operation == id && state.busy && state.update == UpdateState::Waiting);
+        service.advance().value();
+        CHECK(weak.expired() && !service.current());
+        CHECK(service.observe(id).value().request.action == Action::Update);
+        ids.push_back(id);
+    }
+    CHECK(rejected(service.observe(ids.front()), ErrorCode::InvalidArgument));
+    CHECK(rejected(service.completion(ids.front()), ErrorCode::InvalidArgument));
+    for (auto it = ids.begin() + 1; it != ids.end(); ++it)
+        CHECK(service.observe(*it).value().phase == Phase::Applied);
+    scene.close();
+}
+
 /** @brief 非宿主线程所有读写入口都应在执行回调或改变队列之前返回错误。 */
 void wrongThread()
 {
@@ -288,13 +322,13 @@ void wrongThread()
     auto& service = scene.service;
     const auto plan = service.preview(update).value();
     const auto recovery = service.preview(recover).value();
-    const auto id = service.submit(plan).value();
+    const auto id = service.submit(plan, scene.start).value();
     const int reads = scene.reads;
     bool refused = false;
     std::thread other([&] {
         constexpr auto code = ErrorCode::WrongThread;
         refused = rejected(service.inspect(update.moduleId), code) && rejected(service.preview(update), code) &&
-                  rejected(service.submit(plan), code) && rejected(service.recover(recovery), code) &&
+                  rejected(service.submit(plan, scene.start), code) && rejected(service.submit(recovery, scene.start), code) &&
                   rejected(service.advance(), code) && rejected(service.observe(id), code) &&
                   rejected(service.cancel(id), code) && rejected(service.completion(id), code);
     });
@@ -315,6 +349,7 @@ int main()
         reconfirm();
         cancellation();
         restore();
+        history();
         wrongThread();
         return 0;
     } catch (const std::exception& error) {

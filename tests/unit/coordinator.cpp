@@ -46,7 +46,7 @@ struct ControlledDriver final : IReconcileDriver {
     /** @brief 单次重入钩子先移出，避免递归调用同一个钩子。 */
     static void invoke(std::function<void()>& hook) { auto callback = std::move(hook); hook = {}; if (callback) callback(); }
     /** @brief 测试驱动仅支持无附加依赖、无域映射的顶层条目，其他能力明确拒绝。 */
-    Result<void> preflight(const ValidatedCandidate& value) override
+    Result<void> preflight(const ValidatedCandidate& value, const ReconcileIntent&) override
     {
         invoke(onPreflight);
         for (const auto& entry : value.source().structure().entries())
@@ -55,7 +55,7 @@ struct ControlledDriver final : IReconcileDriver {
         return Result<void>::success();
     }
     /** @brief 每次规划都读取已完成的 rows，旧计划在途目标不得冒充已运行配置。 */
-    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate& value) override
+    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate& value, const ReconcileIntent&) override
     {
         invoke(onPlan);
         if (throwPlan) throw std::runtime_error("planning failed");

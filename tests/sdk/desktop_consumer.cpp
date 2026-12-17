@@ -69,18 +69,6 @@ void exercise(const QString& package, const QString& workspace, const QString& m
             require(*applied);
             check(applied->value().outcome == loader::PlanOutcome::Applied && applied->value().errors.empty(),
                   "The desktop consumer's workspace did not apply.");
-            if (mode == "install") {
-                const auto controls = host.extensionControls();
-                check(controls && controls->preview && controls->installReviewed && controls->apply,
-                      "Workspace extension controls are unavailable.");
-                const auto preview = settle(controls->preview(package));
-                require(*preview);
-                require(*settle(controls->installReviewed(preview->value())));
-                require(*settle(controls->apply(ui::ExtensionAction::UseDesktop, preview->value().item.id, {}, {})));
-                require(*settle(host.close()));
-                require(host.scheduler->close());
-                return;
-            }
             auto view = host.desktop();
             check(bool(view), "Desktop provider did not expose its window.");
             if (qEnvironmentVariableIsSet("PLUGIN_RUNTIME_TEST_EDITED_DESKTOP_CATALOG")) {
@@ -96,6 +84,18 @@ void exercise(const QString& package, const QString& workspace, const QString& m
             QTest::qWait(30);
             require(host.confirmDesktopStartup());
             check(view->isVisible(), "Desktop provider did not show its window.");
+            if (mode == "install") {
+                const auto controls = host.extensionControls();
+                check(controls && controls->preview && controls->installReviewed && controls->apply,
+                      "Workspace extension controls are unavailable.");
+                const auto preview = settle(controls->preview(package));
+                require(*preview);
+                require(*settle(controls->installReviewed(preview->value())));
+                require(*settle(controls->apply(ui::ExtensionAction::UseDesktop, preview->value().item.id, {}, {})));
+                require(*settle(host.close()));
+                require(host.scheduler->close());
+                return;
+            }
             if (mode == "no-logs")
                 check(!host.writeOutput("archive must be absent").hasValue(), "Run Logs unexpectedly loaded.");
             if (mode == "layout") {
@@ -103,7 +103,7 @@ void exercise(const QString& package, const QString& workspace, const QString& m
                 const auto preview = settle(controls->preview(package));
                 require(*preview);
                 require(*settle(controls->installReviewed(preview->value())));
-                require(*settle(controls->apply(ui::ExtensionAction::Enable, preview->value().item.id, {}, {})));
+                require(*settle(controls->apply(ui::ExtensionAction::Enable, preview->value().item.id, {}, preview->value().sha256)));
                 QTest::qWait(30);
             }
             if (!bundled || mode == "layout") {

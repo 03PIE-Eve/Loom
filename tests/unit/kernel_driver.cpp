@@ -1332,6 +1332,14 @@ void treePending()
     scene.pump();
     CHECK(childCalls == 2 && leafCalls == 2 && running(scene, "r/c").instance != child);
     CHECK(first.settled.tryResult()->value().outcome == PlanOutcome::Pending);
+    const auto current = scene.coordinator->snapshot().value();
+    const auto parent = running(scene, "r").instance;
+    const auto previous = running(scene, "r/c").instance;
+    auto rebuilt = scene.coordinator->accept(*current.desired, current.desiredRevision, {"child", true}).value();
+    scene.pump();
+    CHECK(rebuilt.settled.tryResult()->value().outcome == PlanOutcome::Applied);
+    CHECK(running(scene, "r").instance == parent && running(scene, "r/c").instance != previous);
+    CHECK(childCalls == 3 && leafCalls == 3);
     scene.close({store, replacement});
 }
 

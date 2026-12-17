@@ -9,13 +9,30 @@
 | Core、Loader、Module、Replacement | 实例、依赖、租约、配置协调、映像代次、冻结和回退 | 原有 SDK，服务消费快照增加在途调用数 |
 | HostWorkspace | 工作区会话、协调驱动、驻留工厂、真实运行来源及跨进程清理租约 | 管理器通过有期限的 WorkspaceAccess 查询并请求变更 |
 | HostCatalog | 已安装选择、制品保护、提交日志和恢复 | ICatalog 管理已审阅归档。installed() 只读 |
-| HostLifecycle | 影响范围、等待、取消、超时及终态 | 由工作台推进。管理器取得 ExtensionImpact 的值副本 |
+| HostLifecycle | 影响范围、等待、取消、超时及终态 | 工作区会话按操作号推进，管理器只能提交意图、观察或申请取消 |
 | Workbench | Qt 事件循环、角色装配、退出屏障、换版提交顺序 | 托盘、最小诊断窗口及角色控制。关闭桌面保留会话 |
 | 独立插件 | 桌面视图、扩展发现与审阅、日志归档、业务数据与任务 | 绑定当前代的服务与回执。原来的入口在实例退役后失效 |
 
 第三方继续使用 PluginRuntime SDK 0.5.0。WorkbenchHost 2.0.0 是随产品配套的私有装配接口。契约 8 的所有原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
 
 宿主在目录恢复前取得工作区保护，直到会话与内核关闭才释放。扩展管理器停止或重挂期间，其他进程仍不能将本工作区当作离线配置清理。默认桌面首次启动需通过安装完整性和可见性检查。成功启动后可将桌面、日志和管理器全部停用，从托盘或无托盘恢复窗口重新装配。
+
+## 工作区插件生命周期
+
+[ADR-0009](adr/0009-workspace-lifecycle.md) 记录了 2.0.0 发布后的源码变更。源码联调需要用同一版 WorkbenchHost SDK 重建管理器和桌面。已发布的 2.0.0 安装器保留发行时的行为。
+
+受信管理器从 WorkspaceAccess 取得 inventory 或 inspect，按 WorkspaceChange 请求只读 preview。确认后的 submit 重新核对制品摘要、配置修订、代次和影响范围。宿主在调度线程等待安全点，按操作 ID 提供 observe、cancel 和 completion。请求取消后仍要取得终态。工作区只保留最近 128 个终态，不持有已结算的执行器和下载目录。
+
+| 操作 | 运行及持久化语义 |
+| --- | --- |
+| Install | 单包与配套包共用暂存事务。准备运行定义，绑定新旧目标，保存成功后才发布索引。 |
+| Enable、Disable | 调整已配置实例的启用意图。保留业务数据和未选中的故障，禁用提供者时强依赖消费者等待。 |
+| Recreate | 只重建声明支持的已启用实例。沿用驻留镜像和配置，等待旧实例完成清理。 |
+| Update | 新旧两版均满足在线条件时执行受控换代。需要重启时，已安装版本与运行版本分别显示。 |
+| Uninstall | 默认保留配置与数据。删除本工作区引用和彻底删除插件数据是两个独立的确认选项。 |
+| Recover | 只重试指定插件的故障实例。进程中断后的目录事务恢复在启动阶段先行处理。 |
+
+PluginSnapshot 分列安装选择、启用意图、运行实例、更新进度和资源驻留。没有活动实例时 runningVersion 为空。停用后 DLL 可能仍然驻留。候选失败后可同时看到恢复的旧版本、更新失败和相应操作号。桌面、日志与管理器自身的挂载和退出仍由 Workbench 处理，最小宿主保留独立恢复入口。
 
 ## 一次受控更新
 
@@ -60,7 +77,7 @@ foreach ($plugin in $plugins) {
 ./tools/test-platform-sources.ps1 -PluginRoot .. -ExpectedCommits ($pins | ConvertTo-Json -Compress)
 ```
 
-手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。host.live_update 使用三版真实业务插件，从审阅、确认进入更新，核对 A 到 B、C 失败恢复 B、冷启动、连续导出及草稿。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
+手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。[host.live_update](../tests/host/live) 从桌面同一套扩展管理入口安装文档包、三版提供者和独立增强包。文档将未保存草稿写入临时文件，持有文件和服务调用，直到卸载增强包后再提交导出。提供者重建失败后，安装增强包应等待显式恢复。随后停用和启用提供者，在提供者有在途调用时取消一次更新，确认原调用仍可完成，将 A 换成 B，检查 C 激活失败后恢复 B。卸载增强包后核对导出文件、草稿、实例 ID 和 epoch。第二个进程复核文档、B 和已移除的增强包。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
 
 ## 2.0.0 发行验收与边界
 
@@ -68,6 +85,4 @@ foreach ($plugin in $plugins) {
 - [SDK 和四仓联调](https://github.com/03PIE-Eve/Loom/actions/runs/49859491701)通过 20 项 SDK 检查、1 项完整容量测试和 235 项联调。实测同镜像启停 1,000 次、64 个驻留槽的容量边界和同一宿主的 100 轮角色重挂。
 - [Windows 发行候选](https://github.com/03PIE-Eve/Loom/actions/runs/49859485838)锁定三个 2.0.0 预装包，复验 23 项必测用例，并在普通用户账户下验证全新安装、从 1.1.0 升级、工作区恢复与卸载。[正式安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.0.0)与验收使用同一份文件。
 
-目前只有空闲换版由 HostLifecycle 统一推进。配置操作走 WorkspaceAccess，角色控制走 Workbench。后续需要统一安装、启停、重建、更新、卸载与恢复的预览和回执。
-
-可选增强与真实 DLL 换版已经分别验证。接下来需将文档、服务提供者和增强功能做成三个独立示例包，在同一工作区验证安装、换版、回退和卸载。连续 24 小时组合运行也待验证。AI 套件和研究插件单独验收。
+连续 24 小时组合运行待验。AI 套件和研究插件单独验收。上面的 2.0.0 发行报告仅覆盖当时的发行提交，新代码按本次源码联调记录验收。

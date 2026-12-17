@@ -3,26 +3,40 @@
  */
 #pragma once
 #include "desktop_run_log.hpp"
+#include "lifecycle_types.hpp"
 #include "workbench_service_keys.hpp"
 #include "message_resources.hpp"
 #include <plugin_runtime/extensions/catalog.hpp>
-#include <plugin_runtime/loader/session.hpp>
 #include <plugin_runtime/qt/scheduler.hpp>
 #include <plugin_runtime/ui/extensions.hpp>
 #include <plugin_runtime/ui/localization.hpp>
 #include <QVector>
+#include <algorithm>
 #include <map>
 
 namespace plugin_runtime::workbench {
-inline constexpr char workspaceInputsKey[] = "workbench.host.extensions.inputs.v7";
-inline constexpr char workspaceSessionKey[] = "workbench.host.extensions.session.v4";
-inline constexpr char workspaceDataUninstallKey[] = "workbench.host.extensions.data-uninstall.v1";
+inline constexpr char workspaceInputsKey[] = "workbench.host.extensions.inputs.v8";
+inline constexpr char workspaceSessionKey[] = "workbench.host.extensions.session.v5";
+/** @brief 按不区分大小写的模块或插件身份保护预装角色。 */
+inline bool installationIdentity(const QVector<extensions::Package>& packages, const QString& module, const QString& plugin = {})
+{
+    return std::any_of(packages.cbegin(), packages.cend(), [&](const auto& package) {
+        return package.moduleId.compare(module, Qt::CaseInsensitive) == 0 ||
+               (!plugin.isEmpty() && package.pluginId.compare(plugin, Qt::CaseInsensitive) == 0);
+    });
+}
 
-/** @brief 仅宿主能通过已核验的工厂访问插件清理回调。 */
-struct WorkspacePluginDataUninstall {
-    std::function<Result<bool>(const extensions::Package&)> canDeleteLocalData;
-    std::function<Result<void>(const extensions::Package&, const QStringList&)> deleteLocalData;
-};
+/** @brief 工作区运行包与只在下次启动选择的语言、桌面分开处理。 */
+inline bool workspacePackage(const extensions::Package& package)
+{
+    return package.kind == "business" || package.kind == "service" || package.kind == "desktop-layout";
+}
+
+/** @brief 同一镜像可以重新启用，资源不同的包须切换代次或重启。 */
+inline bool matchesRunningPackage(const extensions::Package& current, const extensions::Package& candidate)
+{
+    return current.sha256 == candidate.sha256 && current.localizationHash == candidate.localizationHash;
+}
 
 /** @brief 管理器可读的驻留登记快照，不包含 Runtime、工厂或加载句柄。 */
 struct WorkspaceResident {
@@ -30,41 +44,57 @@ struct WorkspaceResident {
     ui::ExtensionOutputSource outputSource;
 };
 
-/** @brief 宿主按活动工作区确认清理范围。计划存活期间禁止其他进程加入。 */
-struct WorkspacePurgePlan {
-    /** @brief 释放跨进程门锁，放行后续工作区。 */
-    virtual ~WorkspacePurgePlan() = default;
-    QStringList configurations;
-    std::string currentAlias;
-    /** @brief 按保存前的版本逐项更新离线工作区。 */
-    virtual Result<void> applyOffline() = 0;
-    /** @brief 仅在已写入版本仍然匹配时回滚。 */
-    virtual Result<void> restoreOffline() = 0;
+/** @brief 卸载默认保留配置与数据。清理工作区引用和删除业务数据需要单独确认。 */
+enum class Removal { Keep, References, Data };
+
+/** @brief 已审阅的用户意图。归档仅在受理到结算期间由宿主持有，清单中的路径不进入历史。 */
+struct WorkspaceChange {
+    host::Action action;
+    QString moduleId, installedHash;
+    Removal removal = Removal::Keep;
+    std::optional<extensions::Package> candidate = {};
+    std::vector<extensions::ReviewedPackage> packages = {};
+    std::vector<std::shared_ptr<void>> downloads = {};
 };
 
-/** @brief 仅工作区调度线程调用，管理器按代取得弱访问权，不能关闭宿主会话。 */
+/** @brief 宿主私有的操作预览。生效方式来自同一个计划，只有在线换代需要桌面呈现影响范围。 */
+struct WorkspacePreview {
+    host::ApplyMode mode;
+    QString fingerprint;
+    QStringList instances;
+    bool waitingForIdle;
+};
+
+/** @brief 一次读取取得安装目录、配置目标与内核实际代次。 */
+struct WorkspaceInventory {
+    QVector<extensions::Package> installed;
+    extensions::LanguageSelection language;
+    std::map<QString, host::PluginSnapshot> states;
+};
+
+/** @brief 私有管理端口。仅工作区线程调用，管理器不能直接改驱动、安装索引或配置会话。 */
 class WorkspaceAccess {
 public:
     /** @brief 回收入口，不执行关闭流程。 */
     virtual ~WorkspaceAccess() = default;
     /** @brief 返回当前进程实际登记的版本，安装目录可另有候选。 */
     virtual std::map<QString, WorkspaceResident> residents() const = 0;
-    /** @brief 为已审核的包提供或恢复同代定义，跨代更新须走替换协议。 */
-    virtual Result<loader::PluginModule> attach(const extensions::Package& package, const std::string& alias) = 0;
-    /** @brief 查询当前可用定义的真实归属。 */
-    virtual Result<loader::PluginModule> module(const std::string& plugin) const = 0;
-    /** @brief 切换已有定义的可用性，无法借此登记外部运行工厂。 */
-    virtual Result<void> setAvailable(const std::string& plugin, loader::PluginModule module, bool enabled) = 0;
-    /** @brief 当前工作区及默认工作区均已登记时，才允许展示完整清理入口。 */
-    virtual bool tracksDataRemoval() const = 0;
-    /** @brief 基于宿主的真实目标与磁盘基线，独占核验所有工作区。 */
-    virtual Result<std::shared_ptr<WorkspacePurgePlan>> planDataRemoval(const extensions::Package& package) const = 0;
-    /** @brief 读取会话目标和保存基线。 */
-    virtual Result<loader::SessionSnapshot> snapshot() const = 0;
-    /** @brief 宿主统一校验并接受新目标。 */
-    virtual Result<loader::AcceptedTarget> apply(const loader::ParsedConfiguration& target) = 0;
-    /** @brief 仅保存指定修订，出现外部冲突时交还错误。 */
-    virtual Result<Task<loader::SaveReport>> save(std::uint64_t revision) = 0;
+    /** @brief 一次读取所有安装项及待恢复引用。 */
+    virtual Result<WorkspaceInventory> inventory() const = 0;
+    /** @brief 读取单个模块的安装、启用、运行、更新和资源状态。 */
+    virtual Result<host::PluginSnapshot> inspect(const QString& moduleId) const = 0;
+    /** @brief 只读计算影响范围和需确认的指纹。 */
+    virtual Result<WorkspacePreview> preview(const WorkspaceChange& change) const = 0;
+    /** @brief 确认后复核摘要、会话修订及真实受影响代次。 */
+    virtual Result<OperationId> submit(WorkspaceChange change, const QString& fingerprint) = 0;
+    /** @brief 查询活动操作或有界终态记录。 */
+    virtual Result<host::OperationSnapshot> observe(OperationId id) const = 0;
+    /** @brief 取消请求不能代替结算。 */
+    virtual Result<void> cancel(OperationId id) = 0;
+    /** @brief 取得由宿主持有的完成回执。 */
+    virtual Result<Task<void>> completion(OperationId id) const = 0;
+    /** @brief 核验当前包能否由宿主协调删除私有数据。 */
+    virtual bool canDeleteData(const extensions::Package& package) const = 0;
 };
 
 /** @brief 对齐管理器展示和宿主运行资源的语言覆盖规则。 */
@@ -121,7 +151,7 @@ struct BundledUpdateSetup {
 
 /** @brief 宿主长期发布的管理操作和安装目录。管理器只在自身有效代内发起操作。 */
 struct WorkspaceInputs {
-    std::shared_ptr<extensions::ICatalog> catalog;
+    std::shared_ptr<const extensions::ICatalog> catalog;
     std::shared_ptr<qt::QtScheduler> scheduler;
     std::function<bool()> closing;
     std::function<QString()> selected;
@@ -137,10 +167,6 @@ struct WorkspaceInputs {
     std::function<Result<void>(const BundledUpdateSetup&)> stageBundledUpdate;
     QString workbenchContract;
     QString githubOAuthClientId;
-    /** @brief 提交已审阅的单包换代，宿主在执行前再次核对指纹。 */
-    std::function<Task<void>(const extensions::ReviewedPackage&, const QString&)> replaceInstalled;
-    /** @brief 以候选归档摘要和当前运行范围生成确认指纹。 */
-    std::function<Result<ui::ExtensionImpact>(const QString& moduleId, const QString& archiveHash)> previewInstalled;
 };
 
 /** @brief 工作区管理器的临时展示与审阅服务，退出不带走宿主运行状态。 */

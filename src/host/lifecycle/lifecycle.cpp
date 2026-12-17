@@ -8,11 +8,11 @@
 namespace plugin_runtime::host {
 
 LifecycleService::LifecycleService(std::shared_ptr<Kernel> kernel, std::shared_ptr<IScheduler> scheduler,
-                                   Inspect inspect, Start start, std::function<Clock::time_point()> now)
+                                   Inspect inspect, std::function<Clock::time_point()> now)
     : kernel_(std::move(kernel)), scheduler_(std::move(scheduler)), inspect_(std::move(inspect)),
-      start_(std::move(start)), now_(std::move(now))
+      now_(std::move(now))
 {
-    if (!kernel_ || !scheduler_ || !kernel_->usesScheduler(scheduler_) || !inspect_ || !start_ || !now_)
+    if (!kernel_ || !scheduler_ || !kernel_->usesScheduler(scheduler_) || !inspect_ || !now_)
         throw std::invalid_argument("Lifecycle requires an owner kernel, scheduler and operation callbacks");
 }
 
@@ -34,12 +34,14 @@ Result<OperationPreview> LifecycleService::preview(const LifecycleRequest& reque
     using Output = Result<OperationPreview>;
     auto state = inspect(request.moduleId);
     if (!state.hasValue()) return Output::failure(state.error());
+    if (state.value().blocked)
+        return Output::failure(makeError(ErrorCode::ConfigConflict, "Workspace is not ready for lifecycle operations"));
     if (state.value().moduleId != request.moduleId ||
         ((request.action == Action::Update || request.action == Action::Install) && request.candidateHash.empty()))
         return Output::failure(makeError(ErrorCode::InvalidArgument, "Missing or inconsistent package identity"));
     OperationPreview result{request, std::move(state).value(), {}, false};
     result.waiting = result.before.busy;
-    if (!result.before.runtime.valid()) return Output::success(std::move(result));
+    if (request.mode == ApplyMode::OnRestart || !result.before.runtime.valid()) return Output::success(std::move(result));
     auto scope = kernel_->replacementClosure({result.before.runtime});
     if (!scope.hasValue()) return Output::failure(scope.error());
     result.affected = std::move(scope).value().members;
@@ -69,22 +71,61 @@ Result<OperationPreview> LifecycleService::validate(const OperationPreview& conf
     const auto& b = current.before;
     if (a.moduleId != b.moduleId || a.pluginId != b.pluginId || a.runtime != b.runtime ||
         a.generation != b.generation || a.revision != b.revision || a.installedHash != b.installedHash ||
-        a.installation != b.installation || a.enablement != b.enablement ||
+        a.installation != b.installation || a.enablement != b.enablement || a.unavailable != b.unavailable ||
+        a.configured != b.configured || a.missingFile != b.missingFile ||
+        a.installedVersion != b.installedVersion || a.runningVersion != b.runningVersion ||
         confirmed.affected != current.affected)
         return Result<OperationPreview>::failure(makeError(ErrorCode::ConfigConflict,
             "Lifecycle target or dependency scope changed. Review the new preview."));
     return fresh;
 }
 
-Result<OperationId> LifecycleService::submit(const OperationPreview& confirmed)
+Result<OperationId> LifecycleService::submit(const OperationPreview& confirmed, Start start)
 {
     using Output = Result<OperationId>;
     auto current = validate(confirmed);
     if (!current.hasValue()) return Output::failure(current.error());
     if (active_) return Output::failure(makeError(ErrorCode::ConfigConflict, "Lifecycle transaction in progress"));
+    if (!start) return Output::failure(makeError(ErrorCode::InvalidArgument, "Missing lifecycle executor"));
     const auto id = allocateOperationId();
-    active_.emplace(Active{id, std::move(current).value(), now_() + std::chrono::seconds(120), {}, {}, false});
+    active_.emplace(Active{id, std::move(current).value(), now_() + std::chrono::seconds(120),
+                           std::move(start), {}, {}, false});
     return Output::success(id);
+}
+
+std::optional<OperationId> LifecycleService::current() const
+{
+    if (!scheduler_->isCurrentThread() || !active_) return {};
+    return active_->id;
+}
+
+void LifecycleService::describe(PluginSnapshot& state) const
+{
+    if (!scheduler_->isCurrentThread()) return;
+    if (active_ && active_->preview.request.moduleId == state.moduleId) {
+        const auto& request = active_->preview.request;
+        const bool executing = active_->execution || active_->starting;
+        state.operation = active_->id;
+        state.busy = true;
+        if (request.action == Action::Uninstall && executing) state.installation = Installation::Removing;
+        if (request.action == Action::Install && executing) state.installation = Installation::Staged;
+        if (request.action == Action::Update)
+            state.update = executing ? UpdateState::Switching : UpdateState::Waiting;
+        if (!request.candidateVersion.empty() && request.candidateVersion != state.runningVersion)
+            state.nextVersion = request.candidateVersion;
+        return;
+    }
+    const auto found = std::find_if(history_.rbegin(), history_.rend(), [&](const auto& event) {
+        return event.request.moduleId == state.moduleId;
+    });
+    if (found == history_.rend()) return;
+    state.operation = found->id;
+    if (found->error) state.diagnostics.push_back(*found->error);
+    if (found->request.action != Action::Update || state.update == UpdateState::RestartRequired) return;
+    if (found->phase == Phase::Failed || found->phase == Phase::TimedOut) state.update = UpdateState::Failed;
+    if (found->phase == Phase::Applied && state.runningVersion && state.runningVersion == found->request.candidateVersion &&
+        state.installedHash == found->request.candidateHash)
+        state.update = UpdateState::Applied;
 }
 
 Result<OperationSnapshot> LifecycleService::observe(OperationId id) const
@@ -93,7 +134,8 @@ Result<OperationSnapshot> LifecycleService::observe(OperationId id) const
     if (!scheduler_->isCurrentThread())
         return Output::failure(makeError(ErrorCode::WrongThread, "Lifecycle observation requires owner"));
     if (active_ && active_->id == id)
-        return Output::success({id, active_->execution || active_->starting ? Phase::Executing : Phase::Waiting, {}});
+        return Output::success({id, active_->execution || active_->starting ? Phase::Executing : Phase::Waiting,
+                                {}, active_->preview.request});
     for (const auto& item : history_)
         if (item.id == id) return Output::success(item);
     return Output::failure(makeError(ErrorCode::InvalidArgument, "Unknown lifecycle operation"));
@@ -122,22 +164,15 @@ Result<void> LifecycleService::cancel(OperationId id)
         }
         return Result<void>::failure(makeError(ErrorCode::ConfigConflict, "Operation already committed"));
     }
-    finish(Phase::Cancelled, makeError(ErrorCode::OperationCancelled, "Cancelled before replacement"));
+    finish(Phase::Cancelled, makeError(ErrorCode::OperationCancelled, "Cancelled before execution"));
     return Result<void>::success();
-}
-
-Result<OperationId> LifecycleService::recover(const OperationPreview& confirmed)
-{
-    if (confirmed.request.action != Action::Recover)
-        return Result<OperationId>::failure(makeError(ErrorCode::InvalidArgument, "Recovery preview required"));
-    return submit(confirmed);
 }
 
 void LifecycleService::finish(Phase phase, std::optional<ErrorInfo> error)
 {
     constexpr std::size_t historyLimit = 128;
     auto done = active_->done;
-    history_.push_back({active_->id, phase, error});
+    history_.push_back({active_->id, phase, error, active_->preview.request});
     if (history_.size() > historyLimit) history_.pop_front();
     active_.reset();
     if (error) done.reject(*error);
@@ -165,7 +200,7 @@ Result<void> LifecycleService::advance()
             return Result<void>::success();
         }
         try {
-            auto started = start_(fresh.value());
+            auto started = active_->start(fresh.value());
             if (!started.hasValue()) {
                 finish(Phase::Failed, started.error());
                 return Result<void>::success();
@@ -176,6 +211,16 @@ Result<void> LifecycleService::advance()
             finish(Phase::Failed, makeError(ErrorCode::CallbackFailed, "Host operation failed to start"));
             return Result<void>::success();
         }
+    }
+    if (active_->execution->poll) {
+        active_->starting = true;
+        try {
+            active_->execution->poll();
+        } catch (...) {
+            finish(Phase::Failed, makeError(ErrorCode::CallbackFailed, "Host operation progress failed"));
+            return Result<void>::success();
+        }
+        active_->starting = false;
     }
     auto result = active_->execution->settled.tryResult();
     if (result && result->hasValue()) finish(Phase::Applied);

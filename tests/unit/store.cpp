@@ -358,9 +358,9 @@ void lifetime()
 /** @brief 测试协调器运行失败，不包含 Kernel 适配，仅验证保存不依赖运行结果。 */
 struct FailingDriver final : IReconcileDriver {
     /** @brief 支持测试中的固定单根目标。 */
-    Result<void> preflight(const ValidatedCandidate&) override { return Result<void>::success(); }
+    Result<void> preflight(const ValidatedCandidate&, const ReconcileIntent&) override { return Result<void>::success(); }
     /** @brief 返回一次会失败的业务动作。 */
-    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&) override { return Result<std::vector<EntryOperation>>::success({{"notes", ChangeKind::Add}}); }
+    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&, const ReconcileIntent&) override { return Result<std::vector<EntryOperation>>::success({{"notes", ChangeKind::Add}}); }
     /** @brief 激活失败仍形成安全稳定报告。 */
     Task<StepReport> apply(EntryOperation, std::shared_ptr<const ValidatedCandidate>, std::uint64_t) override
     { Promise<StepReport> done; done.resolve({StepOutcome::Failed, true, makeError(ErrorCode::ActivationFailed, "runtime failed")}); return done.task(); }

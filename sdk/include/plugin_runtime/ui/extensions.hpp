@@ -18,7 +18,7 @@ namespace plugin_runtime::ui {
 enum class ExtensionKind { Business, Desktop, Language, Service };
 enum class ExtensionAction {
     Install, Uninstall, UseDesktop, Enable, AddInstance, Configure, Disable, ShowLogs, Restart, Update,
-    UninstallAndRemoveWorkspaceConfig, UninstallAndDeleteData
+    UninstallAndRemoveWorkspaceConfig, UninstallAndDeleteData, Recreate, Recover
 };
 enum class ExtensionEnablement { Unspecified, Disabled, Enabled, Mixed };
 
@@ -61,13 +61,6 @@ struct ExtensionItem {
     ExtensionEnablement enablement = ExtensionEnablement::Unspecified;
     bool defaultOnNextLaunch = false;
     std::optional<ExtensionUpdate> update;
-};
-
-/** @brief 空闲换版的只读预览。实例名称用于展示，指纹由宿主按实际代次复核。 */
-struct ExtensionImpact {
-    QString fingerprint;
-    QStringList instances;
-    bool waitingForIdle = false;
 };
 
 /** @brief 归档与已安装状态的审阅结果，提交时原样传回受影响范围。 */

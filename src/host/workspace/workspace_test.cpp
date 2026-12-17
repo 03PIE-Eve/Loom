@@ -4,6 +4,8 @@
 #include <plugin_runtime/host/workspace.hpp>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
 #include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QThread>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <iostream>
@@ -26,6 +28,7 @@ struct ReadOnlyCatalog final : ICatalog {
         package.pluginId = "test.document";
         package.kind = "business";
         package.version = "1.0.0";
+        package.lifecycle = "recreate";
         package.packageHash = "package-a";
         package.sha256 = "a";
         package.name = "Document";
@@ -82,11 +85,14 @@ void verify()
         "plugins: [{id: doc, plugin: test.document, module: test.module, config: {}}]\n").value();
     int registrations = 0;
     int activations = 0;
+    bool reject = false;
     const auto load = [&](const Package& p, ExtensionSource source) {
         CHECK(source == ExtensionSource::InstalledPackage);
         ++registrations;
         auto runtime = kernel->registerPlugin(p.pluginId.toStdString(), [&](Context) {
             ++activations;
+            if (std::exchange(reject, false))
+                return failedTask(makeError(ErrorCode::ActivationFailed, "test rejection"));
             return completedTask();
         }).value();
         return Result<LoadedWorkspaceRuntime>::success({runtime, {runtime.id(), GenerationId{1},
@@ -126,7 +132,9 @@ void verify()
     auto manager = kernel->registerPlugin("test.manager", [&](Context) {
         const auto workspace = access.lock();
         CHECK(workspace && workspace->residents().size() == 1);
-        CHECK(workspace->attach(catalog->package, "test.module").hasValue());
+        const auto state = workspace->inspect("test.module").value();
+        CHECK(state.running == host::Running::Active && state.generation == GenerationId{1});
+        CHECK(state.instances.size() == 1 && state.configured == 1);
         ++bindings;
         return completedTask();
     }).value();
@@ -156,6 +164,74 @@ void verify()
     auto saved = host->save(after.desiredRevision).value();
     pump();
     CHECK(saved.tryResult()->value().outcome == SaveOutcome::Written && writer->calls == 1);
+    const auto change = [&](host::Action action, bool success = true) {
+        const WorkspaceChange request{action, catalog->package.moduleId, catalog->package.packageHash};
+        const auto preview = host->preview(request).value();
+        CHECK(preview.fingerprint.size() == 64);
+        const auto id = host->submit(request, preview.fingerprint).value();
+        CHECK(host->current() == id && host->inspect(request.moduleId).value().operation == id);
+        CHECK(!host->submit(request, preview.fingerprint).hasValue());
+        auto receipt = host->completion(id).value();
+        QElapsedTimer clock;
+        clock.start();
+        while (!receipt.isReady()) {
+            CHECK(clock.elapsed() < 3000);
+            QCoreApplication::processEvents();
+            pump();
+            QThread::msleep(1);
+        }
+        if (!receipt.tryResult()->hasValue() && success) throw std::runtime_error(receipt.tryResult()->error().message);
+        CHECK(receipt.tryResult()->hasValue() == success && !host->current());
+        const auto final = host->observe(id).value();
+        CHECK(final.request.action == action && final.phase == (success ? host::Phase::Applied : host::Phase::Failed));
+        CHECK(!host->cancel(id).hasValue());
+        CHECK(!host->submit(request, preview.fingerprint).hasValue());
+        return host->inspect(request.moduleId).value();
+    };
+    const auto original = host->inspect("test.module").value();
+    CHECK(original.runningVersion == "1.0.0" && original.enablement == host::Enablement::Enabled);
+    const WorkspaceChange retry{host::Action::Recover, catalog->package.moduleId, catalog->package.packageHash};
+    CHECK(original.canRecreate && !original.canRecover && !host->preview(retry).hasValue());
+    const auto rebuilt = change(host::Action::Recreate);
+    CHECK(rebuilt.instances.size() == 1 && rebuilt.instances.front().instance != original.instances.front().instance);
+    CHECK(rebuilt.generation == original.generation && registrations == 1 && activations == 2);
+    reject = true;
+    const auto failed = change(host::Action::Recreate, false);
+    CHECK(failed.running == host::Running::Failed && !failed.runningVersion && !failed.diagnostics.empty());
+    CHECK(failed.canRecover && !failed.canRecreate);
+    const auto recovered = change(host::Action::Recover);
+    CHECK(recovered.running == host::Running::Active && recovered.runningVersion == original.runningVersion);
+    const auto disabled = change(host::Action::Disable);
+    CHECK(disabled.enablement == host::Enablement::Disabled && !disabled.runningVersion);
+    CHECK(disabled.resources == host::ResourceState::Resident && disabled.installation == host::Installation::Installed);
+    CHECK(!disabled.canRecover && !disabled.canRecreate);
+    const auto installed = catalog->package;
+    catalog->package.version = "2.0.0";
+    catalog->package.sha256 = "b";
+    catalog->package.packageHash = "package-b";
+    const auto staged = host->inspect("test.module").value();
+    CHECK(staged.update == host::UpdateState::RestartRequired && staged.installedVersion == "2.0.0");
+    CHECK(staged.nextVersion == staged.installedVersion && !staged.runningVersion && !staged.canRecreate);
+    catalog->package = installed;
+    const auto enabled = change(host::Action::Enable);
+    CHECK(enabled.running == host::Running::Active && enabled.generation == original.generation && registrations == 1);
+    // 同一插件可同时作为父项和子项。快照覆盖完整树，重建每个实例只激活一次。
+    const auto nested = parseConfiguration(
+        "formatVersion: 1\nmodules: {test.module: {manifest: module.json}}\n"
+        "plugins: [{id: doc, plugin: test.document, module: test.module, config: {}, "
+        "children: [{id: page, plugin: test.document, module: test.module, config: {}}]}]\n").value();
+    const auto mounted = host->apply(nested).value();
+    pump();
+    CHECK(mounted.settled.tryResult()->value().outcome == PlanOutcome::Applied);
+    const auto count = activations;
+    const auto tree = change(host::Action::Recreate);
+    CHECK(tree.configured == 2 && tree.instances.size() == 2 && activations == count + 2);
+    CHECK(tree.instances.back().parent == tree.instances.front().instance);
+    CHECK(tree.instances.front().instance != enabled.instances.front().instance);
+    const auto missing = host->inspect("test.unknown").value();
+    CHECK(missing.installation == host::Installation::Absent && missing.resources == host::ResourceState::Released);
+    CHECK(missing.enablement == host::Enablement::Unconfigured && missing.running == host::Running::Stopped);
+
     auto closed = session->close();
     pump();
     CHECK(closed.tryResult()->hasValue());

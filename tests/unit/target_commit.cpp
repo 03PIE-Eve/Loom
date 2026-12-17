@@ -42,12 +42,12 @@ struct Driver final : IReconcileDriver {
     bool hold = false;
     int checks = 0;
     Promise<StepReport> pending;
-    Result<void> preflight(const ValidatedCandidate&) override
+    Result<void> preflight(const ValidatedCandidate&, const ReconcileIntent&) override
     {
         ++checks;
         return Result<void>::success();
     }
-    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&) override
+    Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&, const ReconcileIntent&) override
     {
         return Result<std::vector<EntryOperation>>::success(
             hold ? std::vector<EntryOperation>{{"item", ChangeKind::Restart}} : std::vector<EntryOperation>{});

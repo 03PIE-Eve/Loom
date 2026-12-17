@@ -16,32 +16,26 @@ ErrorInfo noWorkspace()
     return makeError(ErrorCode::ContextClosing, "Workspace session unavailable.");
 }
 
-/** @brief 仅工作区插件可在配置中装配。 */
-bool ordinaryPackage(const Package& package)
-{
-    return package.kind == "business" || package.kind == "service" || package.kind == "desktop-layout";
-}
 }
 
 HostWorkspace::HostWorkspace(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
                              std::shared_ptr<extensions::ICatalog> catalog, std::unique_ptr<WorkspacePurgeRegistry> protection,
                              Load load, Log log,
-                             QVector<Package> bundled, extensions::Language language)
+                             QVector<Package> bundled, extensions::Language language, WorkspacePolicy policy)
     : scheduler_(std::move(scheduler)), kernel_(std::move(kernel)), catalog_(std::move(catalog)),
-      protection_(std::move(protection)), load_(std::move(load)), log_(std::move(log)), bundled_(std::move(bundled)), language_(std::move(language))
+      protection_(std::move(protection)), load_(std::move(load)), log_(std::move(log)), bundled_(std::move(bundled)), language_(std::move(language)),
+      policy_(std::move(policy)), lifecycle_(kernel_, scheduler_, [this](const std::string& id) { return readState(id); })
 {
+    if (policy_.contract.isEmpty()) policy_.contract = QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT);
 }
 
 Result<loader::ConfiguredPlugin> HostWorkspace::registerPackage(const Package& package, const std::string& alias,
                                                               extensions::ExtensionSource source)
 {
     using Output = Result<loader::ConfiguredPlugin>;
-    if (!ordinaryPackage(package) || package.moduleId.isEmpty() || package.pluginId.isEmpty() ||
+    if (!workspacePackage(package) || package.moduleId.isEmpty() || package.pluginId.isEmpty() ||
         (alias != "extension" && alias != package.moduleId.toStdString()) ||
-        std::any_of(bundled_.cbegin(), bundled_.cend(), [&](const auto& fixed) {
-            return fixed.moduleId.compare(package.moduleId, Qt::CaseInsensitive) == 0 ||
-                   fixed.pluginId.compare(package.pluginId, Qt::CaseInsensitive) == 0;
-        }))
+        installationIdentity(bundled_, package.moduleId, package.pluginId))
         return Output::failure(makeError(ErrorCode::ConfigInvalid, "Invalid or protected workspace package identity."));
     const auto plugin = package.pluginId.toStdString();
     const auto previous = resident_.find(package.moduleId);
@@ -96,7 +90,7 @@ Result<void> HostWorkspace::open(const loader::ParsedConfiguration& target, cons
             const auto& entries = target.structure().entries();
             for (const auto& package : installed.value()) {
                 const auto id = package.pluginId.toStdString();
-                if (!ordinaryPackage(package) || known.count(id)) continue;
+                if (!workspacePackage(package) || known.count(id)) continue;
                 const auto ref = std::find_if(entries.begin(), entries.end(), [&](const auto& row) {
                     return row.second.plugin == id;
                 });
@@ -211,9 +205,9 @@ Result<void> HostWorkspace::setAvailable(const std::string& plugin, loader::Plug
     return driver_->setPluginAvailability(plugin, std::move(location), it->second.definition);
 }
 
-Result<std::shared_ptr<WorkspacePurgePlan>> HostWorkspace::planDataRemoval(const Package& package) const
+Result<std::shared_ptr<WorkspacePurgeRegistry::Purge>> HostWorkspace::planDataRemoval(const Package& package) const
 {
-    using Output = Result<std::shared_ptr<WorkspacePurgePlan>>;
+    using Output = Result<std::shared_ptr<WorkspacePurgeRegistry::Purge>>;
     if (!tracksDataRemoval() || !scheduler_->isCurrentThread()) return Output::failure(noWorkspace());
     const auto state = session_->snapshot();
     if (!state.hasValue()) return Output::failure(state.error());

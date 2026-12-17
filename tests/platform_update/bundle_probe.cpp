@@ -778,14 +778,14 @@ void verifyOverlayBatch(const QString& installation)
 }
 
 /** @brief 装配构建配置选定的运行库与场景专属归档，保留失败文件和具体原因。 */
-void stageDependencies(const QDir& runtime, const QString& listPath, const QStringList& packages)
+void stageDependencies(const QDir& runtime, const QString& listPath)
 {
     QFile list(listPath);
     if (!list.open(QIODevice::ReadOnly))
         throw std::runtime_error("Could not open " + listPath.toStdString() + ": " + list.errorString().toStdString());
     const auto libraries = QString::fromUtf8(list.readAll()).split('\n', Qt::SkipEmptyParts);
     require(list.error() == QFileDevice::NoError && !libraries.isEmpty(), "Could not read the runtime library list.");
-    for (const auto& path : libraries + packages) {
+    for (const auto& path : libraries) {
         QFile input(path);
         if (!input.copy(runtime.filePath(QFileInfo(path).fileName())))
             throw std::runtime_error("Could not stage " + path.toStdString() + ": " + input.errorString().toStdString());
@@ -826,7 +826,7 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
     const auto platforms = runtime.filePath("platforms");
     require(runtime.mkdir("platforms") && QFile::copy(offscreen.absoluteFilePath(), QDir(platforms).filePath(offscreen.fileName())),
             "Could not stage the Qt offscreen platform plugin.");
-    stageDependencies(runtime, arguments.at(3), arguments.mid(4));
+    stageDependencies(runtime, arguments.at(3));
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert("QT_QPA_PLATFORM", "offscreen");
     environment.insert("QT_QPA_PLATFORM_PLUGIN_PATH", platforms);

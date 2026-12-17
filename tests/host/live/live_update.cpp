@@ -2,11 +2,17 @@
  * @brief 在三件预装插件全部运行时，从桌面公开的审阅和安装入口验证普通业务包的换代与恢复。
  */
 #include "live_update.hpp"
+#include "document.hpp"
+#include "enhancement.hpp"
+#include "provider.hpp"
 #include "workbench.hpp"
+#include "workspace_extension_contract.hpp"
 #include <plugin_runtime/module/manager.hpp>
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QVariant>
 #include <algorithm>
@@ -17,16 +23,19 @@
         if (!(x))                                                                                                      \
             throw std::runtime_error(std::string(#x) + " at " + std::to_string(__LINE__));                             \
     } while (false)
-#include "../continuity/document_work.hpp"
 
 namespace plugin_runtime::workbench {
 namespace {
-constexpr auto identity = "org.loom.test.live";
+using namespace sample;
+using ui::ExtensionAction;
+constexpr auto identity = "org.loom.test.provider";
+constexpr auto editorId = "org.loom.test.document";
+constexpr auto bridgeId = "org.loom.test.enhancement";
 
 /** @brief 只从父进程复制到临时安装目录的归档取包。 */
-QString archive(int version)
+QString archive(int version, const QString& name = "provider")
 {
-    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("live-%1.pluginpkg").arg(version));
+    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("%1-%2.pluginpkg").arg(name).arg(version));
 }
 
 /** @brief 等待真实异步结算，包括预期中的拒绝。 */
@@ -74,6 +83,14 @@ Context running(Workbench& host, int version, const QString& trace)
                image.manifest.moduleId == identity && image.manifest.moduleVersion == source->moduleVersion &&
                image.manifest.sha256 == expected.sha256.toStdString();
     }));
+    const auto snapshot = host.lifecycle()->inspect(identity).value();
+    CHECK(snapshot.generation == source->generation && snapshot.runtime == source->runtime);
+    CHECK(snapshot.running == host::Running::Active && snapshot.runningVersion == source->moduleVersion);
+    CHECK(snapshot.installedHash == expected.packageHash.toStdString() && !snapshot.nextVersion);
+    int response = 0;
+    const auto provider = host.kernel->services().find<Provider>(providerKey).value();
+    CHECK(provider.withService([&](const Provider& service) { response = service.version(); }).hasValue());
+    CHECK(response == version);
     const auto state = host.kernel->snapshot().value();
     const auto row = std::find_if(state.instances.begin(), state.instances.end(), [&](const auto& instance) {
         return instance.runtime == source->runtime && instance.state == InstanceState::Active;
@@ -82,77 +99,205 @@ Context running(Workbench& host, int version, const QString& trace)
     CHECK(QCoreApplication::instance()->property("loom.test.live.activations").toString() == trace);
     return wait(host.kernel->findInstance(row->instance).value().whenActiveAfter())->value();
 }
+/** @brief 通过宿主回执确认实际受理、终态和可追溯的操作编号。 */
+host::OperationSnapshot complete(Workbench& host, const Task<void>& task, host::Action action, bool success = true)
+{
+    const auto active = host.activeOperation();
+    if (!active) wait(task);
+    CHECK(active && active->request.action == action && active->phase == host::Phase::Waiting);
+    const auto id = active->id;
+    const auto receipt = host.lifecycle()->completion(id).value();
+    if (success) wait(task);
+    else CHECK(!settled(task)->hasValue());
+    CHECK(receipt.isReady() && receipt.tryResult()->hasValue() == success && !host.activeOperation());
+    const auto final = host.lifecycle()->observe(id).value();
+    CHECK(final.phase == (success ? host::Phase::Applied : host::Phase::Failed));
+    CHECK(final.request.action == action && !host.lifecycle()->cancel(id).hasValue());
+    return final;
+}
+
+/** @brief 同一服务引用贯穿全部阶段，同时核对核内实例和未落盘的最新草稿。 */
+void edit(Workbench& host, const ServiceRef<Document>& document, const InstanceSnapshot& original,
+          const Task<void>& job, QString& draft)
+{
+    const auto snapshot = host.lifecycle()->inspect(editorId).value();
+    CHECK(snapshot.instances.size() == 1 && snapshot.instances.front().instance == original.instance);
+    CHECK(snapshot.instances.front().epoch == original.epoch && !job.isReady());
+    CHECK(document.withService([&](Document& current) {
+        CHECK(current.draft == draft);
+        current.draft = draft += '+';
+    }).hasValue());
+}
+
+/** @brief 不通过工厂跟踪记录推断增强结果，每次都调用真实服务。 */
+ServiceRef<Enhancement> enhanced(Workbench& host, const QString& draft, int version)
+{
+    CHECK(QTest::qWaitFor([&] { return host.kernel->services().find<Enhancement>(enhancementKey).hasValue(); }, 3000));
+    const auto service = host.kernel->services().find<Enhancement>(enhancementKey).value();
+    QString response;
+    CHECK(service.withService([&](const Enhancement& active) { response = active.render(); }).hasValue());
+    CHECK(response == draft + "@" + QString::number(version));
+    return service;
+}
+
+/** @brief 安装 A 后主动制造一次同代重建失败，确认可由管理器恢复到同一映像。 */
+std::pair<ui::ExtensionPreview, ui::ExtensionPreview> installEnhancement(Workbench& host)
+{
+    const auto controls = host.extensionControls();
+    const auto first = wait(controls->preview(archive(1)))->value();
+    CHECK(first.item.id == identity && first.installedHash.isEmpty() && first.impactFingerprint.isEmpty());
+    complete(host, controls->installReviewed(first), host::Action::Install);
+    const auto initial = running(host, 1, "1");
+    const auto generation = host.lifecycle()->inspect(identity).value().generation;
+    const auto provider = host.kernel->services().find<Provider>(providerKey).value();
+    CHECK(provider.withService([](const Provider& current) { current.rejectNext(); }).hasValue());
+    complete(host, controls->apply(ExtensionAction::Recreate, identity, {}, first.sha256), host::Action::Recreate, false);
+    const auto failed = host.lifecycle()->inspect(identity).value();
+    CHECK(failed.running == host::Running::Failed && !failed.runningVersion && !failed.diagnostics.empty());
+    CHECK(!provider.withService([](const Provider&) {}).hasValue() && !initial.identity().hasValue());
+    const auto bridge = wait(controls->preview(archive(1, "enhancement")))->value();
+    complete(host, controls->installReviewed(bridge), host::Action::Install);
+    // 安装消费者不能隐式重试故障提供者，只有显式恢复才使双方重新提供服务。
+    CHECK(host.lifecycle()->inspect(identity).value().canRecover);
+    CHECK(!host.kernel->services().find<Enhancement>(enhancementKey).hasValue());
+    complete(host, controls->apply(ExtensionAction::Recover, identity, {}, first.sha256), host::Action::Recover);
+    running(host, 1, "111");
+    CHECK(host.lifecycle()->inspect(identity).value().generation == generation);
+    return {first, bridge};
+}
+
+/** @brief 旧预览、范围篡改与等待期取消均不可影响 A 和它的消费者。 */
+void verifyReview(Workbench& host, const ui::ExtensionPreview& second, const Context& a)
+{
+    const auto controls = host.extensionControls();
+    CHECK(second.impactFingerprint.size() == 64 && !second.waitingForIdle);
+    CHECK(second.affectedInstances.size() == 2);
+    const auto names = second.affectedInstances.join(" ");
+    CHECK(names.contains(identity) && names.contains(bridgeId) && !names.contains(editorId));
+    auto stale = second;
+    stale.installedHash = QString(64, QLatin1Char('f'));
+    CHECK(!settled(controls->installReviewed(stale))->hasValue());
+    stale = second;
+    stale.impactFingerprint.clear();
+    CHECK(!settled(controls->installReviewed(stale))->hasValue());
+    stale = second;
+    stale.affectedInstances.clear();
+    CHECK(!settled(controls->installReviewed(stale))->hasValue());
+    // 占用提供者的一次真实调用。忙闲只改变等待提示，不改变确认范围或打断已有调用。
+    Promise<void> release;
+    const auto provider = host.kernel->services().find<Provider>(providerKey).value();
+    const auto call = provider.invoke([&](Provider&) { return release.task(); });
+    try {
+        const auto busy = wait(controls->preview(archive(2)))->value();
+        CHECK(busy.waitingForIdle && busy.impactFingerprint == second.impactFingerprint);
+        const auto pending = controls->installReviewed(busy);
+        const auto before = host.lifecycle()->inspect(identity).value();
+        CHECK(before.operation && before.update == host::UpdateState::Waiting && before.nextVersion == "2.0.0");
+        CHECK(host.lifecycle()->cancel(*before.operation).hasValue());
+        const auto cancelled = settled(pending);
+        CHECK(!cancelled->hasValue() && cancelled->error().code == ErrorCode::OperationCancelled);
+        CHECK(!host.activeOperation() && host.lifecycle()->observe(*before.operation).value().phase == host::Phase::Cancelled);
+        CHECK(!call.isReady());
+    } catch (...) {
+        release.resolve();
+        throw;
+    }
+    CHECK(release.resolve());
+    wait(call);
+    CHECK(a.identity().hasValue());
+    running(host, 1, "1111");
+}
 } // namespace
 
-/** @brief 更新失败要恢复旧定义的新实例；重新启动时只应装载最后确认的 B。 */
+/** @brief 第一个进程通过公开管理入口完成七类操作，第二个进程检查持久选择。 */
 void exerciseLiveUpdate(Workbench& host, bool reopened)
 {
     const auto controls = host.extensionControls();
-    CHECK(controls && controls->preview && controls->installReviewed && controls->outputSources);
-    if (reopened) {
-        running(host, 2, "2");
-        return;
-    }
+    CHECK(controls && controls->preview && controls->installReviewed && controls->outputSources && host.lifecycle());
     const auto kernel = host.kernel;
     const auto session = host.session;
-    auto work = testing::continuity::DocumentWork::start(*kernel, [](const auto& task) { return wait(task); });
-    try {
-        const auto first = wait(controls->preview(archive(1)))->value();
-        CHECK(first.item.id == identity && first.installedHash.isEmpty() && first.impactFingerprint.isEmpty());
-        wait(controls->installReviewed(first));
-        const auto a = running(host, 1, "1");
-        work.edit();
+    const auto pid = QCoreApplication::applicationPid();
+    if (reopened) {
+        running(host, 2, "2");
+        CHECK(kernel->services().find<Document>(documentKey).hasValue());
+        const auto removed = host.lifecycle()->inspect(bridgeId).value();
+        CHECK(removed.installation == host::Installation::Absent && !removed.configured && !removed.runtime.valid());
+        CHECK(!kernel->services().find<Enhancement>(enhancementKey).hasValue());
+        return;
+    }
 
+    const auto doc = wait(controls->preview(archive(1, "document")))->value();
+    complete(host, controls->installReviewed(doc), host::Action::Install);
+    const auto original = host.lifecycle()->inspect(editorId).value().instances.at(0);
+    const auto document = kernel->services().find<Document>(documentKey).value();
+    const QString initial = QStringLiteral("Unsaved document");
+    auto draft = initial;
+    QTemporaryDir directory;
+    CHECK(directory.isValid());
+    QFile output(directory.filePath("export.txt"));
+    Promise<void> release;
+    const auto job = document.invoke([&](Document& current) {
+        current.draft = draft;
+        return current.exportDraft(output.fileName(), release.task(), host.scheduler);
+    });
+    try {
+        CHECK(!output.exists());
+        edit(host, document, original, job, draft);
+        const auto [first, bridge] = installEnhancement(host);
+        const auto oldBridge = enhanced(host, draft, 1);
+        complete(host, controls->apply(ExtensionAction::Disable, identity, {}, first.sha256), host::Action::Disable);
+        const auto disabled = host.lifecycle()->inspect(identity).value();
+        CHECK(disabled.enablement == host::Enablement::Disabled && !disabled.runningVersion);
+        CHECK(disabled.resources == host::ResourceState::Resident && disabled.installation == host::Installation::Installed);
+        CHECK(!kernel->services().find<Provider>(providerKey).hasValue());
+        CHECK(!kernel->services().find<Enhancement>(enhancementKey).hasValue());
+        CHECK(!oldBridge.withService([](const Enhancement&) {}).hasValue());
+        edit(host, document, original, job, draft);
+        complete(host, controls->apply(ExtensionAction::Enable, identity, {}, first.sha256), host::Action::Enable);
+        const auto a = running(host, 1, "1111");
+        const auto beforeBridge = enhanced(host, draft, 1);
         const auto second = wait(controls->preview(archive(2)))->value();
-        CHECK(second.installedHash == first.sha256 && second.impactFingerprint.size() == 64);
-        CHECK(second.affectedInstances.size() == 1 && second.affectedInstances.first().contains(identity));
-        auto stale = second;
-        stale.installedHash = QString(64, QLatin1Char('f'));
-        CHECK(!settled(controls->installReviewed(stale))->hasValue());
-        stale = second;
-        stale.impactFingerprint.clear();
-        CHECK(!settled(controls->installReviewed(stale))->hasValue());
-        stale = second;
-        stale.affectedInstances.clear();
-        CHECK(!settled(controls->installReviewed(stale))->hasValue());
-        const auto pending = controls->installReviewed(second);
-        CHECK(host.updateStatus().contains(identity) && host.cancelPendingUpdate());
-        const auto cancelled = settled(pending);
-        CHECK(!cancelled->hasValue() && cancelled->error().code == ErrorCode::OperationCancelled);
-        CHECK(host.updateStatus().isEmpty());
-        CHECK(a.identity().hasValue());
-        running(host, 1, "1");
-        const auto applying = controls->installReviewed(second);
-        CHECK(host.updateStatus().contains(identity));
-        wait(applying);
-        CHECK(host.updateStatus().isEmpty() && !host.cancelPendingUpdate());
-        const auto b = running(host, 2, "12");
-        CHECK(!a.identity().hasValue());
+        CHECK(second.installedHash == first.sha256);
+        verifyReview(host, second, a);
+        complete(host, controls->installReviewed(second), host::Action::Update);
+        const auto b = running(host, 2, "11112");
+        CHECK(host.lifecycle()->inspect(identity).value().update == host::UpdateState::Applied);
+        CHECK(!a.identity().hasValue() && !beforeBridge.withService([](const Enhancement&) {}).hasValue());
         const auto before = b.identity().value();
         const auto revision = session->snapshot().value().coordinator.desiredRevision;
-        work.edit();
+        edit(host, document, original, job, draft);
+        enhanced(host, draft, 2);
 
-        // 本地选择原来的 A 只能在重启后生效，预览期间不能出现对 B 的在线拆除计划。
+        // 降级只能在重启后生效。只读预览不改变当前代。
         const auto older = wait(controls->preview(archive(1)))->value();
         CHECK(older.installedHash == second.sha256 && older.sha256 == first.sha256);
         CHECK(older.impactFingerprint.isEmpty() && older.affectedInstances.isEmpty() && !older.waitingForIdle);
-        CHECK(running(host, 2, "12").identity().value().instance == before.instance);
+        CHECK(running(host, 2, "11112").identity().value().instance == before.instance);
 
         const auto third = wait(controls->preview(archive(3)))->value();
         CHECK(third.installedHash == second.sha256 && third.impactFingerprint.size() == 64);
-        const auto rejected = settled(controls->installReviewed(third));
-        CHECK(!rejected->hasValue() && rejected->error().code == ErrorCode::ActivationFailed);
-        const auto restored = running(host, 2, "1232");
+        const auto failed = complete(host, controls->installReviewed(third), host::Action::Update, false);
+        CHECK(failed.error && failed.error->code == ErrorCode::ActivationFailed);
+        const auto restored = running(host, 2, "1111232");
+        CHECK(host.lifecycle()->inspect(identity).value().update == host::UpdateState::Failed);
         CHECK(!b.identity().hasValue() && restored.identity().value().instance != before.instance);
-        CHECK(host.kernel == kernel && host.session == session && kernel->replacements().value().empty());
         CHECK(session->snapshot().value().coordinator.desiredRevision == revision);
-        work.edit();
+        enhanced(host, draft, 2);
+        complete(host, controls->apply(ExtensionAction::UninstallAndRemoveWorkspaceConfig, bridgeId, {}, bridge.sha256),
+                 host::Action::Uninstall);
+        CHECK(!kernel->services().find<Enhancement>(enhancementKey).hasValue());
+        const auto removed = host.lifecycle()->inspect(bridgeId).value();
+        CHECK(removed.installation == host::Installation::Absent && !removed.configured && !removed.runningVersion);
+        CHECK(host.kernel == kernel && host.session == session && kernel->replacements().value().empty());
+        CHECK(QCoreApplication::applicationPid() == pid && !output.exists());
+        edit(host, document, original, job, draft);
     } catch (...) {
-        // 失败时也放行普通导出，避免测试清理等待自己的未决任务。
-        work.finish.resolve();
+        release.resolve();
         throw;
     }
-    CHECK(work.finish.resolve());
-    wait(work.job);
+    CHECK(release.resolve());
+    wait(job);
+    CHECK(output.open(QIODevice::ReadOnly) && output.readAll() == initial.toUtf8());
+    CHECK(document.withService([&](const Document& current) { CHECK(current.draft == draft); }).hasValue());
 }
 } // namespace plugin_runtime::workbench

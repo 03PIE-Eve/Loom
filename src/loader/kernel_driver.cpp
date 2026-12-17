@@ -317,8 +317,9 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
         return Result<void>::success();
     }
     /** @brief 预检与规划共用分类，未变更的受占用条目只观察，不抢先重建或重试。 */
-    ChangeKind kindFor(const std::string& path, const EntryValue& value,
-                       const std::vector<ServiceRequirement>& required) const
+    std::optional<ChangeKind> kindFor(const std::string& path, const EntryValue& value,
+                                      const std::vector<ServiceRequirement>& required,
+                                      const ReconcileIntent& intent) const
     {
         const auto found = records.find(path);
         if (found == records.end()) {
@@ -338,9 +339,15 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
             return ChangeKind::Add;
         if (!sameIdentity(record.configuration, value) || !sameRequirements(record.requirements, required))
             return ChangeKind::Recreate;
-        if (record.configuration.config != value.config ||
-            record.instance->snapshot().value().state == InstanceState::Failed)
+        if (intent.recreate && intent.plugin == value.plugin)
+            return ChangeKind::Recreate;
+        if (record.configuration.config != value.config)
             return ChangeKind::Restart;
+        if (record.instance->snapshot().value().state == InstanceState::Failed) {
+            // 未选中的故障保留在运行快照里。执行 NoOp 也会读取旧失败回执，故不生成动作。
+            if (!intent.plugin.empty() && intent.plugin != value.plugin) return std::nullopt;
+            return ChangeKind::Restart;
+        }
         return ChangeKind::NoOp;
     }
     /** @brief 解除占用后重新检查当前意图；观察没有管理权限，不轮询或创建第二份执行计划。 */
@@ -501,7 +508,7 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
     }
 
     /** @brief 按计划先移除再创建，计算整批用量。实际挂载仍逐次复核临时注入和换版占用。 */
-    Result<void> checkChanges(const TargetAnalysis& target) const
+    Result<void> checkChanges(const TargetAnalysis& target, const ReconcileIntent& intent) const
     {
         const auto reject = [](ErrorInfo error, const std::string& path) {
             error.entryPath = path;
@@ -520,11 +527,11 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
         for (const auto& path : target.order) {
             const auto& value = target.entries.at(path);
             const auto& required = target.enabled.at(path);
-            auto kind = kindFor(path, value, required);
+            auto kind = kindFor(path, value, required, intent);
             const auto at = records.find(path);
             if (at != records.end() && at->second.instance && capacity.released(*at->second.instance))
                 kind = ChangeKind::Add;
-            if (kind == ChangeKind::NoOp)
+            if (!kind || kind == ChangeKind::NoOp)
                 continue;
             if (at != records.end()) {
                 auto allowed = entryAccess(at->second, path);
@@ -549,7 +556,8 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
 
     /** @brief 即使目标分析命中缓存，也核对活跃目录、回调、实例及替换占用。 */
     Result<std::shared_ptr<const TargetAnalysis>> preflight(
-        const ValidatedCandidate& target, const std::shared_ptr<const ValidatedCandidate>& shared = {})
+        const ValidatedCandidate& target, const std::shared_ptr<const ValidatedCandidate>& shared = {},
+        const ReconcileIntent& intent = {})
     {
         using Output = Result<std::shared_ptr<const TargetAnalysis>>;
         if (!target.source().isValid())
@@ -612,7 +620,7 @@ struct KernelDriverControl : std::enable_shared_from_this<KernelDriverControl> {
                         "service ownership transfer requires an explicit removal target first", entry.first));
             }
         }
-        auto changes = checkChanges(analysis);
+        auto changes = checkChanges(analysis, intent);
         if (!changes.hasValue())
             return Output::failure(changes.error());
         auto currentClaim = replacementClaims.targetAccess(target);
@@ -1618,25 +1626,25 @@ Result<void> KernelReconcileDriver::setPluginAvailability(const std::string& id,
     return Result<void>::success();
 }
 
-Result<void> KernelReconcileDriver::preflight(const ValidatedCandidate& target)
+Result<void> KernelReconcileDriver::preflight(const ValidatedCandidate& target, const ReconcileIntent& intent)
 {
     const auto state = control_;
     auto checked = state->check();
     if (!checked.hasValue())
         return checked;
     detail::KernelDriverControl::Access access(*state);
-    auto analyzed = state->preflight(target);
+    auto analyzed = state->preflight(target, {}, intent);
     return analyzed.hasValue() ? Result<void>::success() : Result<void>::failure(analyzed.error());
 }
 
-Result<std::vector<EntryOperation>> KernelReconcileDriver::plan(const ValidatedCandidate& target)
+Result<std::vector<EntryOperation>> KernelReconcileDriver::plan(const ValidatedCandidate& target, const ReconcileIntent& intent)
 {
     auto state = control_;
     auto checked = state->check();
     if (!checked.hasValue())
         return Result<std::vector<EntryOperation>>::failure(checked.error());
     detail::KernelDriverControl::Access access(*state);
-    auto analyzed = state->preflight(target);
+    auto analyzed = state->preflight(target, {}, intent);
     if (!analyzed.hasValue())
         return Result<std::vector<EntryOperation>>::failure(analyzed.error());
     const auto& desired = *analyzed.value();
@@ -1664,8 +1672,11 @@ Result<std::vector<EntryOperation>> KernelReconcileDriver::plan(const ValidatedC
             operations.push_back(
                 {*it, desired.entries.count(*it) ? ChangeKind::Disable : ChangeKind::Remove});
         }
-    for (const auto& path : desired.order)
-        operations.push_back({path, state->kindFor(path, desired.entries.at(path), desired.enabled.at(path))});
+    for (const auto& path : desired.order) {
+        const auto& entry = desired.entries.at(path);
+        const auto kind = state->kindFor(path, entry, desired.enabled.at(path), intent);
+        if (kind) operations.push_back({path, *kind, intent.recreate && intent.plugin == entry.plugin});
+    }
     return Result<std::vector<EntryOperation>>::success(std::move(operations));
 }
 
@@ -1753,8 +1764,9 @@ Task<StepReport> KernelReconcileDriver::apply(EntryOperation operation,
     } else if (found == state->records.end() || !found->second.instance ||
                found->second.instance->snapshot().value().state == InstanceState::Disposed)
         state->mount(action);
+    // 父代重建可能已经按新目标恢复子实例。只对仍有差异或显式选中的子项再次执行。
     else if (action->operation.kind == ChangeKind::Recreate &&
-             (parentPath(action->operation.path).empty() ||
+             (action->operation.explicitRecreate || parentPath(action->operation.path).empty() ||
               !sameIdentity(found->second.configuration, desired->second) ||
               !sameRequirements(found->second.requirements, requirements->second) ||
               found->second.configuration.config != desired->second.config))
