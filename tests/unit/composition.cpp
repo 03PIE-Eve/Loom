@@ -12,6 +12,14 @@ using testing::Fixture;
 #define CHECK(expr) do { if (!(expr)) throw std::runtime_error(#expr); } while (false)
 
 namespace {
+/** @brief 队列已排空，未结算或失败回执均明确报告断言，而不解引用空快照。 */
+template<class T> T settled(const Task<T>& task)
+{
+    const auto result = task.tryResult();
+    CHECK(result && result->hasValue());
+    return result->value();
+}
+
 /** @brief 启动没有声明依赖的父代，所有可选服务只由子实例消费。 */
 Instance parent(Fixture& app)
 {
@@ -26,7 +34,7 @@ void observer()
 {
     Fixture app;
     auto root = parent(app);
-    const auto ctx = root.whenActiveAfter().tryResult()->value();
+    const auto ctx = settled(root.whenActiveAfter());
     std::vector<int> trace;
     std::optional<ServiceRef<int>> old;
     auto child = observeService<int>(ctx, {"x"}, [&](std::optional<ServiceRef<int>> value) {
@@ -47,7 +55,7 @@ void observer()
     CHECK(root.snapshot().value().epoch == ctx.identity().value().epoch);
     auto stopped = root.stop();
     app.drain().value();
-    CHECK(stopped.tryResult()->value().quiescent && child.snapshot().value().state == InstanceState::Disposed);
+    CHECK(settled(stopped).quiescent && child.snapshot().value().state == InstanceState::Disposed);
     app.withdraw(second).value();
     auto late = app.publish({"x"}, std::make_shared<int>(3)).value();
     app.drain().value();
@@ -62,7 +70,7 @@ void incompatible()
 {
     Fixture app;
     auto root = parent(app);
-    auto ctx = root.whenActiveAfter().tryResult()->value();
+    auto ctx = settled(root.whenActiveAfter());
     int attached = 0, detached = 0;
     auto child = observeService<int>(ctx, {"x"}, [&](auto ref) {
         if (!ref) ++detached;
@@ -74,7 +82,8 @@ void incompatible()
                                         i == 1 ? ServiceMetadata{1, {"read"}} : ServiceMetadata{2, {}}).value();
         if (i) child.retry().value();
         app.drain().value();
-        CHECK(child.snapshot().value().failure->code == ErrorCode::DependencyVersion);
+        const auto failure = child.snapshot().value().failure;
+        CHECK(failure && failure->code == ErrorCode::DependencyVersion);
         app.withdraw(bad).value();
     }
     auto ok = app.publish({"x"}, std::make_shared<int>(7), {2, {"read"}}).value();
@@ -96,7 +105,7 @@ void combination(bool reverse)
 {
     Fixture app;
     auto root = parent(app);
-    auto ctx = root.whenActiveAfter().tryResult()->value();
+    auto ctx = settled(root.whenActiveAfter());
     auto sibling = ctx.inject(Runtime([](Context) { return completedTask(); })).value();
     int starts = 0;
     Promise<void> gate;
@@ -135,7 +144,7 @@ void contracts()
     Fixture app({2, 2, 2});
     auto root = parent(app);
     auto realm = app.kernel.services().createRealm().value();
-    auto ctx = root.whenActiveAfter().tryResult()->value().isolate("x", realm).value();
+    auto ctx = settled(root.whenActiveAfter()).isolate("x", realm).value();
     auto foreign = app.publish({"x"}, std::make_shared<int>(1), {4, {"read", "write"}}).value();
     ServiceKey key{"x", 1, realm};
     auto conflict = whenServices(ctx, [](Context, auto, auto) { return completedTask(); },
@@ -162,22 +171,50 @@ void declarations()
 {
     Fixture app;
     auto root = parent(app);
-    auto ctx = root.whenActiveAfter().tryResult()->value();
+    auto ctx = settled(root.whenActiveAfter());
     const ServiceInput<int> input{{"x"}};
     const auto output = ServiceOutput::of<int>({"y"});
-    auto start = [](Context local, ServiceRef<int> x) {
+    Promise<void> gate;
+    auto start = [&](Context local, ServiceRef<int> x) {
         x.withService([&](int n) { local.provide({"y"}, std::make_shared<int>(n)).value(); }).value();
-        return completedTask();
+        return gate.task();
     };
-    auto plugin = definePlugin({output}, start, input);
-    CHECK(plugin.requirements().size() == 1 && plugin.outputs().size() == 1);
-    auto child = ctx.inject(plugin).value();
-    app.drain().value();
-    CHECK(!app.kernel.services().find<int>({"y"}).hasValue());
-    auto value = app.publish({"x"}, std::make_shared<int>(4)).value();
-    app.drain().value();
-    CHECK(child.snapshot().value().state == InstanceState::Active);
-    CHECK(ctx.consume<int>({"y"}).error().code == ErrorCode::DependencyCycle);
+    // 同一激活逻辑分别走手写与声明式入口，按各自实例编号核对相同的边和发布屏障。
+    for (bool typed : {false, true}) {
+        gate = Promise<void>();
+        const auto plugin = typed ? definePlugin({output}, start, input)
+                                  : Runtime([&](Context local) { return start(local, local.consume<int>({"x"}).value()); },
+                                            {ServiceRequirement::of<int>({"x"})}, {output});
+        CHECK(plugin.requirements().size() == 1 && plugin.outputs().size() == 1);
+        auto child = ctx.inject(plugin).value();
+        app.drain().value();
+        CHECK(child.snapshot().value().state == InstanceState::Pending);
+        auto value = app.publish({"x"}, std::make_shared<int>(4)).value();
+        app.drain().value();
+        const auto loading = child.snapshot().value();
+        CHECK(loading.state == InstanceState::Loading && !app.kernel.services().find<int>({"y"}).hasValue());
+        const auto graph = app.kernel.services().dependencyGraph().value();
+        CHECK(graph.bindings.size() == 2);
+        for (const auto& edge : graph.bindings) {
+            if (edge.binding.key.name == "x")
+                CHECK(edge.consumers.size() == 1 && edge.consumers.front().instance == loading.instance);
+            else
+                CHECK(edge.binding.key.name == "y" && edge.provider == loading.instance &&
+                      edge.binding.state == BindingState::Staged);
+        }
+        gate.resolve();
+        app.drain().value();
+        CHECK(child.snapshot().value().state == InstanceState::Active);
+        auto y = app.kernel.services().find<int>({"y"}).value();
+        y.withService([](int n) { CHECK(n == 4); }).value();
+        CHECK(ctx.consume<int>({"y"}).error().code == ErrorCode::DependencyCycle);
+        auto stopped = child.stop();
+        app.drain().value();
+        const auto report = settled(stopped);
+        CHECK(report.quiescent && report.errors.empty() && value.snapshot().value().committedLeases == 0);
+        CHECK(!y.withService([](int) {}).hasValue());
+        app.withdraw(value).value();
+    }
     auto invalid = ctx.inject(definePlugin({}, [](Context local) {
         CHECK(!local.provide({"unknown"}, std::make_shared<int>(1)).hasValue());
         return completedTask();
@@ -189,7 +226,6 @@ void declarations()
     try { (void)definePlugin({output, output}, start, input); }
     catch (const std::invalid_argument&) { rejected = true; }
     CHECK(rejected);
-    app.withdraw(value).value();
     app.finish().value();
 }
 } // namespace
