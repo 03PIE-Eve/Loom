@@ -4,7 +4,7 @@ Workbench SDK 2.1.0 对应 Loom 2.1.0，包含 PluginRuntime SDK 0.5.0，使用�
 
 ## 重建既有扩展
 
-**开发分支的 Qt 插件需要重编。** [原位配置协议](adr/0013-in-place-configuration.md)为按值传递的 Context 增加捕获修订。配套 SDK 的 CMake 助手自动生成 `toolchain.contextAbi = 2`。旧 DLL 即使版本号相同也会在加载前被拒绝。更新宿主时同步重建并替换整套 Qt 插件，回退时恢复原来的整套制品。已发布的 2.1.0 仍使用原有配套包。
+**开发分支的 Qt 插件需要重编。** 为支持[原位更新](#只调整追踪容量)，按值传递的 Context 增加了捕获修订。配套 SDK 的 CMake 助手自动生成 `toolchain.contextAbi = 2`。旧 DLL 即使版本号相同也会在加载前被拒绝。更新宿主时同步重建并替换整套 Qt 插件，回退时恢复原来的整套制品。已发布的 2.1.0 仍使用原有配套包。
 
 用 `find_package(PluginRuntime 0.5.0 EXACT CONFIG REQUIRED COMPONENTS QtUiPluginSdk)` 引用新版 SDK，通过 `plugin_runtime_add_qt_ui_plugin` 生成 Qt metadata 和工厂 IID。C++ 头文件使用 `<plugin_runtime/...>`，命名空间使用 `plugin_runtime::`。对于 Native 模块，使用 `<plugin_runtime_abi/...>` 的声明重建并导出 `plugin_runtime_module_query_v1`、`plugin_runtime_query_v1` 和所实现的可选接口。构建助手生成与产物匹配的清单、SHA-256 和 `.pluginpkg`。第三方作者可沿用既有模块和插件 ID，已有工作区按这些 ID 关联实例。
 
