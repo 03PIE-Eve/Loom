@@ -10,6 +10,7 @@ add_library(plugin_runtime_core ${plugin_runtime_core_type}
     build_info.cpp
     fake_scheduler.cpp
     fake_clock.cpp
+    scoped_timer.cpp
     effect.cpp
     instance.cpp
     state.cpp

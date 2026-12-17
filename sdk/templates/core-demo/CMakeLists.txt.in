@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.21)
+project(PluginRuntimeComposition LANGUAGES CXX)
+
+find_package(PluginRuntime @PLUGIN_RUNTIME_SDK_VERSION@ EXACT CONFIG REQUIRED COMPONENTS Core Testing)
+add_executable(composition_demo composition_demo.cpp)
+target_link_libraries(composition_demo PRIVATE PluginRuntime::Testing)
+target_compile_options(composition_demo PRIVATE /utf-8 /W4 /WX /permissive-)
+add_custom_command(TARGET composition_demo POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:PluginRuntime::Core>" "$<TARGET_FILE_DIR:composition_demo>"
+    VERBATIM)

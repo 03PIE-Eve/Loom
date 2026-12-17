@@ -236,6 +236,44 @@ void instanceEpoch()
     CHECK(scheduler->runUntilIdle().hasValue() && stopped.tryResult()->value().quiescent);
 }
 
+/** @brief 同名事件按域隔离，旧代已排队的快照不得投递给新代，过滤时停止立即关门。 */
+void queuedEpochAndRealms()
+{
+    auto scheduler = std::make_shared<FakeScheduler>();
+    EventBus<int> bus(scheduler);
+    const EventKey local{"change", RealmId{1}}, other{"change", RealmId{2}};
+    bus.declare(local, EventMode::Serial).value();
+    bus.declare(other, EventMode::Serial).value();
+    int first = 0, second = 0;
+    std::optional<Instance> instance;
+    Runtime runtime([&](Context owner) {
+        bus.onAsync(owner, local, [&](const int&) { ++first; return decided(); },
+            {false, false, [&](const int& value) {
+                if (value < 0) instance->stop();
+                return true;
+            }}).value();
+        return bus.onAsync(owner, other, [&](const int&) { ++second; return decided(); }).value().ready();
+    });
+    instance.emplace(Instance::mount(runtime, scheduler));
+    scheduler->runUntilIdle().value();
+    auto stale = bus.serial(local, 1);
+    auto change = instance->update("replace", 1).value();
+    scheduler->runUntilIdle().value();
+    CHECK(stale.tryResult()->hasValue() && first == 0 && second == 0);
+    CHECK(change.target.tryResult()->value().outcome == StableOutcome::Active);
+    auto remote = bus.serial(other, 2);
+    scheduler->runUntilIdle().value();
+    CHECK(remote.tryResult()->hasValue() && first == 0 && second == 1);
+    auto current = bus.serial(local, 3);
+    scheduler->runUntilIdle().value();
+    CHECK(current.tryResult()->hasValue() && first == 1 && second == 1);
+    auto filtered = bus.serial(local, -1);
+    scheduler->runUntilIdle().value();
+    CHECK(filtered.tryResult()->hasValue() && first == 1 && second == 1);
+    CHECK(instance->stop().tryResult()->value().quiescent);
+    CHECK(bus.snapshot().value().activeDispatches == 0 && bus.snapshot().value().liveListeners == 0);
+}
+
 /** @brief scheduler 关闭阻断源结果投递时保留快照和回调，不伪报完成。 */
 void deliveryBlocked()
 {
@@ -424,7 +462,7 @@ int main(int argc, char** argv)
         else if (name == "serial") serialOrder();
         else if (name == "parallel") parallelResults();
         else if (name == "lifetime") lifetimeBarrier();
-        else if (name == "epoch") instanceEpoch();
+        else if (name == "epoch") { instanceEpoch(); queuedEpochAndRealms(); }
         else if (name == "blocked") deliveryBlocked();
         else if (name == "validation") validation();
         else if (name == "sync_shutdown") syncShutdown();
