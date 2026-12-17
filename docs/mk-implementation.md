@@ -2,7 +2,7 @@
 
 **Loom 2.1.0 已发布。** 常驻宿主统一处理七类工作区操作。安装器包含桌面、日志和扩展管理器。通用服务和 AI 套件按各自进度交付。
 
-[正式版安装](windows-installer.md) · [源码构建与测试](independent-host.md) · [P2 计划与接续入口](ai-implementation.md)
+[项目总计划（P0–P3）](roadmap.md) · [正式版安装](windows-installer.md) · [源码构建与测试](independent-host.md) · [P2 计划与接续入口](ai-implementation.md)
 
 ## 使用哪一版
 

@@ -1,5 +1,7 @@
 # Loom
 
+[项目总计划（P0–P3）](docs/roadmap.md) · [开发进度与验收](#开发进度与验收)
+
 Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需装配界面、命令、服务与运行日志，各工作区保存自己的插件实例和配置。平台使用 C++17，Core 可独立构建。Windows 发行附带 Ela 桌面、Run Logs 和 Workspace Extensions。[架构概览](docs/architecture.md)
 
 [Loom 2.1.0](docs/independent-host.md) 可独立运行。安装器只包含通用工作台和三个预装角色。AI 套件另行适配。原有八个 AI 插件使用工作台契约 7，不能直接装到 2.1。
