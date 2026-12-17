@@ -64,3 +64,9 @@ g++ -std=c++17 -O1 -DNDEBUG -Wall -Wextra -Wpedantic -Werror \
 
 - **A**　[安装树脚本](../tests/sdk/installed_core_consumer.cmake)将夹具与安装包中的编辑器分别配置、构建和执行。50112636513 的 Windows 通过日志截断于编译阶段，基线只记录了 cmake.exe 的可执行文件摘要。独立开发者仍需用含新版示例的同一构建按[指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)复现，保留构建提交、包或安装树摘要、编译器完整版本、Core DLL 摘要、程序输出和退出码。
 - **B**　上述安装检查覆盖组合示例和夹具。完成 M2-06 后，还须补充配置教程并从干净安装树复跑，验证拒绝更新时原有记录和修订均保持不变。
+
+## M2 候选安装文件对照
+
+[工作台 SDK 运行 50124961069](https://github.com/03PIE-Eve/Loom/actions/runs/50124961069) 对应 `0e4fcd6`。包内 include 目录的 71 个 C++ 头文件（含独立测试目标）、宿主私有的 diagnostics.hpp 和 composition_demo.cpp 与对应提交逐字节一致。示例运行到第二次服务恢复，保持草稿。
+
+另外在仅含该 ZIP 的头文件和同提交 Linux Release 静态 Core 的临时目录中，以 GCC 14.2 严格编译并执行编辑器、独立夹具、生命周期观察、依赖诊断四个入口，4/4 通过。检查编译依赖清单没有 Loom 源码路径。只跨平台复用源码和头文件。Windows DLL 的装载由 Windows 工作流验证，未计为独立开发者签核。

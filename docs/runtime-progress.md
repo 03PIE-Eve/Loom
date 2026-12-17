@@ -2,7 +2,7 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 的 3 项、M1 的 9 项和 M2-01 至 M2-03。30 条技术断言已验证 24 条，10 项任务的两条断言均已验证。基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 版本。**新增接口只在候选源码及配套 SDK 中可用。** 旧的 2.1.0 ZIP 无法编译迁移后的插件。M2、M3 和候选试验尚未完成。
+本轮跟踪 M0 的 3 项、M1 的 9 项和 M2-01 至 M2-03。30 条技术断言已验证 25 条，11 项任务的两条断言均已验证。基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 版本。**新增接口只在候选源码及配套 SDK 中可用。** 旧的 2.1.0 ZIP 无法编译迁移后的插件。M2、M3 和候选试验尚未完成。
 
 **验收范围。** [M2-01 至 M2-03](plugin-runtime-1.0.md#part-7) 与 M0、M1 收尾并行。M0-02 的稳定计时和 M0-03 的消费者评审尚缺证据，保留前置风险。本轮只执行无模型测试，未启用 AI 消费者作业。[A02–A05](ai-acceptance.md) 暂缓，下面的 AI 结果来自上一轮。
 
@@ -25,14 +25,19 @@
 | M1-08 消费者 | 待整套联装 | [Session](https://github.com/03PIE-Eve/Loom-AI-Session/pull/15) 22 处及 [UI](https://github.com/03PIE-Eve/Loom-AI-UI/pull/13) 17 处逐项核对。压缩反复切换、Agent 与 Harness 撤回后直接问答、草稿保留和视图重挂均已验证。桌面重挂、重试及强依赖撤下需 LLM 环境，暂缓 [A02–A05](ai-acceptance.md)。 |
 | M1-09 开发指南 | 待独立复核 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例) 与 [CI 所用源码](../examples/runtime/composition_demo.cpp) 一致，演示导出服务缺席、出现、撤回、恢复及等待保存。[独立消费复验](runtime-consumer-review.md#m1-09-独立消费复验)使用 M1 的 70 个公开头，在 Linux 完成 11 次执行和 4 个接口改名负例。仍需未参与开发的使用者在干净目录复现。M2-06 后补原位配置实测。 |
 | M2-01 生命周期 | 通过 | [协议](runtime-diagnostics.md)与 `core.lifecycle_observation` 覆盖顺序、退订、抛错、重入停止、无监听、拒投、异线程丢弃、环覆盖和快照对账。队列已有任务时，换版释放前仍显示 Held，释放后只报告一次发布。清理失败见下行。 |
-| M2-02 宿主日志 | 待桌面联调 | [同一脚本](../tests/unit/kernel_driver.cpp)的 `p3.kernel_driver_cleanup_failure` 复现等待、恢复、换版失败、旧版恢复和隔离。记录与实时树对账。`host.diagnostics` 验证安装、失败回执、日志中断、丢失计数、重挂和脱敏。 |
-| M2-03 依赖解释 | 通过 | [图与样本](runtime-dependencies.md)展示父直接消费与子观察。 `core.dependency_diagnostics` 对照已声明、附加、隔离域、跨注册表和代次，区分缺失、类型、最低版本、能力和环。查询前后租约、图和激活次数相同。 |
+| M2-02 宿主日志 | 通过 | [同一脚本](../tests/unit/kernel_driver.cpp)的 `p3.kernel_driver_cleanup_failure` 复现等待、恢复、换版失败、旧版恢复和隔离。记录与实时树对账。`host.diagnostics` 验证安装、失败回执、日志中断、丢失计数、重挂和脱敏。`platform.host_workspace`、`platform.desktop_lifecycle` 和 `host.live_update` 分别验证配置、离线日志与桌面重挂、失败换版与旧服务恢复。 |
+| M2-03 依赖解释 | 通过 | [图与样本](runtime-dependencies.md)展示父直接消费与子观察。`core.dependency_diagnostics` 对照已声明、附加、隔离域、跨注册表和代次，区分缺失、类型、最低版本、能力和环。查询前后租约、图和激活次数相同。 |
 
 ## M2 复验
 
-- `b9bf71c` 在 Linux GCC 14.2 Debug 上执行 496/496，未跳过。另跑 Qt 5.15.2 连接、资源和计时器组 56/56。内存报告校验器 10/10。不同组可能重复覆盖同一测试，数量不相加。
+- [源码复验](https://github.com/03PIE-Eve/Loom/actions/runs/50124898174)在 `0e4fcd6` 上通过。GCC 与 MSVC Debug 各 496/496，Windows MSVC Release 的独立安装树 1/1。移动前缀后编译的编辑器在同一代观察到 `off/on/off/on`，草稿保留。原始 XML 保留完整输出，JSON 另记 Core DLL 与示例源码的 SHA-256。
+- [首次内存对照](https://github.com/03PIE-Eve/Loom/actions/runs/50122964679)与旧值不同。逐项审查[分配栈差异](p1-memory.md#长期运行与故障隔离)后复跑，450 项无内存报告，原有 46 个故障场景均符合精确计数。未增加故障豁免。
+
+- `b9bf71c` 和 `0e4fcd6` 在 Linux GCC 14.2 Debug 上执行 496/496，未跳过。另跑 Qt 5.15.2 连接、资源和计时器组 56/56。内存报告校验器 10/10。不同组可能重复覆盖同一测试，数量不相加。
 - 以固定的 Runtime Logs `516b1f9e` 与宿主代码直接编译 Linux Qt 验证工程。工作区、归档冒烟和 9 个日志用例共 11 项通过。停用期间只激活一次，恢复时报告丢失 36 条。写入 261 条后排空不再增长，关闭后核对 278 条落盘。
 - 另外运行的 `logging.l5_retention` 在 Linux 失败。该版本[存活进程检查](https://github.com/03PIE-Eve/Loom-Runtime-Logs/blob/516b1f9e9a8b95e70cf488837186f71a4f797869/runtime_log_archive.cpp#L274-L294)在 Linux 无法识别另一个活跃 PID，断言要求返回 Active。保留这项失败，不把它计入上述 11 项。
+- [首轮 Windows 四仓联调](https://github.com/03PIE-Eve/Loom/actions/runs/50122973187)在 `b9bf71c` 上运行。SDK 38/38、完整容量 1/1。Runtime Logs 11/11，包含 `logging.l5_retention`。Workspace Extensions 7/7、Desktop Ela 193/193、平台集成 24/24。没有启用 AI 组。
+- [后续 Windows SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50124961069) 在 `0e4fcd6` 上复验换版原始错误和调度重入。SDK 38/38、完整容量 1/1。三个角色按原提交复跑 11/11、7/7、193/193。平台集成 24/24，覆盖安装、桌面与日志重挂、换版失败与恢复。已对照 `sources.json` 核查三份插件包的 SHA-256。AI 作业未启用。MSVC 工具集 14.44.35207。ZIP SHA-256 为 `dfa3ab183a16e85f6018ed7fd01bfa651f4795950e8869030082950e0be5268e`。与[独立复验](runtime-consumer-review.md#m2-候选安装文件对照)分开计数。
 
 ### 无订阅与单订阅的工作量
 
