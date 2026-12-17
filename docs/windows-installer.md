@@ -1,14 +1,14 @@
 # Windows 安装包
 
-下载 [Loom 2.0.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.0.0/Loom-2.0.0-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.0.0/Loom-2.0.0-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
+下载 [Loom 2.1.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.1.0/Loom-2.1.0-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.1.0/Loom-2.1.0-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
 
 ```powershell
-Get-FileHash .\Loom-2.0.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Loom-2.1.0-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 ## 从 1.1 升级
 
-先备份工作区、插件自己的数据和原安装包。保存工作并退出所有正在运行的 Loom 实例。Loom 2.0 使用工作台契约 8，原生扩展需重新构建。升级后建议先在新工作区确认桌面和扩展，再打开已有工作区。
+先备份工作区、插件自己的数据和原安装包。保存工作并退出所有正在运行的 Loom 实例。Loom 2.1 沿用工作台契约 8。请使用安装器附带的三个预装包。仍按契约 7 构建的原生扩展需要重新构建。升级后建议先在新工作区确认桌面和扩展，再打开已有工作区。
 
 ## 安装与启动
 

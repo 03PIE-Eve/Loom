@@ -1,6 +1,6 @@
 # PluginRuntime 仓库外插件 SDK
 
-Workbench SDK 2.0.0 对应 Loom 2.0.0，包含 PluginRuntime SDK 0.5.0，使用工作台契约 8。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
+Workbench SDK 2.1.0 对应 Loom 2.1.0，包含 PluginRuntime SDK 0.5.0，使用工作台契约 8。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
 
 ## 重建既有扩展
 
@@ -12,7 +12,7 @@ Workbench SDK 2.0.0 对应 Loom 2.0.0，包含 PluginRuntime SDK 0.5.0，使用�
 
 ## 使用已发布的 SDK
 
-下载与 Loom 2.0.0 匹配的 [Windows x64 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.0.0/Workbench-SDK-2.0.0-windows-x64.zip)，对照[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.0.0)核对版本并完整解压。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
+下载与 Loom 2.1.0 匹配的 [Windows x64 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.1.0/Workbench-SDK-2.1.0-windows-x64.zip)，对照[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0)核对版本并完整解压。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
 
 复制 `share/PluginRuntime/templates/qt-ui-plugin` 到空目录，进入该目录，按模板 README 构建 `external_page_package`。在 Loom 的扩展页面安装生成的 `build/external_page.pluginpkg`。这个流程仅需解压后的 SDK 和开发工具链。
 
@@ -139,11 +139,11 @@ ModuleManager 是唯一动态模块入口。loader root 只做 factory，交给 
 
 支持彻底卸载的 Qt 工厂在 `Q_INTERFACES` 声明可选的 `IQtPluginDataUninstallV1`，并向 `plugin_runtime_add_qt_ui_plugin` 传入 `DATA_UNINSTALL`，让宿主在载入前显示清理选项。宿主验证已安装的包及工厂身份，等待业务实例完整停止，然后在应用线程调用 `deleteLocalData`。回调收到插件 ID 及只读的工作区实例 JSON 配置，须同步完成并支持重试。只删除能验证归属的插件数据，保留工作区文档、显式导出的文件和其他插件的存储。数据仍被占用或无法确认归属时返回错误。普通卸载保留插件数据。
 
-源码版 SDK 可在工厂根对象上实现 `module::IQtServicePluginV1`，并将接口列入 `Q_INTERFACES`。工厂的 `services(pluginId)` 在创建实例之前返回 `module::QtServices`。每个插件的强依赖和输出各限 128 项，同一代只协商一次。常规工作区业务包和服务包可以声明类型化服务，桌面、布局和预装角色使用宿主固定契约。开发时使用同一修订构建 SDK 和宿主，2.0.0 发布制品没有这个新增接口。
+Workbench SDK 2.1.0 可在工厂根对象上实现 `module::IQtServicePluginV1`，并将接口列入 `Q_INTERFACES`。工厂的 `services(pluginId)` 在创建实例之前返回 `module::QtServices`。每个插件的强依赖和输出各限 128 项，同一代只协商一次。常规工作区业务包和服务包可以声明类型化服务，桌面、布局和预装角色使用宿主固定契约。开发时使用同一修订构建 SDK 和宿主，2.0.0 发布制品没有这个新增接口。
 
 [三个独立包的源码](https://github.com/03PIE-Eve/Loom/tree/main/tests/host/live) 展示了可选增强的写法。文档和提供者各自发布服务，只有增强包在依赖列表中声明两者。提供者退出会撤销增强能力，文档可以保留草稿并继续导出。服务接口定义应放在双方共享的契约头中，异步工作通过 `ServiceRef::invoke` 持有租约直到任务真正完成。
 
-主线宿主在工作区首次协调前发布 `qt.scheduler` 和 `workspace.origin`。需要按安装身份区分调用方的服务可包含 `<plugin_runtime/module/origin.hpp>`，声明 `ServiceRequirement::of<module::OriginLookup>({module::workspaceOriginService})`，通过 `Context::consume` 取得引用，在 `withService` 内把调用方的有效 `Context` 传给查询函数。开发清单、内置实例、未发布候选或已退役实例查不到来源。持久记录按 `moduleId` 和 `pluginId` 共同区分，运行定义与模块代次仅用于本进程核对。此接口不判断发布者可信度，2.0.0 发布制品未提供。
+Loom 2.1.0 宿主在工作区首次协调前发布 `qt.scheduler` 和 `workspace.origin`。需要按安装身份区分调用方的服务可包含 `<plugin_runtime/module/origin.hpp>`，声明 `ServiceRequirement::of<module::OriginLookup>({module::workspaceOriginService})`，通过 `Context::consume` 取得引用，在 `withService` 内把调用方的有效 `Context` 传给查询函数。开发清单、内置实例、未发布候选或已退役实例查不到来源。持久记录按 `moduleId` 和 `pluginId` 共同区分，运行定义与模块代次仅用于本进程核对。此接口不判断发布者可信度，2.0.0 发布制品未提供。
 
 每份原生业务包声明一个驻留 Qt 插件，同一工作区可以启用多个包的实例。桌面提供 `ui.pages`、`ui.commands` 和 `ui.output`，宿主提供 `qt.scheduler`。后台任务如需在桌面退出后持续运行，将界面能力交给独立的消费者实例。即使在运行时才成功调用一次 `Context::consume`，提供者退役时也会导致该消费者换代。
 
