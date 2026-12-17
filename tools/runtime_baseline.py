@@ -169,4 +169,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows CI 重定向日志时可能沿用本地代码页，中文结果和路径统一按 UTF-8 输出。
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     main()
