@@ -1808,11 +1808,15 @@ Task<StepReport> KernelReconcileDriver::apply(EntryOperation operation,
         state->remove(action, *found->second.instance, true);
     else {
         auto instance = *found->second.instance;
+        // 有效契约相同仍允许显式补写冗余 inject。准备好原文副本，原位成功后只交换展示值。
+        std::vector<InjectSpec> declared;
         auto result = [&] {
-            if (action->operation.kind == ChangeKind::InPlace)
+            if (action->operation.kind == ChangeKind::InPlace) {
+                declared = desired->second.inject;
                 return plugin_runtime::detail::InstanceOwnershipAccess::updateInPlace(
                     instance, state->instanceOwner, desired->second.config, instance.snapshot().value().revision,
                     found->second.configuration.config);
+            }
             if (found->second.configuration.config != desired->second.config)
                 return instance.update(desired->second.config, instance.snapshot().value().revision);
             if (action->operation.kind == ChangeKind::Restart &&
@@ -1829,7 +1833,9 @@ Task<StepReport> KernelReconcileDriver::apply(EntryOperation operation,
                                    result.error()});
         } else {
             found->second.rejectedInPlace.reset();
-            if (action->operation.kind != ChangeKind::InPlace)
+            if (action->operation.kind == ChangeKind::InPlace)
+                found->second.configuration.inject.swap(declared);
+            else
                 found->second.configuration = desired->second;
             state->observeTarget(action, instance, result.value().target);
         }

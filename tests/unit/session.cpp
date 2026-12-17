@@ -2,6 +2,7 @@
  * @brief 真实 Kernel/Coordinator/Store 验证候选、期望启停、保存及关闭装配。
  */
 #include "../support/kernel_definition.hpp"
+#include "../support/session_writer.hpp"
 #include <plugin_runtime/loader/kernel_driver.hpp>
 #include <plugin_runtime/loader/session.hpp>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
@@ -23,43 +24,6 @@ using namespace plugin_runtime::loader;
         if (!(x))                                                                                                      \
             throw std::runtime_error(std::string(#x) + " at " + std::to_string(__LINE__));                             \
     } while (false)
-/** @brief 只模拟文件回执，不代替 Qt 真实文件测试；版本为合法形状的受控值。 */
-struct Writer final : IConfigurationWriter {
-    ConfigurationFileSnapshot disk{{"memory/config.yaml", false, {}}, {}};
-    std::function<void()> onCommit;
-    bool hold = false;
-    std::optional<Promise<ConfigurationFileCommit>> pending;
-    std::shared_ptr<const ValidatedCandidate> target;
-    ConfigurationFileVersion base;
-    int calls = 0;
-    /** @brief 完成时比较基线，不因目标已接受就覆盖外部文件。 */
-    void complete()
-    {
-        if (base.exists != disk.version.exists || base.sha256 != disk.version.sha256) {
-            pending->resolve(
-                {FileCommitOutcome::Conflict, disk, makeError(ErrorCode::ConfigConflict, "external edit")});
-            return;
-        }
-        disk = {{disk.version.path, true, std::string(64, static_cast<char>('a' + calls % 5))},
-                target->source().normalizedYaml()};
-        pending->resolve({FileCommitOutcome::Committed, disk, {}});
-    }
-    /** @brief 显式 gate 允许保存与后续目标并存，保存时不检查运行成功。 */
-    Task<ConfigurationFileCommit> commit(std::shared_ptr<const ValidatedCandidate> value,
-                                         ConfigurationFileVersion expected) override
-    {
-        ++calls;
-        target = std::move(value);
-        base = std::move(expected);
-        pending.emplace();
-        auto hook = std::exchange(onCommit, {});
-        if (hook)
-            hook();
-        if (!hold)
-            complete();
-        return pending->task();
-    }
-};
 /** @brief 虚拟投递边界重入宿主，真实工作仍遵循 FakeScheduler FIFO。 */
 struct ReentrantScheduler final : IScheduler {
     testing::FakeScheduler queue;
@@ -82,7 +46,7 @@ struct ReentrantScheduler final : IScheduler {
 struct Scene {
     std::shared_ptr<testing::FakeScheduler> scheduler = std::make_shared<testing::FakeScheduler>();
     std::shared_ptr<Kernel> kernel = std::make_shared<Kernel>(scheduler);
-    std::shared_ptr<Writer> writer = std::make_shared<Writer>();
+    std::shared_ptr<testing::SessionWriter> writer = std::make_shared<testing::SessionWriter>();
     std::shared_ptr<ConfigurationSession> session;
     int activations = 0;
     bool failActivation = false;
@@ -310,7 +274,7 @@ void reentry()
 
     auto scheduler = std::make_shared<ReentrantScheduler>();
     auto kernel = std::make_shared<Kernel>(scheduler);
-    auto writer = std::make_shared<Writer>();
+    auto writer = std::make_shared<testing::SessionWriter>();
     auto runtime = kernel->registerPlugin("demo", [](Context) { return completedTask(); }).value();
     auto definitions = ConfigurationDefinitions::create({testing::kernelDefinition("demo", runtime)}).value();
     auto driver = KernelReconcileDriver::configured(scheduler, kernel, definitions);
@@ -325,7 +289,7 @@ void reentry()
     scheduler->queue.runUntilIdle().value();
     CHECK(closed->tryResult()->hasValue() && session->snapshot().value().store.persistedRevision == accepted.revision);
     CHECK(writer->disk.text == session->snapshot().value().coordinator.desired->source().normalizedYaml());
-    std::weak_ptr<Writer> retainedWriter = writer;
+    std::weak_ptr<testing::SessionWriter> retainedWriter = writer;
     session.reset();
     writer.reset();
     CHECK(retainedWriter.expired());
@@ -370,7 +334,7 @@ void shutdownFailure()
 void finalSaveConflict()
 {
     Scene scene;
-    std::weak_ptr<Writer> writer = scene.writer;
+    std::weak_ptr<testing::SessionWriter> writer = scene.writer;
     scene.session->apply(scene.draft()).value();
     scene.pump();
     scene.writer->disk = {{scene.writer->disk.version.path, true, std::string(64, 'a')}, "external edit"};
