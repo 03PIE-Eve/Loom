@@ -73,12 +73,12 @@ g++ -std=c++17 -O1 -DNDEBUG -Wall -Wextra -Wpedantic -Werror \
 
 ## 原位配置教程复验
 
-M1-09 B 与 M2-06 使用同一份[编辑器和追踪示例](../examples/runtime/)。在 `f6f6202` 上，两个 Windows 作业均在搬迁后的 SDK 安装树关闭 Qt 查找，实际编译并运行夹具、编辑器和追踪示例。保留两个工具链各自的结果，避免混用二进制文件。
+M1-09 B 与 M2-06 使用同一份[编辑器和追踪示例](../examples/runtime/)。源码检查使用 `40b97a9`，工作台 SDK 作业使用只更正离线链接的 `5b91272`。两个 Windows 作业均在搬迁后的 SDK 安装树关闭 Qt 查找，实际编译并运行夹具、编辑器和追踪示例。保留两个工具链各自的结果，避免混用二进制文件。
 
 | Windows Release 来源 | 编译器 | plugin_runtime_core.dll SHA-256 |
 | --- | --- | --- |
-| [源码独立安装树](https://github.com/03PIE-Eve/Loom/actions/runs/50132764467) | MSVC 19.44.35230.0 | `491fa65699fa090651de81e300214c92477d20a5699a8232f99905ce4115f9d4` |
-| [工作台 SDK ZIP](https://github.com/03PIE-Eve/Loom/actions/runs/50132756773) | MSVC 19.44.35222.0 | `3edd57dda1bd2593e27ff253f1b5220903085f04c157e48a08c390cc176d9af7` |
+| [源码独立安装树](https://github.com/03PIE-Eve/Loom/actions/runs/50137481346) | MSVC 19.44.35230.0 | `1809acde2895554862b67cb0f94ebcac86bbb15decaea67ecf22310fef8196e4` |
+| [工作台 SDK ZIP](https://github.com/03PIE-Eve/Loom/actions/runs/50141947937) | MSVC 19.44.35222.0 | `da1b1cbc0e3a6a7e5036b60e69a520717128c354a9bd1943187d28d958d61ace` |
 
 ZIP 中的 72 个公开 C++ 头、宿主 diagnostics.hpp、两个示例源文件、trace_buffer.hpp 和生成 Qt 元数据的 QtPluginContract.cmake 均与同提交源码一致。另在临时目录用 ZIP 中的头和同提交 Linux GCC Debug 静态 Core 编译，依赖清单未引用源码目录。编辑器、追踪示例、测试夹具、原位提交、生命周期观察、依赖诊断 6 个入口均成功退出。追踪输出为 `Trace epoch 1: 512 -> 4 -> 8, retained 9..12, listener closed`。
 

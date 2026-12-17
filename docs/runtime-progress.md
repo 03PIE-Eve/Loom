@@ -33,11 +33,16 @@
 
 ## 配置复验
 
-- [源码工作流](https://github.com/03PIE-Eve/Loom/actions/runs/50132764467)对应 `f6f6202`。GCC 和 MSVC Debug 各 503/503。Windows Release 独立安装树检查 1/1，搬迁前缀并禁用 Qt 查找后运行夹具、编辑器和追踪示例。原始 XML 保存三者输出，JSON 保存 Core DLL 和三份示例源文件的摘要。
+[首轮四仓](https://github.com/03PIE-Eve/Loom/actions/runs/50132756773)在 `f6f6202` 的 Desktop 组通过 192/193，后续平台组未执行。[编辑重入](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/ff341d8e57a29a711d5043009d9ec8aec15caf6c/tests/configuration.cpp#L462-L490)在预检时改写草稿，预期“应用”禁用。直接调 plan 绕过了驱动装饰器的 preflight，旧草稿仍可用。修复后会话经预检入口取动作，内核只规划一次。预览期间的目录变化由 `p5.definitions_schema_reentry` 和 `p5.definitions_draft` 复核。原位准备期间可读预览，接受新目标由协调器阻止。中间提交 `9a53942` 的两次检查已主动取消，源码复验采用含待停用预览回归的 `40b97a9`。
+
+[第二轮四仓](https://github.com/03PIE-Eve/Loom/actions/runs/50137475750)确认 Desktop 193/193，平台 23/24。安装指南链接到未随 SDK 打包的 ADR，导致 `sdk.installed_qt_consumer` 在构建外部工程前中止。使用原 CMake 检查逻辑在解压目录复现，改为链接同页的追踪容量教程。最终安装包使用 `5b91272`。
+
+- [源码工作流](https://github.com/03PIE-Eve/Loom/actions/runs/50137481346)对应 `40b97a9`。GCC 和 MSVC Debug 各 503/503。Windows Release 独立安装树检查 1/1，搬迁前缀并禁用 Qt 查找后运行夹具、编辑器和追踪示例。原始 XML 保存三者输出，JSON 保存 Core DLL 和三份示例源文件的摘要。
 - Linux GCC 14.2 Debug 全量 503/503。新增 7 项各连续运行 20 次，共 140 次通过。Qt 5.15.2 连接、资源与计时器 56/56，单独构建的工作区与日志归档冒烟 2/2，内存报告校验器 10/10。各组有重叠，数量不相加。
 - [内存对照](p1-memory.md#长期运行与故障隔离)的 457 项退出无报告。46 项保留场景的原始进程非零退出，3,831 个对象逐项符合预估。新增 7 项均无保留。单实例连续原位提交 10 万次，最终修订 100,001，同一代的首次回执仍有效。
 - 另用 Linux Qt 5.15.2 的 `QtConfigurationWriter`、临时文件与独立重开进程验证两轮。保存 4 后原位改为 8，独立进程仍读到 4。外部改写为 2 后保存冲突，原文未变，运行仍为 8 且保留记录 9–12。过期重定基被拒，重新读取后显式重定基并保存，独立进程读到 8。试验使用真实同步文件事务，未覆盖异步文件监视。
-- [Windows SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50132756773) 同一代码提交，SDK 45/45，完整容量 1/1。含仅缺 `contextAbi` 的旧布局拒绝、实际搬迁的安装工程和五项配置会话用例。SDK ZIP SHA-256 为 `f5f54314079face1c0d3128636fdc42a0f837c98f81d1cdd785cfc51e99ff0c4`。
+- [Windows SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50141947937) 使用 `5b91272`，与 `40b97a9` 的唯一区别为安装指南中的离线链接，SDK 45/45，完整容量 1/1。含仅缺 `contextAbi` 的旧布局拒绝、实际搬迁的安装工程和五项配置会话用例。SDK ZIP SHA-256 为 `1e673be60ed2478e7bc352d2db12d894eb67d2eeb5b5f754affee3c9154cecb1`。
+- 同一 SDK 重建三个插件。Runtime Logs 11/11、Workspace Extensions 7/7、Desktop Ela 193/193，含编辑重入。平台集成 24/24，含独立 Qt 装载、桌面生命周期和热更新恢复。四份 XML 无跳过。三份源码提交及插件包 SHA-256 已与 sources.json 逐项核对。AI 作业未启用。
 - 下一步先复核 M0-02 的稳定计时环境，并准备 [M3-01 与 M3-02](plugin-runtime-1.0.md#part-10) 的固定种子序列、状态对照及故障注入。消费者维护者、独立开发者复核分别归 M0-03 与 M1-09。M1-08 的 LLM 联装继续暂缓。
 
 ## M2 复验
