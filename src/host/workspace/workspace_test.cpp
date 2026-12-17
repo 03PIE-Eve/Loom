@@ -127,6 +127,11 @@ void verify()
         WorkspacePurgeRegistry late(root);
         CHECK(!late.enter().hasValue());
     }
+    const auto lookup = host->originLookup();
+    const auto document = kernel->findInstance(before.running.front().instance).value().whenActiveAfter().tryResult()->value();
+    const auto origin = lookup(document);
+    CHECK(origin && origin->moduleId == "test.module" && origin->pluginId == "test.document");
+    CHECK(origin->runtime == document.source().value().runtime && origin->generation == GenerationId{1});
     int bindings = 0;
     std::weak_ptr<WorkspaceAccess> access = host;
     auto manager = kernel->registerPlugin("test.manager", [&](Context) {
@@ -140,12 +145,13 @@ void verify()
     }).value();
     auto first = kernel->mount(manager).value();
     pump();
-    CHECK(bindings == 1);
+    CHECK(bindings == 1 && !lookup(first.whenActiveAfter().tryResult()->value()));
     auto stopped = first.stop();
     pump();
     CHECK(stopped.tryResult()->value().quiescent);
     // 在没有管理器的整个间隙，其他进程仍不能改写此工作区。
     otherBlocked();
+    CHECK(lookup(document).has_value());
     auto second = kernel->remount(first).value();
     pump();
     CHECK(second.snapshot().value().state == InstanceState::Active && bindings == 2);
@@ -193,6 +199,7 @@ void verify()
     const WorkspaceChange retry{host::Action::Recover, catalog->package.moduleId, catalog->package.packageHash};
     CHECK(original.canRecreate && !original.canRecover && !host->preview(retry).hasValue());
     const auto rebuilt = change(host::Action::Recreate);
+    CHECK(!lookup(document));
     CHECK(rebuilt.instances.size() == 1 && rebuilt.instances.front().instance != original.instances.front().instance);
     CHECK(rebuilt.generation == original.generation && registrations == 1 && activations == 2);
     reject = true;
@@ -239,7 +246,7 @@ void verify()
     pump();
     CHECK(exit.tryResult()->value().quiescent);
     host.reset();
-    CHECK(access.expired());
+    CHECK(access.expired() && !lookup(document));
     WorkspacePurgeRegistry successor(root);
     CHECK(successor.enter().hasValue());
     CHECK(successor.plan(catalog->package, target, otherFile.version).hasValue());

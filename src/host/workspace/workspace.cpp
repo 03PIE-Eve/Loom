@@ -134,6 +134,23 @@ std::optional<HostResident> HostWorkspace::resident(const QString& moduleId) con
     return it->second;
 }
 
+module::OriginLookup HostWorkspace::originLookup() const
+{
+    return [weak = weak_from_this()](const Context& actor) -> std::optional<module::ModuleRuntimeOrigin> {
+        const auto host = weak.lock();
+        const auto source = actor.source();
+        if (!host || !source.hasValue() || source.value().replacement ||
+            !host->kernel_->findInstance(source.value().instance).hasValue()) return {};
+        for (const auto& entry : host->resident_) {
+            const auto& record = entry.second;
+            if (record.definition.runtime.id() != source.value().runtime || record.package.packageHash.isEmpty()) continue;
+            const auto& origin = record.outputSource;
+            return module::ModuleRuntimeOrigin{origin.runtime, origin.generation, origin.moduleId, origin.pluginId};
+        }
+        return {};
+    };
+}
+
 std::map<QString, WorkspaceResident> HostWorkspace::residents() const
 {
     std::map<QString, WorkspaceResident> values;
