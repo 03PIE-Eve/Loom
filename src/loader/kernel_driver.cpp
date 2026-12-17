@@ -1650,19 +1650,21 @@ Result<void> KernelReconcileDriver::setPluginAvailability(const std::string& id,
 
 Result<void> KernelReconcileDriver::preflight(const ValidatedCandidate& target, const ReconcileIntent& intent)
 {
+    // 预览只经过一次完整规划。复用同一份增删顺序，包括上一目标已禁用但仍在运行的条目。
+    if (auto preview = intent.preview.lock()) {
+        auto planned = plan(target, intent);
+        if (!planned.hasValue())
+            return Result<void>::failure(planned.error());
+        preview->swap(planned.value());
+        return Result<void>::success();
+    }
     const auto state = control_;
     auto checked = state->check();
     if (!checked.hasValue())
         return checked;
     detail::KernelDriverControl::Access access(*state);
-    auto preview = intent.preview.lock();
-    std::vector<EntryOperation> updates;
-    auto analyzed = state->preflight(target, {}, intent, preview ? &updates : nullptr);
-    if (!analyzed.hasValue())
-        return Result<void>::failure(analyzed.error());
-    if (preview)
-        preview->swap(updates);
-    return Result<void>::success();
+    auto analyzed = state->preflight(target, {}, intent);
+    return analyzed.hasValue() ? Result<void>::success() : Result<void>::failure(analyzed.error());
 }
 
 Result<std::vector<EntryOperation>> KernelReconcileDriver::plan(const ValidatedCandidate& target, const ReconcileIntent& intent)

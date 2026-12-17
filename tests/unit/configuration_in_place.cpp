@@ -400,7 +400,12 @@ void recovery()
 
     const auto next = scene.apply(workspace("8"), ChangeKind::InPlace);
     CHECK(scene.active().snapshot().value().instance == replacement);
-    const auto disabled = scene.settle(scene.session->setEnabled("r", false, next.revision).value().settled);
+    const auto disabling = scene.session->setEnabled("r", false, next.revision).value();
+    // 文档已禁用，真正的移除还没排到。预览仍需展示这次 Disable。
+    const auto desired = scene.session->snapshot().value().coordinator.desired;
+    const auto preview = scene.session->preview(desired->source().normalizedYaml()).value();
+    CHECK(!preview.changes().desiredChanged && preview.changes().entries.at(0).kind == ChangeKind::Disable);
+    const auto disabled = scene.settle(disabling.settled);
     CHECK(disabled.outcome == PlanOutcome::Applied && scene.events.snapshot().value().liveListeners == 0);
     const auto enabled = scene.settle(scene.session->setEnabled("r", true, disabled.revision).value().settled);
     CHECK(enabled.outcome == PlanOutcome::Applied && scene.active().snapshot().value().instance != replacement);
