@@ -2,7 +2,7 @@
 
 **2026-12-17 · 待实施，下一步为 P2-0。** [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) 与 P1 五项服务已独立发布。八个 AI 插件完成工作台契约 8 整套产品验收的数量为 **0/8**。现有 [1.1.0 正式包](ai-1.1.0.md)使用契约 7，只供历史复现。
 
-[八个插件的现有职责](ai-architecture.md) · [拟议的能力桥与执行协议](ai-platform-bridge.md) · [模型环境和十二组验收](ai-acceptance.md) · [配套安装](ai-plugin-installation.md)
+[项目总计划（P0–P3）](roadmap.md) · [八个插件的现有职责](ai-architecture.md) · [拟议的能力桥与执行协议](ai-platform-bridge.md) · [模型环境和十二组验收](ai-acceptance.md) · [配套安装](ai-plugin-installation.md)
 
 ## 接续入口
 
