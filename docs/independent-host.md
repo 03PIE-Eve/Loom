@@ -1,4 +1,4 @@
-# 通用宿主 2.0 的开发与验收
+# 通用宿主 2.1 的开发与验收
 
 [ADR-0004](adr/0004-independent-host.md) 调整了原 MK 的交付顺序。平台只需要 Loom 和三个预装角色的源码。默认发行仍有桌面，模型、AI 套件和实验运行时均可缺席。[工作台安装](windows-installer.md) · [配套 SDK](sdk-consumer.md)
 
@@ -13,13 +13,13 @@
 | Workbench | Qt 事件循环、角色装配、退出屏障、换版提交顺序 | 托盘、最小诊断窗口及角色控制。关闭桌面保留会话 |
 | 独立插件 | 桌面视图、扩展发现与审阅、日志归档、业务数据与任务 | 绑定当前代的服务与回执。原来的入口在实例退役后失效 |
 
-第三方继续使用 PluginRuntime SDK 0.5.0。WorkbenchHost 2.0.0 是随产品配套的私有装配接口。契约 8 的所有原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
+第三方继续使用 PluginRuntime SDK 0.5.0。WorkbenchHost 2.1.0 是随产品配套的私有装配接口。契约 8 的所有原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
 
 宿主在目录恢复前取得工作区保护，直到会话与内核关闭才释放。扩展管理器停止或重挂期间，其他进程仍不能将本工作区当作离线配置清理。默认桌面首次启动需通过安装完整性和可见性检查。成功启动后可将桌面、日志和管理器全部停用，从托盘或无托盘恢复窗口重新装配。
 
 ## 工作区插件生命周期
 
-[ADR-0009](adr/0009-workspace-lifecycle.md) 记录了 2.0.0 发布后的源码变更。源码联调需要用同一版 WorkbenchHost SDK 重建管理器和桌面。已发布的 2.0.0 安装器保留发行时的行为。
+[ADR-0009](adr/0009-workspace-lifecycle.md) 记录了 2.1.0 的七类工作区操作。源码联调需要用同一版 WorkbenchHost SDK 重建三个预装角色。
 
 受信管理器从 WorkspaceAccess 取得 inventory 或 inspect，按 WorkspaceChange 请求只读 preview。确认后的 submit 重新核对制品摘要、配置修订、代次和影响范围。宿主在调度线程等待安全点，按操作 ID 提供 observe、cancel 和 completion。请求取消后仍要取得终态。工作区只保留最近 128 个终态，不持有已结算的执行器和下载目录。
 
@@ -88,7 +88,14 @@ foreach ($plugin in $plugins) {
 3. 停用并启用提供者。持有一次服务调用时取消换版，确认原调用仍能完成。将 A 换成 B，再让 C 激活失败，检查服务响应和实际运行代均已恢复至 B。
 4. 卸载增强包后提交导出。核对导出文件、最新草稿、文档实例 ID 和 epoch。第二个进程复核文档、B 和已移除的增强包。
 
-[主仓第 111 号变更的源码联调](https://github.com/03PIE-Eve/Loom/actions/runs/49945374260)通过 20 项 SDK 检查、1 项容量测试以及 235 项跨仓测试。下载 source-integration-evidence 后，先核对 sources.json 中的四仓提交，再查看 platform.xml 里的 host.live_update。platform.install_journal 单独模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
+下载四仓联调的 source-integration-evidence，先核对 sources.json 中的四仓提交，再查看 platform.xml 里的 host.live_update。platform.install_journal 单独模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
+
+## 2.1.0 发行验收
+
+- [Core 检查](https://github.com/03PIE-Eve/Loom/actions/runs/49979991259)在 GCC 和 MSVC 下各通过 483 项。内存专项中 437 项退出时无报告，46 项故障保留与[基线](p1-memory.md)相符。
+- [SDK 与四仓联调](https://github.com/03PIE-Eve/Loom/actions/runs/49980007889)通过 20 项 SDK 检查、1 项完整容量测试和 235 项联调，覆盖同镜像 1,000 次启停、64 个驻留槽及三个独立业务包。
+- [Windows 候选](https://github.com/03PIE-Eve/Loom/actions/runs/49983690811)锁定三个 2.1.0 预装包，通过 23 项必测用例，在普通账户下验证全新安装、从 2.0.0 升级、恢复与卸载。[正式安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)与候选摘要相同。
+- [可选服务验收](https://github.com/03PIE-Eve/Loom-Platform/actions/runs/49983782095)单独验证五个服务包和无 AI 文档导出。安装器不含这些服务。连续 24 小时组合运行[待补验](mk-implementation.md#210-发布后补验)。
 
 ## 2.0.0 发行验收与边界
 
@@ -96,4 +103,4 @@ foreach ($plugin in $plugins) {
 - [SDK 和四仓联调](https://github.com/03PIE-Eve/Loom/actions/runs/49859491701)通过 20 项 SDK 检查、1 项完整容量测试和 235 项联调。实测同镜像启停 1,000 次、64 个驻留槽的容量边界和同一宿主的 100 轮角色重挂。
 - [Windows 发行候选](https://github.com/03PIE-Eve/Loom/actions/runs/49859485838)锁定三个 2.0.0 预装包，复验 23 项必测用例，并在普通用户账户下验证全新安装、从 1.1.0 升级、工作区恢复与卸载。[正式安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.0.0)与验收使用同一份文件。
 
-连续 24 小时组合运行待验。AI 套件和研究插件单独验收。上面的 2.0.0 发行报告仅覆盖当时的发行提交，新代码按本次源码联调记录验收。
+2.0.0 的证据仅覆盖当时的发行提交。
