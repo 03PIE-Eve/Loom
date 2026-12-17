@@ -91,12 +91,26 @@ Result<void> negotiate(const std::shared_ptr<Generation>& generation, const std:
     if (expected != actual || !backend->root)
         return Result<void>::failure(
             error(ErrorCode::AbiMismatch, "Qt factory identity/catalog differs from manifest"));
+    std::map<std::string, QtServices> services;
+    try {
+        if (const auto* provider = qobject_cast<IQtServicePluginV1*>(backend->root.data())) {
+            for (const auto& id : actual) {
+                auto contract = provider->services(QString::fromStdString(id));
+                if (!backend->root || contract.dependencies.size() > 128 || contract.outputs.size() > 128)
+                    return Result<void>::failure(error(ErrorCode::AbiMismatch, "Invalid Qt service declaration"));
+                services.emplace(id, std::move(contract));
+            }
+        }
+    } catch (...) {
+        return Result<void>::failure(error(ErrorCode::AbiProtocol, "exception escaped Qt service declaration"));
+    }
     auto state = detail::negotiateQtState(backend, actual);
     if (!state.hasValue())
         return state;
     auto allowed = detail::qtAvailable(generation, backend);
     if (!allowed.hasValue())
         return allowed;
+    backend->services = std::move(services);
     backend->factory = factory;
     backend->dataUninstaller = dataUninstaller;
     {
@@ -327,6 +341,7 @@ Result<Runtime> qtRuntime(GenerationId id, QtPlugin plugin, std::shared_ptr<qt::
         return Output::failure(allowed.error());
     if (std::find(generation->data.manifest.plugins.begin(), generation->data.manifest.plugins.end(), plugin.id) ==
             generation->data.manifest.plugins.end() ||
+        (plugin.useFactoryServices && (!plugin.dependencies.empty() || !plugin.outputs.empty())) ||
         plugin.dependencies.size() > 128 || plugin.outputs.size() > 128)
         return Output::failure(error(ErrorCode::InvalidArgument, "unknown Qt plugin or contract budget exceeded"));
     auto handshake = negotiate(generation, backend);
@@ -334,6 +349,13 @@ Result<Runtime> qtRuntime(GenerationId id, QtPlugin plugin, std::shared_ptr<qt::
         if (handshake.error().code != ErrorCode::ModuleLoad)
             (void)detail::failGeneration(generation, handshake.error());
         return Output::failure(handshake.error());
+    }
+    if (plugin.useFactoryServices) {
+        const auto declaration = backend->services.find(plugin.id);
+        if (declaration != backend->services.end()) {
+            plugin.dependencies = declaration->second.dependencies;
+            plugin.outputs = declaration->second.outputs;
+        }
     }
     auto origin = detail::retainRuntimeOrigin(id, plugin.id);
     if (!origin.hasValue())

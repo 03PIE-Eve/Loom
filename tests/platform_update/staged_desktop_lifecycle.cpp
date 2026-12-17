@@ -75,11 +75,11 @@ void exerciseRoleCycle(Workbench& host, const std::shared_ptr<std::optional<Cont
     if (!QSystemTrayIcon::isSystemTrayAvailable()) {
         expect(controls.isVisible(), "Fallback recovery window is not visible.");
         const auto report = controls.findChild<QPlainTextEdit*>("WorkbenchHostReport");
-        const auto cancel = controls.findChild<QPushButton*>("WorkbenchCancelPendingUpdate");
+        const auto cancel = controls.findChild<QPushButton*>("WorkbenchCancelPendingOperation");
         expect(report && report->toPlainText().contains(QString::number(module::ModuleManager::generationLimit)) &&
                report->toPlainText().contains(QString::number(take(kernel->snapshot()).limits.maximumInstances)) &&
-               cancel && !cancel->isVisible() && host.updateStatus().isEmpty() && !host.cancelPendingUpdate(),
-               "Missing instance or module capacity or unexpected update in the recovery window.");
+               cancel && !cancel->isVisible() && !host.activeOperation() && !host.lifecycle()->cancel(OperationId{}).hasValue(),
+               "Missing instance or module capacity or unexpected operation in the recovery window.");
         controls.close();
         expect(controls.isVisible(), "Closing the fallback removed the last recovery entry point.");
     }

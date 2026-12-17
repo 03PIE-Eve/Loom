@@ -24,6 +24,9 @@ struct QtPlugin {
     std::string id;
     std::vector<ServiceRequirement> dependencies;
     std::vector<ServiceOutput> outputs;
+    bool useFactoryServices = false;
+    /** @brief 显式允许普通工作区工厂在协商期声明服务。未实现声明接口的工厂没有服务。 */
+    static QtPlugin declared(std::string id) { return {std::move(id), {}, {}, true}; }
 };
 /** @brief 显式协商真实工厂并创建宿主 Runtime；每次 epoch 激活都创建独立业务 QObject。
  * Runtime 及其 Core 实例须使用该 QtScheduler；root 始终驻留，错误清理保留对象和租约。

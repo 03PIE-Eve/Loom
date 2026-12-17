@@ -19,6 +19,7 @@ struct QtResidency final : BackendResidency {
     IQtStatePluginV1* stateFactory = nullptr;
     IQtPluginDataUninstallV1* dataUninstaller = nullptr;
     std::map<std::string, StateSchema> stateSchemas;
+    std::map<std::string, QtServices> services;
     bool negotiating = false;
     bool creating = false;
     bool stateCalling = false;

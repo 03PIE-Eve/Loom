@@ -100,9 +100,9 @@ Result<LoadedWorkspaceRuntime> loadWorkspaceRuntime(Kernel& kernel, const std::s
         const auto plugin = package.pluginId.toStdString();
         const auto loaded = checked(extensions::loadQtExtension(package.manifestPath, package.moduleId, package.pluginId,
                                                                 package.sha256, source));
-        module::QtPlugin contract{plugin, {}, {}};
-        if (package.kind == "desktop-layout")
-            contract.dependencies.push_back(ServiceRequirement::of<desktop::LayoutServiceV1>({desktop::layoutService}));
+        auto contract = package.kind == "desktop-layout"
+            ? module::QtPlugin{plugin, {ServiceRequirement::of<desktop::LayoutServiceV1>({desktop::layoutService})}, {}}
+            : module::QtPlugin::declared(plugin);
         auto runtime = checked(module::qtRuntime(loaded.generation, std::move(contract), scheduler));
         const auto registered = checked(kernel.registerRuntime(plugin, runtime));
         const auto origin = checked(module::ModuleManager().runtimeOrigin(registered.id()));
@@ -308,8 +308,7 @@ Task<void> Workbench::open(const std::optional<QString>& manifestPath, const QSt
     try {
         const auto workbenchRealm = checked(kernel->services().createRealm());
         for (const auto* key : {desktopBootstrapKey, desktopLogBootstrapKey, desktopLogOwnerKey, desktopLogServiceKey,
-                                desktopRunLogSinkKey, extensionsService, workspaceInputsKey, workspaceSessionKey,
-                                workspaceDataUninstallKey}) {
+                                desktopRunLogSinkKey, extensionsService, workspaceInputsKey, workspaceSessionKey}) {
             workbenchServices_ = checked(workbenchServices_.isolate(key, workbenchRealm));
         }
         publishWorkbenchService(*kernel, workbenchServices_, providers_, desktopLogBootstrapKey,
@@ -426,7 +425,7 @@ void Workbench::openServices(const std::optional<QString>& manifestPath, const Q
                 return loadWorkspaceRuntime(*kernel, scheduler, candidate, source);
             }, [this](std::string text, ui::OutputLevel level, ui::OutputDiagnostic diagnostic) {
                 (void)writeOutput(std::move(text), level, std::move(diagnostic));
-            }, bundled_, activeLanguage_);
+            }, bundled_, activeLanguage_, workspacePolicy());
         openWorkspace(manifestPath, workspaceDir);
         auto mounting = extensionPackage.hasValue() ? mountWorkspaceExtensions() : failedTask(extensionPackage.error());
         observeDelivery(mounting.thenOn(scheduler, [this, ready, workspaceDir](const Result<void>& mounted) {
@@ -487,43 +486,9 @@ Task<void> Workbench::mountWorkspaceExtensions()
                 return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "Unknown bundled plugin."));
             return overlays_.stage(setup, *current);
         }, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT),
-        QLatin1String(distribution::githubOAuthClientId),
-        [this](const extensions::ReviewedPackage& review, const QString& fingerprint) {
-            return replaceInstalled(review, fingerprint);
-        },
-        [this](const QString& id, const QString& hash) { return previewInstalled(id, hash); }};
+        QLatin1String(distribution::githubOAuthClientId)};
     publishWorkbenchService(*kernel, workbenchServices_, providers_, workspaceInputsKey,
                            std::make_shared<WorkspaceInputs>(std::move(inputs)));
-    auto dataUninstall = std::make_shared<WorkspacePluginDataUninstall>();
-    dataUninstall->canDeleteLocalData = [this](const extensions::Package& package) -> Result<bool> {
-        if (closing() || !supportsWorkbenchContract(package, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT)) ||
-            package.packageHash.isEmpty() || profile_->reserves(package.moduleId, package.pluginId) ||
-            extensions::isReservedIdentity(package.moduleId, package.pluginId))
-            return Result<bool>::success(false);
-        const auto path = QFileInfo(package.manifestPath).canonicalFilePath();
-        if (path.isEmpty()) return Result<bool>::success(false);
-        const auto snapshots = module::ModuleManager().snapshot();
-        if (!snapshots.hasValue()) return Result<bool>::failure(snapshots.error());
-        for (const auto& item : snapshots.value()) {
-            if (item.role != module::GenerationRole::Current || !item.descriptorAccepted ||
-                item.manifest.moduleId != package.moduleId.toStdString() ||
-                item.manifest.sha256 != package.sha256.toStdString() ||
-                path.compare(QString::fromStdString(item.manifestPath), Qt::CaseInsensitive) != 0)
-                continue;
-            return module::supportsQtPluginDataUninstall(item.generation, package.pluginId);
-        }
-        return extensions::advertisesQtExtensionDataUninstall(package.manifestPath, package.moduleId, package.pluginId,
-                                                              package.sha256);
-    };
-    dataUninstall->deleteLocalData = [this](const extensions::Package& package, const QStringList& configurations) {
-        if (closing() || !supportsWorkbenchContract(package, QStringLiteral(PLUGIN_RUNTIME_BUNDLE_CONTRACT)) ||
-            package.packageHash.isEmpty() || profile_->reserves(package.moduleId, package.pluginId))
-            return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "Data uninstall requires an installed workspace package."));
-        const auto loaded = extensions::loadQtExtension(package.manifestPath, package.moduleId, package.pluginId, package.sha256);
-        if (!loaded.hasValue()) return Result<void>::failure(loaded.error());
-        return module::deleteQtPluginLocalData(loaded.value().generation, package.pluginId, configurations);
-    };
-    publishWorkbenchService(*kernel, workbenchServices_, providers_, workspaceDataUninstallKey, std::move(dataUninstall));
     const auto& package = bundled_.at(static_cast<int>(ProductRole::Extensions));
     try {
         extensionsInstance_ = mountProductService(package, profile_->plugin(ProductRole::Extensions),
@@ -797,7 +762,8 @@ Result<void> Workbench::checkRoleChange() const
 {
     if (!scheduler->isCurrentThread())
         return Result<void>::failure(makeError(ErrorCode::WrongThread, "Changing workbench roles requires the application thread."));
-    if (closing() || !kernel || !session || !desktopConfirmed_ || (roleChange_ && !roleChange_->isReady()))
+    if (closing() || !kernel || !session || !desktopConfirmed_ || (workspace_ && workspace_->current()) ||
+        (roleChange_ && !roleChange_->isReady()))
         return Result<void>::failure(makeError(ErrorCode::ContextClosing, "Workbench is starting, changing roles or closing."));
     return Result<void>::success();
 }
@@ -982,8 +948,11 @@ Task<void> Workbench::close()
     closePhase_ = ClosePhase::Preparing;
     closed_ = Promise<void>{};
     const auto settled = closed_.task();
+    if (const auto pending = activeOperation()) {
+        roleChange_ = checked(workspace_->completion(pending->id));
+        (void)workspace_->cancel(pending->id);
+    }
     if (roleChange_ && !roleChange_->isReady()) {
-        if (cancelUpdate_) cancelUpdate_();
         observeDelivery(roleChange_->thenOn(scheduler, [this](const Result<void>&) { prepareClose(); }),
                         closed_, "WORKBENCH_ROLE_DRAIN_DELIVERY_FAILED");
     } else prepareClose();

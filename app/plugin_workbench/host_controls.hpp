@@ -3,6 +3,7 @@
  */
 #pragma once
 #include "workbench.hpp"
+#include "workspace_extension_contract.hpp"
 #include <plugin_runtime/module/manager.hpp>
 #include <QApplication>
 #include <QPointer>
@@ -37,19 +38,20 @@ public:
         report_->setReadOnly(true);
         report_->setObjectName(QStringLiteral("WorkbenchHostReport"));
         layout->addWidget(report_);
-        cancel_ = new QPushButton(startupText("startup.cancelUpdate"), this);
-        cancel_->setObjectName(QStringLiteral("WorkbenchCancelPendingUpdate"));
+        cancel_ = new QPushButton(startupText("startup.cancelOperation"), this);
+        cancel_->setObjectName(QStringLiteral("WorkbenchCancelPendingOperation"));
         cancel_->hide();
         layout->addWidget(cancel_);
         connect(cancel_, &QPushButton::clicked, this, [this] {
             if (!available()) return;
-            if (displayedUpdate_.isEmpty() || displayedUpdate_ != host_.updateStatus()) {
+            const auto operation = host_.activeOperation();
+            if (!operation || operation->id != displayedOperation_) {
                 refresh();
                 return;
             }
-            const bool requested = host_.cancelPendingUpdate();
-            status_->setText(requested ? startupText("startup.cancelUpdateRequested")
-                                       : startupText("startup.cancelUpdateUnavailable"));
+            const bool requested = host_.lifecycle()->cancel(displayedOperation_).hasValue();
+            status_->setText(requested ? startupText("startup.cancelOperationRequested")
+                                       : startupText("startup.cancelOperationUnavailable"));
             cancel_->setEnabled(false);
             refresh();
         });
@@ -89,7 +91,7 @@ public:
         if (QSystemTrayIcon::isSystemTrayAvailable()) tray_.show();
         connect(&poll_, &QTimer::timeout, this, [this] {
             if (!available()) return;
-            if (!isVisible() && !accessible() && (host_.desktopDetached() || !host_.updateStatus().isEmpty()))
+            if (!isVisible() && !accessible() && (host_.desktopDetached() || host_.activeOperation().has_value()))
                 present();
             else if (isVisible()) refresh();
         });
@@ -191,14 +193,17 @@ private:
             lines.append(startupText("startup.generationCapacity").arg(used).arg(limit).arg(remaining));
             if (remaining <= 8) lines.append(startupText("startup.generationWarning"));
         } else lines.append(startupText("startup.capacityUnavailable"));
-        const auto update = host_.updateStatus();
-        if (update != displayedUpdate_) cancel_->setEnabled(true);
-        displayedUpdate_ = update;
-        if (update.isEmpty()) {
-            cancel_->hide();
-        } else {
-            lines.append(startupText("startup.updateProgress").arg(update));
+        if (const auto current = host_.activeOperation()) {
+            if (current->id != displayedOperation_) cancel_->setEnabled(true);
+            displayedOperation_ = current->id;
+            const auto label = current->phase == host::Phase::Waiting ? startupText("startup.operationWaiting")
+                                                                      : startupText("startup.operationApplying");
+            lines.append(startupText("startup.operationProgress").arg(label.arg(
+                QString::fromStdString(current->request.moduleId))));
             cancel_->show();
+        } else {
+            displayedOperation_ = {};
+            cancel_->hide();
         }
         for (const auto& row : state.instances) {
             const auto name = std::find_if(state.names.begin(), state.names.end(), [&](const auto& entry) {
@@ -238,7 +243,7 @@ private:
     QPushButton* cancel_ = nullptr;
     QPushButton* manager_ = nullptr;
     QPushButton* logs_ = nullptr;
-    QString displayedUpdate_;
+    OperationId displayedOperation_;
     bool reminded_ = false;
 };
 } // namespace plugin_runtime::workbench

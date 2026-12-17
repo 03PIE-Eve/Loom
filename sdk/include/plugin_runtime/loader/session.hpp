@@ -75,8 +75,8 @@ public:
     ConfigurationSession& operator=(const ConfigurationSession&) = delete;
     /** @brief 解析、schema、驱动能力检查和目标差异；不挂载、不接受、不保存。 */
     Result<ConfigurationDraft> preview(const std::string& text) const;
-    /** @brief 本会话候选按 CAS 接受，成功后立即跟踪至 Store；运行结果仍异步。 */
-    Result<AcceptedTarget> apply(const ConfigurationDraft& draft);
+    /** @brief 按 CAS 接受候选并跟踪保存。可要求同一计划重建指定插件的已启用实例。 */
+    Result<AcceptedTarget> apply(const ConfigurationDraft& draft, std::string recreatePlugin = {});
     /** @brief 基于当前目标修改路径的本地启用标志，仍走完整校验和 CAS。 */
     Result<AcceptedTarget> setEnabled(const std::string& path, bool enabled, std::uint64_t expectedRevision);
     /** @brief 从冻结定义取得模块归属，追加顶层实例并走完整 schema/预检/CAS；不装载新模块。 */

@@ -35,6 +35,23 @@ public:
     virtual QObject* create(const QString& pluginId) = 0;
 };
 
+/** @brief 插件在创建实例前声明的类型化服务。每个插件最多各 128 个依赖和输出。 */
+struct QtServices {
+    std::vector<ServiceRequirement> dependencies;
+    std::vector<ServiceOutput> outputs;
+};
+
+/** @brief 普通工作区包可在工厂根对象实现此接口。每代协商一次，同代所有实例共享声明。
+ * 仅返回指定插件的静态契约，不创建实例、不访问服务或处理事件。宿主固定的角色契约不接受覆盖。
+ */
+class IQtServicePluginV1 {
+public:
+    /** @brief 所有权属于加载器管理的根对象。 */
+    virtual ~IQtServicePluginV1() = default;
+    /** @brief 返回该插件的全部强依赖与托管输出。 */
+    virtual QtServices services(const QString& pluginId) const = 0;
+};
+
 /** @brief 可选工厂接口。仅在显式彻底卸载时，且宿主已停止该插件实例后调用。
  * 配置是已审阅工作区实例的只读 JSON 对象。方法须同步且可安全重试，只处理插件
  * 自有的数据。不得创建实例、处理事件循环、删除/转移 root 或保留借用的参数。
@@ -46,6 +63,7 @@ public:
     virtual plugin_runtime::Result<void> deleteLocalData(const QString& pluginId, const QStringList& configurations) = 0;
 };
 } // namespace plugin_runtime::module
+Q_DECLARE_INTERFACE(plugin_runtime::module::IQtServicePluginV1, "org.pluginruntime.IQtServicePluginV1/1.0")
 Q_DECLARE_INTERFACE(plugin_runtime::module::IQtPluginDataUninstallV1, "org.pluginruntime.IQtPluginDataUninstallV1/1.0")
 Q_DECLARE_INTERFACE(plugin_runtime::module::IQtPluginV1, "org.pluginruntime.IQtPluginV1/1.0")
 Q_DECLARE_INTERFACE(plugin_runtime::module::IQtInstanceV1, "org.pluginruntime.IQtInstanceV1/1.0")

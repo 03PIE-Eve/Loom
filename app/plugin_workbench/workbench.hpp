@@ -3,6 +3,7 @@
  */
 #pragma once
 #include "desktop_contract.hpp"
+#include "lifecycle_types.hpp"
 #include "desktop_selection.hpp"
 #include "desktop_text.hpp"
 #include "bundle_overlays.hpp"
@@ -16,6 +17,8 @@ namespace plugin_runtime::workbench {
 struct PlatformUpdateSetup;
 class DesktopExtensions;
 class HostWorkspace;
+class WorkspaceAccess;
+struct WorkspacePolicy;
 /** @brief 保存准备可撤回，进入排空后仅等待资源清理结果。 */
 enum class ClosePhase { Open, Preparing, Draining, Closed };
 /** @brief 保留启动失败归属，回退决策独立于诊断字符串。 */
@@ -44,10 +47,10 @@ public:
     Task<void> stopLogs();
     /** @brief 从已确认的同一运行定义建立新归档，恢复桌面订阅。 */
     Task<void> resumeLogs();
-    /** @brief 显示已审阅更新的模块和阶段，无操作时返回空串。 */
-    QString updateStatus() const;
-    /** @brief 向当前更新请求取消，事务的最终结果仍由宿主收取。 */
-    bool cancelPendingUpdate();
+    /** @brief 仅供本进程可信装配端查询工作区操作，所有权由工作台保留。 */
+    WorkspaceAccess* lifecycle() const;
+    /** @brief 最小宿主独立于管理器展示活动操作。 */
+    std::optional<host::OperationSnapshot> activeOperation() const;
     /** @brief 是否可从托盘发起桌面恢复。 */
     bool desktopDetached() const { return desktopDetached_; }
     /** @brief 日志当前是否有可写入口。 */
@@ -88,10 +91,8 @@ private:
                                  module::QtPlugin contract, RuntimeId& runtimeId);
     /** @brief 首次登记扩展管理器和宿主操作端口。 */
     Task<void> mountWorkspaceExtensions();
-    /** @brief 两代均显式支持空闲换代时交给受控事务。 */
-    Task<void> replaceInstalled(const extensions::ReviewedPackage& review, const QString& fingerprint);
-    /** @brief 预览安装将影响的运行代次、依赖和配置，返回确认指纹。 */
-    Result<ui::ExtensionImpact> previewInstalled(const QString& moduleId, const QString& archiveHash);
+    /** @brief 把换版、桌面选择、删除数据和宿主关闭屏障装配到当前工作区。 */
+    WorkspacePolicy workspacePolicy();
     /** @brief 启动与恢复共用同一工作区，只向桌面提供当前配置和实际运行身份。 */
     Result<void> bindDesktopWorkspace();
     /** @brief 只为交互层打开桌面，初次装配工作区已由宿主完成。 */
@@ -108,8 +109,6 @@ private:
     std::shared_ptr<DesktopBootstrap> bootstrap_;
     std::shared_ptr<DesktopExtensions> desktopExtensions_;
     std::optional<Task<void>> roleChange_;
-    std::function<bool()> cancelUpdate_;
-    std::function<QString()> updateStatus_;
     RealmMap workbenchServices_;
     RuntimeId logRuntime_;
     std::optional<Instance> logInstance_;

@@ -100,8 +100,9 @@ public:
     ConfigurationCoordinator(const ConfigurationCoordinator&) = delete;
     /** @brief 不允许覆盖尚未完成的驱动和目标账目。 */
     ConfigurationCoordinator& operator=(const ConfigurationCoordinator&) = delete;
-    /** @brief 接受完整目标；检查 expectedDesiredRevision，预检重入后再次检查 CAS 和关闭门禁。 */
-    Result<AcceptedTarget> accept(ValidatedCandidate target, std::uint64_t expectedDesiredRevision);
+    /** @brief 接受完整目标；重建意图仅属于本次计划，不改变启用配置或下一次协调。 */
+    Result<AcceptedTarget> accept(ValidatedCandidate target, std::uint64_t expectedDesiredRevision,
+                                  std::string recreatePlugin = {});
     /** @brief owner 读取目标及实际快照；运行查询失败通过 runningError 报告，期望目标仍可读取。 */
     Result<CoordinatorSnapshot> snapshot() const;
     /** @brief 同步关门并优先请求驱动停止，同时等待在途回执和真实关闭证据。 */

@@ -3,6 +3,7 @@
  */
 #pragma once
 #include "workspace_extension_contract.hpp"
+#include "lifecycle.hpp"
 #include <plugin_runtime/host/workspace_purge.hpp>
 #include <plugin_runtime/loader/kernel_driver.hpp>
 
@@ -21,8 +22,18 @@ struct HostResident {
     ui::Localization localization;
 };
 
+/** @brief 装配端提供与产品绑定的操作。管理器和普通插件都不持有此表。 */
+struct WorkspacePolicy {
+    QString contract;
+    std::function<Result<void>()> admit;
+    std::function<Result<host::Execution>(const extensions::ReviewedPackage&, const host::OperationPreview&)> replace;
+    std::function<Result<void>(const QString&)> releaseDesktop;
+    std::function<Result<bool>(const extensions::Package&)> canDeleteLocalData;
+    std::function<Result<void>(const extensions::Package&, const QStringList&)> deleteLocalData;
+};
+
 /** @brief 宿主私有实现。工作区只打开一次，管理器只获得 WorkspaceAccess 弱引用。 */
-class HostWorkspace final : public WorkspaceAccess {
+class HostWorkspace final : public WorkspaceAccess, public std::enable_shared_from_this<HostWorkspace> {
 public:
     using Load = std::function<Result<LoadedWorkspaceRuntime>(const extensions::Package&, extensions::ExtensionSource)>;
     using Log = std::function<void(std::string, ui::OutputLevel, ui::OutputDiagnostic)>;
@@ -30,7 +41,7 @@ public:
     HostWorkspace(std::shared_ptr<IScheduler> scheduler, std::shared_ptr<Kernel> kernel,
                   std::shared_ptr<extensions::ICatalog> catalog, std::unique_ptr<WorkspacePurgeRegistry> protection,
                   Load load, Log log = {},
-                  QVector<extensions::Package> bundled = {}, extensions::Language language = {});
+                  QVector<extensions::Package> bundled = {}, extensions::Language language = {}, WorkspacePolicy policy = {});
     /** @brief 从工作区目标选择已装包，缺失模块保留不可用定义。成功后由调用者接受初始目标。 */
     Result<void> open(const loader::ParsedConfiguration& target, const std::optional<extensions::Package>& developer,
                       std::shared_ptr<loader::IConfigurationWriter> writer, loader::ConfigurationFileSnapshot baseline,
@@ -46,25 +57,54 @@ public:
                                     ui::ExtensionOutputSource outputSource);
     /** @brief 管理视图只获得拷贝，不能取得运行工厂。 */
     std::map<QString, WorkspaceResident> residents() const override;
+    /** @brief 合并目录、会话及真实内核状态，查询不触发回收。 */
+    Result<WorkspaceInventory> inventory() const override;
+    /** @brief 未安装、无配置或无运行代均返回可区分的值快照。 */
+    Result<host::PluginSnapshot> inspect(const QString& moduleId) const override;
+    /** @brief 所有管理操作共用同一确认协议。 */
+    Result<ui::ExtensionImpact> preview(const WorkspaceChange& change) const override;
+    /** @brief 宿主保留操作所需的审阅文件和执行器直到真实结算。 */
+    Result<OperationId> submit(WorkspaceChange change, const QString& fingerprint) override;
+    /** @brief 仅在未关闭的宿主线程查询活动编号。 */
+    std::optional<OperationId> current() const { return lifecycle_.current(); }
+    /** @brief 管理器重挂后仍能查询同一回执。 */
+    Result<host::OperationSnapshot> observe(OperationId id) const override { return lifecycle_.observe(id); }
+    /** @brief 等待期间立即撤回，执行期由底层决定是否可撤回。 */
+    Result<void> cancel(OperationId id) override { return lifecycle_.cancel(id); }
+    /** @brief 关闭屏障等待相同的完成任务。 */
+    Result<Task<void>> completion(OperationId id) const override { return lifecycle_.completion(id); }
+    /** @brief 数据删除必须由原生插件显式承诺并有可追踪的工作区。 */
+    bool canDeleteData(const extensions::Package& package) const override;
     /** @brief 原生运行定义登记一次，再启用同一映像时恢复其定义。 */
-    Result<loader::PluginModule> attach(const extensions::Package& package, const std::string& alias) override;
+    Result<loader::PluginModule> attach(const extensions::Package& package, const std::string& alias);
     /** @brief 以当前驱动的不可变定义为准查询模块。 */
-    Result<loader::PluginModule> module(const std::string& plugin) const override;
+    Result<loader::PluginModule> module(const std::string& plugin) const;
     /** @brief 撤销或恢复既有登记，不移除驻留记录。 */
-    Result<void> setAvailable(const std::string& plugin, loader::PluginModule module, bool enabled) override;
+    Result<void> setAvailable(const std::string& plugin, loader::PluginModule module, bool enabled);
     /** @brief 清理能力随工作区租约生效，管理器重挂不改变登记。 */
-    bool tracksDataRemoval() const override { return session_ && scopeRecorded_ && protection_->active(); }
+    bool tracksDataRemoval() const { return session_ && scopeRecorded_ && protection_->active(); }
     /** @brief 按宿主真实目标和磁盘基线准备跨工作区清理计划。 */
-    Result<std::shared_ptr<WorkspacePurgePlan>> planDataRemoval(const extensions::Package& package) const override;
+    Result<std::shared_ptr<WorkspacePurgeRegistry::Purge>> planDataRemoval(const extensions::Package& package) const;
     /** @brief 返回当前工作区的协调和保存快照。 */
-    Result<loader::SessionSnapshot> snapshot() const override;
+    Result<loader::SessionSnapshot> snapshot() const;
     /** @brief 对调用方给出的规范目标执行预览与修订校验。 */
-    Result<loader::AcceptedTarget> apply(const loader::ParsedConfiguration& target) override;
+    Result<loader::AcceptedTarget> apply(const loader::ParsedConfiguration& target);
     /** @brief 由原会话处理持久化冲突。 */
-    Result<Task<loader::SaveReport>> save(std::uint64_t revision) override;
+    Result<Task<loader::SaveReport>> save(std::uint64_t revision);
     /** @brief 返回宿主拥有的已登记资源，即使管理器退役也可查询。 */
     ui::Localization localization(const QString& moduleId) const;
 private:
+    friend class WorkspaceTransaction;
+    /** @brief 一次合并全目录或指定模块所需的内核与工作区快照。 */
+    Result<WorkspaceInventory> collect(const QString& requested = {}) const;
+    /** @brief 从工作区目标和已安装选择读取用于核验的快照，不混入当前操作的展示状态。 */
+    Result<host::PluginSnapshot> readState(const std::string& id) const;
+    /** @brief 预览和提交基于同一准入与范围判断。 */
+    Result<host::OperationPreview> plan(const WorkspaceChange& change) const;
+    /** @brief 只在当前编号仍有效时继续推进。 */
+    void schedule(OperationId id);
+    /** @brief 取得安全点后执行一次变更，重读当前选择。 */
+    Result<host::Execution> start(const WorkspaceChange& change, const host::OperationPreview& plan);
     /** @brief 按来源装载、构建定义、发布登记。初次装配和运行时安装共用此路径。 */
     Result<loader::ConfiguredPlugin> registerPackage(const extensions::Package& package, const std::string& alias,
                                                       extensions::ExtensionSource source);
@@ -80,5 +120,7 @@ private:
     std::map<QString, HostResident> resident_;
     std::shared_ptr<loader::KernelReconcileDriver> driver_;
     std::shared_ptr<loader::ConfigurationSession> session_;
+    WorkspacePolicy policy_;
+    host::LifecycleService lifecycle_;
 };
 }

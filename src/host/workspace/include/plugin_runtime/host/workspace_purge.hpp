@@ -2,7 +2,8 @@
  * @brief 跟踪用户目录内的工作区文件，以宿主租约保护跨进程数据清理。
  */
 #pragma once
-#include "workspace_extension_contract.hpp"
+#include <plugin_runtime/extensions/catalog.hpp>
+#include <plugin_runtime/loader/session.hpp>
 #include <plugin_runtime/loader/qt_file.hpp>
 #include <QDir>
 #include <QLockFile>
@@ -31,14 +32,16 @@ public:
         std::optional<loader::ConfigurationFileVersion> written;
     };
 
-    /** @brief 宿主持有离线修改及独占门锁，管理器只获得计划操作。 */
-    struct Purge final : WorkspacePurgePlan {
+    /** @brief 宿主持有离线修改及独占门锁，直至卸载事务提交或回滚。 */
+    struct Purge {
+        QStringList configurations;
+        std::string currentAlias;
         std::unique_ptr<QLockFile> gate;
         std::vector<OfflineEdit> offline;
         /** @brief 写入离线配置，遇到文件冲突时停止。 */
-        Result<void> applyOffline() override;
+        Result<void> applyOffline();
         /** @brief 保留事务开始后的外部编辑，恢复其余已写入的配置。 */
-        Result<void> restoreOffline() override;
+        Result<void> restoreOffline();
     };
 
     /** @brief 排除其他活动宿主，逐一验证受影响的离线配置及当前磁盘版本。 */
