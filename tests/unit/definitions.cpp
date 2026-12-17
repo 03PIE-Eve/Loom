@@ -15,9 +15,11 @@ using namespace plugin_runtime::loader;
         if (!(x))                                                                                                      \
             throw std::runtime_error(std::string(#x) + " at " + std::to_string(__LINE__));                             \
     } while (false)
+/** @brief 记录配置写入次数，用于识别被拒绝的请求是否误改持久状态。 */
 struct Writer : IConfigurationWriter {
     ConfigurationFileSnapshot disk{{"memory/definitions.yaml", false, {}}, {}};
     int calls = 0;
+    /** @brief 核对目标路径并回传规范化配置，供保存结果与期望修订对照。 */
     Task<ConfigurationFileCommit> commit(std::shared_ptr<const ValidatedCandidate> target,
                                          ConfigurationFileVersion expected) override
     {
@@ -29,10 +31,12 @@ struct Writer : IConfigurationWriter {
         return result.task();
     }
 };
+/** @brief 只改变配置值，保持条目和插件标识固定。 */
 std::string text(const char* value = "old")
 {
     return std::string("formatVersion: 1\nplugins: [{id: item, plugin: p, config: ") + value + "}]\n";
 }
+/** @brief 在同一内核中分别记录校验次数与真正的激活次数。 */
 struct Scene {
     std::shared_ptr<testing::FakeScheduler> scheduler = std::make_shared<testing::FakeScheduler>();
     std::shared_ptr<Kernel> kernel = std::make_shared<Kernel>(scheduler);
@@ -45,6 +49,7 @@ struct Scene {
                                                return completedTask();
                                            })
                           .value();
+    /** @brief 每次创建独立的定义目录，即使校验规则相同也具有不同身份。 */
     std::shared_ptr<const ConfigurationDefinitions> table(const std::string& accept = "old")
     {
         return ConfigurationDefinitions::create(
@@ -59,7 +64,9 @@ struct Scene {
                      runtime}})
             .value();
     }
+    /** @brief 按确定的调度顺序推进所有就绪工作。 */
     void run() { scheduler->runUntilIdle(30000).value(); }
+    /** @brief 确认测试内核没有未清理的实例。 */
     void close()
     {
         auto closed = kernel->close();
@@ -74,6 +81,7 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
     mutable std::function<void()> onRead;
     mutable std::function<void()> onSnapshot;
     int preflights = 0;
+    /** @brief 允许在读目录时重入一次，以复核返回值和会话寿命。 */
     std::shared_ptr<const ConfigurationDefinitions> configurationDefinitions() const override
     {
         auto hook = std::exchange(onRead, {});
@@ -81,6 +89,7 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
             hook();
         return current;
     }
+    /** @brief 只在检查入口执行一次目录变更钩子，记录预检是否被调用。 */
     Result<void> preflight(const ValidatedCandidate&, const ReconcileIntent&) override
     {
         ++preflights;
@@ -89,16 +98,19 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
             hook();
         return Result<void>::success();
     }
+    /** @brief 空计划隔离目录校验与实际运行时动作。 */
     Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&, const ReconcileIntent&) override
     {
         return Result<std::vector<EntryOperation>>::success({});
     }
+    /** @brief 同步结算驱动回执，不创建业务实例。 */
     Task<StepReport> apply(EntryOperation, std::shared_ptr<const ValidatedCandidate>, std::uint64_t) override
     {
         Promise<StepReport> result;
         result.resolve({});
         return result.task();
     }
+    /** @brief 在读取运行快照时注入一次目录更换或会话关闭。 */
     Result<std::vector<RunningEntry>> snapshot() const override
     {
         auto hook = std::exchange(onSnapshot, {});
@@ -106,6 +118,7 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
             hook();
         return Result<std::vector<RunningEntry>>::success({});
     }
+    /** @brief 协议替身不拥有实例，关闭时可立即报告静止。 */
     Task<CleanupReport> close() override
     {
         Promise<CleanupReport> result;
@@ -113,6 +126,7 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
         return result.task();
     }
 };
+/** @brief 候选复制保留定义身份，同内容的新目录不能接收旧候选。 */
 void basic()
 {
     Scene s;
@@ -134,6 +148,7 @@ void basic()
     CHECK(!view->validate(std::move(source)).hasValue());
     s.close();
 }
+/** @brief 拒绝缺失或重复声明、失效运行定义和外部内核的目录。 */
 void invalid()
 {
     Scene s;
@@ -159,6 +174,7 @@ void invalid()
     CHECK(done.tryResult()->value().quiescent);
     s.close();
 }
+/** @brief 配置声明必须覆盖运行定义要求的服务版本及能力。 */
 void contracts()
 {
     Scene s;
@@ -175,6 +191,7 @@ void contracts()
     CHECK(!ConfigurationDefinitions::create({{{"p", {}, schema}, s.runtime, {extra, extra}}}).hasValue());
     s.close();
 }
+/** @brief 驱动在规划或激活前拒绝其他目录生成的候选。 */
 void driver()
 {
     Scene s;
@@ -195,6 +212,7 @@ void driver()
     CHECK(closed.tryResult()->value().quiescent);
     s.close();
 }
+/** @brief 沿用同一目录完成预览、提交、增设实例、停用和保存。 */
 void session()
 {
     Scene s;
@@ -220,6 +238,7 @@ void session()
     CHECK(done.tryResult()->hasValue() && s.writer->calls == 1);
     s.close();
 }
+/** @brief 撤下再恢复安装包时，保留业务配置和无关实例的运行代。 */
 void installedAvailability()
 {
     Scene s;
@@ -285,6 +304,7 @@ void constructors()
     CHECK(stopped.tryResult()->value().quiescent && done.tryResult()->value().quiescent);
     s.close();
 }
+/** @brief 协调器在预检前后均复核目录身份，拒绝失效目标后允许重新提交。 */
 void coordinator(bool change)
 {
     Scene s;
@@ -307,6 +327,7 @@ void coordinator(bool change)
     CHECK(done.tryResult()->value().quiescent);
     s.close();
 }
+/** @brief 目录在预览或提交前变化时，旧草稿不得占用修订或触发保存。 */
 void staleDraft(bool duringPreview)
 {
     Scene s;
@@ -338,6 +359,7 @@ void staleDraft(bool duringPreview)
     CHECK(done.tryResult()->hasValue());
     s.close();
 }
+/** @brief 候选保留来源身份，不能延长目录与校验回调的寿命。 */
 void lifetime()
 {
     std::weak_ptr<int> lifetime;
@@ -359,6 +381,7 @@ void lifetime()
     auto candidate = table->validate(parseConfiguration(text()).value()).value();
     CHECK(!table && lifetime.expired() && candidate.hasDefinitionIdentity());
 }
+/** @brief 读取插件列表时重入销毁会话，已开始的读取仍能返回稳定值。 */
 void readReentry()
 {
     Scene s;
@@ -375,6 +398,7 @@ void readReentry()
     CHECK(names.value() == std::vector<std::string>{"p"} && !session && closed->tryResult()->hasValue());
     s.close();
 }
+/** @brief 读取快照期间关闭会话或更换目录时，预览必须失效。 */
 void snapshotReentry(bool close)
 {
     Scene s;
@@ -397,6 +421,7 @@ void snapshotReentry(bool close)
     CHECK(closed->tryResult()->hasValue());
     s.close();
 }
+/** @brief 目录访问抛错时保留原修订并允许正常关闭。 */
 void getterFailure()
 {
     Scene s;
@@ -416,6 +441,7 @@ void getterFailure()
     CHECK(done.tryResult()->hasValue());
     s.close();
 }
+/** @brief 按 CTest 场景名执行单项定义校验并报告失败原因。 */
 int main(int argc, char** argv)
 {
     try {

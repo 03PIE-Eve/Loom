@@ -77,7 +77,18 @@ foreach ($plugin in $plugins) {
 ./tools/test-platform-sources.ps1 -PluginRoot .. -ExpectedCommits ($pins | ConvertTo-Json -Compress)
 ```
 
-手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。[host.live_update](../tests/host/live) 从桌面同一套扩展管理入口安装文档包、三版提供者和独立增强包。文档将未保存草稿写入临时文件，持有文件和服务调用，直到卸载增强包后再提交导出。提供者重建失败后，安装增强包应等待显式恢复。随后停用和启用提供者，在提供者有在途调用时取消一次更新，确认原调用仍可完成，将 A 换成 B，检查 C 激活失败后恢复 B。卸载增强包后核对导出文件、草稿、实例 ID 和 epoch。第二个进程复核文档、B 和已移除的增强包。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
+手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。
+
+### 七类操作与独立业务包验收
+
+[host.live_update](../tests/host/live) 通过桌面使用的扩展管理入口安装文档包、提供者的三个版本和独立增强包。
+
+1. 文档将未保存草稿写入临时文件。保持文件打开、服务调用在途，并继续编辑草稿。
+2. 模拟提供者重建失败。安装增强包后它应保持等待，显式恢复提供者后才可使用增强功能。
+3. 停用并启用提供者。持有一次服务调用时取消换版，确认原调用仍能完成。将 A 换成 B，再让 C 激活失败，检查服务响应和实际运行代均已恢复至 B。
+4. 卸载增强包后提交导出。核对导出文件、最新草稿、文档实例 ID 和 epoch。第二个进程复核文档、B 和已移除的增强包。
+
+[主仓第 111 号变更的源码联调](https://github.com/03PIE-Eve/Loom/actions/runs/49945374260)通过 20 项 SDK 检查、1 项容量测试以及 235 项跨仓测试。下载 source-integration-evidence 后，先核对 sources.json 中的四仓提交，再查看 platform.xml 里的 host.live_update。platform.install_journal 单独模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
 
 ## 2.0.0 发行验收与边界
 

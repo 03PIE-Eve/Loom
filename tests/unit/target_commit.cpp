@@ -15,20 +15,24 @@ using plugin_runtime::loader::detail::TargetCommitAccess;
         if (!(x))                                                                                                      \
             throw std::runtime_error(std::string(#x) + " at " + std::to_string(__LINE__));                             \
     } while (false)
+/** @brief 计数调度器边界调用，验证同步发布期间不会重入外部逻辑。 */
 struct Scheduler final : IScheduler {
     testing::FakeScheduler queue;
     mutable int boundaries = 0;
     mutable std::function<void()> onOpen;
+    /** @brief 记录投递并交给受控队列，任务只在测试推进时执行。 */
     bool post(ScheduledJob job) override
     {
         ++boundaries;
         return queue.post(std::move(job));
     }
+    /** @brief 保留真实的线程归属判断并记录查询。 */
     bool isCurrentThread() const noexcept override
     {
         ++boundaries;
         return queue.isCurrentThread();
     }
+    /** @brief 允许在开放性检查时触发一次关闭或嵌套查询。 */
     bool isOpen() const override
     {
         ++boundaries;
@@ -38,28 +42,34 @@ struct Scheduler final : IScheduler {
         return queue.isOpen();
     }
 };
+/** @brief 用可控的协调回执区分空闲、已排队与执行中三种状态。 */
 struct Driver final : IReconcileDriver {
     bool hold = false;
     int checks = 0;
     Promise<StepReport> pending;
+    /** @brief 记录预检次数，发布准备好的目标时不应重新预检。 */
     Result<void> preflight(const ValidatedCandidate&, const ReconcileIntent&) override
     {
         ++checks;
         return Result<void>::success();
     }
+    /** @brief 需要制造在途操作时只安排一次重启。 */
     Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&, const ReconcileIntent&) override
     {
         return Result<std::vector<EntryOperation>>::success(
             hold ? std::vector<EntryOperation>{{"item", ChangeKind::Restart}} : std::vector<EntryOperation>{});
     }
+    /** @brief 由测试决定已受理操作何时结算。 */
     Task<StepReport> apply(EntryOperation, std::shared_ptr<const ValidatedCandidate>, std::uint64_t) override
     {
         return pending.task();
     }
+    /** @brief 替身只控制提交时序，没有实际运行实例。 */
     Result<std::vector<RunningEntry>> snapshot() const override
     {
         return Result<std::vector<RunningEntry>>::success({});
     }
+    /** @brief 关闭时立即报告替身资源已经静止。 */
     Task<CleanupReport> close() override
     {
         Promise<CleanupReport> done;
@@ -67,18 +77,21 @@ struct Driver final : IReconcileDriver {
         return done.task();
     }
 };
+/** @brief 独立控制磁盘写入时机，模拟旧修订晚于新目标完成保存。 */
 struct Writer final : IConfigurationWriter {
     ConfigurationFileSnapshot disk{{"memory/config.yaml", false, {}}, {}};
     bool hold = false;
     int calls = 0;
     std::shared_ptr<const ValidatedCandidate> writing;
     Promise<ConfigurationFileCommit> pending;
+    /** @brief 将本次写入的目标作为已持久化版本交还存储层。 */
     void complete()
     {
         disk = {{disk.version.path, true, std::string(64, static_cast<char>('a' + calls % 5))},
                 writing->source().normalizedYaml()};
         pending.resolve({FileCommitOutcome::Committed, disk, {}});
     }
+    /** @brief 保存本次目标和完成信号，按场景立即完成或延后确认。 */
     Task<ConfigurationFileCommit> commit(std::shared_ptr<const ValidatedCandidate> value,
                                          ConfigurationFileVersion) override
     {
@@ -90,6 +103,7 @@ struct Writer final : IConfigurationWriter {
         return pending.task();
     }
 };
+/** @brief 用同一份插件声明生成配置不同的有效目标。 */
 ValidatedCandidate candidate(const char* value)
 {
     return validateCandidate(
@@ -99,19 +113,23 @@ ValidatedCandidate candidate(const char* value)
                {{"p", {}, [](const std::string&) { return Result<void>::success(); }}})
         .value();
 }
+/** @brief 使协调器和存储层共享调度线程及目标身份。 */
 struct Scene {
     std::shared_ptr<Scheduler> scheduler = std::make_shared<Scheduler>();
     std::shared_ptr<Driver> driver = std::make_shared<Driver>();
     std::shared_ptr<Writer> writer = std::make_shared<Writer>();
     ConfigurationCoordinator coordinator{scheduler, driver};
     ConfigurationStore store{scheduler, writer, writer->disk};
+    /** @brief 排空就绪任务，保留测试主动挂起的回执。 */
     void run() { scheduler->queue.runUntilIdle(10000).value(); }
+    /** @brief 让存储层跟踪协调器已接受的同一目标和修订。 */
     AcceptedTarget accept(const char* value, std::uint64_t revision)
     {
         auto result = coordinator.accept(candidate(value), revision).value();
         store.track(coordinator.snapshot().value().desired, result.revision).value();
         return result;
     }
+    /** @brief 恢复写入并检查协调与存储双方都已关闭。 */
     void close()
     {
         writer->hold = false;
@@ -121,6 +139,7 @@ struct Scene {
         CHECK(a.tryResult()->value().quiescent && b.tryResult()->hasValue());
     }
 };
+/** @brief 只有宿主线程能发布已准备目标，重复发布不产生额外修订。 */
 void commit()
 {
     Scene s;
@@ -157,6 +176,7 @@ void commit()
     CHECK(third.settled.tryResult()->value().revision == 3);
     s.close();
 }
+/** @brief 放弃准备或遇到目标身份冲突时，原目标仍可继续使用。 */
 void abortPreparation()
 {
     Scene s;
@@ -189,6 +209,7 @@ void abortPreparation()
     CHECK(done.tryResult()->hasValue());
     s.close();
 }
+/** @brief 进行中的协调或关闭流程不得被新的同步目标覆盖。 */
 void busy()
 {
     Scene s;
@@ -211,6 +232,7 @@ void busy()
     CHECK(closed->tryResult()->value().quiescent && s.store.snapshot().value().desiredRevision == 1);
     s.close();
 }
+/** @brief 旧修订保存完成后，新目标仍需单独保存才能清除未保存标记。 */
 void writing()
 {
     Scene s;
@@ -238,6 +260,7 @@ void writing()
     CHECK(current.tryResult()->value().revision == 2 && !s.store.snapshot().value().dirty);
     s.close();
 }
+/** @brief 准备存储期间重入关闭协调器时，双方都不能推进修订。 */
 void reentry()
 {
     Scene s;
@@ -252,6 +275,7 @@ void reentry()
     CHECK(s.store.snapshot().value().desiredRevision == 1 && s.writer->calls == 0);
     s.close();
 }
+/** @brief 按 CTest 场景名验证提交、放弃、重入和写入时序。 */
 int main(int argc, char** argv)
 {
     try {
