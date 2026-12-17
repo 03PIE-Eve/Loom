@@ -7,6 +7,10 @@ on:
         description: Optional JSON map of exact runtime-logs, workspace-extensions and desktop commits for source integration
         required: false
         type: string
+      ai-commits:
+        description: Optional JSON map of exact contracts, session and ui commits for the M1 consumer tests
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -52,7 +56,7 @@ permissions:
 jobs:
   sdk:
     runs-on: windows-2022
-    timeout-minutes: ${{ inputs.plugin-commits && 120 || 45 }}
+    timeout-minutes: ${{ (inputs.plugin-commits || inputs.ai-commits) && 120 || 45 }}
     steps:
       - name: Check out platform
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,10 +117,10 @@ jobs:
           cmake --build --preset ela-msvc-release
           if ($LASTEXITCODE -ne 0) { throw 'SDK build failed.' }
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
-          ctest --preset ela-msvc-release --no-tests=error -R '^(host\.(continuity|continuity_direct|continuity_cycles|lifecycle)|mk_a\.(simple|dynamic|failed_activation)|extensions\.package_companions|sdk\.(manifest_identity|workbench_prefix|fixture|installed_core_consumer|composition_.*|registration|scoped_timer)|p3\.qt_resources_scoped_timer|p3\.qt_connection_epochs|w6\.events_epoch|platform\.(configuration_cleanup|desktop_extensions|host_workspace|install_journal|offline_inspection|update_handoff|release_asset_acquisition|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_runtime_data_uninstall)$'
+          ctest --preset ela-msvc-release --no-tests=error --output-junit "$env:RUNNER_TEMP/sdk-checks.xml" -R '^(host\.(continuity|continuity_direct|continuity_cycles|lifecycle)|mk_a\.(simple|dynamic|failed_activation)|extensions\.package_companions|sdk\.(manifest_identity|workbench_prefix|fixture|installed_core_consumer|composition_.*|registration|scoped_timer)|p3\.qt_resources_scoped_timer|p3\.qt_connection_epochs|w6\.events_epoch|platform\.(configuration_cleanup|desktop_extensions|host_workspace|install_journal|offline_inspection|update_handoff|release_asset_acquisition|release_verification_report)|p3\.config_file_parsed_removal|p4\.qt_(preflight_sdk|runtime_data_uninstall))$'
           if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
           if ($env:FULL_CAPACITY -eq 'ON') {
-            ctest --preset ela-msvc-release -R '^mk_a\.qt_capacity$' --no-tests=error --verbose
+            ctest --preset ela-msvc-release -R '^mk_a\.qt_capacity$' --no-tests=error --output-junit "$env:RUNNER_TEMP/sdk-capacity.xml" --verbose
             if ($LASTEXITCODE -ne 0) { throw 'Qt generation capacity check failed.' }
           }
           if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { return }
@@ -138,6 +142,14 @@ jobs:
           [IO.Compression.ZipFile]::CreateFromDirectory($install, $bundle, [IO.Compression.CompressionLevel]::Optimal, $false)
           "path=$bundle" >> $env:GITHUB_OUTPUT
           "sdk=$install" >> $env:GITHUB_OUTPUT
+
+      - name: Keep SDK test results
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: sdk-checks
+          path: ${{ runner.temp }}/sdk-*.xml
+          if-no-files-found: warn
 
       - name: Upload SDK ZIP
         if: github.event_name != 'pull_request'
@@ -195,4 +207,55 @@ jobs:
           path: |
             build/source-integration/*/*.xml
             build/source-integration/*/*.json
+          if-no-files-found: warn
+
+      - name: Test Session and UI against the same installed SDK
+        if: "!cancelled() && github.event_name == 'workflow_dispatch' && inputs.ai-commits != '' && steps.archive.outcome == 'success'"
+        shell: pwsh
+        env:
+          AI_COMMITS: ${{ inputs.ai-commits }}
+          PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.archive.outputs.sdk }}
+          SDK_ZIP: ${{ steps.archive.outputs.path }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $pins = $env:AI_COMMITS | ConvertFrom-Json -AsHashtable
+          if ($pins.Count -ne 3) { throw 'Expected three AI repository commits.' }
+          $vs = $env:SDK_VS_ROOT
+          Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
+          $root = (New-Item -Type Directory -Path "$env:RUNNER_TEMP/ai").FullName
+          $env:LOOM_AI_CONTRACTS = "$root/install"
+          foreach ($name in 'Contracts', 'Session', 'UI') {
+            $hash = $pins[$name.ToLowerInvariant()]
+            if ($hash -isnot [string] -or $hash -cnotmatch '\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z') {
+              throw "Expected a full commit hash for $name."
+            }
+            git init "$root/$name"
+            git -C "$root/$name" fetch --depth=1 "https://github.com/03PIE-Eve/Loom-AI-$name.git" $hash
+            git -C "$root/$name" checkout --detach FETCH_HEAD
+            if ((git -C "$root/$name" rev-parse HEAD) -cne $hash) { throw "Unexpected $name checkout." }
+          }
+          @{ platform = $env:GITHUB_SHA; sdkSha256 = (Get-FileHash $env:SDK_ZIP).Hash; commits = $pins
+             tools = $env:VCToolsVersion } | ConvertTo-Json | Set-Content "$root/inputs.json" -Encoding utf8
+          cmake -S "$root/Contracts" -B "$root/headers" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL "-DCMAKE_PREFIX_PATH=$env:PLUGIN_RUNTIME_WORKBENCH_SDK;$env:PLUGIN_RUNTIME_QT5152_ROOT"
+          cmake --install "$root/headers" --prefix $env:LOOM_AI_CONTRACTS
+          foreach ($name in 'Session', 'UI') {
+            Push-Location "$root/$name"
+            try {
+              cmake --preset msvc-release
+              cmake --build --preset msvc-release
+              ctest --preset msvc-release --no-tests=error --output-junit "$root/$name.xml"
+              if (([xml](Get-Content "$root/$name.xml" -Raw)).SelectNodes('//skipped').Count) { throw "$name skipped tests." }
+            } finally { Pop-Location }
+          }
+
+      - name: Keep AI consumer results
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.ai-commits != ''
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: ai-consumer-tests
+          path: |
+            ${{ runner.temp }}/ai/*.xml
+            ${{ runner.temp }}/ai/inputs.json
           if-no-files-found: warn
