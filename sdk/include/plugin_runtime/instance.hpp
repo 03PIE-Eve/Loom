@@ -125,8 +125,10 @@ public:
      * @param prepare 只读旧值、旧配置和候选配置，验证完整差异后返回独立的新值或错误。
      * 禁止修改在线资源、等待或执行外部 I/O。提交区只交换值的所有权。
      */
-    template<class T, class Prepare> Result<ConfigCell<T>> bindConfig(T initial, Prepare prepare) const
+    template<class T> Result<ConfigCell<T>> bindConfig(T initial, typename ConfigCell<T>::Prepare prepare) const
     {
+        if (!prepare)
+            return Result<ConfigCell<T>>::failure(makeError(ErrorCode::InvalidArgument, "missing configuration callback"));
         auto binding = bindConfigErased(std::make_shared<T>(std::move(initial)),
             [prepare = std::move(prepare)](const void* value, const std::string& previous,
                                            const std::string& next) mutable {

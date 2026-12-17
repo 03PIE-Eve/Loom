@@ -26,6 +26,8 @@ ConfigValue readConfig(const std::weak_ptr<ConfigBinding>& binding);
 /** @brief 访问本代运行值。每次调用只取一次，已取得的值不会被下一次配置提交替换。 */
 template<class T> class ConfigCell final {
 public:
+    /** @brief 从当前值、原配置和目标配置构造独立候选。 */
+    using Prepare = std::function<Result<T>(const T&, const std::string&, const std::string&)>;
     /** @brief owner 线程在业务有效时读取。过期、冻结、错误线程均返回空指针。 */
     std::shared_ptr<T> read() const
     {

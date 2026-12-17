@@ -277,6 +277,28 @@ void dependencyLoss()
     app.finish().value();
 }
 
+/** @brief 拒绝空回调，激活失败的同代 Context 不得把失败配置当作生效值。 */
+void failedActivation()
+{
+    Fixture app;
+    std::optional<Context> saved;
+    const auto runtime = app.kernel.registerPlugin("fails", [&](Context context) {
+        if (saved) return completedTask();
+        const auto empty = context.bindConfig<int>(1, {});
+        if (!empty.hasValue() && empty.error().code == ErrorCode::InvalidArgument)
+            saved.emplace(context);
+        return failedTask(makeError(ErrorCode::ActivationFailed, "rejected"));
+    }).value();
+    const auto instance = app.kernel.mount(runtime, "rejected").value();
+    app.drain().value();
+    CHECK(instance.snapshot().value().state == InstanceState::Failed && saved);
+    CHECK(saved->config() == "rejected" && !saved->runningConfig().hasValue());
+    const auto retry = instance.retry().value();
+    app.drain().value();
+    CHECK(settled(retry.target).outcome == StableOutcome::Active && !saved->runningConfig().hasValue());
+    app.finish().value();
+}
+
 /** @brief 未声明能力的插件只接受原有换代路径。 */
 void ordinary()
 {
@@ -301,6 +323,7 @@ int main()
         rejection();
         preemption();
         dependencyLoss();
+        failedActivation();
         ordinary();
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
