@@ -27,17 +27,10 @@
 
 ## 独立运行
 
-在安装 SDK 的 `share/PluginRuntime/examples/runtime` 下取得组合示例及其独立 CMake 工程。
-用匹配 SDK 的 x64 MSVC 开发终端，以下命令以 Release 安装树为例。
+按 [SDK 指南的独立运行步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例) 从安装前缀根目录开始。
+夹具工程另在安装树调用 `registerOwned` 与 `ScopedTimer::interval`，核对实际导入库、
+计时和关闭后的资源状态。源码树中用以下命令复查同一份程序。
 
-```powershell
-$prefix = (Resolve-Path .).Path
-cmake -S "$prefix/share/PluginRuntime/examples/runtime" -B "$env:TEMP/loom-demo" -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$prefix" -DCMAKE_DISABLE_FIND_PACKAGE_Qt5=ON
-cmake --build "$env:TEMP/loom-demo"
-& "$env:TEMP/loom-demo/composition_demo.exe"
+```sh
+ctest --preset core-gcc-debug -R '^sdk[.](fixture|composition_demo)$' --no-tests=error
 ```
-
-项目从安装树根目录执行上述命令。外部测试可复用模板中固定 SDK 版本的 `find_package`，
-将测试目标链接到 `PluginRuntime::Testing`。源码树下用
-`ctest --preset core-gcc-debug -R '^sdk[.]fixture$' --no-tests=error`
-检查夹具本身。安装探针在独立目录中编译并运行夹具和组合示例，不使用预先配置的 Qt 工程。

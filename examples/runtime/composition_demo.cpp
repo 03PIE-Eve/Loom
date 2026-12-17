@@ -17,10 +17,12 @@ struct Editor {
 };
 
 /** @brief 启动普通插件，输入来自已提交的租约，公开输出前先创建可选能力。 */
-Runtime editorPlugin()
+Runtime editorPlugin(Task<void> flushed)
 {
     return definePlugin({ServiceOutput::of<Editor>({"editor"})},
-        [](Context ctx, ServiceRef<std::string> storage) {
+        [flushed](Context ctx, ServiceRef<std::string> storage) {
+            auto cleanup = ctx.onCleanup([flushed](CleanupContext) { return flushed; }, "save draft");
+            if (!cleanup.hasValue()) return failedTask(cleanup.error());
             auto editor = std::make_shared<Editor>();
             auto read = storage.withService([&](const std::string& text) { editor->draft = text; });
             if (!read.hasValue()) return failedTask(read.error());
@@ -40,7 +42,8 @@ int main()
     try {
         testing::Fixture app;
         const auto storage = app.publish({"storage"}, std::make_shared<std::string>("draft")).value();
-        auto plugin = app.kernel.registerRuntime("editor", editorPlugin()).value();
+        Promise<void> save;
+        auto plugin = app.kernel.registerRuntime("editor", editorPlugin(save.task())).value();
         auto instance = app.kernel.mount(plugin).value();
         app.drain().value();
         const auto epoch = instance.snapshot().value().epoch;
@@ -58,13 +61,20 @@ int main()
         expect(true);
         app.withdraw(exporter).value();
         expect(false);
+        const auto replacement = app.publish({"exporter"}, std::make_shared<int>(2)).value();
+        app.drain().value();
+        expect(true);
         auto stopped = instance.stop();
+        app.drain().value();
+        if (stopped.isReady()) throw std::runtime_error("editor stopped before draft was saved");
+        save.resolve();
         app.drain().value();
         if (!stopped.isReady() || !stopped.tryResult()->value().quiescent)
             throw std::runtime_error("editor cleanup incomplete");
+        app.withdraw(replacement).value();
         app.withdraw(storage).value();
         app.finish().value();
-        std::cout << "Editor epoch " << epoch << ": exporter off/on/off, draft preserved\n";
+        std::cout << "Editor epoch " << epoch << ": exporter off/on/off/on, draft preserved\n";
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

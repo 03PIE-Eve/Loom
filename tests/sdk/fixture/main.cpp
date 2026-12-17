@@ -1,6 +1,8 @@
 /** @file main.cpp
  * @brief 同一份源码在平台构建树和独立安装树验证测试夹具，不依赖宿主或 Qt。
  */
+#include <plugin_runtime/registration.hpp>
+#include <plugin_runtime/scoped_timer.hpp>
 #include <plugin_runtime/testing/fixture.hpp>
 #include <chrono>
 #include <cstdlib>
@@ -82,6 +84,44 @@ void blockedCleanup()
     fixture.finish().value();
 }
 
+/** @brief 通过安装树的 Core 导入库运行实际周期任务，停止后注册和唤醒同时失效。 */
+void scopedResources()
+{
+    Fixture fixture;
+    std::function<bool()> active;
+    int calls = 0;
+    const auto runtime = fixture.kernel.registerPlugin("counter", [&](Context owner) {
+        const auto route = registerOwned(owner, "tick", [&](OperationId, std::function<bool()> allowed) {
+            active = std::move(allowed);
+            return Result<void>::success();
+        }, [&](OperationId) {
+            active = {};
+            return completedTask();
+        });
+        if (!route.hasValue()) return failedTask(route.error());
+        return route.value().ready();
+    }).value();
+    const auto instance = fixture.kernel.mount(runtime).value();
+    fixture.drain().value();
+    const auto ready = instance.whenActiveAfter().tryResult();
+    CHECK(ready && ready->hasValue() && active && active());
+    const auto timer = ScopedTimer::interval(ready->value(), fixture.scheduler, fixture.clock, 1ms,
+        [&](CancellationToken) {
+            if (active && active()) ++calls;
+            return completedTask();
+        }).value();
+    fixture.drain().value();
+    CHECK(timer.ready().isReady() && timer.ready().tryResult()->hasValue());
+    fixture.advance(1ms).value();
+    CHECK(calls == 1);
+    const auto stopped = instance.stop();
+    fixture.drain().value();
+    CHECK(stopped.isReady() && stopped.tryResult()->value().quiescent && !active);
+    fixture.advance(10ms).value();
+    CHECK(calls == 1);
+    fixture.finish().value();
+}
+
 /** @brief 预算覆盖时钟与后续队列，拒绝一次投递后仍能继续接收任务。 */
 void delivery()
 {
@@ -114,6 +154,7 @@ int main()
         CHECK(replay() == expected);
         CHECK(replay() == expected);
         blockedCleanup();
+        scopedResources();
         delivery();
         std::cout << "Fixture: Pending -> Failed -> Active -> Pending -> Active -> Disposed (twice)\n";
         return EXIT_SUCCESS;
