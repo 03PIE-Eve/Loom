@@ -1,4 +1,6 @@
-/** Exercise the installed desktop SDK through its archive, kernel and real Qt window. */
+/** @file desktop_consumer.cpp
+ * @brief 从已安装的 SDK 构建桌面消费端，验证真实工作台的选用、恢复和布局扩展。
+ */
 #include "workbench.hpp"
 #include "../workbench_test_session.hpp"
 #include "desktop_selection.hpp"
@@ -20,10 +22,12 @@
 #include <windows.h>
 
 namespace {
+/** @brief 将窗口或服务断言的失败原因保留到隔离进程的错误输出。 */
 void check(bool ok, const char* message)
 {
     if (!ok) throw std::runtime_error(message);
 }
+/** @brief 等待异步回执时继续处理 Qt 事件，超时后终止本次验收。 */
 template<class T> auto settle(const plugin_runtime::Task<T>& task)
 {
     QElapsedTimer time;
@@ -32,10 +36,12 @@ template<class T> auto settle(const plugin_runtime::Task<T>& task)
     check(task.isReady(), "Workbench task did not settle.");
     return task.tryResult();
 }
+/** @brief 失败时保留工作台返回的原始诊断。 */
 template<class T> void require(const plugin_runtime::Result<T>& result)
 {
     if (!result.hasValue()) throw std::runtime_error(result.error().message);
 }
+/** @brief 先确认桌面启动，再从受信管理入口审阅并安装扩展或核对重启后的选择。 */
 void exercise(const QString& package, const QString& workspace, const QString& mode)
 {
     using namespace plugin_runtime;
@@ -160,6 +166,7 @@ void exercise(const QString& package, const QString& workspace, const QString& m
     require(host.scheduler->close());
 }
 }
+/** @brief 为每个工作区隔离偏好和应用标识，避免影响用户桌面。 */
 int main(int argc, char** argv)
 {
     if (const auto status = plugin_runtime::test::isolatedWorkbenchSession(argc, argv)) return *status;
