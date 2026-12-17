@@ -29,10 +29,13 @@ if(WIN32 AND PLUGIN_RUNTIME_REQUIRE_QT5152)
     plugin_runtime_target_defaults(plugin_runtime_module_install)
 
     if(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+        include("${PROJECT_SOURCE_DIR}/cmake/QtPluginContract.cmake")
+        plugin_runtime_qt_context_abi(context_abi)
         add_library(plugin_runtime_module_qt_preflight STATIC qt_manifest.cpp)
         add_library(PluginRuntime::ModuleQtPreflight ALIAS plugin_runtime_module_qt_preflight)
         target_link_libraries(plugin_runtime_module_qt_preflight PUBLIC PluginRuntime::ModulePreflight PRIVATE Qt5::Core)
         target_compile_definitions(plugin_runtime_module_qt_preflight PRIVATE QT_NO_KEYWORDS
+            PLUGIN_RUNTIME_QT_CONTEXT_ABI=${context_abi}
             PLUGIN_RUNTIME_SDK_VERSION="${PLUGIN_RUNTIME_SDK_VERSION}" PLUGIN_RUNTIME_QT_COMPILER_VERSION="${CMAKE_CXX_COMPILER_VERSION}")
         plugin_runtime_target_defaults(plugin_runtime_module_qt_preflight)
     endif()

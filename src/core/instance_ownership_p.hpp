@@ -76,6 +76,10 @@ struct InstanceOwnershipAccess {
     /** @brief 校验宿主的托管身份后走内核的统一根挂载路径。 */
     static Result<Instance> mount(Kernel&, std::shared_ptr<const InstanceOwnerIdentity>, const Runtime&, std::string,
                                   RealmMap, std::vector<ServiceRequirement>);
+    /** @brief 由实际配置拥有者提交，recorded 指向对应驱动记录中的旧配置。 */
+    static Result<OperationHandle> updateInPlace(const Instance& instance,
+        const std::shared_ptr<const InstanceOwnerIdentity>& owner, std::string config, ConfigRevision expected,
+        std::string& recorded);
     /** @brief 准备接纳真实子树的所有权，不能覆盖其他拥有者。发布时不分配或回调。 */
     static Result<PreparedInstanceOwnership> prepare(const Instance&, std::shared_ptr<const InstanceOwnerIdentity>);
 };

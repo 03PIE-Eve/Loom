@@ -14,7 +14,7 @@ inline constexpr std::size_t lifecycleCapacity = 256;
 enum class LifecycleKind {
     Mounted, Waiting, Activating, Activated, Failed, Retiring, CleanupFailed, Disposed,
     BindingStaged, BindingHeld, BindingPublished, BindingRetiring, BindingReleased,
-    LeaseAcquired, LeaseReleased, RolledBack
+    LeaseAcquired, LeaseReleased, RolledBack, ConfigApplied
 };
 
 /** @brief 单调序号仅在同一内核中比较。外部绑定允许无实例和操作号。 */
