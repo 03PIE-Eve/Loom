@@ -2,6 +2,7 @@
  * @brief 按内核序号对账，将操作与实例关联到只含白名单字段的日志。
  */
 #include "diagnostics.hpp"
+#include <plugin_runtime/replacement_operation.hpp>
 #include <deque>
 #include <stdexcept>
 #include <utility>
@@ -152,15 +153,40 @@ void RuntimeDiagnostics::setSink(std::function<void(const DiagnosticRecord&)> si
 }
 
 void RuntimeDiagnostics::receipt(DiagnosticAction action, OperationId operation, OperationId related,
-                                 ConfigRevision revision, std::optional<ErrorCode> error, InstanceId instance) noexcept
+                                 ConfigRevision revision, std::optional<ErrorCode> error, InstanceId instance, bool retained) noexcept
 {
     try {
         state_->write({operation, error, std::string("runtime receipt=") + label(action, actions) +
                        " operation=" + std::to_string(operation.value()) + " related=" + std::to_string(related.value()) +
                        " revision=" + std::to_string(revision) + " instance=" + std::to_string(instance.value()) +
-                       " error=" + errorLabel(error)});
+                       " error=" + errorLabel(error) + (retained ? " retained=1" : "")});
     } catch (...) {
         ++state_->dropped;
+    }
+}
+
+void RuntimeDiagnostics::replacement(const ReplacementReport& report, OperationId related) noexcept
+{
+    // 提交后仍可能因释放预约或配置通知失败而保留资源。优先保留原始失败分类。
+    std::optional<ErrorCode> cause;
+    if (!report.errors.empty()) cause = report.errors.front().code;
+    else if (report.outcome == ReplacementOutcome::Cancelled) cause = ErrorCode::OperationCancelled;
+    else if (report.outcome != ReplacementOutcome::Applied) cause = ErrorCode::RecoveryFailed;
+    if (report.instances.empty()) {
+        const auto instance = report.errors.empty() ? InstanceId{}
+            : report.errors.front().instance.value_or(InstanceId{});
+        receipt(DiagnosticAction::Replacement, report.operation, related, 0, cause, instance, report.resourcesRetained);
+    }
+    for (const auto& mapping : report.instances) {
+        receipt(DiagnosticAction::Replacement, report.operation, related, 0, cause,
+                report.committed ? mapping.current : mapping.previous, report.resourcesRetained);
+        if (report.recovered) {
+            std::optional<ErrorCode> recovery;
+            if (report.outcome == ReplacementOutcome::Failed)
+                recovery = report.errors.empty() ? ErrorCode::RecoveryFailed : report.errors.back().code;
+            receipt(DiagnosticAction::Recovery, report.operation, related, 0, recovery, mapping.current,
+                    report.resourcesRetained);
+        }
     }
 }
 

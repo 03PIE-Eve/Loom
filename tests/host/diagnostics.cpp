@@ -4,6 +4,7 @@
 #include "diagnostics.hpp"
 #include "lifecycle.hpp"
 #include <plugin_runtime/testing/fake_scheduler.hpp>
+#include <plugin_runtime/replacement_operation.hpp>
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
@@ -140,6 +141,20 @@ void receipts()
                    row.text.find("receipt=Replacement ") != std::string::npos && row.text.find(fields) != std::string::npos;
         }) == 1);
     }
+    // 预检失败没有恢复动作。提交后通知失败也不能仅凭 committed 记录成功。
+    ReplacementReport failed;
+    failed.operation = allocateOperationId();
+    failed.errors.push_back(makeError(ErrorCode::ConfigConflict, "SECRET-configuration"));
+    scene.log->replacement(failed, update);
+    CHECK(scene.rows.back().operation == failed.operation && scene.rows.back().error == ErrorCode::ConfigConflict);
+    failed.committed = true;
+    failed.resourcesRetained = true;
+    failed.instances.push_back({tree.instances.front().instance, tree.instances.back().instance});
+    failed.errors.front() = makeError(ErrorCode::CallbackFailed, "SECRET-notification");
+    scene.log->replacement(failed, update);
+    CHECK(scene.rows.back().error == ErrorCode::CallbackFailed);
+    CHECK(scene.rows.back().text.find("retained=1") != std::string::npos);
+    CHECK(scene.rows.back().text.find(" instance=" + std::to_string(tree.instances.back().instance.value()) + " ") != std::string::npos);
     scene.attach();
     scene.reconcile();
     scene.close();

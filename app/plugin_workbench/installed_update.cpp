@@ -144,25 +144,6 @@ private:
         result_.reject(std::move(error));
     }
 
-    /** @brief 按换版回执的实际映射报告候选结果和恢复实例。两种结果共享同一换版与安装操作号。 */
-    void reportReplacement(const ReplacementReport& report, std::optional<ErrorCode> error) const
-    {
-        const auto diagnostics = diagnostics_.lock();
-        if (!diagnostics) return;
-        const auto related = workspace_.current().value_or(OperationId{});
-        if (report.instances.empty()) {
-            const auto instance = report.errors.empty() ? InstanceId{}
-                : report.errors.front().instance.value_or(InstanceId{});
-            diagnostics->receipt(host::DiagnosticAction::Replacement, report.operation, related, 0, error, instance);
-        }
-        for (const auto& mapping : report.instances) {
-            diagnostics->receipt(host::DiagnosticAction::Replacement, report.operation, related, 0, error,
-                                 report.committed ? mapping.current : mapping.previous);
-            if (report.recovered)
-                diagnostics->receipt(host::DiagnosticAction::Recovery, report.operation, related, 0, {}, mapping.current);
-        }
-    }
-
     /** @brief 只结算一次。旧服务恢复成功也应向更新调用者报告候选失败。 */
     void settle()
     {
@@ -179,16 +160,16 @@ private:
             }
             const auto& value = report->value();
             committed_ = value.committed;
+            if (const auto diagnostics = diagnostics_.lock())
+                diagnostics->replacement(value, workspace_.current().value_or(OperationId{}));
             if (!committed_) {
                 const auto code = value.outcome == ReplacementOutcome::Cancelled ? ErrorCode::OperationCancelled
                     : value.recovered ? ErrorCode::ActivationFailed : ErrorCode::RecoveryFailed;
-                reportReplacement(value, code);
                 auto error = makeError(code, "Candidate was not applied.");
                 error.operation = value.operation;
                 error.causes = value.errors;
                 return fail(std::move(error));
             }
-            reportReplacement(value, {});
             publishRuntime(value.operation);
         }
         const auto saved = save_->tryResult();

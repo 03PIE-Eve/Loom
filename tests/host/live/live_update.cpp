@@ -333,7 +333,8 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
             return std::string{};
         };
         const auto replacement = receipt("Replacement", before.instance, "ActivationFailed");
-        CHECK(!replacement.empty() && replacement != "0" &&
+        CHECK(failed.error->operation.valid() && replacement == std::to_string(failed.error->operation.value()));
+        CHECK(!failed.error->causes.empty() && failed.error->causes.front().code == ErrorCode::ActivationFailed &&
               receipt("Recovery", restored.identity().value().instance, "none") == replacement);
         enhanced(host, draft, 2);
         complete(host, controls->apply(ExtensionAction::UninstallAndRemoveWorkspaceConfig, bridgeId, {}, bridge.sha256),
