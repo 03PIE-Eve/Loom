@@ -77,7 +77,7 @@ foreach ($plugin in $plugins) {
 ./tools/test-platform-sources.ps1 -PluginRoot .. -ExpectedCommits ($pins | ConvertTo-Json -Compress)
 ```
 
-手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。[host.live_update](../tests/host/live) 从桌面同一套扩展管理入口安装文档包、三版提供者和独立增强包。文档以未保存草稿开始导出。提供者重建失败后，安装增强包应等待显式恢复。随后停用和启用提供者，取消一次更新，将 A 换成 B，检查 C 激活失败后恢复 B。卸载增强包后核对导出文件、草稿、实例 ID 和 epoch。第二个进程复核文档、B 和已移除的增强包。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
+手动触发 Workbench SDK artifact 工作流时也可传入同一份 plugin-commits JSON。平台工作流在上游仓库按提交读取三个角色，提交必须可访问。[host.live_update](../tests/host/live) 从桌面同一套扩展管理入口安装文档包、三版提供者和独立增强包。文档将未保存草稿写入临时文件，持有文件和服务调用，直到卸载增强包后再提交导出。提供者重建失败后，安装增强包应等待显式恢复。随后停用和启用提供者，在提供者有在途调用时取消一次更新，确认原调用仍可完成，将 A 换成 B，检查 C 激活失败后恢复 B。卸载增强包后核对导出文件、草稿、实例 ID 和 epoch。第二个进程复核文档、B 和已移除的增强包。platform.install_journal 独立模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
 
 ## 2.0.0 发行验收与边界
 

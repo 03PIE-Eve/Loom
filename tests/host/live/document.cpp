@@ -8,16 +8,18 @@
 
 namespace plugin_runtime::sample {
 namespace {
-/** @brief 写入在调度器上完成，原调用持有服务租约直至写入回执结算。 */
+/** @brief 导出跨越其他插件的启停和换版，服务租约与打开的文件都保留到提交。 */
 struct Editor final : Document {
     /** @brief 后续编辑不影响已经提交导出的字节。 */
     Task<void> exportDraft(QString path, Task<void> ready, std::shared_ptr<IScheduler> owner) const override
     {
-        return ready.thenOn(std::move(owner), [path = std::move(path), bytes = draft.toUtf8()](const Result<void>& gate) {
+        const auto bytes = draft.toUtf8();
+        auto file = std::make_shared<QSaveFile>(path);
+        if (!file->open(QIODevice::WriteOnly) || file->write(bytes) != bytes.size() || !file->flush())
+            return failedTask(makeError(ErrorCode::CallbackFailed, file->errorString().toStdString()));
+        return ready.thenOn(std::move(owner), [file](const Result<void>& gate) {
             gate.value();
-            QSaveFile file(path);
-            if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit())
-                throw std::runtime_error(file.errorString().toStdString());
+            if (!file->commit()) throw std::runtime_error(file->errorString().toStdString());
         });
     }
 };

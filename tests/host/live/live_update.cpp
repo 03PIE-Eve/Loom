@@ -183,13 +183,27 @@ void verifyReview(Workbench& host, const ui::ExtensionPreview& second, const Con
     stale = second;
     stale.affectedInstances.clear();
     CHECK(!settled(controls->installReviewed(stale))->hasValue());
-    const auto pending = controls->installReviewed(second);
-    const auto before = host.lifecycle()->inspect(identity).value();
-    CHECK(before.operation && before.update == host::UpdateState::Waiting && before.nextVersion == "2.0.0");
-    CHECK(host.lifecycle()->cancel(*before.operation).hasValue());
-    const auto cancelled = settled(pending);
-    CHECK(!cancelled->hasValue() && cancelled->error().code == ErrorCode::OperationCancelled);
-    CHECK(!host.activeOperation() && host.lifecycle()->observe(*before.operation).value().phase == host::Phase::Cancelled);
+    // 占用提供者的一次真实调用。忙闲只改变等待提示，不改变确认范围或打断已有调用。
+    Promise<void> release;
+    const auto provider = host.kernel->services().find<Provider>(providerKey).value();
+    const auto call = provider.invoke([&](Provider&) { return release.task(); });
+    try {
+        const auto busy = wait(controls->preview(archive(2)))->value();
+        CHECK(busy.waitingForIdle && busy.impactFingerprint == second.impactFingerprint);
+        const auto pending = controls->installReviewed(busy);
+        const auto before = host.lifecycle()->inspect(identity).value();
+        CHECK(before.operation && before.update == host::UpdateState::Waiting && before.nextVersion == "2.0.0");
+        CHECK(host.lifecycle()->cancel(*before.operation).hasValue());
+        const auto cancelled = settled(pending);
+        CHECK(!cancelled->hasValue() && cancelled->error().code == ErrorCode::OperationCancelled);
+        CHECK(!host.activeOperation() && host.lifecycle()->observe(*before.operation).value().phase == host::Phase::Cancelled);
+        CHECK(!call.isReady());
+    } catch (...) {
+        release.resolve();
+        throw;
+    }
+    CHECK(release.resolve());
+    wait(call);
     CHECK(a.identity().hasValue());
     running(host, 1, "1111");
 }
@@ -227,6 +241,7 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
         return current.exportDraft(output.fileName(), release.task(), host.scheduler);
     });
     try {
+        CHECK(!output.exists());
         edit(host, document, original, job, draft);
         const auto [first, bridge] = installEnhancement(host);
         const auto oldBridge = enhanced(host, draft, 1);
