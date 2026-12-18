@@ -28,3 +28,7 @@ plugin_runtime_target_defaults(plugin_runtime_reconcile_demo)
 add_executable(plugin_runtime_child_epoch_demo child_epoch_demo.cpp)
 target_link_libraries(plugin_runtime_child_epoch_demo PRIVATE PluginRuntime::Core)
 plugin_runtime_target_defaults(plugin_runtime_child_epoch_demo)
+
+add_executable(plugin_runtime_composition_demo composition_demo.cpp)
+target_link_libraries(plugin_runtime_composition_demo PRIVATE PluginRuntime::Testing)
+plugin_runtime_target_defaults(plugin_runtime_composition_demo)

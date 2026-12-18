@@ -21,9 +21,6 @@ set(consumer_options -G "${HOST_GENERATOR}"
     "-DCMAKE_MAKE_PROGRAM=${HOST_MAKE_PROGRAM}" "-DCMAKE_CXX_COMPILER=${HOST_CXX_COMPILER}"
     "-DCMAKE_BUILD_TYPE=${HOST_CONFIG}" "-DQt5_DIR=${HOST_QT_DIR}" "-DCMAKE_PREFIX_PATH=${scratch}/sdk")
 execute_process(COMMAND "${CMAKE_COMMAND}" -S "${CMAKE_CURRENT_LIST_DIR}/workbench_prefix"
-    -B "${scratch}/core" ${consumer_options} -DONLY_CORE=ON -DCMAKE_DISABLE_FIND_PACKAGE_Qt5=ON
-    COMMAND_ERROR_IS_FATAL ANY)
-execute_process(COMMAND "${CMAKE_COMMAND}" -S "${CMAKE_CURRENT_LIST_DIR}/workbench_prefix"
     -B "${scratch}/prefix" ${consumer_options} "-DPRIOR_PREFIX=${other}" COMMAND_ERROR_IS_FATAL ANY)
 execute_process(COMMAND "${CMAKE_COMMAND}" --build "${scratch}/prefix" --config "${HOST_CONFIG}"
     --target external_desktop_package COMMAND_ERROR_IS_FATAL ANY)

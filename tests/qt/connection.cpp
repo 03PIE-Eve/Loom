@@ -213,6 +213,7 @@ struct Scene {
         if (connection) {
             auto state = connection->snapshot().value();
             CHECK(state.closed && state.nativeDestroyed && state.running == 0);
+            CHECK(state.queued == 0 && state.payloads == 0);
         }
         CHECK(scheduler->snapshot().value().callbackErrors == 0);
         scheduler->close().value();

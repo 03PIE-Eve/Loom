@@ -2,6 +2,20 @@ add_test(NAME sdk.manifest_identity COMMAND "${CMAKE_COMMAND}"
     "-DPLUGIN_RUNTIME_CMAKE_DIR=${PROJECT_SOURCE_DIR}/cmake" -P "${CMAKE_CURRENT_SOURCE_DIR}/manifest_identity.cmake")
 set_tests_properties(sdk.manifest_identity PROPERTIES LABELS sdk)
 
+configure_file(stage_consumer_sdk.cmake.in stage_consumer_sdk.cmake @ONLY)
+add_test(NAME sdk.installed_core_consumer COMMAND "${CMAKE_COMMAND}"
+    "-DHOST_BUILD=${CMAKE_BINARY_DIR}"
+    "-DHOST_GENERATOR=${CMAKE_GENERATOR}"
+    "-DHOST_CONFIG=$<CONFIG>"
+    "-DHOST_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+    "-DHOST_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    "-DHOST_SDK_VERSION=${PLUGIN_RUNTIME_SDK_VERSION}"
+    "-DSDK_CMAKE_DIR=${plugin_runtime_sdk_cmake_dir}"
+    "-DSDK_SHARE_DIR=${plugin_runtime_sdk_share}"
+    "-DSTAGE_SDK_SCRIPT=${CMAKE_CURRENT_BINARY_DIR}/stage_consumer_sdk.cmake"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/installed_core_consumer.cmake")
+set_tests_properties(sdk.installed_core_consumer PROPERTIES LABELS "sdk;core" TIMEOUT 120)
+
 if(NOT TARGET plugin_runtime_qt_ui_plugin_sdk)
     return()
 endif()
@@ -14,7 +28,6 @@ if(WIN32)
     set_tests_properties(sdk.local_data_files PROPERTIES LABELS "sdk;qt" TIMEOUT 20)
 endif()
 
-configure_file(stage_consumer_sdk.cmake.in stage_consumer_sdk.cmake @ONLY)
 add_test(NAME sdk.workbench_prefix COMMAND "${CMAKE_COMMAND}"
     "-DHOST_BUILD=${CMAKE_BINARY_DIR}"
     "-DHOST_GENERATOR=${CMAKE_GENERATOR}"

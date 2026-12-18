@@ -2,6 +2,7 @@
  * @brief 使用真实 Qt 循环验证对象完整析构、计时取消、回调释放及 Kernel 资源屏障。
  */
 #include <plugin_runtime/qt/clock.hpp>
+#include <plugin_runtime/scoped_timer.hpp>
 #include <plugin_runtime/qt/object.hpp>
 #include <plugin_runtime/kernel.hpp>
 #include <plugin_runtime/observation.hpp>
@@ -294,6 +295,63 @@ void clockQueued()
     CHECK(scheduler->close().hasValue());
 }
 
+/** @brief 真实 Qt 计时投递后撤销，长延迟记录不能延长业务捕获寿命，运行轮次必须排空。 */
+void scopedTimer()
+{
+    auto scheduler = std::make_shared<QtScheduler>();
+    auto clock = std::make_shared<QtClock>(scheduler);
+    auto instance = Instance::mount(Runtime([](Context) { return completedTask(); }), scheduler);
+    auto active = instance.whenActiveAfter();
+    waitTask(active, scheduler);
+    auto owner = active.tryResult()->value();
+    int calls = 0;
+    auto unexpected = [&](CancellationToken) { ++calls; return completedTask(); };
+    std::optional<Task<CleanupReport>> cancelled;
+    CHECK(scheduler->post({[&] {
+        auto queued = ScopedTimer::after(owner, scheduler, clock, 0ms, unexpected).value();
+        const auto before = scheduler->snapshot().value().queued;
+        waitUntil([&] { return scheduler->snapshot().value().queued > before; });
+        cancelled.emplace(queued.close());
+    }, {}}));
+    waitUntil([&] { return cancelled && cancelled->isReady(); });
+    CHECK(cancelled->tryResult()->value().quiescent && calls == 0);
+
+    auto payload = std::make_shared<int>(0);
+    std::weak_ptr<int> weak = payload;
+    auto delayed = ScopedTimer::after(owner, scheduler, clock, 1h, [payload, &calls](CancellationToken) {
+        ++calls;
+        return completedTask();
+    }).value();
+    payload.reset();
+    waitTask(delayed.ready(), scheduler);
+    waitTask(delayed.close(), scheduler);
+    CHECK(weak.expired() && clock->snapshot().value().pending == 1);
+
+    auto discarded = ScopedTimer::after(owner, scheduler, clock, 1h, unexpected).value();
+    Promise<void> gate;
+    CancellationToken cancellation;
+    auto running = ScopedTimer::interval(owner, scheduler, clock, 1ms, [&](CancellationToken token) {
+        ++calls;
+        cancellation = token;
+        return gate.task();
+    }).value();
+    waitUntil([&] { return calls == 1; });
+    waitTask(clock->close(), scheduler);
+    waitUntil([&] { return discarded.finished().isReady(); });
+    CHECK(discarded.finished().tryResult()->error().code == ErrorCode::ClockClosed);
+    auto stopped = instance.stop();
+    waitUntil([&] { return scheduler->snapshot().value().queued == 0; });
+    CHECK(cancellation.isCancellationRequested() && !stopped.isReady());
+    gate.resolve();
+    waitTask(stopped, scheduler);
+    CHECK(stopped.tryResult()->value().quiescent && calls == 1);
+    CHECK(running.finished().tryResult()->error().code == ErrorCode::OperationCancelled);
+    const auto view = clock->snapshot().value();
+    CHECK(view.pending == 0 && view.running == 0 && view.nativeDestroyed && view.callbackErrors == 0);
+    CHECK(scheduler->snapshot().value().callbackErrors == 0);
+    CHECK(scheduler->close().hasValue());
+}
+
 /** @brief QObject 和 Timer 的异步资源清理加入 Context，Kernel 只在完整屏障后静止。 */
 void kernelShutdown()
 {
@@ -412,6 +470,7 @@ int main(int argc, char** argv)
         else if (name == "clock_inflight") clockInflight();
         else if (name == "clock_scheduler_closed") clockSchedulerClosed();
         else if (name == "clock_queued") clockQueued();
+        else if (name == "scoped_timer") scopedTimer();
         else if (name == "kernel_shutdown") kernelShutdown();
         else if (name == "dropped_handle") droppedHandle();
         else if (name == "close_releases_handles") closeReleasesHandles();

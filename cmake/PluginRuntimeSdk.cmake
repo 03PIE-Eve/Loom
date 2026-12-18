@@ -1,4 +1,11 @@
 include_guard(GLOBAL)
+
+# 单独选择测试目标才获得夹具头，不扩大普通插件的包含路径。
+add_library(plugin_runtime_testing INTERFACE)
+add_library(PluginRuntime::Testing ALIAS plugin_runtime_testing)
+target_link_libraries(plugin_runtime_testing INTERFACE PluginRuntime::Core)
+target_include_directories(plugin_runtime_testing INTERFACE "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/sdk/testing/include>")
+
 option(PLUGIN_RUNTIME_INSTALL_SDK "Install the matching shared Windows SDK components" OFF)
 if(NOT PLUGIN_RUNTIME_INSTALL_SDK)
     return()
@@ -40,6 +47,10 @@ function(plugin_runtime_install_sdk_targets group)
 endfunction()
 
 plugin_runtime_install_sdk_targets(Core "plugin_runtime_core,Core")
+set(testing_include "${CMAKE_INSTALL_INCLUDEDIR}/PluginRuntimeTesting")
+target_include_directories(plugin_runtime_testing INTERFACE "$<INSTALL_INTERFACE:${testing_include}>")
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/sdk/testing/include/" DESTINATION "${testing_include}")
+plugin_runtime_install_sdk_targets(Testing "plugin_runtime_testing,Testing")
 if(TARGET plugin_runtime_qt_plugin_sdk)
     plugin_runtime_install_sdk_targets(Qt "plugin_runtime_qt,Qt" "plugin_runtime_qt_plugin_sdk,QtPluginSdk")
 endif()
@@ -59,6 +70,9 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/PluginRuntimeConfig.cmake" "${CMAKE_C
     "${CMAKE_CURRENT_BINARY_DIR}/WorkbenchHostReleaseContract.cmake"
     "${CMAKE_CURRENT_LIST_DIR}/BundledService.cpp.in" DESTINATION "${plugin_runtime_sdk_cmake_dir}")
 set(plugin_runtime_sdk_share "${CMAKE_INSTALL_DATADIR}/PluginRuntime")
+configure_file("${PROJECT_SOURCE_DIR}/sdk/templates/core-demo/CMakeLists.txt.in" "sdk-core-demo/CMakeLists.txt" @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/sdk-core-demo/CMakeLists.txt"
+    "${PROJECT_SOURCE_DIR}/examples/runtime/composition_demo.cpp" DESTINATION "${plugin_runtime_sdk_share}/examples/runtime")
 if(NOT TARGET plugin_runtime_qt_ui_plugin_sdk)
     return()
 endif()

@@ -1,13 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
 project(WorkbenchHostPrefixConsumer LANGUAGES CXX)
-if(ONLY_CORE)
-    find_package(PluginRuntime CONFIG REQUIRED COMPONENTS Core)
-    if(NOT TARGET PluginRuntime::Core OR TARGET PluginRuntime::Qt OR TARGET PluginRuntime::Ui OR TARGET Qt5::Core OR
-       TARGET WorkbenchHost::HostCatalog OR TARGET WorkbenchHost::HostWorkspace)
-        message(FATAL_ERROR "The Core component must import only the Core SDK target.")
-    endif()
-    return()
-endif()
 find_package(PluginRuntime CONFIG REQUIRED COMPONENTS DesktopSdk PATHS "${PRIOR_PREFIX}" NO_DEFAULT_PATH)
 find_package(WorkbenchHost CONFIG QUIET)
 if(WorkbenchHost_FOUND OR NOT WorkbenchHost_NOT_FOUND_MESSAGE MATCHES "different SDK installation")
