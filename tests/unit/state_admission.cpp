@@ -6,6 +6,7 @@
 #include <plugin_runtime/testing/fake_scheduler.hpp>
 #include <iostream>
 #include <thread>
+#include <utility>
 using namespace plugin_runtime;
 using namespace plugin_runtime::detail;
 #define CHECK(x)                                                                                                       \
@@ -144,10 +145,9 @@ struct Scene {
         scheduler->close();
     }
 };
-void roundtrip()
+/** @brief 从 A 导入根和子实例，用同一发布组提交 B，返回已生效的两级成员。 */
+std::pair<Instance, Instance> commitSubtree(Scene& s, ReplacementScope& scope)
 {
-    Scene s(true);
-    auto scope = s.stopped();
     auto builder = CoreReplacementAccess::builder(scope, s.kernel).value();
     s.install(scope);
     auto root = s.root(builder);
@@ -165,11 +165,69 @@ void roundtrip()
     scope.commitPrepared().value();
     scope.release().value();
     CHECK(s.budget->used() == 0);
+    CHECK(!InstanceStateAccess::receipt(root).hasValue() && proof.key == 10);
+    return {root, child};
+}
+/** @brief 发布后普通注入不再继承此次操作的状态。 */
+void roundtrip()
+{
+    Scene s(true);
+    auto scope = s.stopped();
+    auto root = commitSubtree(s, scope).first;
     auto ordinary = s.context(root).inject(s.child).value();
     s.run();
     CHECK(ordinary.ready().tryResult()->hasValue() && s.children.back()->observed == "0");
     s.finish(scope, true);
-    CHECK(!InstanceStateAccess::receipt(root).hasValue() && proof.key == 10);
+}
+/** @brief B 有新写入后，C 的动态子代越界激活失败。用原快照和新许可恢复整个 B。 */
+void subtreeRecovery()
+{
+    Scene s(true);
+    auto first = s.stopped();
+    const auto [root, child] = commitSubtree(s, first);
+    const auto oldRoot = s.context(root), oldChild = s.context(child);
+    s.roots.back()->value = "32";
+    s.children.back()->value = "72";
+    s.old = s.next;
+    s.next = counter(s.roots, 3);
+    auto scope = s.stopped();
+    CHECK(!oldRoot.source().hasValue() && !oldChild.source().hasValue());
+    auto candidate = CoreReplacementAccess::builder(scope, s.kernel).value();
+    s.install(scope);
+    const auto pending = s.context(s.root(candidate));
+    // C 的子代导入成功后尝试注入计划之外的孙代，真实准入检查应拒绝。
+    const auto invalid = counter(s.children, 2, false, s.child);
+    const auto failed = candidate.injectMember(20, pending, invalid).value();
+    s.run();
+    const auto result = failed.ready().tryResult();
+    CHECK(result && !result->hasValue() && result->error().code == ErrorCode::InvalidArgument);
+    CHECK(s.roots.size() == 3 && s.children.size() == 3);
+    CHECK(s.roots.back()->observed == "32" && s.children.back()->observed == "72");
+    CHECK(!InstanceStateAccess::receipt(failed).hasValue() && !scope.prepareCommit().hasValue());
+    s.roots.back()->value = "900";
+    s.children.back()->value = "901";
+    s.discard(scope);
+    CHECK(!pending.source().hasValue() && s.budget->used() == 4);
+
+    const auto recovery = CoreReplacementAccess::builder(scope, s.kernel).value();
+    s.install(scope);
+    CHECK(!candidate.stageMember(10, s.old).hasValue());
+    const auto restored = recovery.stageMember(10, s.old).value();
+    s.run();
+    CHECK(!candidate.injectMember(20, s.context(restored), s.child).hasValue());
+    const auto rebuilt = recovery.injectMember(20, s.context(restored), s.child).value();
+    s.run();
+    CHECK(rebuilt.ready().isReady() && rebuilt.ready().tryResult()->hasValue());
+    CHECK(s.roots.size() == 4 && s.children.size() == 4);
+    CHECK(s.roots.back()->observed == "32" && s.children.back()->observed == "72");
+    CHECK(rebuilt.snapshot().value().parent == restored.snapshot().value().instance);
+    scope.prepareCommit(ReplacementCommitMode::Recovery).value();
+    scope.commitPrepared().value();
+    scope.release().value();
+    CHECK(s.context(restored).source().value().instance != root.snapshot().value().instance);
+    CHECK(s.context(rebuilt).source().value().instance != child.snapshot().value().instance);
+    CHECK(!oldChild.source().hasValue() && !pending.source().hasValue());
+    s.finish(scope, true);
 }
 void guards(const std::string& name)
 {
@@ -315,6 +373,7 @@ void legacy()
     s.finish(scope, true);
 }
 } // namespace
+/** @brief 每次只执行一项状态准入场景，让构建和恢复各自保留独立回执。 */
 int main(int argc, char** argv)
 {
     try {
@@ -322,6 +381,8 @@ int main(int argc, char** argv)
         const std::string name = argv[1];
         if (name == "roundtrip")
             roundtrip();
+        else if (name == "subtree_recovery")
+            subtreeRecovery();
         else if (name == "plans")
             plans();
         else if (name == "recovery")

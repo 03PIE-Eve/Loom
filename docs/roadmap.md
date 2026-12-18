@@ -78,7 +78,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | P2-4 | 复用 P1 文档导出，验证三种调用方、取消与提交竞争、授权失效、故障对账和可选服务退出 |
 | P2-5 | 从正式 SDK 重建同批插件，完成 A01–B06、整组升级与在线安装。撤桥保留文档与直接问答 |
 
-八个插件和桥均声明 `restartOnly`，升级后重启生效。Materials 的动态子树重建与恢复另作试点。真实推理遵循现有回环端点约束，模拟模型和真实模型分开留证。
+八个插件和桥均声明 `restartOnly`，升级后重启生效。[动态子树重建与恢复](runtime-experiments.md#m2-09-动态子树)限于隔离试验，正式 Materials 未启用在线更新。真实推理遵循现有回环端点约束，模拟模型和真实模型分开留证。
 
 [契约 9 逐包记录](ai-2.2-release.md) · [契约 8 实测、PR 与摘要](ai-p2-acceptance.md) · [能力桥与回执](ai-platform-bridge.md) · [模型环境和十二组验收](ai-acceptance.md) · [配套安装](ai-plugin-installation.md)
 
@@ -92,13 +92,15 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 [M2-04 至 M2-06](plugin-runtime-1.0.md#part-8)已通过六条技术断言。[原位配置](runtime-configuration.md)只对目录和本代插件共同声明的兼容变更开放。普通更新继续换代。独立追踪示例验证 512 → 4 → 8、保存冲突和换版恢复。正式 Platform 仍固定 512。候选 Qt 插件须以配套 SDK 重编，旧布局在加载前拒绝。详见[配置复验](runtime-progress.md#配置复验)。
 
+[M2-07 至 M2-09](runtime-experiments.md)在契约 9 下单列验证。工作区搜索按就绪状态独立启停，调用参数按子树复制并受父级预算限制。宿主使用登记过的成员恢复动态子树，缺少重建依据时提示重启。两项 SDK 示例和一项隔离试验均未改变工作台默认策略。[复验记录](runtime-progress.md#m2-可选试验)
+
 [M3-01 与 M3-02](runtime-reliability.md)增加两档种子重放、5 组确定性闸门和 11 个跨进程中断窗口。[本轮记录](runtime-progress.md#m3-复验)核对了 100 个种子各 1,000 步、11 个进程窗口各 100 轮、Windows 原生模块恢复和四仓联装。27 项必做中，19 项的两条技术断言均通过，合计通过 45/54 条。三项消费试点与外部安装树仍待独立复核，LLM 测试继续暂缓。
 
 | 阶段 | 交付和验收 |
 | --- | --- |
 | M0 · 3 项 | 锁定支持范围、实测基线、记录试点及资源所有权 |
 | M1 · 9 项 | 测试夹具、服务组合、计时与监听、声明入口、两仓迁移及外部示例 |
-| M2 · 6 项 | 6 项必做任务的 12 条技术断言已验证。另有 3 项候选实验，按实际需求启动 |
+| M2 · 6 项 | 6 项必做任务的 12 条技术断言已验证。[3 项可选试验](plugin-runtime-1.0.md#part-9)的 6 条断言均在限定范围内通过，不计入必做进度 |
 | M3 · 9 项 | [调度量](runtime-performance.md)与[资源保留](p1-memory.md#m3-04-资源曲线与逐例复核)已验证。[独立安装](runtime-installation.md)、[无模型四仓联装](runtime-integration.md)和[正式候选升级与回退](workbench-2.2-release.md)已通过。剩余计时、模型场景、[24 小时长稳](runtime-soak.md)和最终签核。按[发布审查](runtime-release-review.md)追踪补测和签核 |
 
 M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-Eve/Loom/commit/5c82914621eee2c7de39cc1e61a573aabe4a4fe72979e98877ac7ebdfca55d8e) 使用工作台契约 9，Native C ABI 仍为 1.0。[三角色源码联装](runtime-progress.md#sdk-10-联装输入)与[正式包验收](workbench-2.2-release.md)分开留证。工作台 2.2.0 的长稳验证与 2.1.0 补验分别记录。

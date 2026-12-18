@@ -29,7 +29,7 @@ add_executable(plugin_runtime_child_epoch_demo child_epoch_demo.cpp)
 target_link_libraries(plugin_runtime_child_epoch_demo PRIVATE PluginRuntime::Core)
 plugin_runtime_target_defaults(plugin_runtime_child_epoch_demo)
 
-foreach(demo IN ITEMS composition_demo trace_config_demo)
+foreach(demo IN LISTS plugin_runtime_core_demos)
     add_executable(plugin_runtime_${demo} ${demo}.cpp)
     target_link_libraries(plugin_runtime_${demo} PRIVATE PluginRuntime::Testing)
     plugin_runtime_target_defaults(plugin_runtime_${demo})

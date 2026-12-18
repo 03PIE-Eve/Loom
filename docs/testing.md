@@ -5,6 +5,7 @@
 | 可移植 Core、配置和模块数据契约 | `ctest --preset core-gcc-debug` |
 | [Linux 内存报告、实例准入与万轮启停](p1-memory.md) | 配置并构建 `core-gcc-sanitize`，再运行 `python3 tools/check_core_memory.py` |
 | [PluginRuntime 1.0 的 M0 至 M2](runtime-progress.md) | [基线采集](runtime-baseline.md)、[独立工程](runtime-fixture.md)、[所有权与监听](runtime-ownership.md)、[计时器](runtime-timers.md)、[事件与日志](runtime-diagnostics.md#复验)、[动态依赖](runtime-dependencies.md)、[原位配置与保存冲突](runtime-configuration.md#复验) |
+| [M2-07 至 M2-09](runtime-experiments.md#复验入口) | 用两项 SDK 示例检查就绪和策略。在 Core 核对父子快照，在 Windows 用 `mk_a.dynamic` 复验完整替换和冷重开 |
 | [M3-01 与 M3-02](runtime-reliability.md) | `core.lifecycle_model` 运行固定反例。`python3 tools/check_lifecycle_model.py build/core-gcc-debug/tests/plugin_runtime_lifecycle_model_tests --output build/replay-pr` 跑短档。夜间或候选追加 `--profile candidate` 并更换输出目录。另见[故障重复验证](runtime-reliability.md#重复验证)。 |
 | [M3-03 性能](runtime-performance.md)和 [M3-04 资源](p1-memory.md#m3-04-资源曲线与逐例复核) | 手动执行 Source verification 并选择 `compare-performance`，固定 CPU 校准后才计时。普通作业跑 `memory.update`、`memory.inject`、`memory.stop` 和故障保留对账。 |
 | [M3-05 独立安装](runtime-installation.md)和 [M3-06 联装](runtime-integration.md) | 手动作业 Workbench SDK artifact，传入三个角色的 `plugin-commits`。核对 SDK、Native C、Qt 宿主、工作区回执和完整容量。LLM 项另行安排。 |

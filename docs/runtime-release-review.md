@@ -39,7 +39,7 @@
 | Qt、Ui、QtPluginSdk、QtUiPluginSdk、DesktopSdk | Windows x64，Qt 5.15.2，MSVC 工具集 14.44.35207，Release 动态 CRT。按 ZIP 中的精确编译器版本重建。对照[安装拒绝矩阵](runtime-installation.md#验收矩阵)，禁止拼接多个前缀。 |
 | WorkbenchHost | 工作台及配套角色使用。导出的传递依赖和私有头不构成稳定插件接口。用同一 SDK 重建日志、管理器和桌面，锁定各仓提交及包摘要后执行[联装](runtime-integration.md)。 |
 | Native C | 按[原生协议](abi-v1.md)复核 major、表长、必需能力和摘要。C++ 消费者重编时仍需单独验证 C 协商。 |
-| 配置与生命周期 | 默认换代。仅双方都声明支持的变更可[原位提交](runtime-configuration.md)。[观察接口](runtime-diagnostics.md)仅提供只读证据。M2-07 至 M2-09 未启用，默认行为未依赖候选实验。 |
+| 配置与生命周期 | 默认换代。仅双方都声明支持的变更可[原位提交](runtime-configuration.md)。[观察接口](runtime-diagnostics.md)仅提供只读证据。[M2-07 至 M2-09](runtime-experiments.md)限于示例与隔离验证，正式宿主默认行为不依赖这些试验。 |
 
 从 `6b358006` 到当前源码，公开 SDK 新增 composition、config_cell、lifecycle、registration、scoped_timer 五个头，另增加独立 testing/fixture.hpp。变更八个已有头，涉及事件、实例、内核、服务和四个 Loader 接口。原生 ABI 头未改。M3 的验证代码不随 SDK 安装。可用以下命令复查具体改动与导出目标。
 

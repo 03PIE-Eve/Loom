@@ -6,6 +6,9 @@ add_library(PluginRuntime::Testing ALIAS plugin_runtime_testing)
 target_link_libraries(plugin_runtime_testing INTERFACE PluginRuntime::Core)
 target_include_directories(plugin_runtime_testing INTERFACE "$<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/sdk/testing/include>")
 
+# 源码目标、安装清单和搬迁后的独立消费工程共用示例名单。
+set(plugin_runtime_core_demos composition_demo trace_config_demo readiness_demo call_policy_demo)
+
 option(PLUGIN_RUNTIME_INSTALL_SDK "Install the matching shared Windows SDK components" OFF)
 if(NOT PLUGIN_RUNTIME_INSTALL_SDK)
     return()
@@ -71,10 +74,12 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/PluginRuntimeConfig.cmake" "${CMAKE_C
     "${CMAKE_CURRENT_LIST_DIR}/BundledService.cpp.in" DESTINATION "${plugin_runtime_sdk_cmake_dir}")
 set(plugin_runtime_sdk_share "${CMAKE_INSTALL_DATADIR}/PluginRuntime")
 configure_file("${PROJECT_SOURCE_DIR}/sdk/templates/core-demo/CMakeLists.txt.in" "sdk-core-demo/CMakeLists.txt" @ONLY)
+list(TRANSFORM plugin_runtime_core_demos PREPEND "${PROJECT_SOURCE_DIR}/examples/runtime/"
+    OUTPUT_VARIABLE plugin_runtime_demo_sources)
+list(TRANSFORM plugin_runtime_demo_sources APPEND ".cpp")
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/sdk-core-demo/CMakeLists.txt"
-    "${PROJECT_SOURCE_DIR}/examples/runtime/composition_demo.cpp"
-    "${PROJECT_SOURCE_DIR}/examples/runtime/trace_buffer.hpp"
-    "${PROJECT_SOURCE_DIR}/examples/runtime/trace_config_demo.cpp" DESTINATION "${plugin_runtime_sdk_share}/examples/runtime")
+    "${PROJECT_SOURCE_DIR}/examples/runtime/trace_buffer.hpp" ${plugin_runtime_demo_sources}
+    DESTINATION "${plugin_runtime_sdk_share}/examples/runtime")
 if(NOT TARGET plugin_runtime_qt_ui_plugin_sdk)
     return()
 endif()
