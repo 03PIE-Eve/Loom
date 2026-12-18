@@ -20,7 +20,7 @@ Workbench SDK 2.2.0 包含 PluginRuntime SDK 1.0.0，适配工作台契约 9。S
 
 复制 `share/PluginRuntime/templates/qt-ui-plugin` 到空目录，进入该目录，按模板 README 构建 `external_page_package`。在使用契约 9 的配套工作台扩展页面安装生成的 `build/external_page.pluginpkg`。这个流程仅需解压后的 SDK 和开发工具链。
 
-调用通用服务的插件另需 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0)。将解压后的前缀加入 `CMAKE_PREFIX_PATH`，用 `find_package(LoomPlatformContracts 1.2.0 EXACT CONFIG REQUIRED)` 导入，插件目标链接 `Loom::Contracts`。运行时按需安装[服务包 0.2.0](extensions.md#安装与工作区)。
+调用通用服务的插件另需 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0)。将解压后的前缀加入 `CMAKE_PREFIX_PATH`，用 `find_package(LoomPlatformContracts 1.2.0 EXACT CONFIG REQUIRED)` 导入，插件目标链接 `Loom::Contracts`。运行时按需安装[服务包 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0)。
 
 ## 从源码生成 SDK
 
@@ -59,7 +59,7 @@ foreach ($exe in 'composition_demo.exe', 'trace_config_demo.exe') {
 
 看到 `Editor epoch 1: exporter off/on/off/on, draft preserved` 后进程以零退出。编号取自该次运行。示例先检查草稿，再发布、撤回并替换导出服务，每步核对编辑器代次。最后停止编辑器，刻意延迟保存回执，确认停止会等待保存完成，再撤回服务并核对资源。这个例子在 Kernel 内挂载插件。要生成工作台可安装的包，使用下文的 Qt UI 模板。
 
-当前源码的独立工程还包含 [工作区就绪与子树调用策略](runtime-experiments.md)。在本分支构建的安装树中另运行 `readiness_demo.exe` 和 `call_policy_demo.exe`。这两个示例均使用现有 SDK 接口，已发布的 2.2.0 ZIP 未附带这两个源文件。
+从当前源码构建的安装树还包含[工作区就绪](../examples/runtime/readiness_demo.cpp)和[子树调用策略](../examples/runtime/call_policy_demo.cpp)示例。构建后另运行 `readiness_demo.exe` 和 `call_policy_demo.exe`。这两个示例均使用现有 SDK 接口，已发布的 2.2.0 ZIP 未附带这两个源文件。
 
 ### 只调整追踪容量
 
