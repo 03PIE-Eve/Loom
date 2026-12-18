@@ -2,7 +2,9 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 至 M3 全部 27 项必做任务，三项 M2 候选试验单列。54 条技术断言已验证 45 条，19 项的两条断言均已验证。**[发布决定](runtime-release-review.md)为暂缓。** 基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 1.0。新增接口仅在候选源码及配套 SDK 中可用。旧版 ZIP 无法编译迁移后的插件。
+本轮跟踪 M0 至 M3 全部 27 项必做任务，三项 M2 候选试验单列。54 条技术断言已验证 45 条，19 项的两条断言均已验证。本次按[独立 SDK 交付决定](runtime-release-review.md)先发 SDK，环境相关项目后补。M3 已通过 13/18 条。版本变更不增加验收计数。
+
+开发基线为 Loom `6b358006`。M3 开发批次使用 Workbench 2.1.0、PluginRuntime SDK 0.5.0 和契约 8。SDK 交付批次切换为 Workbench 2.2.0、PluginRuntime SDK 1.0.0 和契约 9。两批 Native C ABI 均为 1.0。已发行的 2.1.0 ZIP 缺少新增接口。
 
 **本轮范围。** [随机与故障](runtime-reliability.md)后续扩展到性能、内存、安装、四仓、长稳、回退与签核。继续跟踪 [M0、M1 收尾](runtime-consumer-review.md#m3-并行复核)。本轮只执行无模型测试。AI 结果均来自此前批次，[LLM 相关验收](ai-acceptance.md)继续暂缓。
 
@@ -38,7 +40,21 @@
 | M3-06 四仓 | A 通过，B 暂缓 | [四仓核验](runtime-integration.md)核对真实工作台的业务和角色回执。LLM 验收 B 暂缓。 |
 | M3-07 同进程长稳 | 待正式实测 | [长稳工具](runtime-soak.md)在独立进程按分钟取样。Windows 单进程短测通过，三轮停启与导出均不计作正式计量。 |
 | M3-08 升级与回退 | 通过 | [私有候选](runtime-recovery.md)实测从正式 2.1.0 升级、恢复与配套回退。发布前须按最终版本再验。 |
-| M3-09 发布审查 | 暂缓发布 | [支持矩阵与阻断项](runtime-release-review.md)列出负责人和复测范围。未满足其余 26 项及双签条件。 |
+| M3-09 发布审查 | B 通过，A 待签核 | [支持矩阵与补测项](runtime-release-review.md)列出负责人和复测范围。未满足其余 26 项及双签条件。 |
+
+## SDK 1.0 联装输入
+
+[开发计划](plugin-runtime-1.0.md)对应 Loom [#120](https://github.com/03PIE-Eve/Loom/pull/120) → [#121](https://github.com/03PIE-Eve/Loom/pull/121) → [#122](https://github.com/03PIE-Eve/Loom/pull/122) → [#123](https://github.com/03PIE-Eve/Loom/pull/123) → [#124](https://github.com/03PIE-Eve/Loom/pull/124)。完成这一组集成后再切换版本。下文的历史作业沿用当时的锁定提交。
+
+新批次使用 `sdk-artifact.yml` 的 `plugin-commits` 输入。三角色源码按 WorkbenchHost 2.2.0、PluginRuntime 1.0.0 和契约 9 精确匹配。保持 `ai-commits` 为空。启用 `source-upgrade` 时仅在临时工作树构建私有后继安装器。
+
+```json
+{
+  "runtime-logs": "72dc819049193441fe1abfbcf59a1d1548c5fca6",
+  "workspace-extensions": "16917c12331eb363d4cef4ab77839ca385da41b3",
+  "desktop": "3581fe4224c0f5b1667c773386f4febd88a68de9"
+}
+```
 
 ## M3 收尾复验
 

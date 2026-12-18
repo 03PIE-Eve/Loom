@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**2026-12-18 更新。** 工作台、五项通用服务和 [P2 可选 AI 套件](ai-implementation.md)已分别发布。P2 工作项 00–17 已完成，[PluginRuntime 1.0](#pluginruntime-10) 已进入 M3 收尾，[发布审查](runtime-release-review.md)暂缓，M0 与 M1 仍待补证。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。[Windows 24 小时长稳补验](mk-implementation.md#210-发布后补验)仍待完成，可并行安排。
+**2026-12-18 更新。** 工作台、五项通用服务和 [P2 可选 AI 套件](ai-implementation.md)已分别发布。P2 工作项 00–17 已完成，[PluginRuntime 1.0](#pluginruntime-10) 按[发布决定](runtime-release-review.md)先交付独立 SDK，性能、LLM 及长稳留作发布后补测，M0 与 M1 仍待补证。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。[Windows 24 小时长稳补验](mk-implementation.md#210-发布后补验)仍待完成，可并行安排。
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
@@ -11,7 +11,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | 2.1.0 已发布 | 同一宿主连续运行 24 小时 |
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | 契约 1.1.0、服务 0.1.0 已发布 | 持续验证无 AI 的原生文档与服务退役 |
 | [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | 已发布。契约 8 验收 8/8，另有桥 1/1 | [A01–B06 已通过](ai-p2-acceptance.md)，Materials 热换版另行试点 |
-| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | M3 已验证 13/18 条断言 | [核查剩余证据](runtime-progress.md#m3-收尾复验)，继续补齐 M0、M1 |
+| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | Workbench SDK 2.2.0 对应 PluginRuntime 1.0.0，M3 已验证 13/18 条断言 | [核查剩余证据](runtime-progress.md#m3-收尾复验)，继续补齐 M0、M1 |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先复现消息、状态和恢复，再做两种协作策略的对照实验 |
 
 **交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独安装在 P0 上。P2 的能力桥同时依赖两边的契约。P3 可先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
@@ -97,7 +97,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | M2 · 6 项 | 6 项必做任务的 12 条技术断言已验证。另有 3 项候选实验，按实际需求启动 |
 | M3 · 9 项 | [调度量](runtime-performance.md)与[资源保留](p1-memory.md#m3-04-资源曲线与逐例复核)已验证。[独立安装](runtime-installation.md)、[无模型四仓联装](runtime-integration.md)和[私有升级恢复](runtime-recovery.md)已通过。剩余计时、模型场景、[24 小时长稳](runtime-soak.md)和最终签核。按[发布审查](runtime-release-review.md)追踪阻断项 |
 
-1.0 是 PluginRuntime SDK 的目标，产品、工作台契约和原生 C ABI 独立管理。现有发行版仍按原矩阵使用。新候选的稳定性验收与 2.1.0 补验分开留证。
+Workbench SDK 2.2.0 使用工作台契约 9，Native C ABI 仍为 1.0。[新三角色源码](runtime-progress.md#sdk-10-联装输入)与 SDK 成套重建。已发行的 Loom 2.1.0 安装器继续使用 SDK 2.1.0 和契约 8。新候选的稳定性验收与 2.1.0 补验分开留证。
 
 ## P3 Swarm 科研基础设施
 
