@@ -38,7 +38,7 @@
 | M3-04 内存 | 通过 | [逐例复核](p1-memory.md#m3-04-资源曲线与逐例复核)核对 46 条预算和 3,480 组栈。更新、注入和停止各 10,000 轮，末轮静止。 |
 | M3-05 安装树 | 通过 | [独立构建](runtime-installation.md)覆盖搬迁后的 Core、Qt 及 C 模块。 |
 | M3-06 四仓 | A 通过，B 暂缓 | [四仓核验](runtime-integration.md)核对真实工作台的业务和角色回执。LLM 验收 B 暂缓。 |
-| M3-07 同进程长稳 | 待正式实测 | [长稳工具](runtime-soak.md)在独立进程按分钟取样。Windows 单进程短测通过，三轮停启与导出均不计作正式计量。 |
+| M3-07 同进程长稳 | A、B 暂缓 | [五小时强化与 Core 压力测试](#m3-07-补充验证)单独计数。正式 Windows 同进程预热 1 小时和计量 24 小时尚未执行。 |
 | M3-08 升级与回退 | 通过 | [私有演练](runtime-recovery.md)后，使用[正式 2.2.0 候选及三个已发布角色](workbench-2.2-release.md)复验全新安装、从 2.1.0 升级、损坏修复与配套回退。 |
 | M3-09 发布审查 | B 通过，A 待签核 | [支持矩阵与补测项](runtime-release-review.md)列出负责人和复测范围。未满足其余 26 项及双签条件。 |
 
@@ -57,6 +57,10 @@
 核对[正式 2.2.0 ZIP](runtime-release-review.md#正式-sdk-制品)的摘要和 75 个头文件后，用包内头文件、GCC 和本地 Core 再编译运行两个新示例。与 `sdk-v2.2.0` 比对，`src/core`、`sdk/include`、`sdk/testing` 和 `contracts` 没有差异。此项验证源接口，未重新装载全部 17 个正式插件。关闭示例目标时，GCC 源码测试清单从 496 项变为 497 项，仅增加子树恢复。
 
 首轮跨平台提交 [`63f85daa`](https://github.com/03PIE-Eve/Loom/commit/63f85daa02dfe5042c0812a828e1a73ce43fb3f8e4b2092edbab217767140a7e) 的[源码检查](https://github.com/03PIE-Eve/Loom/actions/runs/50254675154)通过 GCC 和 MSVC 各 511/511，独立安装树 1/1。插桩复核中，465 项正常退出，46 项故障保留与清单一致。[Windows x64 SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50254675210) 通过 72/72，包含 `mk_a.dynamic`、中止、越界、来源、在途、清理和恢复失败。后续加强候选身份、拒绝原因和父代关闭断言，并统一示例名单，见 [PR 的逐提交检查](https://github.com/03PIE-Eve/Loom/pull/131/checks)。
+
+## M3-07 补充验证
+
+保持工作台 2.2.0、契约 9。以主线 `86c45500` 为基线。[Windows 五小时强化作业](https://github.com/03PIE-Eve/Loom/actions/runs/50288868956)使用 `29e83ac6`，按[强化档门槛](runtime-soak.md#五小时强化测试)单独核验。Linux Core 使用独立静态构建，不加载 Windows DLL。本轮不运行正式 25 小时采集及模型测试。
 
 ## 合并 132 后的回归
 

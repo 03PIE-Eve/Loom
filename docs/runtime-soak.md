@@ -1,12 +1,32 @@
 # 同一工作台进程的长稳采集与复核
 
-[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**当前仍待正式实测。** 三轮冒烟和离线校验器测试只验证工具。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
+[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**本轮暂缓正式实测。** 冒烟、五小时强化和 Linux 压力测试均单独留证，正式计量仍为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
 
 ## 测量范围
 
 [长稳探针](../tests/soak/workbench.cpp) 直接链接工作台的 `plugin_runtime_external_workbench`，在一个 Qt 事件循环中打开真实工作区，装配安装树中的桌面、日志和管理器。[独立采集器](../tools/start-runtime-soak.ps1) 启动隔离副本，观察其进程信息。探针和正式启动器的摘要分别记录。这里覆盖 Workbench 的打开、实际角色撤挂、业务服务和关闭屏障。正式 `workbench.exe` 的启动参数、托盘交互和安装器升级仍由[发行验收](independent-host.md#220-发行验收)单独验证。
 
 复用 [DocumentWork](../tests/host/continuity/document_work.hpp) 持有真实编辑器、导出器实例和跨全程的异步服务调用。每分钟通过同一服务引用检查全文并编辑一次。每十分钟按桌面、日志、管理器的顺序轮换一个角色，确认其离线后再编辑，把当前草稿原子提交到唯一编号的导出文件，然后恢复角色并复核内容。桌面轮要求旧窗口已经撤销，后台仍能编辑和导出。日志轮要求旧写入入口失效。每次恢复只允许目标角色取得新的实例身份。运行中独立核对内核生命周期事件的连续序号、失败计数和日志标记的递增。导出使用可复算的夹具数据，无需模型、真实用户内容或网络。
+
+## 五小时强化测试
+
+该档使用同一个 Windows x64 工作台探针、同一批三角色，在交互式桌面运行 300 分钟。最初 60 分钟预热，后续 240 分钟单独观察资源趋势。以下规则在采集前固定。
+
+| 检查 | 通过条件 |
+| --- | --- |
+| 身份与时钟 | 起点加 300 份分钟快照，宿主单调时钟、外部秒表和 UTC 从起点至末拍均满 5 小时，预热后均满 4 小时。每拍计划偏差及相邻间隔偏差最多 15 秒。监测进程独立，宿主 PID、启动时刻和所有制品摘要不变。 |
+| 业务与退出 | 30 轮停启和唯一导出，三角色各 10 轮。在每个采样点处理 2 秒 Qt 事件后读取快照。预热后与同角色预热末轮比对窗口、可达 QObject、租约及绑定，要求一致。核对业务身份、生命周期游标、日志、草稿、退出屏障及正常退出码。 |
+| 资源 | 预热后每 60 个样本取一次中位数，比较首末窗口。私有字节、句柄和线程的增量上限与正式档相同，任何指标在四个窗口中严格递增则失败。 |
+| 隔离 | 仅 `--stress` 接受强化记录。起始记录、每个快照及退出回执均须匹配强化标记。报告 `stressMinutes=300`、`stressExports=30`，正式 `measuredMinutes` 与 `measuredExports` 均为 0。 |
+
+在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 手动入口填入[三个正式角色提交](runtime-progress.md#复跑与交接)，只启用 `runtime-stress`，关闭升级演练，留空 AI 输入。工作流先检查 SDK、联装和三轮冒烟。强化步骤上限 310 分钟，整个作业上限 355 分钟。失败时保留现有记录，禁止拼接重跑。下载 `source-integration-evidence`，分别核对 `soak-smoke` 和 `soak-stress` 两个目录。
+
+```powershell
+python tools/runtime_soak.py C:/review/soak-stress --stress
+if ($LASTEXITCODE -ne 0) { throw 'Five-hour review failed.' }
+```
+
+本地复跑时用同源工作台运行树和探针调用下文的采集器，将 `-Smoke` 换为 `-Stress` 并指定全新输出目录。只有强化档使用这个参数。
 
 ## 准备
 
