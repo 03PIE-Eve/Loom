@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 import zipfile
 
 from runtime_baseline import digest, integration
@@ -164,4 +165,6 @@ def main():
 
 
 if __name__ == "__main__":
+    # Windows CI 捕获输出时可能默认 cp1252，报告和终端使用同一编码。
+    sys.stdout.reconfigure(encoding="utf-8")
     main()
