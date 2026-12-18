@@ -20,6 +20,8 @@ Workbench SDK 2.2.0 包含 PluginRuntime SDK 1.0.0，适配工作台契约 9。S
 
 复制 `share/PluginRuntime/templates/qt-ui-plugin` 到空目录，进入该目录，按模板 README 构建 `external_page_package`。在使用契约 9 的配套工作台扩展页面安装生成的 `build/external_page.pluginpkg`。这个流程仅需解压后的 SDK 和开发工具链。
 
+调用通用服务的插件另需 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0)。将解压后的前缀加入 `CMAKE_PREFIX_PATH`，用 `find_package(LoomPlatformContracts 1.2.0 EXACT CONFIG REQUIRED)` 导入，插件目标链接 `Loom::Contracts`。运行时按需安装[服务包 0.2.0](extensions.md#安装与工作区)。
+
 ## 从源码生成 SDK
 
 在 x64 MSVC 开发终端中设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向匹配 Qt kit。下面使用 Release 预设。

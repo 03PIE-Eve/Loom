@@ -92,7 +92,7 @@ foreach ($plugin in $plugins) {
 
 ## 2.2.0 发行验收
 
-[正式安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0)与三个独立角色均为 2.2.0。[工作台发行记录](workbench-2.2-release.md)列出锁定的角色包、全新安装、从 2.1.0 升级、损坏修复与配套回退的证据。[SDK 与源码联装](runtime-progress.md#主线合并与回归)另行留证。实际 LLM 和同一 Windows 进程连续 24 小时运行仍待补测。
+[正式安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0)与三个独立角色均为 2.2.0。[工作台发行记录](workbench-2.2-release.md)列出锁定的角色包、全新安装、从 2.1.0 升级、损坏修复与配套回退的证据。[SDK 与源码联装](runtime-progress.md#主线合并与回归)另行留证。[可选服务 0.2.0](platform-0.2-release.md)在契约 9 下单独验收五个服务包和无 AI 文档导出。实际 LLM 和同一 Windows 进程连续 24 小时运行仍待补测。
 
 ## 2.1.0 发行验收
 

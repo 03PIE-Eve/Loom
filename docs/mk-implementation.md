@@ -1,6 +1,6 @@
 # MK · 微内核与插件生命周期进度
 
-**Loom 2.1.0 已发布。** 常驻宿主统一处理七类工作区操作。安装器包含桌面、日志和扩展管理器。通用服务和 AI 套件独立发布。
+**本页保留 Loom 2.1.0 的专项记录。** 常驻宿主统一处理七类工作区操作。新版工作台和通用服务分别见 [Loom 2.2.0 发行验收](workbench-2.2-release.md)和 [Platform 0.2.0 逐项验收](platform-0.2-release.md)。
 
 [项目总计划（P0–P3）](roadmap.md) · [正式版安装](windows-installer.md) · [源码构建与测试](independent-host.md) · [P2 实施记录](ai-implementation.md)
 

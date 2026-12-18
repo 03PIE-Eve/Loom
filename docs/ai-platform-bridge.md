@@ -1,6 +1,6 @@
 # P2 · AI 调用平台能力的桥接方案
 
-**已交付 [Capability Bridge 0.1.0](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge/releases/tag/v0.1.0)。** 见 [P2-3 至 P2-5](ai-implementation.md#b-线工作项)和[实测记录](ai-p2-acceptance.md)。同一普通业务端点可供桌面、脚本和 AI 使用。卸下桥时，文档与[原有八插件](ai-architecture.md)仍可独立工作。
+**[Capability Bridge 0.1.0](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge/releases/tag/v0.1.0) 适用于 Loom 2.1.0 和 Platform 0.1.0（契约 8）。** 见 [P2-3 至 P2-5](ai-implementation.md#b-线工作项)和[实测记录](ai-p2-acceptance.md)。同一普通业务端点可供桌面、脚本和 AI 使用。卸下桥时，文档与[原有八插件](ai-architecture.md)仍可独立工作。
 
 ## 依赖方向
 
