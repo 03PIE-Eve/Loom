@@ -347,7 +347,7 @@ Result<void> ReplacementOperationControl::prepare(ReplacementRequest request)
         if (!unit.owner && std::any_of(unit.candidate.members.begin(), unit.candidate.members.end(),
                                        [](const auto& item) { return !item.factory; }))
             return Result<void>::failure(replacementError(
-                ErrorCode::ConfigConflict, "dynamic subtree requires its owner reconstruction protocol"));
+                ErrorCode::ConfigConflict, "dynamic subtree requires its owner reconstruction protocol, restart required"));
         for (auto* plan : {&unit.candidate, &unit.recovery}) {
             auto described = describeSources(*plan);
             if (!described.hasValue())

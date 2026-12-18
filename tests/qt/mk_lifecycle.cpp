@@ -368,6 +368,7 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
     }
     auto request = requestFor(mode == "bad_binding" ? c : b, old, next, previous, candidate, 1);
     std::vector<ServiceRef<int>> nestedRefs;
+    std::vector<int> nestedVersions;
     std::shared_ptr<SubtreeReplacementOwner> owner;
     if (mode == "dynamic") {
         const Runtime source([](Context context) {
@@ -378,7 +379,20 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
             return completedTask();
         }, {ServiceRequirement::of<int>({"mk.version"})}, {ServiceOutput::of<int>({"mk.child"})});
         const Runtime reader([&](Context context) {
-            nestedRefs.push_back(take(context.consume<int>({"mk.child"})));
+            const auto ref = take(context.consume<int>({"mk.child"}));
+            int version = 0;
+            ref.withService([&](int& value) { version = value; }).value();
+            // 组内能读到候选与恢复输出时，组外仍没有可用的新旧服务。
+            if (take(context.source()).replacement) {
+                for (const auto* key : {"mk.version", "mk.child"}) {
+                    const auto outside = host.kernel->services().find<int>({key});
+                    CHECK(!outside.hasValue() && outside.error().code == ErrorCode::DependencyMissing);
+                }
+            }
+            nestedRefs.push_back(ref);
+            nestedVersions.push_back(version);
+            if (version == 3)
+                return failedTask(makeError(ErrorCode::ActivationFailed, "dynamic reader refused C"));
             return completedTask();
         }, {ServiceRequirement::of<int>({"mk.child"})});
         const auto inject = [&](const Instance& parent, const Runtime& child, const char* config) {
@@ -387,9 +401,11 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
             return created;
         };
         auto first = inject(take(host.kernel->findInstance(item)), source, "source");
+        const auto reviewed = take(host.kernel->replacementClosure({old.id()})).members;
         auto second = inject(first, reader, "reader");
         const auto missing = ReplacementOperation::begin(request);
         CHECK(!missing.hasValue() && missing.error().code == ErrorCode::ConfigConflict);
+        CHECK(missing.error().message.find("restart required") != std::string::npos);
         CHECK(host.active("item") == item && second.snapshot().value().state == InstanceState::Active);
         host.verify(1);
         CHECK(nestedRefs.size() == 1);
@@ -398,6 +414,13 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
         owner = std::make_shared<SubtreeReplacementOwner>(host.scheduler, source);
         owner->business.emplace(reader, reader);
         request.owners.emplace(item, owner);
+        // 用户确认后又增加了读者。必须在冻结前退回，重新核对四个成员。
+        request.confirmedMembers = reviewed;
+        const auto changed = ReplacementOperation::begin(request);
+        CHECK(!changed.hasValue() && changed.error().code == ErrorCode::ConfigConflict && owner->checked == 0);
+        CHECK(host.active("item") == item && nestedRefs.front().withService([](int&) {}).hasValue());
+        request.confirmedMembers = take(host.kernel->replacementClosure({old.id()})).members;
+        CHECK(reviewed.size() == 3 && request.confirmedMembers->size() == 4);
     }
     auto accepted = ReplacementOperation::begin(std::move(request));
     if (mode == "bad_binding") {
@@ -466,6 +489,37 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
             selectImage(root, b, mode == "index_failure");
         }
         host.verify(2);
+        if (owner) {
+            // C 的根与发布者均已就绪。最后一个动态读者拒绝 C，须重新发布整棵 B。
+            const auto activeB = host.active("item");
+            const auto before = host.observations.back();
+            const auto savedB = files::read(yaml);
+            const auto third = stage(c, candidate);
+            auto attempt = requestFor(c, next, host.factory(third), candidate, third, 2);
+            attempt.owners.emplace(activeB, owner);
+            const auto members = take(host.kernel->replacementClosure({next.id()})).members;
+            attempt.confirmedMembers = members;
+            const auto retry = take(ReplacementOperation::begin(std::move(attempt)));
+            const auto recovery = wait(retry.settled())->value();
+            CHECK(recovery.outcome == ReplacementOutcome::Restored && recovery.recovered &&
+                  !recovery.committed && !recovery.resourcesRetained);
+            CHECK(owner->checked == 2 && owner->rebuilt == 3);
+            CHECK(nestedVersions == std::vector<int>({1, 2, 3, 2}));
+            CHECK(!before.withService([](int&) {}).hasValue());
+            for (std::size_t i = 0; i < 3; ++i)
+                CHECK(!nestedRefs.at(i).withService([](int&) {}).hasValue());
+            CHECK(nestedRefs.at(3).withService([](int& version) { CHECK(version == 2); }).hasValue());
+            CHECK(recovery.instances.size() == 4 && members.size() == 4);
+            for (const auto& member : members) {
+                CHECK(std::any_of(recovery.instances.begin(), recovery.instances.end(), [&](const auto& pair) {
+                    return pair.previous == member.instance && pair.current.valid() && pair.current != pair.previous;
+                }));
+            }
+            CHECK(host.active("item") != activeB && host.active("stay") == stay);
+            CHECK(take(host.session->snapshot()).coordinator.desiredRevision == 2 && files::read(yaml) == savedB);
+            host.verify(2);
+            std::cout << "dynamic closure 3 -> 4, A -> B -> rejected C -> restored B, revision=2\n";
+        }
         if (mode == "simple") {
             const auto back = stageQtModule(root.toStdString(), a.locator, candidate);
             CHECK(!back.hasValue() && back.error().code == ErrorCode::ConfigConflict);
