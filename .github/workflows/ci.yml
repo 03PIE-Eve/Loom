@@ -48,8 +48,12 @@ jobs:
           args=("$RUNNER_TEMP/base-probe" "$RUNNER_TEMP/candidate-probe")
           features=build/core-gcc-release/tests/plugin_runtime_features
           taskset -c "$cpu" python3 tests/benchmarks/calibrate.py "${args[@]}" "$evidence/work" --workload --features "$features"
-          # Let the build workers exit and record the load before the timed run.
-          sleep 30
+          # Establish sustained single-core load before the fixed 5 + 50 protocol.
+          cat /proc/loadavg >> "$evidence/machine.txt"
+          end=$((SECONDS + 90))
+          while ((SECONDS < end)); do
+            taskset -c "$cpu" "$RUNNER_TEMP/base-probe" >> "$evidence/conditioning.csv"
+          done
           cat /proc/loadavg >> "$evidence/machine.txt"
           taskset -c "$cpu" python3 tests/benchmarks/calibrate.py "${args[@]}" "$evidence/comparison" --compare --features "$features"
       - name: Preserve samples including rejected calibrations
