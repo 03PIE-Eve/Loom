@@ -83,3 +83,23 @@ M1-09 B 与 M2-06 使用同一份[编辑器和追踪示例](../examples/runtime/
 ZIP 中的 72 个公开 C++ 头、宿主 diagnostics.hpp、两个示例源文件、trace_buffer.hpp 和生成 Qt 元数据的 QtPluginContract.cmake 均与同提交源码一致。另在临时目录用 ZIP 中的头和同提交 Linux GCC Debug 静态 Core 编译，依赖清单未引用源码目录。编辑器、追踪示例、测试夹具、原位提交、生命周期观察、依赖诊断 6 个入口均成功退出。追踪输出为 `Trace epoch 1: 512 -> 4 -> 8, retained 9..12, listener closed`。
 
 对同一目录的追踪示例分别用强制包含的包装头模拟 `Context::bindConfig`、`Instance::updateInPlace`、`Context::runningConfig`、`ConfigCell::read` 改名。四次均以相应成员缺失编译失败，示例和原头文件保持不变。以上为自动检查，M1-09 A 仍需未参与实现的开发者按教程独立复现。
+
+## M3 并行复核
+
+### M0-03 试点复核清单
+
+| 评审方 | 新增证据 | 待确认的调用方约束 |
+| --- | --- | --- |
+| Session 维护者 | `core.fault_gates` 序列 0 将错误域服务、只到一项输入、父停止及正确输入晚到放在同一条序列 | 停止后不再附着，输入缺失期间可选功能不改变主业务身份。未启动 LLM 联装。 |
+| Platform 维护者 | [授权与生命周期](https://github.com/03PIE-Eve/Loom-Platform/blob/a154c67f475339f32eedc9227fafd196c71c4780/tests/services.cpp#L166-L267)与调用者换代、重挂各 100 轮 | 权限服务和服务修订都不变时，旧授权也必须随调用者代次失效。 |
+| Loader 负责人 | [保存中断](../tests/qt/config_store.cpp)用真实文件及已持久化的草稿检查 3 个窗口各 100 次 | 先检查磁盘基线，保留外部编辑，明确采用或重定基后才保存。 |
+
+以上是维护者可以直接核对的行为和技术证据。三方的实际判断、评审人及相应版本仍待记录。
+
+### M1-09 独立收银台
+
+本轮以 M2 工作台 SDK 包（SHA-256 `1e673be60ed2478e7bc352d2db12d894eb67d2eeb5b5f754affee3c9154cecb1`）中的[组合教程](sdk-consumer.md#先运行不依赖-qt-的组合示例)编写收银台探针。独立目录只依赖 22 个安装树公开头，链接匹配的 Linux Release 静态 Core，清空运行环境后结果相同。Windows SDK 的 CMake 包按预期拒绝 Linux 工具链。
+
+价目表到达后金额为 100。优惠服务首次缺席时没有回调，能力不符时子实例报告 `service.capability`。更正后需显式重试，当前操作的 `target` 已为 Active，`ready()` 仍保留首次失败。优惠发布、撤回和重发后金额依次为 85、100、92，父实例代次仍为 1。强依赖价目表撤回再恢复后旧引用失效，父实例进入第 2 代，金额 192。最后收到无错误静止回执。
+
+指南已补充原生命令退出码、产物检查及首次失败与当前回执的区别。探针验证了公开接口，仍需未参与实现的开发者在干净的 Windows 安装树按教程复现，记录工具链、包摘要、首次构建、依赖变化及退出结果，方可勾选 A。
