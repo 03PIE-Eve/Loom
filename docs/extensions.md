@@ -4,11 +4,19 @@ PluginRuntime 加载与平台和工具链匹配的 `.pluginpkg`。包声明模�
 
 ## 安装与工作区
 
-Loom 2.2.0 使用工作台契约 9。以下通用服务和 AI 套件的已发布原生包使用契约 8，仅适用于匹配的旧工作台。仍需这些包时请保留 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)，参见[升级说明](windows-installer.md#从-210-升级)。
+按工作台版本选择原生包。工作台安装器不含通用服务、AI 套件或能力桥。跨契约升级前请先[备份工作区和用户数据](windows-installer.md#从-210-升级)。
 
-[通用服务 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) 提供五个独立的 `.pluginpkg`。核对发行页的 `SHA256SUMS` 后，在扩展管理器中逐个选取本地文件，无需解压。要调用业务能力，先装 Permission，再装 Capability。Task、Storage 和 Observability 按需安装。服务包本身不添加业务命令。
+| 工作台 | 工作台契约 | 五项通用服务 | AI 套件与能力桥 |
+| --- | --- | --- | --- |
+| [Loom 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0) | 9 | [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | 已发布的契约 8 包无法装入 |
+| [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) | 8 | [Platform 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) | 见 [AI 配套说明](ai-plugin-installation.md)。基础问答无需平台服务和桥 |
 
-[AI 套件的配套说明](ai-plugin-installation.md)列出了与工作台 2.1.0 匹配的版本。基础对话从 LLM 开始安装。只有需要调用现有业务时才需按能力另装平台服务和桥。
+从对应的 Platform 发行页下载所需的 `.pluginpkg` 和 `SHA256SUMS`。在下载目录用 PowerShell 执行 `Get-FileHash .\*.pluginpkg -Algorithm SHA256`，按文件名逐项核对摘要，再在扩展管理器中逐个选取本地包。无需解压或安装开发契约。
+
+- 调用业务能力时先装 Permission，再装 Capability。具体命令由业务插件提供。
+- 受管任务的进度和取消需要 Task。持久化数据按需使用 Storage，追踪调用阶段按需使用 Observability。
+
+五个服务包都可在同一镜像上[重建实例](#重建与恢复)，不支持跨镜像转移运行状态。
 
 扩展包安装记录属于当前 Windows 用户。工作区通过 `session.yaml` 管理实例、启用状态和配置。启动时宿主按工作区声明装载所需模块。手动卸载有实例的普通扩展时，可选择保留或清除当前工作区的实例配置和启用状态。选择清除后，先保存工作区配置，再移除已安装包。重装时用包的默认配置创建实例。其他工作区保留原有配置，用户文档和会话历史由原应用管理。缺失引用可从扩展详情中单独移除。曾使用开发清单的工作区仍可通过 `--module <module.json>` 加载对应构件。
 

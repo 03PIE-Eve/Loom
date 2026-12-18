@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**2026-12-18 更新。** [Loom 2.2.0 与三个预装角色](workbench-2.2-release.md)已发布，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。P2 工作项 00–17 已完成。五项通用服务与 [P2 可选 AI 套件](ai-implementation.md)的现有发行包仍对应契约 8。性能、LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
+**2026-12-18 更新。** [Loom 2.2.0 与三个预装角色](workbench-2.2-release.md)已发布，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[P2 可选 AI 套件](ai-implementation.md)与能力桥已完成契约 8 的工作项 00–17，仍使用 Loom 2.1.0。性能、LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
@@ -9,7 +9,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | 阶段 | 交付物 | 当前状态 | 下一项验收 |
 | --- | --- | --- | --- |
 | [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.0 已发布](workbench-2.2-release.md) | [同一宿主连续运行 24 小时](runtime-soak.md) |
-| [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.1.0、服务 0.1.0 已发布 | 按工作台契约 9 重建，复验无 AI 文档导出与服务退役 |
+| [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务 0.2.0 已发布，[五项服务均通过契约 9 验收](platform-0.2-release.md) | 待 P2 迁移后复验能力桥接入和撤回 |
 | [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | 已发布。契约 8 验收 8/8，另有桥 1/1 | 按工作台契约 9 重建后复测 [A01–B06](ai-p2-acceptance.md)，LLM 测试暂缓 |
 | [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 已发布，M3 已验证 13/18 条断言 | [主线回归通过](runtime-progress.md#主线合并与回归)，按[补测清单](runtime-release-review.md#发布后补测与复核)跟进 9 条未验断言 |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先复现消息、状态和恢复，再做两种协作策略的对照实验 |
@@ -51,7 +51,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## P1 通用平台服务
 
-[Platform Contracts](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0) 供开发者构建。[Platform](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) 分发五个独立的 `.pluginpkg`，可在 Loom 2.1.0 按需安装。这里的 P1 指平台服务，内存核查另行跟踪。
+[Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) 提供五个独立的 `.pluginpkg`，可在 Loom 2.2.0 按需安装。开发者使用 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0) 和 Workbench SDK 2.2.0 重建原生消费者。工作台包契约升至 9，五项服务的接口主版本仍为 1。[安装与配套版本](extensions.md#安装与工作区)
 
 | 批次 | 交付结果 |
 | --- | --- |
@@ -59,7 +59,9 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | P1-1 契约独立 | 公共服务键、描述和字段规则归契约仓。服务实现只消费安装后的公开契约，存储实现与模型协议不进入 Core |
 | P1-2 原生插件化 | 五个服务独立装配，主体来自[工作区来源查询](adr/0010-workspace-origin.md)。直接调用要求 Permission 和 Capability，受管发布另需 Task。存储与观测按需引入 |
 
-[无 AI 验收](https://github.com/03PIE-Eve/Loom-Platform/actions/runs/49983782095)让菜单和脚本以各自身份调用 `document.export`，核对拒绝、撤回、重放、取消和真实提交。撤下五项服务后仍能编辑同一代草稿。P2 的 Agent 复用同一个业务端点。[服务设计记录](https://github.com/03PIE-Eve/Loom-Platform/blob/v0.1.0/DESIGN.md)
+[契约 9 逐项验收](platform-0.2-release.md)覆盖五项服务和无 AI 文档导出。菜单和脚本以各自身份调用 `document.export`，核对拒绝、撤回、重放、取消和真实提交。撤下五项服务后仍能编辑同一代草稿。[服务设计记录](https://github.com/03PIE-Eve/Loom-Platform/blob/v0.2.0/DESIGN.md)
+
+[契约 8 验收](https://github.com/03PIE-Eve/Loom-Platform/actions/runs/49983782095)对应 Loom 2.1.0、[Platform Contracts 1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0) 和 [Platform 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0)。下列 P2 记录中的 Agent 在此组合上复用同一业务端点。
 
 ## P2 可选 AI 生态
 
