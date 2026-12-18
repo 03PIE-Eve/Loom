@@ -42,6 +42,22 @@
 | M3-08 升级与回退 | 通过 | [私有演练](runtime-recovery.md)后，使用[正式 2.2.0 候选及三个已发布角色](workbench-2.2-release.md)复验全新安装、从 2.1.0 升级、损坏修复与配套回退。 |
 | M3-09 发布审查 | B 通过，A 待签核 | [支持矩阵与补测项](runtime-release-review.md)列出负责人和复测范围。未满足其余 26 项及双签条件。 |
 
+## M2 可选试验
+
+[PR #131](https://github.com/03PIE-Eve/Loom/pull/131) 以工作台 2.2.0 和契约 9 为基线。以下结果与上表的 27 项必做任务分开统计。没有新增公共 API、改变 Qt 上下文布局或修改正式插件包。
+
+| 任务 | 验收范围 | 采用决定 |
+| --- | --- | --- |
+| M2-07 | [搜索就绪](runtime-experiments.md#m2-07-工作区搜索就绪)覆盖降级、不可用、恢复、抖动、超时和跨绑定旧通知 | 保留独立信号与子实例方案，无需修改 Core |
+| M2-08 | [并行调用](runtime-experiments.md#m2-08-调用策略)覆盖两个兄弟的异步快照、隔离域、越权输入和父代关闭 | 只提供独立示例，等待生产调用方提出共同需求 |
+| M2-09 | [动态子树](runtime-experiments.md#m2-09-动态子树)分别验证 Core 状态迁移与 Windows 宿主重建 | 限于隔离夹具，Materials 正式包仍须重启 |
+
+本地从干净目录用 GCC Debug 预设构建。首次定向回归 M2-07 通过 9/9，M2-08 通过 11/11，M2-09 状态准入通过 14/14。三组有重叠。完整回归 511/511，新增的 `sdk.readiness_demo`、`sdk.call_policy_demo` 和 `p5.state_admission_subtree_recovery` 各连续通过 100 次。两项示例和 14 项状态准入另在 ASan、UBSan、LSan 下各连续通过 3 次。
+
+核对[正式 2.2.0 ZIP](runtime-release-review.md#正式-sdk-制品)的摘要和 75 个头文件后，用包内头文件、GCC 和本地 Core 再编译运行两个新示例。与 `sdk-v2.2.0` 比对，`src/core`、`sdk/include`、`sdk/testing` 和 `contracts` 没有差异。此项验证源接口，未重新装载全部 17 个正式插件。关闭示例目标时，GCC 源码测试清单从 496 项变为 497 项，仅增加子树恢复。
+
+首轮跨平台提交 [`63f85daa`](https://github.com/03PIE-Eve/Loom/commit/63f85daa02dfe5042c0812a828e1a73ce43fb3f8e4b2092edbab217767140a7e) 的[源码检查](https://github.com/03PIE-Eve/Loom/actions/runs/50254675154)通过 GCC 和 MSVC 各 511/511，独立安装树 1/1。插桩复核中，465 项正常退出，46 项故障保留与清单一致。[Windows x64 SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50254675210) 通过 72/72，包含 `mk_a.dynamic`、中止、越界、来源、在途、清理和恢复失败。后续加强候选身份、拒绝原因和父代关闭断言，并统一示例名单，见 [PR 的逐提交检查](https://github.com/03PIE-Eve/Loom/pull/131/checks)。
+
 ## 主线合并与回归
 
 2026-12-18，按依赖顺序将下列 PR 合入 `main`，保留原提交。每次合并的第一父提交均为上一步主线，第二父提交为该 PR 的分支顶端。逐次比对文件树，均与通过保护检查的分支相同。表中各次主线推送的两个工作流均通过。

@@ -26,8 +26,48 @@
 | `trace` | 缺省继承，可关闭，父级关闭时不可打开 | 强制关闭 |
 | 身份、批准、能力、服务域和未知字段 | 整单拒绝 | 整单拒绝 |
 
-两个兄弟通过 `whenServices` 和 `ServiceRef::invoke` 同时持有同一提供者的租约。长调用先发，5 ms 时仅短调用结束，50 ms 时长调用按父设置结束。输入映射在调度前清空，续接仍保留自己的值，来源从当代 `Context::source()` 读取。第三个子实例等到 5 ms 时本域服务发布，55 ms 结束，不共享追踪。7 个违规输入在创建子实例前即被拒绝。这里验证选项边界和真实域解析，不授予业务权限，也不替代平台审批测试。
+两个兄弟通过 `whenServices` 和 `ServiceRef::invoke` 同时持有同一提供者的租约。长调用先发，5 ms 时仅短调用结束，50 ms 时长调用按父设置结束。输入映射在调度前清空，续接仍保留自己的值，来源从当代 `Context::source()` 读取。第三个子实例等到 5 ms 时本域服务发布，55 ms 结束，不共享追踪。7 个违规输入在创建子实例前即被拒绝。另一次在途调用随父代关闭，过期分支不能再次提交。示例的计时器适配器与调用方处于同一信任边界，只有它可接收子上下文。这里验证选项边界和真实域解析，不授予业务权限，也不替代平台审批测试。
 
 ## M2-09 动态子树
 
 [Materials 0.5.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/blob/v0.5.0/src/service.cpp#L39-L50)在激活时动态创建发布者，[Harness](https://github.com/03PIE-Eve/Loom-AI-Harness/blob/v0.18.0/src/service.cpp)按绑定和代次核验调用。只替换根可能丢失子服务，沿用旧授权则可能把请求交给另一代。先用独立宿主夹具登记成员和输出，复用原有冻结、分组发布与恢复协议。缺少完整重建证明时在停机前拒绝，提示重启。正式 Materials 仍为 `restartOnly`，不启用在线换版。M1-08 的模型复验继续暂缓。
+
+### 状态与可见性
+
+- [Core 父子恢复](../tests/unit/state_admission.cpp)从 A 捕获根和子代的 `31/71`，提交 B 后更新为 `32/72`。C 在导入后尝试创建计划外的孙代，得到 `InvalidArgument`，整组无法提交。将候选副本改成 `900/901` 后丢弃，用新许可恢复 B，读回 `32/72`。检查两个新实例的父子关系、旧上下文和候选许可失效，以及状态预算归零。
+- [Windows 隔离宿主](../tests/qt/mk_lifecycle.cpp)装入三个真实 Qt 测试包。根、动态发布者和外部消费者共三个成员。加入动态读者后，旧确认范围失效。缺少重建拥有者、确认成员过期均在停机前拒绝，原服务仍可调用。重新确认全部四个成员后才提交 B。
+- 动态读者在组内按顺序看到 A、B、C、恢复的 B。B、C 和恢复组激活时，从组外查询根和子服务都应返回 `DependencyMissing`。读者明确拒绝 C，宿主必须返回 `Restored` 和四个新映射，旧 B 和失败 C 的引用都不能再用。配置修订保持 2，工作区文件逐字节不变，独立心跳实例不变。冷重开只按已保存的 B 核对根服务，动态成员由宿主负责重建。
+
+### 故障验收
+
+| 故障 | 独立 CTest 用例 | 预期回执 |
+| --- | --- | --- |
+| 在途调用 | `p5.scope_inflight` | 一次调用仍在执行时提供者保持活跃。结算后才允许完成停止 |
+| 取消 | `p5.qt_operation_cancel` | 返回 `Cancelled`，原树继续运行 |
+| 未声明来源 | `p5.qt_operation_sources_undeclared` | 拒绝提交未声明的模块工厂，恢复原树 |
+| 父级越界 | `p5.qt_operation_subtree_parent` | 实际父子关系不符合计划，恢复原树 |
+| 恢复输出不匹配 | `p5.qt_operation_subtree_recovery_outputs` | 在停机前拒绝，允许修正后重试 |
+| 恢复失败 | `p5.qt_operation_owner_recovery_failure`、`p5.qt_operation_state_tree_recovery_consumer` | 失败报告保留资源，不发布未验证的候选 |
+| 清理失败 | `p5.scope_cleanup_failure` | 清理未静止，拒绝释放替换范围 |
+
+**采用边界。** 保留按计划登记成员的宿主方案。只有能证明父级、来源、状态和全部服务输出可复建的树才适用。当前 Materials 自行注入发布者，未实现这种登记。正式包继续重启生效，无在线状态迁移承诺。若试验失败，保留旧的已确认包和工作区。恢复也失败时保留现场，按[恢复手册](runtime-recovery.md)重启核验，不能复用失败代的调用凭据。
+
+## 复验入口
+
+在仓库根目录运行以下命令。两个示例使用公开 SDK。Linux 可检查状态计划与停机边界，Windows 另验真实 Qt 包及搬迁后的 SDK 安装树。
+
+```sh
+cmake --preset core-gcc-debug
+cmake --build --preset core-gcc-debug
+ctest --preset core-gcc-debug -R '^sdk[.](readiness_demo|call_policy_demo)$|^p5[.](state_admission_.*|scope_inflight|scope_cleanup_failure)$' --no-tests=error
+```
+
+在已配置 Qt 5.15.2、MSVC x64 和动态 CRT 的终端运行。
+
+```powershell
+cmake --preset ela-msvc-release -DPLUGIN_RUNTIME_INSTALL_SDK=ON
+cmake --build --preset ela-msvc-release
+ctest --preset ela-msvc-release -R '^mk_a[.]dynamic$|^sdk[.]installed_core_consumer$|^p5[.]qt_operation_(cancel|sources_undeclared|subtree_parent|subtree_recovery_outputs|owner_recovery_failure|state_tree_recovery_consumer)$' --no-tests=error
+```
+
+[源码检查](../.github/workflows/ci.yml)核对新增用例名与独立示例来源。[Windows SDK 检查](../.github/workflows/sdk-artifact.yml)逐名核对必须存在的回执，拒绝缺项和跳过。已发布的 2.2.0 制品不随本次源码验证更新。
