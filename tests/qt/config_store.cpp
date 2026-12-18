@@ -1,12 +1,15 @@
 /** @file config_store.cpp
- * @brief 用真实 Qt 文件事务验证 Store 写入、冲突决策、锁失败及真实事件循环退出刷新。
+ * @brief 用真实 Qt 文件事务验证 Store 写入、冲突决策、锁失败、退出刷新和中断后冷重开。
  */
+#include "restart_process.hpp"
 #include <plugin_runtime/loader/qt_store.hpp>
 #include <plugin_runtime/qt/scheduler.hpp>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
 #include <QCoreApplication>
+#include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
 #include <QLockFile>
 #include <QObject>
 #include <QTemporaryDir>
@@ -17,18 +20,21 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <utility>
 
 using namespace plugin_runtime;
 using namespace plugin_runtime::loader;
 using plugin_runtime::testing::FakeScheduler;
 #define CHECK(x) do { if (!(x)) throw std::runtime_error(std::string(#x) + " at " + std::to_string(__LINE__)); } while (false)
+/** @brief 冷重开时从磁盘原文重新解析和校验，不能复用旧进程内的候选。 */
+std::shared_ptr<const ValidatedCandidate> validated(const std::string& yaml)
+{
+    return std::make_shared<const ValidatedCandidate>(validateCandidate(parseConfiguration(yaml).value(),
+        {{"demo", {}, [](const std::string&) { return Result<void>::success(); }}}).value());
+}
 /** @brief 生成真实验证过的规范目标。 */
 std::shared_ptr<const ValidatedCandidate> target(const std::string& text)
 {
-    auto source = parseConfiguration("formatVersion: 1\nplugins: [{id: notes, plugin: demo, config: '" + text + "'}]").value();
-    return std::make_shared<const ValidatedCandidate>(validateCandidate(std::move(source),
-        {{"demo", {}, [](const std::string&) { return Result<void>::success(); }}}).value());
+    return validated("formatVersion: 1\nplugins: [{id: notes, plugin: demo, config: '" + text + "'}]");
 }
 /** @brief 模拟非协作外部编辑，不使用 Store 基线。 */
 void externalWrite(const QString& path, const std::string& text)
@@ -103,6 +109,111 @@ void failure()
     CHECK(retry.tryResult()->value().outcome == SaveOutcome::Written && first->tryResult()->value().outcome == SaveOutcome::Failed);
     scene.close();
 }
+/** @brief 两个独立进程只共享磁盘文件和旧基线摘要。草稿由宿主持久化，不假设 Store 会恢复内存。 */
+void saveWorker(const std::string& window, bool reopen, const std::string& oldHash, const std::string& draftHash)
+{
+    const auto root = restart_test::sandbox();
+    const auto path = root.filePath(QStringLiteral("config.yaml"));
+    const auto draftPath = root.filePath(QStringLiteral("draft.yaml"));
+    const auto disk = readConfigurationFile(path).value();
+    const auto draft = readConfigurationFile(draftPath).value();
+    CHECK(draft.version.sha256 == draftHash && draft.text == target("draft")->source().normalizedYaml());
+    const auto desired = validated(draft.text);
+    const auto old = target("saved")->source().normalizedYaml();
+    const std::string external = "# external\r\n" + old;
+    const bool committed = window == "committed";
+    const bool conflict = window == "conflict";
+    CHECK(window == "queued" || committed || conflict);
+    const auto& expected = committed ? draft.text : conflict ? external : old;
+    CHECK(disk.text == (reopen ? expected : old));
+    if (!reopen || window == "queued") CHECK(disk.version.sha256 == oldHash);
+    else CHECK(disk.version.sha256 != oldHash);
+    auto scheduler = std::make_shared<FakeScheduler>();
+    ConfigurationStore store(scheduler, std::make_shared<QtConfigurationWriter>(path),
+                             {{disk.version.path, true, oldHash}, old});
+    store.track(desired, 2).value();
+    auto save = store.save(2).value();
+    CHECK(!save.isReady() && store.snapshot().value().queuedWrites == 1);
+    std::cout << "save run=" << root.dirName().toStdString()
+              << " window=" << window << " pid=" << QCoreApplication::applicationPid()
+              << " phase=" << (reopen ? "reopen" : "interrupt") << " baseline=" << oldHash
+              << " draft=" << draftHash;
+    if (!reopen) {
+        if (conflict) externalWrite(path, external);
+        // 同步 Qt 后端在第一个 owner 工作项内完成文件事务，第二项才交付回执。
+        if (committed || conflict) CHECK(scheduler->runOne().value());
+        const auto state = store.snapshot().value();
+        CHECK(state.writing == (committed || conflict) && state.dirty && !state.persistedRevision);
+        CHECK(!save.isReady() && scheduler->pending() == 1);
+        const auto actual = readConfigurationFile(path).value();
+        CHECK(actual.text == expected && state.baseline->version.sha256 == oldHash);
+        std::cout << " owner_step=" << (state.writing ? 1 : 0) << " disk=" << actual.version.sha256
+                  << " receipt=pending" << std::endl;
+        std::_Exit(42);
+    }
+
+    const auto marker = restart_test::markFile(path);
+    const auto duplicate = store.save(2).value();
+    auto steps = scheduler->runUntilIdle().value();
+    CHECK(save.isReady() && save.tryResult() == duplicate.tryResult());
+    if (committed || conflict) {
+        // 即便磁盘已经是草稿内容，旧基线仍须先产生冲突，不能抢先按同内容结算。
+        const auto report = save.tryResult()->value();
+        CHECK(report.outcome == SaveOutcome::Conflict && report.error && report.error->code == ErrorCode::ConfigConflict);
+        CHECK(report.external && report.external->text == expected && QFileInfo(path).lastModified() == marker);
+        const auto stale = store.snapshot().value();
+        CHECK(stale.desired == desired && stale.dirty && !stale.persistedRevision);
+        CHECK(stale.baseline->version.sha256 == oldHash && stale.external == report.external);
+        CHECK(readConfigurationFile(path).value().text == expected);
+        store.rebase(*report.external, 2).value();
+        save = store.save(2).value();
+        steps += scheduler->runUntilIdle().value();
+    }
+    CHECK(save.isReady() && save.tryResult()->value().revision == 2);
+    CHECK(save.tryResult()->value().outcome == (committed ? SaveOutcome::Unchanged : SaveOutcome::Written));
+    if (committed) CHECK(QFileInfo(path).lastModified() == marker);
+    const auto saved = restart_test::markFile(path);
+    const auto replay = store.save(2).value();
+    const auto closed = store.close();
+    steps += scheduler->runUntilIdle().value();
+    CHECK(replay.isReady() && replay.tryResult()->value().outcome == SaveOutcome::Unchanged);
+    CHECK(closed.isReady() && closed.tryResult()->hasValue() && scheduler->pending() == 0);
+    const auto final = store.snapshot().value();
+    CHECK(final.closed && !final.dirty && !final.writing && !final.queuedWrites && final.persistedRevision == 2);
+    CHECK(final.persisted == desired && final.baseline->version.sha256 == draftHash);
+    CHECK(QFileInfo(path).lastModified() == saved && readConfigurationFile(path).value().text == draft.text);
+    CHECK(readConfigurationFile(draftPath).value().text == draft.text);
+    scheduler->close();
+    std::cout << " owner_step=" << steps << " disk=" << disk.version.sha256 << " conflict=" << (committed || conflict)
+              << " receipt=" << (committed ? "Unchanged" : "Written") << " replay=Unchanged final=" << draftHash << '\n';
+}
+
+/** @brief 每个窗口从独占目录启动两个子进程，严格区分预期中断、子进程异常和恢复成功。 */
+void interruptedSave()
+{
+    for (const auto* window : {"queued", "committed", "conflict"}) {
+        QTemporaryDir directory(QDir::temp().filePath(QStringLiteral("loom-XXXXXX")));
+        CHECK(directory.isValid());
+        const auto seed = [&](const QString& name, const std::string& content) {
+            const auto path = directory.filePath(name);
+            const auto missing = readConfigurationFile(path).value();
+            const auto result = commitConfigurationFile(path, *target(content), missing.version).value();
+            CHECK(result.outcome == FileCommitOutcome::Committed);
+            return QString::fromStdString(result.disk.version.sha256);
+        };
+        const auto old = seed(QStringLiteral("config.yaml"), "saved");
+        const auto draft = seed(QStringLiteral("draft.yaml"), "draft");
+        const auto draftPath = directory.filePath(QStringLiteral("draft.yaml"));
+        const auto marker = restart_test::markFile(draftPath);
+        for (const bool reopen : {false, true}) {
+            restart_test::child(directory.path(), {reopen ? "--reopen" : "--interrupt", window, old, draft},
+                                reopen ? 0 : 42);
+            CHECK(QFileInfo(draftPath).lastModified() == marker);
+            CHECK(QDir(directory.path()).entryList(QDir::Files | QDir::Hidden).size() == 2);
+        }
+    }
+}
+
 /** @brief 使用生产 QtScheduler 保持事件循环，最后一个目标落盘并收到回执后才停止 scheduler。 */
 void qtShutdown()
 {
@@ -128,11 +239,16 @@ int main(int argc, char** argv)
 {
     try {
         QCoreApplication app(argc, argv);
+        if (argc == 5 && (std::string(argv[1]) == "--interrupt" || std::string(argv[1]) == "--reopen")) {
+            saveWorker(argv[2], std::string(argv[1]) == "--reopen", argv[3], argv[4]);
+            return EXIT_SUCCESS;
+        }
         if (argc != 2) return EXIT_FAILURE;
         const std::string name = argv[1];
         if (name == "persist") persist();
         else if (name == "conflict") conflict();
         else if (name == "failure") failure();
+        else if (name == "interrupted_save") interruptedSave();
         else if (name == "shutdown") qtShutdown();
         else return EXIT_FAILURE;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return EXIT_FAILURE; }

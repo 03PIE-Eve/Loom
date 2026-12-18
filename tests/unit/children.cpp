@@ -182,7 +182,7 @@ void updateAndRealms()
     CHECK(host.retire().hasValue() && host.release().hasValue());
 }
 
-/** @brief 子清理失败保留父资源，错误传播至父停止，后到停止及更新不能绕过屏障。 */
+/** @brief 子清理失败保留父资源，后到停止、更新及同工作负载的旧根重挂不能绕过隔离。 */
 void failedChild()
 {
     auto scheduler = std::make_shared<FakeScheduler>();
@@ -199,6 +199,12 @@ void failedChild()
         CHECK(context.onCleanup([&](CleanupContext) { parentCleaned = true; return completedTask(); }).hasValue());
         return completedTask();
     }).value();
+    // 保存可合法重挂的同工厂、同工作负载旧根，避免把原实例仍未静止当作隔离判据。
+    const auto previous = kernel.mount(p, "healthy").value();
+    scheduler->runUntilIdle().value();
+    const auto ended = previous.stop();
+    scheduler->runUntilIdle().value();
+    CHECK(ended.tryResult() && ended.tryResult()->value().quiescent);
     auto parent = kernel.mount(p).value();
     CHECK(scheduler->runUntilIdle().hasValue());
     auto changed = parent.update("next", 1).value();
@@ -216,6 +222,9 @@ void failedChild()
     CHECK(tree.instances.size() == 2 && tree.instances[0].quarantined && tree.instances[1].quarantined);
     CHECK(tree.instances[1].parent == parentId && tree.instances[1].stopping);
     CHECK(kernel.checkMount(p).error().code == ErrorCode::InstanceQuarantined);
+    const auto resumed = kernel.remount(previous);
+    CHECK(!resumed.hasValue() && resumed.error().code == ErrorCode::InstanceQuarantined);
+    CHECK(resumed.error().instance == parentId && previous.snapshot().value().workload == tree.instances[0].workload);
     auto group = kernel.holdPublication().value();
     CHECK(kernel.mountHeld(group, p).error().code == ErrorCode::InstanceQuarantined);
     CHECK(group.abort().hasValue());

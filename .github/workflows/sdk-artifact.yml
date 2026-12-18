@@ -122,6 +122,12 @@ jobs:
             'core.lifecycle_observation', 'core.dependency_diagnostics', 'host.diagnostics', 'p3.kernel_driver_cleanup_failure'
             'host.continuity', 'host.continuity_direct', 'host.continuity_cycles', 'host.lifecycle'
             'mk_a.simple', 'mk_a.dynamic', 'mk_a.failed_activation', 'extensions.package_companions'
+            'core.lifecycle_model', 'core.fault_gates', 'p3.store_qt_interrupted_save', 'platform.desktop_selection_restart'
+            'w5.children_failure', 'p3.qt_connection_reentry', 'p3.config_file_conflict'
+            'p5.unload_call', 'p5.unload_cleanup_failure', 'p5.unload_replacement_start_failure'
+            'p5.unload_replacement_cancel_restore', 'p5.unload_replacement_recovery_failure', 'p5.unload_replacement_restore_pending'
+            'p5.state_operation_native_cancel_capture', 'p5.state_operation_native_cancel_validate'
+            'p5.state_operation_native_cancel_restore', 'p5.state_operation_native_cancel_start'
             'core.in_place', 'p3.configuration_in_place_trace', 'p3.configuration_in_place_save'
             'p3.configuration_in_place_fallback', 'p3.configuration_in_place_recovery', 'p3.configuration_in_place_dependency'
             'sdk.manifest_identity', 'sdk.workbench_prefix', 'sdk.installed_core_consumer', 'sdk.fixture'
@@ -139,6 +145,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
           $null = Get-PlatformRequiredTestResults $report $required
           if ($env:FULL_CAPACITY -eq 'ON') {
+            $cases = @('p5.unload_replacement_start_failure', 'p5.unload_replacement_cancel_restore', 'p5.unload_replacement_recovery_failure')
+            $replay = '^(' + (($cases | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
+            $log = "$env:RUNNER_TEMP/sdk-replacement.log"
+            ctest --preset ela-msvc-release -R $replay --repeat until-fail:100 --no-tests=error --output-log $log
+            if ($LASTEXITCODE -ne 0) { throw 'Repeated module recovery failed.' }
+            foreach ($case in $cases) {
+              $passed = @(Select-String -LiteralPath $log -Pattern ([regex]::Escape($case) + '\s+\.+\s+Passed'))
+              if ($passed.Count -ne 100) { throw "Expected 100 passes for $case, got $($passed.Count)." }
+            }
             ctest --preset ela-msvc-release -R '^mk_a\.qt_capacity$' --no-tests=error --output-junit "$env:RUNNER_TEMP/sdk-capacity.xml" --verbose
             if ($LASTEXITCODE -ne 0) { throw 'Qt generation capacity check failed.' }
             $null = Get-PlatformRequiredTestResults "$env:RUNNER_TEMP/sdk-capacity.xml" @('mk_a.qt_capacity')
@@ -168,7 +183,9 @@ jobs:
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: sdk-checks
-          path: ${{ runner.temp }}/sdk-*.xml
+          path: |
+            ${{ runner.temp }}/sdk-*.xml
+            ${{ runner.temp }}/sdk-replacement.log
           if-no-files-found: warn
 
       - name: Upload SDK ZIP

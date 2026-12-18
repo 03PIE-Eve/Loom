@@ -76,6 +76,7 @@ jobs:
             build/release-candidate-*/verification.json
             build/release-candidate-*/release-lock.json
             build/release-candidate-*/ctest.xml
+            build/release-candidate-*/lifecycle/
           if-no-files-found: error
           compression-level: 0
 
@@ -90,4 +91,5 @@ jobs:
             build/release-candidate-*/managed-upgrade/
             build/release-candidate-*/rehearsal-evidence/
             build/release-candidate-*/ctest.xml
+            build/release-candidate-*/lifecycle/
           if-no-files-found: warn

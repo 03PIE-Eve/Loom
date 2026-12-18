@@ -6,6 +6,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -30,7 +32,7 @@ jobs:
         run: |
           ctest --preset core-gcc-debug --test-output-size-passed 65536 --output-junit "$RUNNER_TEMP/core.xml"
           python3 tools/runtime_baseline.py --preset core-gcc-debug --junit "$RUNNER_TEMP/core.xml" \
-            --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --require core.in_place --require sdk.trace_config_demo --require p3.configuration_in_place_trace --require p3.configuration_in_place_save --require p3.configuration_in_place_fallback --require p3.configuration_in_place_recovery --require p3.configuration_in_place_dependency --output "$RUNNER_TEMP/core.json"
+            --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --require core.in_place --require core.lifecycle_model --require core.fault_gates --require sdk.trace_config_demo --require p3.configuration_in_place_trace --require p3.configuration_in_place_save --require p3.configuration_in_place_fallback --require p3.configuration_in_place_recovery --require p3.configuration_in_place_dependency --output "$RUNNER_TEMP/core.json"
       - name: Keep GCC test evidence
         if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
@@ -38,6 +40,20 @@ jobs:
           name: core-gcc
           path: ${{ runner.temp }}/core.*
           if-no-files-found: warn
+      - name: Replay lifecycle sequences
+        env:
+          MODEL_PROFILE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'candidate' || 'pr' }}
+        run: |
+          python3 -m unittest discover -s tests/reliability
+          python3 tools/check_lifecycle_model.py build/core-gcc-debug/tests/plugin_runtime_lifecycle_model_tests \
+            --profile "$MODEL_PROFILE" --output "$RUNNER_TEMP/lifecycle"
+      - name: Keep lifecycle replay evidence
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: lifecycle-replay
+          path: ${{ runner.temp }}/lifecycle/
+          if-no-files-found: error
       - name: Test the memory report checks
         run: python3 -m unittest discover -s tests/memory
       - name: Build Core with address and undefined behavior checks
@@ -89,7 +105,8 @@ jobs:
           cmake --preset core-msvc-debug || exit /b 1
           cmake --build --preset core-msvc-debug || exit /b 1
           ctest --preset core-msvc-debug --test-output-size-passed 65536 --output-junit "%RUNNER_TEMP%/core-debug.xml" || exit /b 1
-          python tools/runtime_baseline.py --preset core-msvc-debug --junit "%RUNNER_TEMP%/core-debug.xml" --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --require core.in_place --require sdk.trace_config_demo --require p3.configuration_in_place_trace --require p3.configuration_in_place_save --require p3.configuration_in_place_fallback --require p3.configuration_in_place_recovery --require p3.configuration_in_place_dependency --output "%RUNNER_TEMP%/core-debug.json" || exit /b 1
+          python tools/runtime_baseline.py --preset core-msvc-debug --junit "%RUNNER_TEMP%/core-debug.xml" --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --require core.in_place --require core.lifecycle_model --require core.fault_gates --require sdk.trace_config_demo --require p3.configuration_in_place_trace --require p3.configuration_in_place_save --require p3.configuration_in_place_fallback --require p3.configuration_in_place_recovery --require p3.configuration_in_place_dependency --output "%RUNNER_TEMP%/core-debug.json" || exit /b 1
+          python tools/check_lifecycle_model.py build/core-msvc-debug/tests/plugin_runtime_lifecycle_model_tests.exe --output "%RUNNER_TEMP%/lifecycle" || exit /b 1
           cmake --preset core-msvc-release -DPLUGIN_RUNTIME_SHARED_CORE=ON -DPLUGIN_RUNTIME_INSTALL_SDK=ON || exit /b 1
           cmake --build --preset core-msvc-release --target plugin_runtime_core || exit /b 1
           ctest --preset core-msvc-release -R "^sdk[.]installed_core_consumer$" --no-tests=error --test-output-size-passed 65536 --output-junit "%RUNNER_TEMP%/core-standalone.xml" || exit /b 1
@@ -108,4 +125,5 @@ jobs:
           path: |
             ${{ runner.temp }}/core-*.xml
             ${{ runner.temp }}/core-*.json
+            ${{ runner.temp }}/lifecycle/
           if-no-files-found: warn

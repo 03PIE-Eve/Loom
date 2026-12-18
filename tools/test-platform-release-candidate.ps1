@@ -155,7 +155,7 @@ try {
     }
     Invoke-ReleaseCommand cmake $configure
     Invoke-ReleaseCommand cmake @('--build', $build, '--target',
-        'plugin_runtime_windows_installer', 'plugin_runtime_platform_bundle_probe', 'plugin_runtime_platform_handoff_tests',
+        'plugin_runtime_windows_installer', 'plugin_runtime_lifecycle_model_tests', 'plugin_runtime_platform_bundle_probe', 'plugin_runtime_platform_handoff_tests',
         'plugin_runtime_host_continuity_tests', 'plugin_runtime_host_lifecycle_tests',
         'plugin_runtime_package_companion_tests', 'plugin_runtime_mk_lifecycle', 'plugin_runtime_install_journal_tests',
         'plugin_runtime_desktop_extension_tests', 'plugin_runtime_host_workspace_tests',
@@ -167,6 +167,9 @@ try {
 
     $pattern = '^(' + (($platformReleaseRequiredTests | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
     $env:Path = "$(Join-Path $env:PLUGIN_RUNTIME_QT5152_ROOT 'bin');$savedPath"
+    Invoke-ReleaseCommand python @((Join-Path $root 'tools/check_lifecycle_model.py'),
+        (Join-Path $build 'bin/plugin_runtime_lifecycle_model_tests.exe'), '--profile', 'candidate',
+        '--output', (Join-Path $run 'lifecycle'))
     Invoke-ReleaseCommand ctest @('--test-dir', $build, '-R', $pattern, '--no-tests=error',
         '--output-on-failure', '--output-junit', $testXml)
     $tests = @(Get-PlatformRequiredTestResults $testXml)
