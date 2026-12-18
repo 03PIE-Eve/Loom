@@ -59,3 +59,34 @@ taskset -c 2 python3 tests/benchmarks/calibrate.py \
 同一指标有两组正向超限时不能据此环境做性能验收。由于两侧执行相同程序，校准还要检查反向超限两组
 及三组基线 P95 极差相对最小值越过同一双阈值。任一异常均非零退出，保留原始报告。
 这两项仅用来识别不稳定的测量环境，不作为产品退化判断。该程序不覆盖新增能力启用后的开销。
+
+## M3-03 工作量与跨版本比较
+
+两版 Core 分别按上文构建。基线在引入探针之前时，按 M0-02 的方法链接旧库。候选另构建
+`plugin_runtime_features` 测量订阅、同步事件和局部更新。将 `base` 指向独立的基线探针。
+每次都用新目录，以下命令在仓库根目录执行。
+
+```sh
+cmake --preset core-gcc-release
+cmake --build --preset core-gcc-release --target plugin_runtime_baseline plugin_runtime_features plugin_runtime_dependency_evaluation_tests
+ctest --preset core-gcc-release -L '^dependency_evaluation$' --no-tests=error --output-on-failure
+python3 -B tests/benchmarks/test_calibrate.py
+
+out=build/core-gcc-release
+base="$out/tests/baseline-old"
+candidate="$out/tests/plugin_runtime_baseline"
+features="$out/tests/plugin_runtime_features"
+taskset -c 2 python3 tests/benchmarks/calibrate.py "$base" "$candidate" "$out/workload" --workload --features "$features"
+taskset -c 2 python3 tests/benchmarks/calibrate.py "$base" "$candidate" "$out/timing" --compare --features "$features"
+```
+
+- `--workload` 启动两版探针交替三轮。逐行检查 13 种双工厂规模、三类依赖图和调用计数。
+  原始记录在 `baseline/data.csv`，不输出分位数和耗时判定。
+- `--compare` 先在 `calibration/` 用同一基线完成上述三组校准。任一噪声判据超限即非零退出，
+  不启动候选。通过后在 `baseline/` 同机逐轮交替比较两版本，各组各侧预热 5 轮、正式 50 轮。
+  基线组间波动超限时需重测。基线稳定时，候选同一指标至少两组正向超限需排查并复测。
+- `--features` 可用于上述两种模式，在 `features/` 单列同一候选探针关闭与启用订阅的成本。
+  `off` 和 `on` 分别对应分位表的基线和候选列。两者工作量不同，增量不计入跨版本退化判断。
+  工作量或计时列缺失、子进程失败、程序被替换时都要修复后重测，不接受残缺报告。
+
+[测量边界、工作量和校准记录](../../docs/runtime-performance.md)列出各段计时包括的操作。

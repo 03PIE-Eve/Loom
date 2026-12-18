@@ -1,0 +1,65 @@
+# PluginRuntime 1.0 发布审查
+
+[计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
+
+**暂缓发布。** 当前源码仍声明 PluginRuntime SDK 0.5.0、Workbench 2.1.0、工作台契约 8 和 Native C ABI 1.0。已发布的 sdk-v2.1.0 与开发分支不具备相同的 C++ 接口。禁止凭产品版本重用旧 SDK。未签署平台复核或独立消费者复核，仍须核验正式候选、缺陷清单和全部必测组。
+
+## 支持矩阵与迁移
+
+| 范围 | 当前承诺与迁移操作 |
+| --- | --- |
+| Core、Testing | C++17。按[无 Qt 示例](sdk-consumer.md#先运行不依赖-qt-的组合示例)使用同一安装前缀，插件与消费者全部重新编译。Testing 仅用于夹具，单独请求该组件。Linux GCC 跑源码回归，发行 ZIP 面向 Windows x64。 |
+| Qt、Ui、QtPluginSdk、QtUiPluginSdk、DesktopSdk | Windows x64，Qt 5.15.2，MSVC 工具集 14.44.35207，Release 动态 CRT。按 ZIP 中的精确编译器版本重建。对照[安装拒绝矩阵](runtime-installation.md#验收矩阵)，禁止拼接多个前缀。 |
+| WorkbenchHost | 工作台及配套角色使用。导出的传递依赖和私有头不构成稳定插件接口。用同一 SDK 重建日志、管理器和桌面，锁定各仓提交及包摘要后执行[联装](runtime-integration.md)。 |
+| Native C | 按[原生协议](abi-v1.md)复核 major、表长、必需能力和摘要。C++ 消费者重编时仍需单独验证 C 协商。 |
+| 配置与生命周期 | 默认换代。仅双方都声明支持的变更可[原位提交](runtime-configuration.md)。[观察接口](runtime-diagnostics.md)仅提供只读证据。M2-07 至 M2-09 未启用，默认行为未依赖候选实验。 |
+
+从 `6b358006` 到当前源码，公开 SDK 新增 composition、config_cell、lifecycle、registration、scoped_timer 五个头，另增加独立 testing/fixture.hpp。变更八个已有头，涉及事件、实例、内核、服务和四个 Loader 接口。原生 ABI 头未改。M3 的验证代码不随 SDK 安装。可用以下命令复查具体改动与导出目标。
+
+```sh
+git diff 6b358006 -- sdk/include sdk/testing cmake/PluginRuntimeSdk.cmake
+```
+
+如需回退，先停止接收新业务并排空调用。归档当前工作区和用户目录，按[升级与恢复手册](runtime-recovery.md)核验上一版宿主及三角色，使用上一版检查器只读预检。遇到不兼容数据，保留现场，恢复与旧版本配套的备份。不可将本轮私有安装器用于生产。
+
+## 归档审查
+
+从同一轮 SDK 作业取得 SDK ZIP 和源码联装证据。先按[四仓对账](runtime-integration.md#从同一工作流复核)核验五份 JUnit、角色包和工作台回执。用 GitHub 归档元数据提供的完整 SHA-256 和构建提交复核。文档改动后重新生成清单，签核时复核清单中的计划摘要。
+
+```sh
+python3 tools/runtime_release.py --sdk "$ZIP" --sha256 "$SHA256" --commit "$LOOM_COMMIT" \
+  --sources "$INTEGRATION/sources.json" --output review.json --require-prerequisites
+```
+
+[复核程序](../tools/runtime_release.py)检查 ZIP、75 个头、导出目标、三个 DLL、三份安装工程、两个 CMake 包的版本和三份角色包。错配时直接报错。验收清单须保留全部 30 个任务及各自 A、B 两条断言。仅 27 项必做任务计入统计。其余 26 项仍有未通过断言，或 SDK 尚未切到 1.0.0 时，程序写入 `hold`，上述命令返回 1。移除 `--require-prerequisites` 可只生成清单。即使进入 `manual-review`，仍须核对 M3-09 自身的两条断言、实际证据、正式版本及两份签核。清单不会签发发布许可。
+
+## 待办与复测范围
+
+| 任务 | 责任人 | 下一次签核前所需证据 |
+| --- | --- | --- |
+| M0-02 A、M3-03 B | 性能工程及质量负责人 | [三台固定核心运行器复校](runtime-performance.md#云端固定核心复校)均有一项关闭时间跨组超限。换用稳定独占设备，重做同程序校准和两版交替采样，保留所有异常值。 |
+| M0-03、M1-09 | Session、Platform、Loader 维护者及独立开发者 | 逐项确认[三个试点](runtime-consumer-review.md#m0-03-三个试点)，独立开发者从干净安装树按教程复现并记录失败与修正。 |
+| M1-08、M3-06 B | 集成负责人及 AI 消费者维护者 | LLM 环境可用后补齐 A01–A06、B01–B06 的身份、批准、撤回及提交次数。分开留存受控模型与实际推理结果。本轮暂缓，计入未完成项。 |
+| M3-07 | 质量和宿主负责人 | 独立 Windows x64 设备，使用最终候选和三角色[连续计量](runtime-soak.md)。完整预热后满 24 小时，1,440 份分钟样本、144 轮停启与唯一导出。替换制品或重启须从头复测。旧版 2.1.0 补验独立进行。 |
+| M3-09 | 发布负责人、平台及独立消费者复核人 | 核对其余 26 项、严重缺陷、跳过项与最终安装器。获批调整版本后，从头构建 SDK 和三个消费者，重做受影响的安装、联装、升级、恢复和整轮长稳。复核两份签名、不可变制品及实际回退路径。 |
+
+任何必测项失败均保留失败报告、修复提交和复测范围。对于同一输入有多次运行的情况，保留各次结果。源码联装的成功不能取代最终安装候选验证。
+
+## 本轮制品索引与结论
+
+[Windows 作业 50207988418](https://github.com/03PIE-Eve/Loom/actions/runs/50207988418)使用 [686bb32](https://github.com/03PIE-Eve/Loom/commit/686bb32ad8038f3a667f9e7e71ee211bb6797a1f152961ebc4cbc9106791998a)。源码联装使用 SDK 0.5.0、产品 2.1.0 和契约 8。安装演练只在隔离工作树把产品改为 2.1.1。下表的后继安装器只供本次演练。工件保留期受 CI 限制，须与签核时的正式发行归档分开管理。
+
+| 输入或回执 | SHA-256 |
+| --- | --- |
+| SDK ZIP | `553dd56c7ac9cfadef9e208f296e737731685cefb27ffb11d7d65d53b5c60c46` |
+| Runtime Logs `516b1f9e` | `c6fc18b7dea7f1b4b5da0727cdd6ef0c72794a8e214eb1b02a1cd07372037397` |
+| Workspace Extensions `57a6d800` | `c7e3dd7a8524ec2050e30b249ef083b93e1ee03324fa2717c8396675c249dc0c` |
+| Desktop Ela `ff341d8e` | `071c8f478a76ae247760f499ad0398a7343b6492b77415c97d2aaad2acad1c93` |
+| 正式 2.1.0 安装器 | `977172e211ee524b9f85d41772bcc337fd65d2e4d05dfa397353ad4371be73b8` |
+| 私有 2.1.1 安装器 | `9949671900475985bd4e54b011f7cd0bb2eca38749b5b989da147655640c8fb5` |
+| 全新安装 recovery.json | `60add546e36c2d95553275af8edde5e0be3efd8c72fbbb1b6f0f1ab85d7d57bd` |
+| 升级回退 recovery.json | `cf21cab0eca1b367addc7af8368d211f293204c0b2732c8782e329b37d4ed3d9` |
+
+下载同一作业的 SDK ZIP、sdk-checks 和 source-integration-evidence。后者的 source-integration 子目录包含四仓原始报告、角色归档、integration.json 与 review.json。复算 75 个安装头、7 个 PluginRuntime 目标和 20 个工作台目标的清单，确认 SDK、宿主契约、模板、三角色与归档输入一致。独立复算的审查内容与工作流生成的 JSON 一致。M3-09 B 仅确认当前制品对账及暂缓处置已完成。
+
+**M3-09 A 未通过。** 其余 26 项中，19 项技术断言完整。未完成的 7 项共缺 8 条断言，加上签核本身共 9 条。当前 SDK 仍为 0.5.0。未确认最终严重缺陷清单、正式 1.0 归档或双签。技术判定为 `hold`，未执行发布。

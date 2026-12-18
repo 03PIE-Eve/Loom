@@ -1,0 +1,59 @@
+# 同一工作台进程的长稳采集与复核
+
+[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**当前仍待正式实测。** 三轮冒烟和离线校验器测试只验证工具。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和新候选各自留存一整轮记录。
+
+## 测量范围
+
+[长稳探针](../tests/soak/workbench.cpp) 直接链接工作台的 `plugin_runtime_external_workbench`，在一个 Qt 事件循环中打开真实工作区，装配安装树中的桌面、日志和管理器。[独立采集器](../tools/start-runtime-soak.ps1) 启动隔离副本，观察其进程信息。探针和正式启动器的摘要分别记录。这里覆盖 Workbench 的打开、实际角色撤挂、业务服务和关闭屏障。正式 `workbench.exe` 的启动参数、托盘交互和安装器升级仍由[发行验收](independent-host.md#210-发行验收)单独验证。
+
+复用 [DocumentWork](../tests/host/continuity/document_work.hpp) 持有真实编辑器、导出器实例和跨全程的异步服务调用。每分钟通过同一服务引用检查全文并编辑一次。每十分钟按桌面、日志、管理器的顺序轮换一个角色，确认其离线后再编辑，把当前草稿原子提交到唯一编号的导出文件，然后恢复角色并复核内容。桌面轮要求旧窗口已经撤销，后台仍能编辑和导出。日志轮要求旧写入入口失效。每次恢复只允许目标角色取得新的实例身份。运行中独立核对内核生命周期事件的连续序号、失败计数和日志标记的递增。导出使用可复算的夹具数据，无需模型、真实用户内容或网络。
+
+## 准备
+
+1. 在隔离 Windows x64 实机使用普通测试账号和交互式桌面，禁用睡眠、自动重启和计划升级。预留 25 小时以上连续运行时间和充足磁盘空间。使用 PowerShell 7、Python 3、Qt 5.15.2 和配套的 Release MSVC x64 环境。不要共享生产工作区。
+2. 完成 [M3-06 四仓联装](independent-host.md#验收入口)，锁定同一修订生成的安装器、`verification.json`、三个角色及安装目录。安装器验证须通过 `Assert-PlatformReleaseVerification`。人工核对候选来源、探针构建日志和实际安装目录，保留完整候选及构建提交。变更二进制、包、契约或机器后另开新目录。
+3. 从同一干净提交的已配置工作台 Release 构建树构建探针。需启用 `BUILD_TESTING`。安装器不分发探针。
+
+```powershell
+cmake --build --preset ela-msvc-release --target plugin_runtime_soak_probe
+$probe = 'build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe'
+```
+
+### 三次轮换的功能冒烟
+
+将路径替换为当次四仓联装输出。只采 4 个快照、3 次真实轮换，计量分钟与正式导出数均为零。正式复核命令会拒绝这组记录。
+
+```powershell
+./tools/start-runtime-soak.ps1 -Runtime C:/review/source-integration/runtime -Probe $probe -Output C:/review/smoke-01 -Smoke
+python tools/runtime_soak.py C:/review/smoke-01 --smoke
+```
+
+### 正式采集
+
+使用未占用的新证据目录。脚本不会修改原安装目录。采集器先复核安装器和预装包锁，再逐分钟复算制品摘要。持续运行时保留进程、桌面会话及输出目录。工作台日志停用不影响系统采样。
+
+```powershell
+./tools/start-runtime-soak.ps1 -Runtime C:/review/installed -Probe $probe -Installer C:/review/candidate.exe -Verification C:/review/verification.json -Output C:/review/soak-01
+python tools/runtime_soak.py C:/review/soak-01
+```
+
+## 证据清单与门槛
+
+| 文件 | 复核内容 |
+| --- | --- |
+| `run.json`、`verification.json`、`runtime/` | 平台、模式、独立监测 PID、目标 PID 及启动时刻、安装器、报告、探针、工作台、三个归档和 DLL 的 SHA-256。留存同批安装器和报告原件。 |
+| `samples.jsonl` | 起点加 1,500 条分钟记录。宿主单调时钟、外部秒表与 UTC 时间共同核对采样间隔、暂停与时长。每行含 Windows 私有字节、句柄、线程、Qt 窗口、应用及顶层窗口对象树去重计数、租约、绑定、模块代次、实例与 epoch、生命周期游标、日志标记及草稿摘要。 |
+| `workspace/export-*.txt` | 预热 6 次、正式 144 次，三个角色各 48 次正式轮换。逐个复算内容并拒绝缺号、重号和未登记导出。 |
+| `exit.json` | 收到末样本后外部进程才确认收尾。导出调用和观察者结算，工作台确认关闭、释放内核与会话，调度器成功关闭，最后验证进程正常退出、时间序列摘要及最终制品。 |
+
+按[既定口径](plugin-runtime-1.0.md#part-15)，第 60 分钟结束预热，计量第 61 到 1,500 分钟。两端实测时长必须满 24 小时。每个时钟相对起点的计划偏差与相邻间隔偏差均最多 15 秒，时钟不能倒退。采集器等候一条回执最多 100 秒，末回执至退出最多 60 秒。超时仅使本次失败。
+
+- 首末两个小时各取 120 个分钟值。私有字节中位数净增上限取初值的 10% 和 32 MiB 的较大者，句柄与线程的上限分别为 10 和 2。额外检查按顺序划分的 12 个两小时窗口。任一指标的中位数全程严格递增时暂停签核，定位后重测。
+- 同一角色恢复后，窗口、QObject、租约和绑定数量与预热最后一轮同角色的静止点一致。QObject 计数只覆盖应用及顶层窗口可达的对象树。模块驻留按三个实际模块的代次与 DLL 摘要核对。业务和未轮换角色保持原实例和 epoch。
+- 任一关键读数缺失、PID 或启动时刻变化、制品更换、断序、意外隔离、退出未确认或复核失败都保留现场。找到原因后整轮重跑，不拼接旧记录。独立保存机器和构建凭据、原始证据与复核结果。离线工具只能判断记录一致性，不能证明采集主机身份或证据来源。
+
+任何有 Python 3 的环境均可用 `python -m unittest discover -s tests/soak -v` 检查[离线复核器](../tools/runtime_soak.py)。测试在临时目录构造正反例，覆盖缺样、换进程、换包、时钟异常、旧代复活、资源阈值、草稿损坏和不完整退出，不计入真机验收。
+
+## 本轮短测
+
+[Windows 作业 50207988418](https://github.com/03PIE-Eve/Loom/actions/runs/50207988418)在 PID 956 下记录起点和三轮停启，保留三个导出、制品及完整退出回执。解压 `source-integration-evidence` 后运行 `python tools/runtime_soak.py <解压目录>/soak-smoke --smoke`。下载后的离线复核同样通过，正式计量分钟数和正式导出数均为 0。M3-07 A、B 继续待验。

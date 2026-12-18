@@ -100,7 +100,7 @@ try {
     $required = @($platformReleaseRequiredTests) + 'sdk.installed_qt_consumer'
     $pattern = '^(' + (($required | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
     $report = Join-Path $result 'platform.xml'
-    Invoke-SourceCheck ctest @('--preset', 'ela-msvc-release', '-R', $pattern, '--no-tests=error', '--output-junit', $report)
+    Invoke-SourceCheck ctest @('--preset', 'ela-msvc-release', '-R', $pattern, '--no-tests=error', '--test-output-size-passed', '65536', '--output-junit', $report)
     $null = Get-PlatformRequiredTestResults $report $required
     Write-Output $result
 } finally {

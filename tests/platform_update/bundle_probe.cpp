@@ -853,6 +853,11 @@ void verifyStagedRuntime(const QStringList& arguments, const StagedCaseMode& tes
             throw std::runtime_error("The staged workbench failed during " + phase.toStdString() + " with exit code " +
                                      std::to_string(child.exitCode()) + ": " + child.readAll().toStdString());
         if (test.test == StagedCase::Language) std::cout << child.readAllStandardOutput().toStdString();
+        // 只向 JUnit 转交核对过的计数和身份，隔离工作台的完整输出仅用于定位失败。
+        if (test.test == StagedCase::LiveUpdate || test.test == StagedCase::DesktopLifecycle) {
+            for (const auto& line : child.readAll().split('\n'))
+                if (line.startsWith("M3-06 ")) std::cout << line.trimmed().toStdString() << '\n';
+        }
     }
     if (trialProfile) require(trialProfile->remove(), "Could not clean the isolated profile after the trial processes exited.");
     verifyPinnedDigest(runtime);

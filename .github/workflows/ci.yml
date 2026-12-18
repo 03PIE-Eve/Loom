@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      compare-performance:
+        description: Run only the same-machine M0 and M3 Release probes
+        type: boolean
+        default: false
   schedule:
     - cron: '17 3 * * *'
 
@@ -13,7 +18,54 @@ permissions:
   contents: read
 
 jobs:
+  release-measurements:
+    if: inputs.compare-performance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare only after same-binary calibration
+        env:
+          BASELINE: 6b358006657c3b2bd4e83dcd7eb8c89ec8b7919c72d01373ea26c41ce22d4bed
+        run: |
+          mkdir "$RUNNER_TEMP/measurement"
+          evidence="$RUNNER_TEMP/measurement"
+          cpu=$(python3 -c 'import os; print(max(os.sched_getaffinity(0)))')
+          { git rev-parse HEAD; echo "$BASELINE"; g++ --version; lscpu; } > "$evidence/machine.txt"
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASELINE"
+          (cd "$RUNNER_TEMP/base" && cmake --preset core-gcc-release && cmake --build --preset core-gcc-release --target plugin_runtime_core)
+          cmake --preset core-gcc-release
+          cmake --build --preset core-gcc-release --target plugin_runtime_core plugin_runtime_features
+          for version in base candidate; do
+            src="$RUNNER_TEMP/base"
+            if [[ $version == candidate ]]; then src="$GITHUB_WORKSPACE"; fi
+            g++ -std=c++17 -O3 -DNDEBUG -pthread -I"$src/sdk/include" tests/benchmarks/runtime_baseline.cpp \
+              "$src/build/core-gcc-release/src/core/libplugin_runtime_core.a" -o "$RUNNER_TEMP/$version-probe"
+          done
+          args=("$RUNNER_TEMP/base-probe" "$RUNNER_TEMP/candidate-probe")
+          features=build/core-gcc-release/tests/plugin_runtime_features
+          taskset -c "$cpu" python3 tests/benchmarks/calibrate.py "${args[@]}" "$evidence/work" --workload --features "$features"
+          # Establish sustained single-core load before the fixed 5 + 50 protocol.
+          cat /proc/loadavg >> "$evidence/machine.txt"
+          end=$((SECONDS + 90))
+          while ((SECONDS < end)); do
+            taskset -c "$cpu" "$RUNNER_TEMP/base-probe" >> "$evidence/conditioning.csv"
+          done
+          cat /proc/loadavg >> "$evidence/machine.txt"
+          taskset -c "$cpu" python3 tests/benchmarks/calibrate.py "${args[@]}" "$evidence/comparison" --compare --features "$features"
+      - name: Preserve samples including rejected calibrations
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: release-measurements
+          path: ${{ runner.temp }}/measurement/
+          if-no-files-found: error
+
   core-gcc:
+    if: ${{ !inputs.compare-performance }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -32,7 +84,7 @@ jobs:
         run: |
           ctest --preset core-gcc-debug --test-output-size-passed 65536 --output-junit "$RUNNER_TEMP/core.xml"
           python3 tools/runtime_baseline.py --preset core-gcc-debug --junit "$RUNNER_TEMP/core.xml" \
-            --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --require core.in_place --require core.lifecycle_model --require core.fault_gates --require sdk.trace_config_demo --require p3.configuration_in_place_trace --require p3.configuration_in_place_save --require p3.configuration_in_place_fallback --require p3.configuration_in_place_recovery --require p3.configuration_in_place_dependency --output "$RUNNER_TEMP/core.json"
+            --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --require core.in_place --require core.lifecycle_model --require core.fault_gates --require memory.update --require memory.inject --require memory.stop --require sdk.trace_config_demo --require p3.configuration_in_place_trace --require p3.configuration_in_place_save --require p3.configuration_in_place_fallback --require p3.configuration_in_place_recovery --require p3.configuration_in_place_dependency --output "$RUNNER_TEMP/core.json"
       - name: Keep GCC test evidence
         if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
@@ -54,6 +106,11 @@ jobs:
           name: lifecycle-replay
           path: ${{ runner.temp }}/lifecycle/
           if-no-files-found: error
+      - name: Test performance and soak evidence
+        run: |
+          python3 -B tests/benchmarks/test_calibrate.py
+          python3 -m unittest discover -s tests/soak
+          python3 -m unittest discover -s tests/release
       - name: Test the memory report checks
         run: python3 -m unittest discover -s tests/memory
       - name: Build Core with address and undefined behavior checks
@@ -73,6 +130,7 @@ jobs:
           retention-days: 14
 
   core-msvc:
+    if: ${{ !inputs.compare-performance }}
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -105,7 +163,7 @@ jobs:
           cmake --preset core-msvc-debug || exit /b 1
           cmake --build --preset core-msvc-debug || exit /b 1
           ctest --preset core-msvc-debug --test-output-size-passed 65536 --output-junit "%RUNNER_TEMP%/core-debug.xml" || exit /b 1
-          python tools/runtime_baseline.py --preset core-msvc-debug --junit "%RUNNER_TEMP%/core-debug.xml" --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --require core.in_place --require core.lifecycle_model --require core.fault_gates --require sdk.trace_config_demo --require p3.configuration_in_place_trace --require p3.configuration_in_place_save --require p3.configuration_in_place_fallback --require p3.configuration_in_place_recovery --require p3.configuration_in_place_dependency --output "%RUNNER_TEMP%/core-debug.json" || exit /b 1
+          python tools/runtime_baseline.py --preset core-msvc-debug --junit "%RUNNER_TEMP%/core-debug.xml" --require sdk.composition_demo --require sdk.fixture --require core.lifecycle_observation --require core.dependency_diagnostics --require host.diagnostics --require p3.kernel_driver_cleanup_failure --require core.in_place --require core.lifecycle_model --require core.fault_gates --require memory.update --require memory.inject --require memory.stop --require sdk.trace_config_demo --require p3.configuration_in_place_trace --require p3.configuration_in_place_save --require p3.configuration_in_place_fallback --require p3.configuration_in_place_recovery --require p3.configuration_in_place_dependency --output "%RUNNER_TEMP%/core-debug.json" || exit /b 1
           python tools/check_lifecycle_model.py build/core-msvc-debug/tests/plugin_runtime_lifecycle_model_tests.exe --output "%RUNNER_TEMP%/lifecycle" || exit /b 1
           cmake --preset core-msvc-release -DPLUGIN_RUNTIME_SHARED_CORE=ON -DPLUGIN_RUNTIME_INSTALL_SDK=ON || exit /b 1
           cmake --build --preset core-msvc-release --target plugin_runtime_core || exit /b 1

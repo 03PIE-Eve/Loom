@@ -2,9 +2,9 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 的 3 项、M1 的 9 项、M2 的 6 项和 M3 的前 2 项。40 条技术断言已验证 36 条，16 项任务的两条断言均已验证。基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 版本。**新增接口只在候选源码及配套 SDK 中可用。** 旧的 2.1.0 ZIP 无法编译迁移后的插件。M2 六项必做任务的技术断言均已验证。另有三项候选试验按需启动。M3-01 和 M3-02 的四条技术断言已验证。
+本轮跟踪 M0 至 M3 全部 27 项必做任务，三项 M2 候选试验单列。54 条技术断言已验证 45 条，19 项的两条断言均已验证。**[发布决定](runtime-release-review.md)为暂缓。** 基线取 Loom `6b358006`。开发分支保留 Workbench 2.1.0、PluginRuntime SDK 0.5.0、工作台契约 8 和原生 ABI 1.0。新增接口仅在候选源码及配套 SDK 中可用。旧版 ZIP 无法编译迁移后的插件。
 
-**验收范围。** [随机序列与故障注入](runtime-reliability.md)与 [M0、M1 收尾](runtime-consumer-review.md#m3-并行复核)并行。M0-02 的稳定计时和 M0-03 的消费者评审尚缺证据，保留前置风险。本轮只执行无模型测试，未启用 AI 消费者作业。[A02–A05](ai-acceptance.md) 暂缓，下面的 AI 结果来自上一轮。
+**本轮范围。** [随机与故障](runtime-reliability.md)后续扩展到性能、内存、安装、四仓、长稳、回退与签核。继续跟踪 [M0、M1 收尾](runtime-consumer-review.md#m3-并行复核)。本轮只执行无模型测试。AI 结果均来自此前批次，[LLM 相关验收](ai-acceptance.md)继续暂缓。
 
 ## 逐项验收
 
@@ -32,6 +32,32 @@
 | M2-06 配置试点 | 通过 | [配置会话五组测试](../tests/unit/configuration_in_place.cpp)验证 512 → 4 → 8、非法输入、未保存重开、外部写入、重定基、依赖和身份变化、混合字段、失败换版恢复。正式 Platform 仍固定 512。[独立教程](sdk-consumer.md#只调整追踪容量)只依赖公开头。 |
 | M3-01 生命周期模型 | 通过 | [生成、重放与缩减](runtime-reliability.md#m3-01-运行与重放)使用两个独立进程逐步核对。首个反例 `mipf` 已固定。 |
 | M3-02 故障注入 | 通过 | [十行矩阵](runtime-reliability.md#m3-02-故障矩阵)覆盖闸门、独立进程、权限和恢复。 |
+| M3-03 性能 | 待稳定计时 | [13 档工作量](runtime-performance.md)及依赖图与开关对照通过。4,096 实例仍为 4,096 / 12,288 / 24,576 步。工作量不替代计时。 |
+| M3-04 内存 | 通过 | [逐例复核](p1-memory.md#m3-04-资源曲线与逐例复核)核对 46 条预算和 3,480 组栈。更新、注入和停止各 10,000 轮，末轮静止。 |
+| M3-05 安装树 | 通过 | [独立构建](runtime-installation.md)覆盖搬迁后的 Core、Qt 及 C 模块。 |
+| M3-06 四仓 | A 通过，B 暂缓 | [四仓核验](runtime-integration.md)核对真实工作台的业务和角色回执。LLM 验收 B 暂缓。 |
+| M3-07 同进程长稳 | 待正式实测 | [长稳工具](runtime-soak.md)在独立进程按分钟取样。Windows 单进程短测通过，三轮停启与导出均不计作正式计量。 |
+| M3-08 升级与回退 | 通过 | [私有候选](runtime-recovery.md)实测从正式 2.1.0 升级、恢复与配套回退。发布前须按最终版本再验。 |
+| M3-09 发布审查 | 暂缓发布 | [支持矩阵与阻断项](runtime-release-review.md)列出负责人和复测范围。未满足其余 26 项及双签条件。 |
+
+## M3 收尾复验
+
+[源码作业](https://github.com/03PIE-Eve/Loom/actions/runs/50199464295)使用 `35d8c8c`。[加入回执负例后复跑](https://github.com/03PIE-Eve/Loom/actions/runs/50201065271)使用 `558effa`，两端 Debug、独立 Core 与资源结果一致。下列各组有重叠，不能按数量相加。
+
+- GCC 与 MSVC Debug 各 508/508。MSVC Release 独立 Core 消费者 1/1。Linux 本地 GCC 14.2 同样通过 508/508。离线校验工具中，性能 6 项、重放 6 项、采样 3 项、发布清单和联装回执 6 项、内存 12 项通过。PowerShell 候选报告测试通过。
+- [三次固定核心复校](runtime-performance.md#云端固定核心复校)各有一个跨组超限指标，均在批量关闭。工作量验证通过，跨版本计时未执行，保留三次失败记录。
+- GCC ASan、UBSan、LSan 组共 508 项。462 项未报告错误或泄漏。46 个故障进程按预期非零退出，3,831 个对象、493,649 字节。独立重读 JUnit、按源码清单重新计算 46 行与 3,480 组分配栈，与作业产出的审查文件完全一致。未修改 retained.json。
+- `memory.update`、`memory.inject`、`memory.stop` 各有 100 次排空读数和 1 次关闭读数。插桩下各场景的前 100 次分配字节数分别稳定在 89,870、86,380、81,692。3 组最终启动与清理次数相等，资源归零，303 行与本地插桩逐行一致。
+- [Windows SDK 作业](https://github.com/03PIE-Eve/Loom/actions/runs/50199460968)基于 `35d8c8c`。63/63 项通过。原生模块恢复三个故障场景各通过 100 次，完整容量 1/1。SDK ZIP SHA-256 为 `7b6485b40d4f2231ccee30f6f21766cc1d1c4dee0e33004c3916692ae849eaa4`。编译器 19.44.35222.0，75 个头逐个与源码匹配。
+
+- 同批 SDK 重建三个角色。Runtime Logs 11/11，Workspace Extensions 7/7，Desktop Ela 193/193，平台 27/27，包含独立 Qt 消费者。平台操作记录 `11111232`，四次编辑、16 字节唯一快照和冷重开 B 均吻合。三角色重挂 100 轮、同镜像循环 1,000 次和 64 槽边界通过。
+- 实际工作台短测 PID 6800，起点和三次角色轮换共 4 份快照，退出成功。正式 24 小时计量仍为零。全新安装组 6 个终态、托管升级组 9 个终态均有实测记录。后继版本 2.1.1 只在隔离工作树生成。
+
+### 最终 Windows 复跑
+
+- [50204059755](https://github.com/03PIE-Eve/Loom/actions/runs/50204059755) 在 `faa2dbc` 完成联装、长稳短测和更严格的用户目录恢复演练。工作流总体失败。审查程序写完 review.json 后，重定向的 cp1252 输出无法显示中文原因。用同批输入和 cp1252 复现，改为显式 UTF-8 后输出成功，报告内容保持一致。未改动门槛或跳过失败步骤。
+- [50207988418](https://github.com/03PIE-Eve/Loom/actions/runs/50207988418) 在 `686bb32` 通过完整无模型工作流。SDK 63/63，三个模块恢复场景各 100 次，容量 1/1。三角色 11/11、7/7、193/193，平台 27/27，无跳过。工作区冷重开的 PID 从 2832 变为 2564，100 轮角色重挂保持同一后台实例。另一个进程验证 1,000 次启停、满 64 槽和第 65 个镜像被拒。
+- 已独立下载并校验 ZIP、角色、所有 JUnit、[短测导出和退出](runtime-soak.md#本轮短测)、[全新安装和升级的两份恢复记录](runtime-recovery.md#本轮实测)。发布清单与本地复算一致。[制品索引及暂缓决定](runtime-release-review.md#本轮制品索引与结论)记录本批摘要。私有版本不作发行，短测未计入正式长稳。
 
 ## M3 复验
 
@@ -47,7 +73,6 @@
 - Windows SDK 62/62，完整容量测试 `mk_a.qt_capacity` 1/1。独立进程组走正式 Catalog、配置保存与桌面选择入口，已逐组核对 11 个窗口的 30 条进程记录。原生模块的 `p5.unload_replacement_start_failure`、`cancel_restore`、`recovery_failure` 各有 100 条通过记录。另按 [SDK 指南](runtime-consumer-review.md#m1-09-独立收银台)核对安装包文档并复跑收银台。ZIP SHA-256 为 `8a831e62fffe2aa02b2efefa725d1b7acd000365e2f87bfc820b3d4b6c4977fb`。
 - 同批 SDK 重建 Runtime Logs 11/11、Workspace Extensions 7/7、Desktop Ela 193/193，平台集成 24/24。四份 JUnit 均无跳过。逐一对照 `sources.json`、下文锁定的三个角色提交和实际包摘要。宿主验证含 `platform.desktop_lifecycle`、`platform.workspace_recovery`、`host.live_update` 和 `sdk.installed_qt_consumer`。Session 与 UI 作业未启用。
 
-**后续。** M3-03 先对照调度量和无观察者路径，计时比较等待 M0-02 的同程序校准通过。可并行按 M3-04 核查重复故障的保留上界及释放条件。M0-03 的维护者评审、M1-09 的独立开发者复现和 M1-08 的 LLM 联装仍缺证据。本轮未执行 Windows 安装器候选发布流程和 24 小时长稳。
 
 ## 配置复验
 

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 离线检验候选报告、JUnit 结果以及模拟的 GitHub 元数据，测试不需要凭据。
 .OUTPUTS
@@ -6,6 +6,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../tools/platform-release-verification.ps1')
+. (Join-Path $PSScriptRoot '../tools/installer-recovery.ps1')
 
 $defaults = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../app/plugin_workbench/bundles/default-plugins.json') `
     -Raw -Encoding UTF8 | ConvertFrom-Json).plugins
@@ -34,6 +35,7 @@ $fixture = @{
     tests = @($platformReleaseRequiredTests | ForEach-Object { @{ name = $_; status = 'passed' } })
     logQuerySha256 = 'd' * 64
     installerSmoke = 'passed'
+    recovery = @{ fresh = '1' * 64; upgrade = '2' * 64 }
 }
 $validJson = $fixture | ConvertTo-Json -Depth 8
 
@@ -86,7 +88,69 @@ function Assert-Rejected([scriptblock]$Action, [string]$Message) {
     throw "Expected rejection: $Message"
 }
 
+<#
+.SYNOPSIS
+只使用随机临时目录核对安装和回退的摘要、损坏保护、启停声明与终态判据。
+.OUTPUTS
+无。损坏数据被接收、已有数据被改写或证据不完整时失败。
+#>
+function Test-RecoveryEvidence {
+    $temporary = Join-Path ([IO.Path]::GetTempPath()) ('loom-upgrade-' + [guid]::NewGuid().ToString('N'))
+    $null = New-Item -ItemType Directory -Path $temporary
+    try {
+        $workspace = (New-Item -ItemType Directory -Path (Join-Path $temporary 'workspace')).FullName
+        $session = Join-Path $workspace 'session.yaml'
+        [IO.File]::WriteAllText($session, '{"formatVersion":1,"plugins":[]}')
+        $data = New-RecoveryWorkspace $workspace
+        $inspection = @{ workspace = @{ status='read'; entries = @(
+            [pscustomobject]@{ path='active'; pluginId='test.document'; module='test.notes'; disabled=$false }
+            [pscustomobject]@{ path='paused'; pluginId='test.document'; module='test.notes'; disabled=$true }
+        ) } }
+        Assert-RecoveryWorkspace $workspace $data $inspection
+        $inspection.workspace.entries[1].disabled = $false
+        Assert-Rejected { Assert-RecoveryWorkspace $workspace $data $inspection } '启用状态'
+        $snapshot = Get-RecoveryTreeDigest $workspace
+        $backup = Join-Path $temporary 'backup'
+        Copy-RecoveryTree $workspace $backup $snapshot
+        $restored = Join-Path $temporary 'restored'
+        Copy-RecoveryTree $backup $restored $snapshot
+        Assert-RecoveryWorkspace $restored $data
+        $draft = Join-Path $restored 'recovery.draft'
+        [IO.File]::WriteAllText($draft, 'new text')
+        Assert-Rejected { Assert-RecoveryWorkspace $restored $data } '草稿'
+        Assert-Rejected { Copy-RecoveryTree $backup $restored $snapshot } '目标非空'
+        if ([IO.File]::ReadAllText($draft) -cne 'new text') { throw '备份覆盖了新工作区。' }
+        [IO.File]::WriteAllText((Join-Path $backup 'session.yaml'), 'damaged')
+        $refused = Join-Path $temporary 'refused'
+        Assert-Rejected { Copy-RecoveryTree $backup $refused $snapshot } '备份已变化'
+        if (Test-Path -LiteralPath $refused) { throw '损坏的备份形成半提交工作区。' }
+        Assert-InstallerDigest $session $data.session
+        Assert-Rejected { Assert-InstallerDigest $session $data.draft } '安装器摘要'
+        $path = Join-Path $temporary 'recovery.json'
+        $proof = @{
+            formatVersion=1; installerSha256='a'*64; previousInstallerSha256='b'*64; data=$data
+            baseline=@{host='c'*64; system='d'*64; workspace=$snapshot; profile='e'*64}
+            candidate=@{host='f'*64; system='1'*64}; incompatible='9'*64
+            steps=@{backup='verified'; upgrade='preserved'; candidate='opened'; damagedCandidate='rejected'
+                repair='restored'; uninstall='preserved'; directDowngrade='blocked'; rollback='reopened'; final='uninstalled'}
+        }
+        [IO.File]::WriteAllText($path, ($proof | ConvertTo-Json -Depth 5))
+        $null = Get-VerifiedRecoveryDigest $path ('a'*64) ('b'*64)
+        $null = Get-VerifiedRecoveryDigest $path ('b'*64) -Rehearsal
+        Assert-Rejected { Get-VerifiedRecoveryDigest $path ('b'*64) ('a'*64) } '错误的安装器'
+        $proof.steps.Remove('rollback')
+        [IO.File]::WriteAllText($path, ($proof | ConvertTo-Json -Depth 5))
+        Assert-Rejected { Get-VerifiedRecoveryDigest $path ('a'*64) ('b'*64) } '终态'
+        $proof.previousInstallerSha256 = $null
+        $proof.steps.cleanReinstall = 'reopened'
+        [IO.File]::WriteAllText($path, ($proof | ConvertTo-Json -Depth 5))
+        $null = Get-VerifiedRecoveryDigest $path ('a'*64)
+    } finally {
+        Remove-Item -LiteralPath $temporary -Recurse -Force
+    }
+}
 try {
+    Test-RecoveryEvidence
     $item = '<testcase name="host.continuity" status="run"/>'
     [IO.File]::WriteAllText($reportPath, "<testsuite>$item</testsuite>")
     $validated = @(Get-PlatformRequiredTestResults $reportPath @('host.continuity'))
@@ -180,6 +244,8 @@ try {
     Assert-Refused 'missing required test' { param($r) $r.tests = @($r.tests[0]) } 'CTest'
     Assert-Refused 'test counted twice' { param($r) $r.tests[1] = $r.tests[0] } 'one passing result'
     Assert-Refused 'test failed' { param($r) $r.tests[0].status = 'failed' } 'one passing result'
+    Assert-Refused 'missing recovery' { param($r) $r.PSObject.Properties.Remove('recovery') } 'recovery evidence'
+    Assert-Refused 'reused recovery' { param($r) $r.recovery.upgrade = $r.recovery.fresh } 'recovery evidence'
     Assert-Refused 'installer smoke failed' { param($r) $r.installerSmoke = 'failed' } 'installer smoke'
     Assert-Refused 'missing installation mode' { param($r) $r.installationMode = $null } 'installation mode'
     Assert-Refused 'missing baseline for upgrade' { param($r) $r.previousInstaller = $null } 'previous installer'

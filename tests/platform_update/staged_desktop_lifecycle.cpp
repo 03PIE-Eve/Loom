@@ -3,10 +3,12 @@
  */
 #include "staged_desktop_lifecycle.hpp"
 #include "host_controls.hpp"
+#include <QCoreApplication>
 #include <QDebug>
 #include <QElapsedTimer>
 #include <QTest>
 #include <algorithm>
+#include <iostream>
 #include <stdexcept>
 #ifdef Q_OS_WIN
 #include "workspace_wake.hpp"
@@ -141,7 +143,8 @@ void exerciseRoleCycle(Workbench& host, const std::shared_ptr<std::optional<Cont
     awaitRole(host.resumeWorkspaceExtensions());
     awaitRole(host.resumeLogs());
     expect(restored == host.desktop() && host.extensionControls() && host.extensionControls()->list().hasValue() &&
-           !oldManager->list().hasValue() && host.writeOutput("desktop restored").hasValue(),
+           !oldManager->list().hasValue() && !oldPages.withService([](ui::UiPagesService&) {}).hasValue() &&
+           host.writeOutput("desktop restored").hasValue(),
            "A service restart lost the desktop, failed to restore controls, or revived a stale handle.");
 }
 } // namespace
@@ -186,5 +189,8 @@ void exerciseDesktopLifecycle(Workbench& host)
                "The workbench recreated its session or applied its target twice.");
         if (cycle % 10 == 0) qInfo() << "Desktop lifecycle cycles completed" << cycle;
     }
+    std::cout << "M3-06 roles pid=" << QCoreApplication::applicationPid() << " cycles=" << cycles
+              << " worker=" << before.instance.value() << "/" << before.epoch << " activations=" << *activations
+              << " revision=" << revision << '\n';
 }
 } // namespace plugin_runtime::workbench

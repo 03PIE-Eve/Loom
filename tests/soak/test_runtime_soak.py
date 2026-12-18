@@ -1,0 +1,149 @@
+"""仅验证验收器的判定逻辑。临时目录中的合成数据不作为 Windows 长稳证据。"""
+
+import copy
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+import runtime_soak as soak
+
+
+def fixture(root, smoke=False):
+    """生成声明为测试输入的最小文件树和逐分钟记录，允许单独破坏任意一项。"""
+    files = {}
+
+    def put(key, name, body=None):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body or key, encoding="utf-8")
+        files[key] = soak.digest(path)
+
+    put("probe", "runtime/plugin_runtime_soak_probe.exe")
+    put("workbench", "runtime/workbench.exe")
+    instances = {"mk.editor": [1, 1], "mk.exporter": [2, 1]}
+    modules, bundles = {}, []
+    for index, item in enumerate(soak.DEFAULTS, 3):
+        role, module = item["role"], item["moduleId"]
+        instances[item["pluginId"]] = [index, 1]
+        put(role, f"runtime/system/packages/{item['archive']}")
+        put(module, f"runtime/system/{role}/{item['library']}")
+        modules[module] = [index, files[module]]
+        bundles.append({"role": role, "archive": item["archive"], "sha256": files[role]})
+    if not smoke:
+        files["installer"] = "a" * 64
+        put("verification", "verification.json", json.dumps({
+            "formatVersion": 3, "tag": "v1.0.0", "commit": "a" * 40, "installerSmoke": "passed",
+            "installer": {"sha256": files["installer"]}, "pluginLock": {"formatVersion": 2, "bundles": bundles}}))
+
+    common = {"pid": 7, "started": 9999, "files": files}
+    run = dict(common, monitor=77, version=1, platform="windows-x64", smoke=smoke)
+    (root / "workspace").mkdir()
+    rows = []
+    for tick in range(4 if smoke else 1501):
+        draft = b"unsaved" + b"+" * tick
+        cycle = tick if smoke else (0 if tick % 10 else tick // 10)
+        if cycle:
+            role = soak.ROTATION[(cycle - 1) % 3]
+            instances[soak.ROLES[role]["pluginId"]] = [10 + cycle, 1]
+            (root / f"workspace/export-{cycle}.txt").write_bytes(draft)
+        elapsed = 200 + tick * (1000 if smoke else 60_000)
+        host = {"tick": tick, "elapsedMs": elapsed, "smoke": smoke, "pid": 7, "round": cycle,
+                "windows": 1, "objects": 20, "leases": 8, "bindings": 6, "log": tick + 1, "cursor": (tick if smoke else tick // 10) + 3,
+                "instances": instances.copy(), "modules": modules, "draft": hashlib.sha256(draft).hexdigest()}
+        rows.append(dict(common, elapsedMs=elapsed + 1000, wallMs=elapsed + 100_000, privateBytes=2**28,
+                         handles=30, threads=8, host=host))
+    end = dict(common, elapsedMs=elapsed + 1500, wallMs=elapsed + 100_500, exitCode=0,
+               host={"pid": 7, "smoke": smoke, "closed": True})
+    return run, rows, end
+
+
+def write(root, run, rows, end):
+    """重算时间序列摘要，确保反例触发的是业务约束。"""
+    (root / "run.json").write_text(json.dumps(run), encoding="utf-8")
+    path = root / "samples.jsonl"
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    end["samplesSha256"] = soak.digest(path)
+    (root / "exit.json").write_text(json.dumps(end), encoding="utf-8")
+
+
+class SoakReview(unittest.TestCase):
+    """缩短时长、错身份、伪成功、增长和缺失记录都须明确失败。"""
+
+    def test_smoke_is_separate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write(root, *fixture(root, smoke=True))
+            self.assertEqual(soak.verify(root, True)["measuredMinutes"], 0)
+            with self.assertRaises(ValueError):
+                soak.verify(root)
+
+    def test_trace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            run, rows, end = fixture(root)
+            write(root, run, rows, end)
+            review = soak.verify(root)
+            self.assertEqual((review["measuredMinutes"], review["measuredExports"]), (1440, 144))
+            with self.assertRaises(ValueError):
+                soak.verify(root, True)
+            for name, corrupt in {
+                "skip": lambda r: r.pop(402),
+                "duplicate": lambda r: r.__setitem__(402, r[401]),
+                "pid": lambda r: r[200]["host"].update(pid=17),
+                "restart": lambda r: r[209].update(started=10000),
+                "clock": lambda r: r[140].update(wallMs=r[139]["wallMs"] + 1),
+                "short": lambda r: r[-1]["host"].update(elapsedMs=r[-1]["host"]["elapsedMs"] - 1),
+                "swap": lambda r: r[440].update(files={**run["files"], "desktop": "0" * 64}),
+                "edit": lambda r: r[500]["host"].update(draft="0" * 64),
+                "receipt": lambda r: r[90]["host"].update(round=8),
+                "oldRole": lambda r: r[70]["host"].update(instances=r[69]["host"]["instances"]),
+                "worker": lambda r: r[360]["host"]["instances"].update({"mk.editor": [801, 1]}),
+                "sequence": lambda r: r[700]["host"].update(log=1),
+                "generation": lambda r: r[100]["host"].update(modules={}),
+                "QObject": lambda r: r[80]["host"].update(objects=21),
+                "lease": lambda r: r[270]["host"].update(leases=9),
+                "bool": lambda r: r[1].update(threads=True),
+            }.items():
+                with self.subTest(name=name):
+                    altered = copy.deepcopy(rows)
+                    corrupt(altered)
+                    write(root, run, altered, end)
+                    with self.assertRaises(ValueError):
+                        soak.verify(root)
+            for bad in (dict(end, exitCode=9), dict(end, host={**end["host"], "closed": False})):
+                write(root, run, rows, bad)
+                with self.assertRaises(ValueError):
+                    soak.verify(root)
+            write(root, run, rows, end)
+            (root / "workspace/export-144.txt").write_bytes(b"missing edits")
+            with self.assertRaisesRegex(ValueError, "导出内容"):
+                soak.verify(root)
+            (root / "runtime/workbench.exe").write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "制品摘要"):
+                soak.verify(root)
+
+    def test_limits_and_strict_json(self):
+        for body in ('{"count":NaN}', '{"count":0,"count":1}'):
+            with self.assertRaises(ValueError):
+                soak.decode(body)
+        for initial in (128 * 2**20, 500 * 2**20):
+            base = {"privateBytes": initial, "handles": 55, "threads": 10}
+            limits = {"privateBytes": max(32 * 2**20, initial // 10), "handles": 10, "threads": 2}
+            for key, delta in limits.items():
+                with self.subTest(metric=key, baseline=initial):
+                    late = {**base, key: base[key] + delta}
+                    rows = [base] * 1320 + [late] * 120
+                    soak.growth(rows)
+                    late[key] += 1
+                    with self.assertRaisesRegex(ValueError, "超限"):
+                        soak.growth(rows)
+            with self.assertRaisesRegex(ValueError, "持续增长"):
+                soak.growth([{**base, "privateBytes": initial + i} for i in range(1440)])
+
+
+if __name__ == "__main__":
+    unittest.main()
