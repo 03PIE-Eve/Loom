@@ -198,6 +198,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload SDK ZIP
+        id: sdk_upload
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
@@ -255,6 +256,9 @@ jobs:
           $record = Get-Item build/source-integration/*/sources.json
           python tests/host/check_integration.py --sources $record.FullName --capacity "$env:RUNNER_TEMP/sdk-capacity.xml" --sdk "${{ steps.archive.outputs.path }}" --commit $env:GITHUB_SHA --plugins $env:PLUGIN_COMMITS
           if ($LASTEXITCODE) { throw 'Source integration receipts did not match the pinned inputs.' }
+          $digest = "${{ steps.sdk_upload.outputs.artifact-digest }}" -replace '^sha256:', ''
+          python tools/runtime_release.py --sdk "${{ steps.archive.outputs.path }}" --sha256 $digest --sources $record.FullName --commit $env:GITHUB_SHA --output (Join-Path $record.DirectoryName 'review.json')
+          if ($LASTEXITCODE) { throw 'SDK or role archive metadata did not match the source checkout.' }
 
       - name: Build and exercise the long-running host in smoke mode
         if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
@@ -295,8 +299,11 @@ jobs:
             build/source-integration/*/*.json
             build/source-integration/*/packages/*.pluginpkg
             build/soak-smoke/*.json*
-            build/soak-smoke/*.csv
-            build/soak-smoke/*.log
+            build/soak-smoke/workspace/export-*.txt
+            build/soak-smoke/runtime/plugin_runtime_soak_probe.exe
+            build/soak-smoke/runtime/workbench.exe
+            build/soak-smoke/runtime/system/*/*.dll
+            build/soak-smoke/runtime/system/packages/*.pluginpkg
             build/private-upgrade/inputs.json
             build/private-upgrade/*-user-*.txt
             build/private-upgrade/fresh-install/
