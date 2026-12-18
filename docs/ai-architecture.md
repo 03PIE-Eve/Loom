@@ -1,6 +1,6 @@
 # Loom AI 的八个插件
 
-**适用范围**　Loom 2.1.0、工作台契约 8。八个插件构成可独立安装的 AI 套件。另有第九个[可选能力桥](ai-platform-bridge.md)。工作台安装器只附带桌面、扩展管理器和日志。[版本矩阵](ai-implementation.md) · [组合验收](ai-p2-acceptance.md)
+八个插件构成可独立安装的 AI 套件。另有第九个[可选能力桥](ai-platform-bridge.md)。工作台安装器只附带桌面、扩展管理器和日志。[2.2.0 契约 9 配套与验收边界](ai-2.2-release.md) · [2.1.0 契约 8 组合验收](ai-p2-acceptance.md)
 
 ## 一条消息经过哪里
 

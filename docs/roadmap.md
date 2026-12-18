@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**2026-12-18 更新。** [Loom 2.2.0 与三个预装角色](workbench-2.2-release.md)已发布，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[P2 可选 AI 套件](ai-implementation.md)与能力桥已完成契约 8 的工作项 00–17，仍使用 Loom 2.1.0。性能、LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
+**2026-12-18 更新。** [Loom 2.2.0 与三个预装角色](workbench-2.2-release.md)已发布，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。性能、LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
@@ -9,8 +9,8 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | 阶段 | 交付物 | 当前状态 | 下一项验收 |
 | --- | --- | --- | --- |
 | [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.0 已发布](workbench-2.2-release.md) | [同一宿主连续运行 24 小时](runtime-soak.md) |
-| [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务 0.2.0 已发布，[五项服务均通过契约 9 验收](platform-0.2-release.md) | 待 P2 迁移后复验能力桥接入和撤回 |
-| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | 已发布。契约 8 验收 8/8，另有桥 1/1 | 按工作台契约 9 重建后复测 [A01–B06](ai-p2-acceptance.md)，LLM 测试暂缓 |
+| [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务 0.2.0 已发布，[五项服务均通过契约 9 验收](platform-0.2-release.md) | 跟踪 [P2 能力桥](ai-2.2-release.md)的接入、撤回和业务端点回执 |
+| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，宿主离线装配 5/5 通过 | LLM 相关测试暂缓，环境具备后复验[模型与业务组合](ai-acceptance.md) |
 | [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 已发布，M3 已验证 13/18 条断言 | [主线回归通过](runtime-progress.md#主线合并与回归)，按[补测清单](runtime-release-review.md#发布后补测与复核)跟进 9 条未验断言 |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先复现消息、状态和恢复，再做两种协作策略的对照实验 |
 
@@ -65,7 +65,9 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## P2 可选 AI 生态
 
-以下验收基于 Loom 2.1.0。八个插件可在未安装 P1 的工作区独立使用。当前推荐 AI Contracts 3.1.0 对应的[同批版本](ai-implementation.md#a-线版本与工作项)。短问答只需 LLM、UI 和 Session。业务调用另外需要 Agent、Harness、能力桥、对应平台服务及实际业务提供方。
+[契约 9 迁移](ai-2.2-release.md)使用 Workbench SDK 2.2.0 和 AI Contracts 3.2.0。短问答只需 LLM、UI 和 Session。业务调用另需 Agent、Harness、能力桥、对应的 Platform 0.2.0 服务及实际业务提供方。LLM 相关测试暂缓。
+
+下表记录 Loom 2.1.0 的 [P2 工作项 00–17](ai-implementation.md)。该批使用工作台契约 8，模型验收结果仅适用于当时的组合。
 
 | 批次 | 已交付与实际验收 |
 | --- | --- |
@@ -78,7 +80,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 八个插件和桥均声明 `restartOnly`，升级后重启生效。Materials 的动态子树重建与恢复另作试点。真实推理遵循现有回环端点约束，模拟模型和真实模型分开留证。
 
-[18 项工作及版本矩阵](ai-implementation.md) · [实测记录、PR 与摘要](ai-p2-acceptance.md) · [能力桥与回执](ai-platform-bridge.md) · [模型环境和十二组验收](ai-acceptance.md) · [配套安装](ai-plugin-installation.md)
+[契约 9 逐包记录](ai-2.2-release.md) · [契约 8 实测、PR 与摘要](ai-p2-acceptance.md) · [能力桥与回执](ai-platform-bridge.md) · [模型环境和十二组验收](ai-acceptance.md) · [配套安装](ai-plugin-installation.md)
 
 ## PluginRuntime 1.0
 
@@ -124,5 +126,5 @@ M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-E
 ## 从新环境继续
 
 1. 阅读[开发规范](../AGENTS.md)和[贡献指南](../CONTRIBUTING.md)，核对目标仓最新主线、已合并 PR、正式制品与仍待验收项。以实际发布和验收记录更新本页的阶段状态。
-2. 复现 P2 时从[接续入口](ai-implementation.md#接续入口)取得正式版本。进入 P3 前先核对 Swarm 原型的实际可用范围，按研究侧工作 01–03 复现消息、状态与恢复。
+2. 复现 P2 时先按[工作台版本](ai-plugin-installation.md)选择对应的版本和证据。进入 P3 前先核对 Swarm 原型的实际可用范围，按研究侧工作 01–03 复现消息、状态与恢复。
 3. 具体任务与证据在各专项维护。跨仓变更先说明职责、备选方案和要删除的旧路径，再按仓提交，分开核对生产代码、测试、构建和文档体量。审核通过并确认合入主线后清理对应分支。

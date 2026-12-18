@@ -4,7 +4,7 @@
 
 [安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/Loom-2.2.0-windows-x64-setup.exe) · [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/Loom-2.2.0-windows-x64-setup.exe.sha256) · [发行清单](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/platform-release.json) · [安装与回退指南](windows-installer.md)
 
-**升级前请确认插件兼容性。** 2.2.0 使用工作台契约 9。[通用服务 0.2.0](platform-0.2-release.md)在工作台发布后单独验收和分发。仍依赖契约 8 原生插件的用户请继续使用 [2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)，待扩展适配后再升级。安装器没有 Authenticode 签名，请核对摘要。
+**升级前请确认插件兼容性。** 2.2.0 使用工作台契约 9。[通用服务 0.2.0](platform-0.2-release.md)和[可选 AI 套件及能力桥](ai-2.2-release.md)在工作台发布后单独验收和分发。仍依赖契约 8 原生插件的用户请继续使用 [2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)，待扩展适配后再升级。安装器没有 Authenticode 签名，请核对摘要。
 
 ## 发行输入
 
