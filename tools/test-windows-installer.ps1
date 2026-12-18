@@ -6,6 +6,10 @@
 验证在临时目录下创建独立安装和工作区；输出目录保留安装日志和工作区以便复查。
 .PARAMETER Installer
 待验证的 Windows 工作台安装程序。
+.PARAMETER InstallerSha256
+候选清单中的安装器摘要。独立运行未指定时固定首次读到的字节。
+.PARAMETER PreviousInstallerSha256
+上版正式安装器或私有演练基线的摘要。
 .PARAMETER LogQuery
 独立构建的 Run Logs 查询工具。
 .PARAMETER PreviousInstaller
@@ -27,6 +31,8 @@
 param([Parameter(Mandatory)][string]$Installer,
       [Parameter(Mandatory)][string]$LogQuery,
       [string]$PreviousInstaller,
+      [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$InstallerSha256,
+      [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$PreviousInstallerSha256,
       [switch]$DefaultInstallLocation,
       [string]$ReleaseLock,
       [ValidatePattern('\A[0-9a-fA-F]{64}\z')][string]$WorkbenchSha256,
@@ -35,6 +41,7 @@ param([Parameter(Mandatory)][string]$Installer,
       [switch]$VerifyConfigurationRemoval)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'installer-recovery.ps1')
 if (-not [Environment]::Is64BitProcess) { throw '请使用 64 位 PowerShell 运行桌面验收。' }
 $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -42,7 +49,20 @@ if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
 }
 $setup = (Get-Item -LiteralPath $Installer).FullName
 $query = (Get-Item -LiteralPath $LogQuery).FullName
-if ($PreviousInstaller) { $PreviousInstaller = (Get-Item -LiteralPath $PreviousInstaller).FullName }
+if (!$InstallerSha256) { $InstallerSha256 = Get-RecoveryDigest $setup }
+Assert-InstallerDigest $setup $InstallerSha256
+if ($PreviousInstaller) {
+    $PreviousInstaller = (Get-Item -LiteralPath $PreviousInstaller).FullName
+    if (!$PreviousInstallerSha256) { $PreviousInstallerSha256 = Get-RecoveryDigest $PreviousInstaller }
+    Assert-InstallerDigest $PreviousInstaller $PreviousInstallerSha256
+    if ($PreviousInstallerSha256 -ieq $InstallerSha256) { throw '升级须使用两份不同的安装器。' }
+} elseif ($PreviousInstallerSha256) { throw '缺少基线安装器。' }
+$recovery = [ordered]@{
+    formatVersion = 1
+    installerSha256 = $InstallerSha256.ToLowerInvariant()
+    previousInstallerSha256 = if ($PreviousInstaller) { $PreviousInstallerSha256.ToLowerInvariant() } else { $null }
+    steps = [ordered]@{}
+}
 $defaultRoles = 'runtime-logs', 'workspace-extensions', 'desktop'
 if ($ReleaseLock) {
     $pins = Get-Content -LiteralPath $ReleaseLock -Encoding UTF8 -Raw | ConvertFrom-Json
@@ -119,7 +139,26 @@ function Get-OwnedInstallation {
     }
 }
 
+<#
+.SYNOPSIS
+每次启动安装器前复核预先登记的摘要和用途，并检查安装归属。
+.PARAMETER Exe
+本轮候选或上版安装器。
+.PARAMETER Phase
+安装日志名。
+.PARAMETER FirstInstall
+建立当前用户安装。
+.PARAMETER ManagedUpdate
+使用托管升级路径。
+.PARAMETER ExpectedExit
+预期安装器退出码。
+.OUTPUTS
+无。未登记或被改动的安装器禁止执行。
+#>
 function Install-Release([string]$Exe, [string]$Phase, [switch]$FirstInstall, [switch]$ManagedUpdate, [int]$ExpectedExit = 0) {
+    if ($Exe -eq $setup) { Assert-InstallerDigest $Exe $InstallerSha256 }
+    elseif ($PreviousInstaller -and $Exe -eq $PreviousInstaller) { Assert-InstallerDigest $Exe $PreviousInstallerSha256 }
+    else { throw '未登记的安装器。' }
     $log = Join-Path $evidence "$Phase.log"
     $options = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOCLOSEAPPLICATIONS', '/TASKS=!desktopicon',
         ('/LOG="{0}"' -f $log))
@@ -148,9 +187,17 @@ function Wait-UninstallCloneExit {
     throw "卸载器的临时克隆尚未清除上一轮程序。记录：$evidence"
 }
 
-function Uninstall-TestProduct {
+<#
+.SYNOPSIS
+静默卸载本轮安装，每个阶段单独留存日志。
+.PARAMETER Phase
+日志名。
+.OUTPUTS
+无。卸载残留时终止。
+#>
+function Uninstall-TestProduct([string]$Phase = 'uninstall') {
     Invoke-SmokeProcess (Get-TestUninstaller) @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
-        ('/LOG="{0}"' -f (Join-Path $evidence 'uninstall.log')))
+        ('/LOG="{0}"' -f (Join-Path $evidence "$Phase.log")))
     if (@(Get-Registration).Count) { throw '卸载后仍有注册记录。' }
     Wait-UninstallCloneExit
 }
@@ -254,20 +301,58 @@ function Invoke-InteractiveUninstall([ValidateSet('Cancel','Keep','Delete')][str
     } finally { Close-SmokeProcess $process }
 }
 
-function Assert-InstalledPackages {
+<#
+.SYNOPSIS
+按阶段保留进度。缺少终态或遇到异常时不能签发通过回执。
+.PARAMETER Phase
+已核验的操作。
+.PARAMETER Outcome
+现场检测到的结果。
+.OUTPUTS
+重新写入本轮隔离目录中的 recovery.json。
+#>
+function Write-RecoveryStep([string]$Phase, [string]$Outcome) {
+    $recovery.steps.Add($Phase, $Outcome)
+    [IO.File]::WriteAllText((Join-Path $evidence 'recovery.json'), ($recovery | ConvertTo-Json -Depth 6))
+}
+
+<#
+.SYNOPSIS
+在启动前独立读取已安装的三角色和工作区。诊断时仍保留原始检查报告。
+.PARAMETER Phase
+离线检查的报告名称。
+.PARAMETER Target
+待读工作区。
+.PARAMETER ExpectedExit
+预期的检查器退出状态。
+.OUTPUTS
+检查器的结构化报告。
+#>
+function Read-InstalledState([string]$Phase, [string]$Target = $workspace, [int]$ExpectedExit = 0) {
     $inspector = Join-Path $app 'workbench-inspect.exe'
-    $output = Join-Path $evidence 'installed-packages.json'
-    $options = @('--workspace', ('"{0}"' -f $workspace), '--json')
-    Invoke-SmokeProcess $inspector $options -TimeoutMilliseconds 30000 -OutputFile $output
-    $report = Get-Content -Raw -LiteralPath $output -Encoding UTF8 | ConvertFrom-Json
-    if ($report.installerPackages.Count -ne $defaultRoles.Count) { throw "已安装插件包数量与发布锁不一致。详见 $output" }
+    $output = Join-Path $evidence "$Phase.json"
+    $options = @('--workspace', ('"{0}"' -f $Target), '--json')
+    Invoke-SmokeProcess $inspector $options -ExpectedExit $ExpectedExit -TimeoutMilliseconds 30000 -OutputFile $output
+    return Get-Content -Raw -LiteralPath $output -Encoding UTF8 | ConvertFrom-Json
+}
+
+<#
+.SYNOPSIS
+将离线检查器验证过的包与锁中的三角色逐一核对。
+.PARAMETER Report
+已安装检查器的结果。
+.OUTPUTS
+无。拒绝错误契约、版本或散列。
+#>
+function Assert-InstalledPackages($Report) {
+    if ($report.installerPackages.Count -ne $defaultRoles.Count) { throw "已安装插件包数量与发布锁不一致。" }
     foreach ($role in $defaultRoles) {
         $pin = @($pins.bundles | Where-Object role -ceq $role)
         $package = @($report.installerPackages | Where-Object role -ceq $role)
         if ($pin.Count -ne 1 -or $package.Count -ne 1 -or -not $package[0].archiveVerified -or
             -not $package[0].contractCompatible -or [IO.Path]::GetFileName($package[0].source) -cne $pin[0].archive -or
             $package[0].version -cne $pin[0].version -or $package[0].sha256 -cne $pin[0].sha256) {
-            throw "已安装的 $role 包与发布锁或工作台契约不一致。详见 $output"
+            throw "已安装的 $role 包与发布锁或工作台契约不一致。"
         }
     }
 }
@@ -297,15 +382,29 @@ function Read-BrandName {
     return $branding.name
 }
 
-function Start-Workbench([string]$Executable, [string]$BrandName, [string]$ModuleEvidencePhase) {
-    if ($ModuleEvidencePhase -and $WorkbenchSha256 -and
-        (Get-FileHash -LiteralPath $Executable -Algorithm SHA256).Hash -ine $WorkbenchSha256) {
+<#
+.SYNOPSIS
+从本轮安装位置启动，确认实际加载路径、角色及干净退出。
+.PARAMETER Executable
+待启动宿主。
+.PARAMETER BrandName
+预期主窗口标题前缀。
+.PARAMETER ModuleEvidencePhase
+模块快照名称。
+.PARAMETER ExpectedWorkbench
+该阶段配套的宿主摘要，默认使用候选构建。
+.OUTPUTS
+无。出现挂起、错误版本或异常退出立即终止。
+#>
+function Start-Workbench([string]$Executable, [string]$BrandName, [string]$ModuleEvidencePhase,
+                         [string]$ExpectedWorkbench = $WorkbenchSha256) {
+    if ($ExpectedWorkbench -and (Get-RecoveryDigest $Executable) -ine $ExpectedWorkbench) {
         throw "安装后的工作台程序与候选构建不一致：$Executable"
     }
     # 旧版本不识别前台模式参数，当前候选的关窗测试须明确请求完整退出。
     $launchArguments = @('--workspace', ('"{0}"' -f $workspace))
     $messages = Join-Path $app 'system/startup/messages.en.json'
-    if ($ModuleEvidencePhase -or ((Test-Path -LiteralPath $messages) -and
+    if ($ModuleEvidencePhase -notin 'baseline', 'rollback' -or ((Test-Path -LiteralPath $messages) -and
         (Select-String -LiteralPath $messages -SimpleMatch '"startup.exitOnClose"' -Quiet))) {
         $launchArguments += '--exit-on-close'
     }
@@ -379,12 +478,25 @@ try {
     $uninstallNeeded = $true
     if ($PreviousInstaller) {
         Install-Release $PreviousInstaller 'compatible-baseline' -FirstInstall
-        Start-Workbench (Join-Path $app 'workbench.exe') (Read-BrandName)
-        $baseline = @(Get-ChildItem -LiteralPath $workspace -Recurse -Force -File | Get-FileHash)
-        Install-Release $setup 'managed-upgrade' -ManagedUpdate
-        foreach ($file in $baseline) {
-            if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "升级更改了工作区文件 $($file.Path)" }
+        $prior = Get-RecoveryDigest (Join-Path $app 'workbench.exe')
+        Start-Workbench (Join-Path $app 'workbench.exe') (Read-BrandName) 'baseline' $prior
+        $recovery.data = New-RecoveryWorkspace $workspace
+        Assert-RecoveryWorkspace $workspace $recovery.data (Read-InstalledState 'baseline-packages')
+        $recovery.baseline = [ordered]@{
+            host = $prior
+            system = Get-RecoveryTreeDigest (Join-Path $app 'system')
+            workspace = Get-RecoveryTreeDigest $workspace
+            profile = Get-RecoveryTreeDigest $profilePath
         }
+        $workspaceBackup = Join-Path $evidence 'backup-workspace'
+        $profileBackup = Join-Path $evidence 'backup-profile'
+        Copy-RecoveryTree $workspace $workspaceBackup $recovery.baseline.workspace
+        Copy-RecoveryTree $profilePath $profileBackup $recovery.baseline.profile
+        Write-RecoveryStep 'backup' 'verified'
+        Install-Release $setup 'managed-upgrade' -ManagedUpdate
+        if ((Get-RecoveryTreeDigest $workspace) -cne $recovery.baseline.workspace -or
+            (Get-RecoveryTreeDigest $profilePath) -cne $recovery.baseline.profile) { throw '升级更改了用户数据。' }
+        Write-RecoveryStep 'upgrade' 'preserved'
     } else {
         Install-Release $setup 'install' -FirstInstall
     }
@@ -398,17 +510,41 @@ try {
     if (-not [string]::Equals($exe, (Join-Path $app 'workbench.exe'), [StringComparison]::OrdinalIgnoreCase)) {
         throw "快捷方式目标错误：$exe"
     }
-    if ($ReleaseLock) { Assert-InstalledPackages }
+    $state = Read-InstalledState 'installed-packages'
+    if ($ReleaseLock) { Assert-InstalledPackages $state }
+    $recovery.candidate = [ordered]@{
+        host = Get-RecoveryDigest $exe
+        system = Get-RecoveryTreeDigest (Join-Path $app 'system')
+    }
     Start-Workbench $exe $brandName -ModuleEvidencePhase 'installed'
-    $configuration = Get-Content -LiteralPath $sessionFile -Encoding UTF8 -Raw | ConvertFrom-Json
-    if ($configuration.formatVersion -ne 1 -or $configuration.plugins.Count -ne 0) { throw '首次启动未生成空工作区。' }
-    $firstHash = (Get-FileHash -LiteralPath $sessionFile).Hash
+    if (!$PreviousInstaller) { $recovery.data = New-RecoveryWorkspace $workspace }
+    Assert-RecoveryWorkspace $workspace $recovery.data (Read-InstalledState 'opened')
+    Write-RecoveryStep 'candidate' 'opened'
+    # 只破坏本轮隔离安装中的已验证归档。检测后由安装器修复，不启动损坏的候选。
+    $desktop = @($state.installerPackages | Where-Object role -ceq 'desktop')
+    $archive = Join-Path $app "system/packages/$([IO.Path]::GetFileName($desktop[0].source))"
+    if ($desktop.Count -ne 1 -or !$desktop[0].archiveVerified -or
+        (Get-RecoveryDigest $archive) -ine $desktop[0].sha256) { throw '无法确定待验证的桌面归档。' }
+    [IO.File]::Move($archive, (Join-Path $evidence 'before-damage.pluginpkg'))
+    [IO.File]::WriteAllText($archive, 'incomplete')
+    $damaged = Read-InstalledState 'damaged-package' $workspace 1
+    $rejected = @($damaged.installerPackages | Where-Object { $_.role -ceq 'desktop' -and $_.archiveVerified -eq $false })
+    if ($rejected.Count -ne 1 -or $damaged.diagnostics.subject -cnotcontains 'installerPackage') {
+        throw '检查器未拒绝损坏的候选归档。'
+    }
+    Assert-RecoveryWorkspace $workspace $recovery.data $damaged
+    Write-RecoveryStep 'damagedCandidate' 'rejected'
     # 模拟用户手工放进应用目录的文件，用于核验升级和卸载的文件所有权。
     $userFile = Join-Path $app '用户备注.txt'
     Set-Content -LiteralPath $userFile -Value $suffix -Encoding UTF8
     $userHash = (Get-FileHash -LiteralPath $userFile).Hash
     Install-Release $setup 'reinstall'
+    if ((Get-RecoveryTreeDigest (Join-Path $app 'system')) -cne $recovery.candidate.system) {
+        throw '覆盖安装未完整恢复候选制品。'
+    }
     Start-Workbench $exe $brandName -ModuleEvidencePhase 'reinstalled'
+    Assert-RecoveryWorkspace $workspace $recovery.data (Read-InstalledState 'repaired-packages')
+    Write-RecoveryStep 'repair' 'restored'
     $runs = @(Read-Log @())
     $expectedRuns = if ($PreviousInstaller) { 3 } else { 2 }
     if ($runs.Count -ne $expectedRuns) { throw "预期保留 $expectedRuns 次独立运行的归档，实际 $($runs.Count) 次。" }
@@ -458,14 +594,48 @@ try {
     if (-not $clean -or (Get-FileHash -LiteralPath $userFile).Hash -ne $userHash) {
         throw '卸载后的文件或快捷方式与预期不符，应只剩用户备注。'
     }
-    if ((Get-FileHash -LiteralPath $sessionFile).Hash -ne $firstHash) { throw '覆盖安装后工作区配置发生变化。' }
+    Assert-RecoveryWorkspace $workspace $recovery.data
     foreach ($file in @($hashes)) {
         if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "卸载更改了工作区文件：$($file.Path)" }
     }
-    if ($VerifyConfigurationRemoval) {
-        Enable-UninstallAutomation
-        $uninstallNeeded = $true
+    Write-RecoveryStep 'uninstall' 'preserved'
+    $uninstallNeeded = $true
+    if ($PreviousInstaller) {
+        # 候选数据单独保留。先验明备份及整套旧程序，再允许旧程序打开恢复后的工作区。
+        $saved = Join-Path $evidence 'candidate-workspace'
+        $candidateProfile = Join-Path $evidence 'candidate-profile'
+        Move-Item -LiteralPath $workspace -Destination $saved
+        Move-Item -LiteralPath $profilePath -Destination $candidateProfile
+        Copy-RecoveryTree $profileBackup $profilePath $recovery.baseline.profile
+        Install-Release $PreviousInstaller 'rollback-install' -FirstInstall
+        if ((Get-RecoveryDigest $exe) -cne $prior -or
+            (Get-RecoveryTreeDigest (Join-Path $app 'system')) -cne $recovery.baseline.system) {
+            throw '回退后的宿主或配套插件与备份不符。'
+        }
+        $unsupported = (New-Item -ItemType Directory -Path (Join-Path $evidence 'future-data')).FullName
+        [IO.File]::WriteAllText((Join-Path $unsupported 'session.yaml'), '{"formatVersion":999999,"plugins":[]}')
+        $recovery.incompatible = Get-RecoveryTreeDigest $unsupported
+        $blocked = Read-InstalledState 'incompatible-workspace' $unsupported 1
+        if ($blocked.workspace.status -cne 'invalid' -or $blocked.diagnostics.subject -cnotcontains 'workspace' -or
+            (Get-RecoveryTreeDigest $unsupported) -cne $recovery.incompatible) { throw '旧版误接受或改写了不可降级的数据。' }
+        Write-RecoveryStep 'directDowngrade' 'blocked'
+        Copy-RecoveryTree $workspaceBackup $workspace $recovery.baseline.workspace
+        Assert-RecoveryWorkspace $workspace $recovery.data (Read-InstalledState 'restored-packages')
+        Start-Workbench $exe (Read-BrandName) 'rollback' $prior
+        Assert-RecoveryWorkspace $workspace $recovery.data (Read-InstalledState 'restored-workspace')
+        Assert-RecoveryWorkspace $saved $recovery.data
+        Write-RecoveryStep 'rollback' 'reopened'
+    } else {
         Install-Release $setup 'configuration-uninstall-install' -FirstInstall
+        if ((Get-RecoveryTreeDigest (Join-Path $app 'system')) -cne $recovery.candidate.system) {
+            throw '卸载后重装的角色与候选不一致。'
+        }
+        Start-Workbench $exe $brandName -ModuleEvidencePhase 'restored'
+        Assert-RecoveryWorkspace $workspace $recovery.data (Read-InstalledState 'restored-workspace')
+        Write-RecoveryStep 'cleanReinstall' 'reopened'
+    }
+    if ($VerifyConfigurationRemoval -and !$PreviousInstaller) {
+        Enable-UninstallAutomation
         $externalConfig = Join-Path $evidence 'unregistered/session.yaml'
         $null = [IO.Directory]::CreateDirectory((Split-Path $externalConfig -Parent))
         $null = [IO.Directory]::CreateDirectory((Join-Path $sessionProfile 'history'))
@@ -493,12 +663,20 @@ try {
         foreach ($file in $preservedHashes) {
             if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "删除配置更改了其他文件：$($file.Path)" }
         }
+    } else {
+        Uninstall-TestProduct 'restored-uninstall'
+        $uninstallNeeded = $false
+        Assert-RecoveryWorkspace $workspace $recovery.data
+    }
+    if ((Get-RecoveryDigest $userFile) -ine $userHash -or @(Get-Registration).Count) {
+        throw '最终卸载破坏了用户文件或遗留注册记录。'
     }
     if ($DefaultInstallLocation) {
         Move-Item -LiteralPath $userFile -Destination (Join-Path $evidence '保留的用户备注.txt')
         [IO.Directory]::Delete($app)
     }
-    Write-Output "通过安装、覆盖、$expectedRuns 次本机桌面启动、日志查询和卸载验证。记录：$evidence"
+    Write-RecoveryStep 'final' 'uninstalled'
+    Write-Output "通过安装、修复、回退或重装、日志查询和卸载验证。记录：$evidence"
 } finally {
     try {
         # 只对随机目录中、注册表确认属于本次调用的安装执行失败清理。

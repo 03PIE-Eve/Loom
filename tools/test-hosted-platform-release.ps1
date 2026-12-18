@@ -1,6 +1,17 @@
 #Requires -Version 7.0
-# Called only on a disposable GitHub-hosted Windows job. The job checks out Runtime Logs under build/.
-param([Parameter(Mandatory)][string]$PluginVersions)
+<#
+.SYNOPSIS
+在一次性 Windows runner 上验证正式候选或独立的同源私有升级演练。
+.PARAMETER PluginVersions
+正式候选三角色的不可变版本。
+.PARAMETER SourceRehearsal
+只消费本次源码联装产物，在隔离工作树构建私有后继版本。无法产生发布验收报告。
+#>
+[CmdletBinding(DefaultParameterSetName='Release')]
+param(
+    [Parameter(Mandatory,ParameterSetName='Release')][string]$PluginVersions,
+    [Parameter(Mandatory,ParameterSetName='Rehearsal')][switch]$SourceRehearsal
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'platform-release-verification.ps1')
@@ -96,11 +107,15 @@ $version = [regex]::Match($source, '(?m)^project\(PluginRuntime VERSION ([0-9]+\
 $contract = [regex]::Match($source, '(?m)^set\(PLUGIN_RUNTIME_BUNDLE_CONTRACT ([1-9][0-9]*)\)\r?$').Groups[1].Value
 if (!$version -or !$contract) { throw 'Missing candidate version or contract.' }
 $versionsFile = Join-Path $work 'versions.json'
-[IO.File]::WriteAllText($versionsFile,$PluginVersions)
+if (!$SourceRehearsal) { [IO.File]::WriteAllText($versionsFile,$PluginVersions) }
 $packages = Join-Path $work 'official-plugins'
 . (Join-Path $PSScriptRoot 'prepare-default-plugins.ps1') -Versions $versionsFile -OutputDirectory $packages -WorkbenchContract $contract
 $baseline = Get-PlatformBaseline ${function:Read-HostedEndpoint}
-Assert-PlatformReleaseBaseline $baseline $baseline "v$version"
+if ($SourceRehearsal) {
+    if (!$baseline) { throw 'Source rehearsal requires an immutable official baseline.' }
+} else {
+    Assert-PlatformReleaseBaseline $baseline $baseline "v$version"
+}
 $candidate = @{}
 if ($baseline) {
     $previousRelease = Read-HostedEndpoint "/releases/tags/$($baseline.tag)"
@@ -111,48 +126,84 @@ if ($baseline) {
     Save-ReleaseAsset $previousRelease $assets[0] $candidate.PreviousInstaller
 }
 
-$candidateSdk = Install-HostedSdk $version $contract (Join-Path $work 'sdk')
-$env:PLUGIN_RUNTIME_WORKBENCH_SDK = $candidateSdk.Path
-$toolset = $candidateSdk.Toolset
-$vs = (Get-Item -LiteralPath $env:CANDIDATE_VS_ROOT -ErrorAction Stop).FullName
-Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
-Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments "-vcvars_ver=$toolset"
-$compiler = Get-Item -LiteralPath (Get-Command cl.exe -CommandType Application | Select-Object -First 1).Source
-$expectedCompiler = Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
-Write-Host "Selected $($compiler.FullName), file version $($compiler.VersionInfo.FileVersion), official PluginRuntime SDK $($candidateSdk.Compiler)."
-if ($env:VCToolsVersion -ne $toolset -or $compiler.FullName -ine [IO.Path]::GetFullPath($expectedCompiler) -or
-    $compiler.VersionInfo.FileVersion -cne $candidateSdk.Compiler) {
-    throw 'The selected compiler must be the fixed installation and match the published SDK.'
-}
-$env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:PLUGIN_RUNTIME_WORKBENCH_SDK/bin;$env:Path"
-$releaseLock = Copy-PluginRuntimeDefaultPluginReleases $versionsFile $packages $contract
-
-$locked = Get-Content -Raw -LiteralPath $releaseLock | ConvertFrom-Json
-$logs = @($locked.bundles | Where-Object role -ceq 'runtime-logs')
-if ($logs.Count -ne 1) { throw 'The release lock must name the pinned Runtime Logs package.' }
-$logsVersion = Read-LogQuerySdkVersion (Join-Path $packages $logs[0].archive) $contract
-$logsSdk = $candidateSdk
-if ($logsVersion -cne $version) {
-    $logsSdk = Install-HostedSdk $logsVersion $contract (Join-Path $work 'logs-sdk')
-    if ($logsSdk.Toolset -cne $candidateSdk.Toolset -or $logsSdk.Compiler -cne $candidateSdk.Compiler) {
-        throw 'The Runtime Logs SDK must use the same fixed toolset and compiler as the candidate.'
+if ($SourceRehearsal) {
+    . (Join-Path $PSScriptRoot 'private-upgrade-installer.ps1')
+    . (Join-Path $PSScriptRoot 'invoke-platform-installer-smoke.ps1')
+    $run = (New-Item -ItemType Directory -Path (Join-Path $root 'build/private-upgrade')).FullName
+    $records = @(Get-Item -Path (Join-Path $root 'build/source-integration/*/sources.json'))
+    if ($records.Count -ne 1) { throw 'Expected one source integration directory.' }
+    $sources = Get-Content -LiteralPath $records[0].FullName -Raw | ConvertFrom-Json
+    if ($sources.platformCommit -cne $env:GITHUB_SHA -or $sources.workbenchContract -cne $contract) {
+        throw 'Source integration does not match the checkout.'
     }
-}
-
-$logsRepo = Join-Path $root 'build/candidate-log-query'
-Push-Location -LiteralPath $logsRepo
-try {
-    $logsTag = 'v' + $logs[0].version
-    $exactTag = git describe --tags --exact-match HEAD
-    if ($LASTEXITCODE -or $exactTag -cne $logsTag) { throw 'The log query checkout must match the immutable Run Logs release.' }
-    $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $logsSdk.Path
-    Invoke-BuildTool cmake @('--preset','msvc-release')
-    Invoke-BuildTool cmake @('--build','--preset','msvc-release','--target','plugin_runtime_log_query')
-} finally {
+    $inputs = $records[0].DirectoryName
+    $env:PLUGIN_RUNTIME_DEFAULT_PLUGIN_ASSETS = Join-Path $inputs 'packages'
+    $env:PLUGIN_RUNTIME_DEFAULT_PLUGIN_LOCK = Join-Path $inputs 'runtime/system/packages/profile.json'
+    $query = Join-Path $root 'build/peers/Loom-Runtime-Logs/build/msvc-release/bin/plugin_runtime_log_query.exe'
+    if (!(Test-Path -LiteralPath $query -PathType Leaf)) { throw 'Missing matching log query tool.' }
+    $private = New-PrivateUpgradeInstaller $root $run $env:GITHUB_SHA $version
+    Assert-PlatformReleaseBaseline $baseline $baseline "v$($private.Version)"
+    $candidate.PreviousInstallerSha256 = $baseline.sha256
+    $candidate.Installer = $private.Installer
+    $candidate.InstallerSha256 = $private.InstallerSha256
+    $candidate.WorkbenchSha256 = $private.WorkbenchSha256
+    $candidate.LogQuery = $query
+    $candidate.ReleaseLock = $env:PLUGIN_RUNTIME_DEFAULT_PLUGIN_LOCK
+    [ordered]@{
+        purpose = 'private-source-rehearsal'
+        commit = $env:GITHUB_SHA
+        baseline = $baseline.tag
+        baselineSha256 = $baseline.sha256
+        privateVersion = $private.Version
+        privateSha256 = $private.InstallerSha256
+        workbenchSha256 = $private.WorkbenchSha256
+        roles = $sources.plugins
+    } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $run 'inputs.json')
+} else {
+    $candidateSdk = Install-HostedSdk $version $contract (Join-Path $work 'sdk')
     $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $candidateSdk.Path
-    Pop-Location
+    $toolset = $candidateSdk.Toolset
+    $vs = (Get-Item -LiteralPath $env:CANDIDATE_VS_ROOT -ErrorAction Stop).FullName
+    Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+    Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments "-vcvars_ver=$toolset"
+    $compiler = Get-Item -LiteralPath (Get-Command cl.exe -CommandType Application | Select-Object -First 1).Source
+    $expectedCompiler = Join-Path $vs "VC/Tools/MSVC/$toolset/bin/Hostx64/x64/cl.exe"
+    Write-Host "Selected $($compiler.FullName), file version $($compiler.VersionInfo.FileVersion), official PluginRuntime SDK $($candidateSdk.Compiler)."
+    if ($env:VCToolsVersion -ne $toolset -or $compiler.FullName -ine [IO.Path]::GetFullPath($expectedCompiler) -or
+        $compiler.VersionInfo.FileVersion -cne $candidateSdk.Compiler) {
+        throw 'The selected compiler must be the fixed installation and match the published SDK.'
+    }
+    $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:PLUGIN_RUNTIME_WORKBENCH_SDK/bin;$env:Path"
+    $releaseLock = Copy-PluginRuntimeDefaultPluginReleases $versionsFile $packages $contract
+
+    $locked = Get-Content -Raw -LiteralPath $releaseLock | ConvertFrom-Json
+    $logs = @($locked.bundles | Where-Object role -ceq 'runtime-logs')
+    if ($logs.Count -ne 1) { throw 'The release lock must name the pinned Runtime Logs package.' }
+    $logsVersion = Read-LogQuerySdkVersion (Join-Path $packages $logs[0].archive) $contract
+    $logsSdk = $candidateSdk
+    if ($logsVersion -cne $version) {
+        $logsSdk = Install-HostedSdk $logsVersion $contract (Join-Path $work 'logs-sdk')
+        if ($logsSdk.Toolset -cne $candidateSdk.Toolset -or $logsSdk.Compiler -cne $candidateSdk.Compiler) {
+            throw 'The Runtime Logs SDK must use the same fixed toolset and compiler as the candidate.'
+        }
+    }
+
+    $logsRepo = Join-Path $root 'build/candidate-log-query'
+    Push-Location -LiteralPath $logsRepo
+    try {
+        $logsTag = 'v' + $logs[0].version
+        $exactTag = git describe --tags --exact-match HEAD
+        if ($LASTEXITCODE -or $exactTag -cne $logsTag) { throw 'The log query checkout must match the immutable Run Logs release.' }
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $logsSdk.Path
+        Invoke-BuildTool cmake @('--preset','msvc-release')
+        Invoke-BuildTool cmake @('--build','--preset','msvc-release','--target','plugin_runtime_log_query')
+    } finally {
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $candidateSdk.Path
+        Pop-Location
+    }
+    $query = Join-Path $logsRepo 'build/msvc-release/bin/plugin_runtime_log_query.exe'
+
 }
-$query = Join-Path $logsRepo 'build/msvc-release/bin/plugin_runtime_log_query.exe'
 
 # GitHub runs Windows jobs as administrators with UAC disabled. Give the desktop worker a real
 # standard account and read access to the checkout, installer, release lock and query binary.
@@ -168,9 +219,19 @@ try {
     $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($user.Sid, 'ReadAndExecute', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
     Set-Acl -LiteralPath $root -AclObject $acl
     $credential = [pscredential]::new("$env:COMPUTERNAME\$userName",$password)
-    $candidate.LogQuery = $query
-    $candidate.ReleaseLock = $releaseLock
-    $candidate.SmokeCredential = $credential
-    $candidate.VerifyConfigurationRemoval = $true
-    & (Join-Path $PSScriptRoot 'test-platform-release-candidate.ps1') @candidate
+    if ($SourceRehearsal) {
+        $fresh = $candidate.Clone()
+        $fresh.Remove('PreviousInstaller')
+        $fresh.Remove('PreviousInstallerSha256')
+        $fresh.DefaultInstallLocation = $true
+        $fresh.VerifyConfigurationRemoval = $true
+        Invoke-CandidateSmoke $fresh $run 'fresh-install' $credential
+        Invoke-CandidateSmoke $candidate $run 'managed-upgrade' $credential
+    } else {
+        $candidate.LogQuery = $query
+        $candidate.ReleaseLock = $releaseLock
+        $candidate.SmokeCredential = $credential
+        $candidate.VerifyConfigurationRemoval = $true
+        & (Join-Path $PSScriptRoot 'test-platform-release-candidate.ps1') @candidate
+    }
 } finally { Remove-LocalUser -SID $user.Sid }

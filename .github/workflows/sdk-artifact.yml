@@ -7,6 +7,10 @@ on:
         description: Optional JSON map of exact runtime-logs, workspace-extensions and desktop commits for source integration
         required: false
         type: string
+      source-upgrade:
+        description: Rehearse a private upgrade after the three pinned plugin builds
+        type: boolean
+        default: false
       ai-commits:
         description: Optional JSON map of exact contracts, session and ui commits for the M1 consumer tests
         required: false
@@ -62,6 +66,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Require the source profile for upgrade rehearsal
+        if: inputs.source-upgrade && inputs.plugin-commits == ''
+        run: throw 'Provide all three plugin commits for a private upgrade rehearsal.'
 
       - name: Require full revisions for the optional source integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
@@ -130,6 +138,7 @@ jobs:
             'p5.state_operation_native_cancel_restore', 'p5.state_operation_native_cancel_start'
             'core.in_place', 'p3.configuration_in_place_trace', 'p3.configuration_in_place_save'
             'p3.configuration_in_place_fallback', 'p3.configuration_in_place_recovery', 'p3.configuration_in_place_dependency'
+            'sdk.installed_native_consumer'
             'sdk.manifest_identity', 'sdk.workbench_prefix', 'sdk.installed_core_consumer', 'sdk.fixture'
             'sdk.composition_observer', 'sdk.composition_incompatible', 'sdk.composition_forward'
             'sdk.composition_reverse', 'sdk.composition_contracts', 'sdk.composition_declarations'
@@ -148,13 +157,13 @@ jobs:
             $cases = @('p5.unload_replacement_start_failure', 'p5.unload_replacement_cancel_restore', 'p5.unload_replacement_recovery_failure')
             $replay = '^(' + (($cases | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
             $log = "$env:RUNNER_TEMP/sdk-replacement.log"
-            ctest --preset ela-msvc-release -R $replay --repeat until-fail:100 --no-tests=error --output-log $log
+            ctest --preset ela-msvc-release -R $replay --parallel 3 --repeat until-fail:100 --no-tests=error --output-log $log
             if ($LASTEXITCODE -ne 0) { throw 'Repeated module recovery failed.' }
             foreach ($case in $cases) {
               $passed = @(Select-String -LiteralPath $log -Pattern ([regex]::Escape($case) + '\s+\.+\s+Passed'))
               if ($passed.Count -ne 100) { throw "Expected 100 passes for $case, got $($passed.Count)." }
             }
-            ctest --preset ela-msvc-release -R '^mk_a\.qt_capacity$' --no-tests=error --output-junit "$env:RUNNER_TEMP/sdk-capacity.xml" --verbose
+            ctest --preset ela-msvc-release -R '^mk_a\.qt_capacity$' --no-tests=error --test-output-size-passed 8192 --output-junit "$env:RUNNER_TEMP/sdk-capacity.xml" --verbose
             if ($LASTEXITCODE -ne 0) { throw 'Qt generation capacity check failed.' }
             $null = Get-PlatformRequiredTestResults "$env:RUNNER_TEMP/sdk-capacity.xml" @('mk_a.qt_capacity')
           }
@@ -224,6 +233,7 @@ jobs:
           persist-credentials: false
 
       - name: Build and test the three source plugins with this SDK
+        id: integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
         shell: pwsh
         env:
@@ -236,6 +246,45 @@ jobs:
           Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
           .\tools\test-platform-sources.ps1 -PluginRoot build/peers -ExpectedCommits $env:PLUGIN_COMMITS
 
+      - name: Verify all four repository receipts
+        if: steps.integration.outcome == 'success'
+        shell: pwsh
+        env:
+          PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
+        run: |
+          $record = Get-Item build/source-integration/*/sources.json
+          python tests/host/check_integration.py --sources $record.FullName --capacity "$env:RUNNER_TEMP/sdk-capacity.xml" --sdk "${{ steps.archive.outputs.path }}" --commit $env:GITHUB_SHA --plugins $env:PLUGIN_COMMITS
+          if ($LASTEXITCODE) { throw 'Source integration receipts did not match the pinned inputs.' }
+
+      - name: Build and exercise the long-running host in smoke mode
+        if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module (Join-Path $env:SDK_VS_ROOT 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $env:SDK_VS_ROOT -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
+          cmake --build --preset ela-msvc-release --target plugin_runtime_soak_probe
+          if ($LASTEXITCODE) { throw 'Workbench soak probe build failed.' }
+          $record = Get-Item build/source-integration/*/sources.json
+          $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
+          .\tools\start-runtime-soak.ps1 -Runtime (Join-Path $record.DirectoryName 'runtime') -Probe (Resolve-Path build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe).Path -Output (Join-Path $PWD 'build/soak-smoke') -Smoke
+
+      - name: Rehearse a private source upgrade in a disposable standard account
+        if: ${{ !cancelled() && inputs.source-upgrade && steps.integration.outcome == 'success' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module (Join-Path $env:SDK_VS_ROOT 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $env:SDK_VS_ROOT -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
+          $env:PLUGIN_RUNTIME_ISCC = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path -LiteralPath $env:PLUGIN_RUNTIME_ISCC)) { throw 'Inno Setup 6 is required.' }
+          cmake --build build/peers/Loom-Runtime-Logs/build/msvc-release --target plugin_runtime_log_query
+          if ($LASTEXITCODE) { throw 'Log query build failed.' }
+          $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
+          .\tools\test-hosted-platform-release.ps1 -SourceRehearsal
+
       - name: Keep pre-release source test evidence
         if: always() && github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
@@ -245,6 +294,13 @@ jobs:
             build/source-integration/*/*.xml
             build/source-integration/*/*.json
             build/source-integration/*/packages/*.pluginpkg
+            build/soak-smoke/*.json*
+            build/soak-smoke/*.csv
+            build/soak-smoke/*.log
+            build/private-upgrade/inputs.json
+            build/private-upgrade/*-user-*.txt
+            build/private-upgrade/fresh-install/
+            build/private-upgrade/managed-upgrade/
           if-no-files-found: warn
 
       - name: Test Session and UI against the same installed SDK

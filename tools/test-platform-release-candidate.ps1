@@ -27,22 +27,10 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'platform-release-verification.ps1')
 . (Join-Path $PSScriptRoot 'invoke-platform-installer-smoke.ps1')
+. (Join-Path $PSScriptRoot 'installer-recovery.ps1')
 Assert-PlatformReleaseSourceConfigured
 
-<#
-.SYNOPSIS
-运行候选构建命令，非零退出码使本次验证失败。
-.PARAMETER Command
-外部命令名。
-.PARAMETER Arguments
-按实参传递的字符串序列。
-.OUTPUTS
-外部命令的标准输出。
-#>
-function Invoke-ReleaseCommand([string]$Command, [string[]]$Arguments) {
-    & $Command @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "$Command exited with code ${LASTEXITCODE}: $($Arguments -join ' ')" }
-}
+. (Join-Path $PSScriptRoot 'private-upgrade-installer.ps1')
 
 <#
 .SYNOPSIS
@@ -112,33 +100,13 @@ Write-Host "Release candidate evidence: $run"
 升级测试结果保存在隔离的证据目录中。
 #>
 function Invoke-FirstUpgradeRehearsal([hashtable]$Parameters) {
-    $releaseVersion = [version]$version
-    $nextVersion = "$($releaseVersion.Major).$($releaseVersion.Minor).$($releaseVersion.Build + 1)"
-    $checkout = Join-Path $run 'r-src'
-    $variantBuild = Join-Path $run 'r-build'
-    Invoke-ReleaseCommand git @('-C', $root, 'worktree', 'add', '--detach', $checkout, $commit)
-    $cmakeFile = Join-Path $checkout 'CMakeLists.txt'
-    $before = [IO.File]::ReadAllText($cmakeFile)
-    try {
-        $after = $before.Replace("project(PluginRuntime VERSION $version ", "project(PluginRuntime VERSION $nextVersion ")
-        if ($after -ceq $before) { throw 'Rehearsal version did not change.' }
-        [IO.File]::WriteAllText($cmakeFile, $after)
-        Invoke-ReleaseCommand cmake @('--preset', 'ela-installer-msvc-release', '-S', $checkout, '-B', $variantBuild)
-        Invoke-ReleaseCommand cmake @('--build', $variantBuild, '--target', 'plugin_runtime_windows_installer')
-    } finally {
-        Invoke-ReleaseCommand git @('-C', $checkout, 'restore', '--worktree', '--', 'CMakeLists.txt')
-        Invoke-ReleaseCommand git @('-C', $root, 'worktree', 'remove', $checkout)
-    }
-    $variantDist = Join-Path $variantBuild 'dist'
-    $next = Get-Content -LiteralPath (Join-Path $variantDist 'platform-release.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    Assert-PlatformManifest $next "v$nextVersion"
-    $setup = @(Get-ChildItem -LiteralPath $variantDist -File | Where-Object { $_.Length -eq $next.asset.size -and
-        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -ieq $next.asset.sha256 })
-    if ($setup.Count -ne 1) { throw 'Missing private next-version rehearsal installer.' }
+    $variant = New-PrivateUpgradeInstaller $root $run $commit $version
     $rehearsal = $Parameters.Clone()
     $rehearsal.PreviousInstaller = $Parameters.Installer
-    $rehearsal.Installer = $setup[0].FullName
-    $rehearsal.WorkbenchSha256 = (Get-FileHash -LiteralPath (Join-Path $variantBuild 'bin/workbench.exe') -Algorithm SHA256).Hash
+    $rehearsal.PreviousInstallerSha256 = $Parameters.InstallerSha256
+    $rehearsal.Installer = $variant.Installer
+    $rehearsal.InstallerSha256 = $variant.InstallerSha256
+    $rehearsal.WorkbenchSha256 = $variant.WorkbenchSha256
     Invoke-CandidateSmoke $rehearsal $run 'rehearsal-evidence' $SmokeCredential
 }
 
@@ -158,6 +126,7 @@ try {
         'plugin_runtime_windows_installer', 'plugin_runtime_lifecycle_model_tests', 'plugin_runtime_platform_bundle_probe', 'plugin_runtime_platform_handoff_tests',
         'plugin_runtime_host_continuity_tests', 'plugin_runtime_host_lifecycle_tests',
         'plugin_runtime_package_companion_tests', 'plugin_runtime_mk_lifecycle', 'plugin_runtime_install_journal_tests',
+        'plugin_runtime_desktop_selection_restart_tests', 'plugin_runtime_config_store_qt_tests',
         'plugin_runtime_desktop_extension_tests', 'plugin_runtime_host_workspace_tests',
         'workbench_uninstall_data_tests', 'plugin_runtime_platform_product_plugins_tests')
     Invoke-ReleaseCommand cmake @('--install', $build, '--config', 'Release', '--component', 'PluginRuntimeRuntime', '--prefix', $runtime)
@@ -186,6 +155,7 @@ try {
     $workbench = Join-Path $runtime 'workbench.exe'
     $smoke = @{
         Installer = $installer
+        InstallerSha256 = $installerSha256
         LogQuery = $query.FullName
         ReleaseLock = $lockSnapshot
         WorkbenchSha256 = (Get-FileHash -LiteralPath $workbench -Algorithm SHA256).Hash
@@ -201,6 +171,7 @@ try {
         Copy-Item -LiteralPath $previous.FullName -Destination $baselinePath
         if ((Get-FileHash -LiteralPath $baselinePath -Algorithm SHA256).Hash -ine $official.sha256) { throw 'Baseline copy changed.' }
         $smoke.PreviousInstaller = $baselinePath
+        $smoke.PreviousInstallerSha256 = $official.sha256
         Invoke-CandidateSmoke $smoke $run 'managed-upgrade' $SmokeCredential
         $installationMode = 'managed-upgrade'
     } else {
@@ -215,6 +186,13 @@ try {
     }
     Assert-ReleaseCheckout $commit
 
+    $receipt = if ($SmokeCredential) { 'evidence/recovery.json' } else { 'recovery.json' }
+    $fresh = Get-VerifiedRecoveryDigest (Join-Path $run "fresh-install/$receipt") $installerSha256
+    $upgrade = if ($previous) {
+        Get-VerifiedRecoveryDigest (Join-Path $run "managed-upgrade/$receipt") $installerSha256 $official.sha256
+    } else {
+        Get-VerifiedRecoveryDigest (Join-Path $run "rehearsal-evidence/$receipt") $installerSha256 -Rehearsal
+    }
     $report = [ordered]@{
         formatVersion = 3
         commit = $commit
@@ -228,6 +206,7 @@ try {
         logQuerySha256 = $querySha256
         tests = @($tests)
         installerSmoke = 'passed'
+        recovery = @{ fresh = $fresh; upgrade = $upgrade }
     }
     $pending = Join-Path $run 'verification.tmp'
     [IO.File]::WriteAllText($pending, ($report | ConvertTo-Json -Depth 8) + [Environment]::NewLine)

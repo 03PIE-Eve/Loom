@@ -74,6 +74,7 @@ jobs:
           path: |
             build/release-candidate-*/build/dist/*
             build/release-candidate-*/verification.json
+            build/release-candidate-*/**/recovery.json
             build/release-candidate-*/release-lock.json
             build/release-candidate-*/ctest.xml
             build/release-candidate-*/lifecycle/

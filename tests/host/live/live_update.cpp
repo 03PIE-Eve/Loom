@@ -17,6 +17,7 @@
 #include <QTest>
 #include <QVariant>
 #include <algorithm>
+#include <iostream>
 #include <stdexcept>
 
 #define CHECK(x)                                                                                                       \
@@ -148,15 +149,20 @@ ServiceRef<Enhancement> enhanced(Workbench& host, const QString& draft, int vers
     return service;
 }
 
-/** @brief 安装 A 后主动制造一次同代重建失败，确认可由管理器恢复到同一映像。 */
+/** @brief 在 A 的同一驻留映像上先重建成功，再注入激活失败并通过管理器恢复。 */
 std::pair<ui::ExtensionPreview, ui::ExtensionPreview> installEnhancement(Workbench& host)
 {
     const auto controls = host.extensionControls();
     const auto first = wait(controls->preview(archive(1)))->value();
     CHECK(first.item.id == identity && first.installedHash.isEmpty() && first.impactFingerprint.isEmpty());
     complete(host, controls->installReviewed(first), host::Action::Install);
-    const auto initial = running(host, 1, "1");
+    const auto original = running(host, 1, "1");
+    const auto prior = original.identity().value();
     const auto generation = host.lifecycle()->inspect(identity).value().generation;
+    complete(host, controls->apply(ExtensionAction::Recreate, identity, {}, first.sha256), host::Action::Recreate);
+    const auto initial = running(host, 1, "11");
+    CHECK(!original.identity().hasValue() && initial.identity().value().instance != prior.instance);
+    CHECK(host.lifecycle()->inspect(identity).value().generation == generation);
     const auto provider = host.kernel->services().find<Provider>(providerKey).value();
     CHECK(provider.withService([](const Provider& current) { current.rejectNext(); }).hasValue());
     complete(host, controls->apply(ExtensionAction::Recreate, identity, {}, first.sha256), host::Action::Recreate, false);
@@ -169,7 +175,7 @@ std::pair<ui::ExtensionPreview, ui::ExtensionPreview> installEnhancement(Workben
     CHECK(host.lifecycle()->inspect(identity).value().canRecover);
     CHECK(!host.kernel->services().find<Enhancement>(enhancementKey).hasValue());
     complete(host, controls->apply(ExtensionAction::Recover, identity, {}, first.sha256), host::Action::Recover);
-    running(host, 1, "111");
+    running(host, 1, "1111");
     CHECK(host.lifecycle()->inspect(identity).value().generation == generation);
     return {first, bridge};
 }
@@ -195,7 +201,7 @@ void rejectIncompatiblePackage(Workbench& host, const Context& a)
     CHECK(after.coordinator.desiredRevision == before.coordinator.desiredRevision);
     CHECK(after.store.persistedRevision == before.store.persistedRevision && after.store.baseline == before.store.baseline);
     CHECK(loader::readConfigurationFile(file).value().text == disk.text);
-    CHECK(running(host, 1, "1111").identity().value().instance == a.identity().value().instance);
+    CHECK(running(host, 1, "11111").identity().value().instance == a.identity().value().instance);
 }
 
 /** @brief 旧预览、范围篡改与等待期取消均不可影响 A 和它的消费者。 */
@@ -237,7 +243,7 @@ void verifyReview(Workbench& host, const ui::ExtensionPreview& second, const Con
     CHECK(release.resolve());
     wait(call);
     CHECK(a.identity().hasValue());
-    running(host, 1, "1111");
+    running(host, 1, "11111");
 }
 } // namespace
 
@@ -250,11 +256,13 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
     const auto session = host.session;
     const auto pid = QCoreApplication::applicationPid();
     if (reopened) {
-        running(host, 2, "2");
+        const auto restored = running(host, 2, "2");
         CHECK(kernel->services().find<Document>(documentKey).hasValue());
         const auto removed = host.lifecycle()->inspect(bridgeId).value();
         CHECK(removed.installation == host::Installation::Absent && !removed.configured && !removed.runtime.valid());
         CHECK(!kernel->services().find<Enhancement>(enhancementKey).hasValue());
+        std::cout << "M3-06 reopened pid=" << pid << " provider=" << restored.identity().value().instance.value()
+                  << " version=" << host.lifecycle()->inspect(identity).value().runningVersion.value() << '\n';
         return;
     }
 
@@ -290,14 +298,14 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
         CHECK(!oldBridge.withService([](const Enhancement&) {}).hasValue());
         edit(host, document, original, job, draft);
         complete(host, controls->apply(ExtensionAction::Enable, identity, {}, first.sha256), host::Action::Enable);
-        const auto a = running(host, 1, "1111");
+        const auto a = running(host, 1, "11111");
         const auto beforeBridge = enhanced(host, draft, 1);
         const auto second = wait(controls->preview(archive(2)))->value();
         CHECK(second.installedHash == first.sha256);
         rejectIncompatiblePackage(host, a);
         verifyReview(host, second, a);
         complete(host, controls->installReviewed(second), host::Action::Update);
-        const auto b = running(host, 2, "11112");
+        const auto b = running(host, 2, "111112");
         CHECK(host.lifecycle()->inspect(identity).value().update == host::UpdateState::Applied);
         CHECK(!a.identity().hasValue() && !beforeBridge.withService([](const Enhancement&) {}).hasValue());
         const auto before = b.identity().value();
@@ -309,13 +317,13 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
         const auto older = wait(controls->preview(archive(1)))->value();
         CHECK(older.installedHash == second.sha256 && older.sha256 == first.sha256);
         CHECK(older.impactFingerprint.isEmpty() && older.affectedInstances.isEmpty() && !older.waitingForIdle);
-        CHECK(running(host, 2, "11112").identity().value().instance == before.instance);
+        CHECK(running(host, 2, "111112").identity().value().instance == before.instance);
 
         const auto third = wait(controls->preview(archive(3)))->value();
         CHECK(third.installedHash == second.sha256 && third.impactFingerprint.size() == 64);
         const auto failed = complete(host, controls->installReviewed(third), host::Action::Update, false);
         CHECK(failed.error && failed.error->code == ErrorCode::ActivationFailed);
-        const auto restored = running(host, 2, "1111232");
+        const auto restored = running(host, 2, "11111232");
         CHECK(host.lifecycle()->inspect(identity).value().update == host::UpdateState::Failed);
         CHECK(!b.identity().hasValue() && restored.identity().value().instance != before.instance);
         CHECK(session->snapshot().value().coordinator.desiredRevision == revision);
@@ -351,7 +359,14 @@ void exerciseLiveUpdate(Workbench& host, bool reopened)
     }
     CHECK(release.resolve());
     wait(job);
-    CHECK(output.open(QIODevice::ReadOnly) && output.readAll() == initial.toUtf8());
+    CHECK(output.open(QIODevice::ReadOnly));
+    const auto bytes = output.readAll();
+    CHECK(bytes == initial.toUtf8() && draft != initial);
     CHECK(document.withService([&](const Document& current) { CHECK(current.draft == draft); }).hasValue());
+    const auto trace = QCoreApplication::instance()->property("loom.test.live.activations").toString();
+    std::cout << "M3-06 live pid=" << pid << " document=" << original.instance.value() << "/" << original.epoch
+              << " activations=" << trace.toStdString() << " edits=" << draft.size() - initial.size()
+              << " exportBytes=" << bytes.size() << " version=" << host.lifecycle()->inspect(identity).value().runningVersion.value()
+              << '\n';
 }
 } // namespace plugin_runtime::workbench

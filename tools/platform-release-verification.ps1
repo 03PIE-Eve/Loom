@@ -20,6 +20,9 @@ $platformReleaseRequiredTests = @(
     'platform.generic_payload'
     'platform.host_workspace'
     'platform.install_journal'
+    'platform.desktop_selection_restart'
+    'p3.store_qt_interrupted_save'
+    'platform.release_verification_report'
     'platform.desktop_extensions'
     'platform.desktop_lifecycle'
     'platform.offline_inspection_staged'
@@ -342,6 +345,10 @@ function Assert-PlatformReleaseVerification([string]$ReportPath, [string]$Tag, [
             !(Test-PlatformReleaseDigest $record.sha256)) {
             throw "The verification report has an invalid lock record for $($plugin.role)."
         }
+    }
+    if (!(Test-PlatformReleaseDigest $report.recovery.fresh) -or !(Test-PlatformReleaseDigest $report.recovery.upgrade) -or
+        $report.recovery.fresh -ceq $report.recovery.upgrade) {
+        throw 'Expected distinct fresh and upgrade recovery evidence digests.'
     }
     if ($report.tests -isnot [array] -or $report.tests.Count -ne $platformReleaseRequiredTests.Count -or
         'passed' -cne $report.installerSmoke) {

@@ -9,12 +9,31 @@ add_test(NAME sdk.installed_core_consumer COMMAND "${CMAKE_COMMAND}"
     "-DHOST_CONFIG=$<CONFIG>"
     "-DHOST_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
     "-DHOST_CXX_COMPILER=${CMAKE_CXX_COMPILER}"
+    "-DHOST_LINKER=${CMAKE_LINKER}"
+    "-DCORE_DLL=$<TARGET_FILE_NAME:PluginRuntime::Core>"
     "-DHOST_SDK_VERSION=${PLUGIN_RUNTIME_SDK_VERSION}"
     "-DSDK_CMAKE_DIR=${plugin_runtime_sdk_cmake_dir}"
     "-DSDK_SHARE_DIR=${plugin_runtime_sdk_share}"
     "-DSTAGE_SDK_SCRIPT=${CMAKE_CURRENT_BINARY_DIR}/stage_consumer_sdk.cmake"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/installed_core_consumer.cmake")
 set_tests_properties(sdk.installed_core_consumer PROPERTIES LABELS "sdk;core" TIMEOUT 120)
+
+if(TARGET plugin_runtime_module_host)
+    add_executable(plugin_runtime_sdk_native_tests installed_native.cpp)
+    target_link_libraries(plugin_runtime_sdk_native_tests PRIVATE PluginRuntime::ModuleHost PluginRuntime::ModuleNative Qt5::Core)
+    plugin_runtime_target_defaults(plugin_runtime_sdk_native_tests)
+    add_test(NAME sdk.installed_native_consumer COMMAND "${CMAKE_COMMAND}"
+        "-DHOST_BUILD=${CMAKE_BINARY_DIR}"
+        "-DHOST_GENERATOR=${CMAKE_GENERATOR}"
+        "-DHOST_CONFIG=$<CONFIG>"
+        "-DHOST_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+        "-DHOST_C_COMPILER=${CMAKE_C_COMPILER}"
+        "-DSDK_INCLUDE_DIR=${CMAKE_INSTALL_INCLUDEDIR}"
+        "-DSTAGE_SDK_SCRIPT=${CMAKE_CURRENT_BINARY_DIR}/stage_consumer_sdk.cmake"
+        "-DTEST_EXE=$<TARGET_FILE:plugin_runtime_sdk_native_tests>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/installed_native_consumer.cmake")
+    set_tests_properties(sdk.installed_native_consumer PROPERTIES LABELS "sdk;module;native;abi" TIMEOUT 120)
+endif()
 
 if(NOT TARGET plugin_runtime_qt_ui_plugin_sdk)
     return()
