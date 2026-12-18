@@ -1,0 +1,102 @@
+name: Rehearse released 2.2.0 collector without long-run qualification
+on:
+  push:
+    branches: [03pie/m307-release-smoke]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rehearse:
+    timeout-minutes: 50
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Retrieve the original verification and recovery receipts
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git rev-parse 'refs/tags/v2.2.0^{commit}'
+          if ($LASTEXITCODE) { throw 'Missing release tag' }
+          gh run download 50225860301 --repo 03PIE-Eve/Loom --name verified-platform-candidate --dir "$env:RUNNER_TEMP/verified"
+          if ($LASTEXITCODE) { throw 'Cannot retrieve original receipts' }
+          $receipt = @(Get-ChildItem -Recurse "$env:RUNNER_TEMP/verified" -Filter verification.json)
+          if ($receipt.Count -ne 1 -or (Get-FileHash -LiteralPath $receipt[0].FullName).Hash -ine '71f8f654fb28beb3043d8a9580a6e95ef66216fcb503eb5fd6d60c436007af1f') { throw 'Unexpected verification receipt' }
+          "CANDIDATE=$($receipt[0].FullName)" >> $env:GITHUB_ENV
+      - name: Install Qt 5.15.2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $qt = Join-Path $env:RUNNER_TEMP 'plugin_runtime-qt'
+          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install aqtinstall.' }
+          python -m aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 --outputdir $qt
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install Qt 5.15.2.' }
+          "PLUGIN_RUNTIME_QT5152_ROOT=$(Join-Path $qt '5.15.2/msvc2019_64')" >> $env:GITHUB_ENV
+
+      - name: Install the fixed release MSVC build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = Join-Path $env:RUNNER_TEMP 'WorkbenchBuildTools-17.14.26'
+          .\tools\install-release-msvc.ps1 -Destination $vs
+          "SDK_VS_ROOT=$vs" >> $env:GITHUB_ENV
+
+      - name: Verify and install the original distribution on this ephemeral runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'Loom-2.2.0-windows-x64-setup.exe'
+          $setup = Join-Path $env:RUNNER_TEMP $name
+          Invoke-WebRequest -Uri "https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/$name" -OutFile $setup
+          if ((Get-FileHash -LiteralPath $setup).Hash -ine '3d2ef8f119e50674ecf9bd737d60011b93542288e8503755720c9de5f4d12525') { throw 'Unexpected release installer' }
+          $install = Join-Path $env:RUNNER_TEMP 'Loom trial'
+          $p = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOCLOSEAPPLICATIONS','/TASKS=!desktopicon',('/DIR="{0}"' -f $install)) -Wait -PassThru
+          if ($p.ExitCode -or !(Test-Path "$install/workbench.exe")) { throw "Install failed $($p.ExitCode)" }
+          "RELEASE_SETUP=$setup" >> $env:GITHUB_ENV
+          "LOOM_INSTALL=$install" >> $env:GITHUB_ENV
+
+      - name: Preflight, reject a changed copy, then run only the three-cycle rehearsal
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = $env:SDK_VS_ROOT
+          Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
+          $env:PATH = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:PATH"
+          $check = (Resolve-Path tools/invoke-runtime-soak.ps1).Path
+          $out = Join-Path $env:RUNNER_TEMP 'probe-trial'
+          $base = @('-NoProfile', '-File', $check, '-Installer', $env:RELEASE_SETUP, '-Verification', $env:CANDIDATE)
+          pwsh @base -Runtime $env:LOOM_INSTALL -Output "$out/preflight"
+          if ($LASTEXITCODE -or (Test-Path "$out/preflight/evidence")) { throw 'Preflight failed or started a probe' }
+          $copy = Join-Path $env:RUNNER_TEMP 'altered'
+          Copy-Item $env:LOOM_INSTALL $copy -Recurse
+          Set-Content "$copy/system/added.txt" -Value 'changed'
+          pwsh @base -Runtime $copy -Output "$out/reject"
+          if ($LASTEXITCODE -ne 1 -or (Get-Content -Raw "$out/reject/summary.json" | ConvertFrom-Json).status -ne 'failed') { throw 'Altered installation was not rejected' }
+          pwsh @base -Runtime $env:LOOM_INSTALL -Output "$out/rehearse" -Rehearse
+          if ($LASTEXITCODE) { throw 'Rehearsal failed' }
+          $review = Get-Content -Raw "$out/rehearse/review.json" | ConvertFrom-Json
+          if ($review.mode -ne 'smoke' -or $review.measuredMinutes -ne 0 -or $review.measuredExports -ne 0) { throw 'Wrong profile' }
+          Get-Content "$out/rehearse/summary.json"
+          Get-Content "$out/rehearse/review.json"
+
+      - name: Preserve receipts for independent checks
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: release-collector-rehearsal
+          path: |
+            ${{ runner.temp }}/probe-trial/*/summary.json
+            ${{ runner.temp }}/probe-trial/rehearse/review.json
+            ${{ runner.temp }}/probe-trial/rehearse/evidence/*.json*
+            ${{ runner.temp }}/probe-trial/rehearse/evidence/workspace/export-*.txt
+            ${{ runner.temp }}/probe-trial/rehearse/evidence/runtime/plugin_runtime_soak_probe.exe
+            ${{ runner.temp }}/probe-trial/rehearse/evidence/runtime/workbench.exe
+            ${{ runner.temp }}/probe-trial/rehearse/evidence/runtime/system/*/*.dll
+            ${{ runner.temp }}/probe-trial/rehearse/evidence/runtime/system/packages/*.pluginpkg
