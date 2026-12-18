@@ -19,7 +19,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 ## 开发插件
 
-[Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 包含 **PluginRuntime SDK 1.0.0**，面向工作台契约 9。可从[独立 Core 示例](docs/sdk-consumer.md#先运行不依赖-qt-的组合示例)开始。新宿主和原生插件须用同一 SDK 重建。详见[验收范围与发布后补测](docs/runtime-release-review.md)。
+[Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 包含 **PluginRuntime SDK 1.0.0**，面向工作台契约 9。可从[独立 Core 示例](docs/sdk-consumer.md#先运行不依赖-qt-的组合示例)开始。新宿主和原生插件须用同一 SDK 重建。详见[制品校验值和补测范围](docs/runtime-release-review.md#正式-sdk-制品)。
 
 **仍使用 Loom 2.1.0 的开发者**请下载 Workbench SDK 2.1.0，保持 PluginRuntime SDK 0.5.0 和工作台契约 8。业务插件可使用 Native C ABI，或通过 C++ 与 Qt SDK 贡献页面、命令及运行输出。安装与目标工作台匹配的 SDK，再从模板开始构建和打包。
 

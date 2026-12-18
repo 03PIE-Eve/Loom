@@ -2,7 +2,7 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 至 M3 全部 27 项必做任务，三项 M2 候选试验单列。54 条技术断言已验证 45 条，19 项的两条断言均已验证。本次按[独立 SDK 交付决定](runtime-release-review.md)先发 SDK，环境相关项目后补。M3 已通过 13/18 条。版本变更不增加验收计数。
+本轮跟踪 M0 至 M3 全部 27 项必做任务，三项 M2 候选试验单列。54 条技术断言已验证 45 条，19 项的两条断言均已验证。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)，[主线合并与回归](#主线合并与回归)已完成，环境相关项目后补。M3 已通过 13/18 条。版本变更不增加验收计数。
 
 开发基线为 Loom `6b358006`。M3 开发批次使用 Workbench 2.1.0、PluginRuntime SDK 0.5.0 和契约 8。SDK 交付批次切换为 Workbench 2.2.0、PluginRuntime SDK 1.0.0 和契约 9。两批 Native C ABI 均为 1.0。已发行的 2.1.0 ZIP 缺少新增接口。
 
@@ -39,12 +39,39 @@
 | M3-05 安装树 | 通过 | [独立构建](runtime-installation.md)覆盖搬迁后的 Core、Qt 及 C 模块。 |
 | M3-06 四仓 | A 通过，B 暂缓 | [四仓核验](runtime-integration.md)核对真实工作台的业务和角色回执。LLM 验收 B 暂缓。 |
 | M3-07 同进程长稳 | 待正式实测 | [长稳工具](runtime-soak.md)在独立进程按分钟取样。Windows 单进程短测通过，三轮停启与导出均不计作正式计量。 |
-| M3-08 升级与回退 | 通过 | [私有候选](runtime-recovery.md)实测从正式 2.1.0 升级、恢复与配套回退。发布前须按最终版本再验。 |
+| M3-08 升级与回退 | 通过 | [私有候选](runtime-recovery.md)实测从正式 2.1.0 升级、恢复与配套回退。发布工作台安装器前须按正式候选再验。 |
 | M3-09 发布审查 | B 通过，A 待签核 | [支持矩阵与补测项](runtime-release-review.md)列出负责人和复测范围。未满足其余 26 项及双签条件。 |
+
+## 主线合并与回归
+
+2026-12-18，按依赖顺序将下列 PR 合入 `main`，保留原提交。每次合并的第一父提交均为上一步主线，第二父提交为该 PR 的分支顶端。逐次比对文件树，均与通过保护检查的分支相同。表中各次主线推送的两个工作流均通过。
+
+| PR | 变更 | 合并提交 | 主线源码 | Windows SDK |
+| --- | --- | --- | --- | --- |
+| [#120](https://github.com/03PIE-Eve/Loom/pull/120) | M0、M1 | [`1bbc02b8`](https://github.com/03PIE-Eve/Loom/commit/1bbc02b887f3127a6c68d722df34d366ccd2a8d136281a02e712b33d51f98260) | [50212804376](https://github.com/03PIE-Eve/Loom/actions/runs/50212804376) | [50212804544](https://github.com/03PIE-Eve/Loom/actions/runs/50212804544) |
+| [#121](https://github.com/03PIE-Eve/Loom/pull/121) | M2-01 至 M2-03 | [`63315e44`](https://github.com/03PIE-Eve/Loom/commit/63315e44ba2637cea4cce6ee03ceaf7e2f5cdcd37a357c57510426fc6466a489) | [50213834658](https://github.com/03PIE-Eve/Loom/actions/runs/50213834658) | [50213834857](https://github.com/03PIE-Eve/Loom/actions/runs/50213834857) |
+| [#122](https://github.com/03PIE-Eve/Loom/pull/122) | M2-04 至 M2-06 | [`190fb01b`](https://github.com/03PIE-Eve/Loom/commit/190fb01b9ddeea1700ab507b95a0ef1c6da6cfcd0e3854999f549dd2b821ad12) | [50214623516](https://github.com/03PIE-Eve/Loom/actions/runs/50214623516) | [50214623554](https://github.com/03PIE-Eve/Loom/actions/runs/50214623554) |
+| [#123](https://github.com/03PIE-Eve/Loom/pull/123) | M3-01、M3-02 | [`ff9ae5c7`](https://github.com/03PIE-Eve/Loom/commit/ff9ae5c78a431e5747da63ad55fde7703169fedba01fe05e9e83b3f806aec10e) | [50215422372](https://github.com/03PIE-Eve/Loom/actions/runs/50215422372) | [50215422400](https://github.com/03PIE-Eve/Loom/actions/runs/50215422400) |
+| [#124](https://github.com/03PIE-Eve/Loom/pull/124) | M3-03 至 M3-09 | [`8e6047ae`](https://github.com/03PIE-Eve/Loom/commit/8e6047aeadc34a0f4debbba75f892a8149564a350f52f01fc9bec938faf6cc65) | [50216179547](https://github.com/03PIE-Eve/Loom/actions/runs/50216179547) | [50216179566](https://github.com/03PIE-Eve/Loom/actions/runs/50216179566) |
+| [#125](https://github.com/03PIE-Eve/Loom/pull/125) | SDK 版本、契约与迁移说明 | [`5c829146`](https://github.com/03PIE-Eve/Loom/commit/5c82914621eee2c7de39cc1e61a573aabe4a4fe72979e98877ac7ebdfca55d8e) | [50217109376](https://github.com/03PIE-Eve/Loom/actions/runs/50217109376) | [50217109378](https://github.com/03PIE-Eve/Loom/actions/runs/50217109378) |
+
+合并 M3 和切换 SDK 版本后，各在主线手动执行了一轮生命周期重放和无模型 Windows 联装。下列检查两轮均通过，各测试组有重叠。
+
+| 批次 | 源码和重放 | Windows 和四仓 | 升级演练使用的私有版本 |
+| --- | --- | --- | --- |
+| M0–M3 集成，契约 8 | [50216182844](https://github.com/03PIE-Eve/Loom/actions/runs/50216182844) | [50216185841](https://github.com/03PIE-Eve/Loom/actions/runs/50216185841) | 2.1.1 |
+| SDK 1.0.0 交付，契约 9 | [50217116119](https://github.com/03PIE-Eve/Loom/actions/runs/50217116119) | [50217112947](https://github.com/03PIE-Eve/Loom/actions/runs/50217112947) | 2.2.1 |
+
+- GCC 和 MSVC Debug 各 508/508，MSVC Release 独立 Core 消费者 1/1。本地分别从这两个提交新建干净构建目录，GCC 各 508/508，离线校验 33 项和 PowerShell 发布报告测试通过。
+- GCC 重放 100 个种子各 1,000 步，MSVC 重放 20 个种子各 200 步。每个种子执行两遍，共有的 4,000 步逐步一致。复核插桩结果，462 项正常，46 个故障进程的非零退出及保留量符合逐例清单，共 3,831 个对象、493,649 字节。两轮之间逐字节比对 120 份压缩轨迹、逐例保留清单和 303 行资源读数，全部一致。
+- Windows 安装 SDK 63/63，三个模块恢复场景各 100 轮，容量 1/1。日志 11/11、扩展管理器 7/7、桌面 193/193、平台 27/27。核对三角色包、工作区导出和冷重开、同一后台实例 100 轮重挂、同一镜像 1,000 次启停和 64 槽边界。
+- 以正式 2.1.0 为升级起点，复核全新安装 6 个阶段、托管升级 9 个阶段的恢复记录。新宿主的短测在两轮均只作冒烟验证，正式长稳计量仍为 0 分钟。本轮未传入 AI 源码，LLM 测试继续暂缓。
+
+[正式 SDK 的下载、摘要及补测安排](runtime-release-review.md#正式-sdk-制品)与下方历史候选分开保存。
 
 ## SDK 1.0 联装输入
 
-[开发计划](plugin-runtime-1.0.md)对应 Loom [#120](https://github.com/03PIE-Eve/Loom/pull/120) → [#121](https://github.com/03PIE-Eve/Loom/pull/121) → [#122](https://github.com/03PIE-Eve/Loom/pull/122) → [#123](https://github.com/03PIE-Eve/Loom/pull/123) → [#124](https://github.com/03PIE-Eve/Loom/pull/124)。完成这一组集成后再切换版本。下文的历史作业沿用当时的锁定提交。
+[开发计划](plugin-runtime-1.0.md)对应 Loom [#120](https://github.com/03PIE-Eve/Loom/pull/120) → [#121](https://github.com/03PIE-Eve/Loom/pull/121) → [#122](https://github.com/03PIE-Eve/Loom/pull/122) → [#123](https://github.com/03PIE-Eve/Loom/pull/123) → [#124](https://github.com/03PIE-Eve/Loom/pull/124)。版本切换见 [#125](https://github.com/03PIE-Eve/Loom/pull/125)。下文的历史作业沿用当时的锁定提交。
 
 新批次使用 `sdk-artifact.yml` 的 `plugin-commits` 输入。三角色源码按 WorkbenchHost 2.2.0、PluginRuntime 1.0.0 和契约 9 精确匹配。保持 `ai-commits` 为空。启用 `source-upgrade` 时仅在临时工作树构建私有后继安装器。
 
