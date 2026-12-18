@@ -119,6 +119,7 @@ jobs:
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
           . ./tools/platform-release-verification.ps1
           $required = @(
+            'core.lifecycle_observation', 'core.dependency_diagnostics', 'host.diagnostics', 'p3.kernel_driver_cleanup_failure'
             'host.continuity', 'host.continuity_direct', 'host.continuity_cycles', 'host.lifecycle'
             'mk_a.simple', 'mk_a.dynamic', 'mk_a.failed_activation', 'extensions.package_companions'
             'sdk.manifest_identity', 'sdk.workbench_prefix', 'sdk.installed_core_consumer', 'sdk.fixture'
@@ -132,7 +133,7 @@ jobs:
           )
           $pattern = '^(' + (($required | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
           $report = "$env:RUNNER_TEMP/sdk-checks.xml"
-          ctest --preset ela-msvc-release --no-tests=error --output-junit $report -R $pattern
+          ctest --preset ela-msvc-release --no-tests=error --test-output-size-passed 65536 --output-junit $report -R $pattern
           if ($LASTEXITCODE -ne 0) { throw 'Installed SDK or Workbench smoke tests failed.' }
           $null = Get-PlatformRequiredTestResults $report $required
           if ($env:FULL_CAPACITY -eq 'ON') {

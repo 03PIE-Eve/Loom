@@ -112,6 +112,7 @@ install(FILES "${PROJECT_SOURCE_DIR}/src/extensions/include/plugin_runtime/exten
 install(FILES "${PROJECT_SOURCE_DIR}/src/host/workspace/include/plugin_runtime/host/workspace.hpp"
     "${PROJECT_SOURCE_DIR}/src/host/workspace/include/plugin_runtime/host/workspace_purge.hpp"
     "${PROJECT_SOURCE_DIR}/src/host/lifecycle/lifecycle.hpp"
+    "${PROJECT_SOURCE_DIR}/src/host/lifecycle/diagnostics.hpp"
     DESTINATION "${plugin_runtime_workbench_private_includes}/plugin_runtime/host")
 install(FILES "${PROJECT_SOURCE_DIR}/src/extensions/package_p.hpp"
     DESTINATION "${plugin_runtime_workbench_private_includes}")

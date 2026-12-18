@@ -11,6 +11,7 @@
 #include <QString>
 #include <optional>
 
+namespace plugin_runtime::host { class RuntimeDiagnostics; }
 namespace plugin_runtime::loader::detail { class SessionClosePreparation; }
 
 namespace plugin_runtime::workbench {
@@ -105,7 +106,9 @@ private:
     void closeConsumers();
     void closeDesktop();
     void closeKernel();
+    void finishKernelClose();
     void failCleanup(ErrorInfo error, const char* phase);
+    std::shared_ptr<host::RuntimeDiagnostics> diagnostics_;
     std::shared_ptr<DesktopBootstrap> bootstrap_;
     std::shared_ptr<DesktopExtensions> desktopExtensions_;
     std::optional<Task<void>> roleChange_;

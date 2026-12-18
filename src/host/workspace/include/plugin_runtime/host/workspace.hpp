@@ -8,6 +8,8 @@
 #include <plugin_runtime/loader/kernel_driver.hpp>
 #include <plugin_runtime/module/origin.hpp>
 
+namespace plugin_runtime::host { class RuntimeDiagnostics; }
+
 namespace plugin_runtime::workbench {
 /** @brief 宿主原生加载器完成登记并核验实际模块来源后的交接结果。 */
 struct LoadedWorkspaceRuntime {
@@ -31,6 +33,7 @@ struct WorkspacePolicy {
     std::function<Result<void>(const QString&)> releaseDesktop;
     std::function<Result<bool>(const extensions::Package&)> canDeleteLocalData;
     std::function<Result<void>(const extensions::Package&, const QStringList&)> deleteLocalData;
+    std::weak_ptr<host::RuntimeDiagnostics> diagnostics{};
 };
 
 /** @brief 宿主私有实现。工作区只打开一次，管理器只获得 WorkspaceAccess 弱引用。 */
@@ -108,6 +111,8 @@ private:
     void schedule(OperationId id);
     /** @brief 取得安全点后执行一次变更，重读当前选择。 */
     Result<host::Execution> start(const WorkspaceChange& change, const host::OperationPreview& plan);
+    /** @brief 只在目标修订仍然相同时按实际配置动作关联内核实例和操作。 */
+    void recordPlan(OperationId operation, ConfigRevision revision, const Result<loader::PlanReport>& result) const;
     /** @brief 按来源装载、构建定义、发布登记。初次装配和运行时安装共用此路径。 */
     Result<loader::ConfiguredPlugin> registerPackage(const extensions::Package& package, const std::string& alias,
                                                       extensions::ExtensionSource source);

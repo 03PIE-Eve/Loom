@@ -4,6 +4,7 @@
 #pragma once
 #include "target_commit_p.hpp"
 #include <plugin_runtime/loader/session.hpp>
+#include <functional>
 namespace plugin_runtime::loader::detail {
 struct SessionCommitControl;
 struct SessionHoldControl;
@@ -39,6 +40,11 @@ private:
     std::shared_ptr<SessionCommitControl> control_;
 };
 struct SessionCommitAccess {
+    /** @brief 只观察普通协调计划结算。换版批次由持有真实换版编号的宿主单独报告。 */
+    using PlanObserver = std::function<void(OperationId, ConfigRevision, const Result<PlanReport>&)>;
+    static void observePlans(ConfigurationSession&, PlanObserver);
+    /** @brief 显式传入发起事务的编号，不把同时发生的桌面编辑归入该事务。 */
+    static Result<AcceptedTarget> apply(ConfigurationSession&, const ConfigurationDraft&, ReconcileIntent, OperationId);
     struct View {
         std::uint64_t revision;
         std::shared_ptr<const ValidatedCandidate> desired;

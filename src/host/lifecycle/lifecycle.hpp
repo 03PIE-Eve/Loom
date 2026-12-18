@@ -9,6 +9,7 @@
 #include <optional>
 
 namespace plugin_runtime::host {
+class RuntimeDiagnostics;
 /** @brief 取消后仍需等待事务真实完成，不能以接受取消作为结束信号。 */
 struct Execution {
     Task<void> settled;
@@ -28,6 +29,8 @@ public:
                      Inspect inspect, std::function<Clock::time_point()> now = Clock::now);
     LifecycleService(const LifecycleService&) = delete;
     LifecycleService& operator=(const LifecycleService&) = delete;
+    /** @brief 宿主可选的弱诊断接收端，不参与操作准入或结算。 */
+    void setDiagnostics(std::weak_ptr<RuntimeDiagnostics> diagnostics) { diagnostics_ = std::move(diagnostics); }
     /** @brief 读取安装索引与实际运行登记。 */
     Result<PluginSnapshot> inspect(const std::string& moduleId) const;
     /** @brief 只查询依赖图，不写目录、不装载候选。 */
@@ -65,6 +68,7 @@ private:
     std::shared_ptr<Kernel> kernel_;
     std::shared_ptr<IScheduler> scheduler_;
     Inspect inspect_;
+    std::weak_ptr<RuntimeDiagnostics> diagnostics_;
     std::function<Clock::time_point()> now_;
     std::optional<Active> active_;
     std::deque<OperationSnapshot> history_;

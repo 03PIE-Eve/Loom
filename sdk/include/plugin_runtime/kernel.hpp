@@ -3,6 +3,7 @@
  */
 #pragma once
 #include <plugin_runtime/instance.hpp>
+#include <plugin_runtime/lifecycle.hpp>
 #include <plugin_runtime/replacement.hpp>
 #include <plugin_runtime/replacement_scope.hpp>
 
@@ -52,6 +53,10 @@ public:
     Result<Runtime> registerRuntime(std::string name, const Runtime& runtime);
     /** @brief 获取共享索引的宿主句柄，用于隔离域配置和诊断。 */
     ServiceRegistry services() const;
+    /** @brief 在 owner 线程订阅今后的变化。先订阅再读快照，按游标去重，缺口用快照恢复。 */
+    Result<EffectToken> observeLifecycle(const EffectScope& owner, std::function<void(const LifecycleBatch&)> changed) const;
+    /** @brief 在 owner 线程读取树和注册表的当前状态，不保留实例与服务。 */
+    Result<LifecycleSnapshot> lifecycleSnapshot() const;
     /** @brief 挂载已登记工厂。任务编号在重试时复用，子实例和重挂继承。附加依赖只能收紧。 */
     Result<Instance> mount(const Runtime& runtime, std::string config = {}, RealmMap realms = {},
                            std::vector<ServiceRequirement> additionalDependencies = {}, WorkloadId workload = {});

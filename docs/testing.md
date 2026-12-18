@@ -4,7 +4,7 @@
 | --- | --- |
 | 可移植 Core、配置和模块数据契约 | `ctest --preset core-gcc-debug` |
 | [Linux 内存报告、实例准入与万轮启停](p1-memory.md) | 配置并构建 `core-gcc-sanitize`，再运行 `python3 tools/check_core_memory.py` |
-| [PluginRuntime 1.0 的 M0 与 M1](runtime-progress.md) | [基线采集](runtime-baseline.md)、[独立工程](runtime-fixture.md)、[所有权与监听](runtime-ownership.md)、[计时器](runtime-timers.md) |
+| [PluginRuntime 1.0 的 M0 至 M2](runtime-progress.md) | [基线采集](runtime-baseline.md)、[独立工程](runtime-fixture.md)、[所有权与监听](runtime-ownership.md)、[计时器](runtime-timers.md)、[事件与日志](runtime-diagnostics.md#复验)、[动态依赖](runtime-dependencies.md) |
 | Windows x64 Core 和 Native 模块 | `ctest --preset core-msvc-debug` |
 | Qt 平台集成、模块加载和运行日志接口 | `ctest --preset ela-msvc-release` |
 | [MK 插件动态生命周期验证](mk-a-report.md) | `ctest --preset ela-msvc-release -L "^mk_a$"`。完整容量边界另在配置时启用 `PLUGIN_RUNTIME_MK_CAPACITY=ON` |

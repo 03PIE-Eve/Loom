@@ -91,6 +91,40 @@ void reentrantStop()
     scheduler->queue.close();
 }
 
+/** @brief 仅观察投递重入时，第一代的 target 必须已结算，不能写进更新后的目标。 */
+void reentrantLifecyclePost()
+{
+    auto scheduler = std::make_shared<ReentrantScheduler>();
+    Kernel kernel(scheduler);
+    EffectScope owner(scheduler);
+    kernel.observeLifecycle(owner, [](const LifecycleBatch&) {}).value();
+    Promise<void> gate;
+    auto runtime = kernel.registerPlugin("observed", [&](Context) { return gate.task(); }).value();
+    auto instance = kernel.mount(runtime, "one").value();
+    auto first = instance.operation().value();
+    scheduler->queue.runUntilIdle().value();
+    bool committed = false;
+    bool entered = false;
+    std::optional<OperationHandle> next;
+    scheduler->onPost = [&] {
+        if (entered || instance.snapshot().value().state != InstanceState::Active) return;
+        entered = true;
+        committed = first.target.isReady();
+        next.emplace(instance.update("two", 1).value());
+    };
+    gate.resolve();
+    scheduler->queue.runUntilIdle().value();
+    scheduler->onPost = {};
+    CHECK(entered && committed && next);
+    CHECK(first.target.tryResult()->value().epoch == 1 && next->target.tryResult()->value().epoch == 2);
+    auto closed = kernel.close();
+    scheduler->queue.runUntilIdle().value();
+    auto unsubscribed = owner.close();
+    scheduler->queue.runUntilIdle().value();
+    CHECK(closed.tryResult()->value().quiescent && unsubscribed.tryResult()->value().quiescent);
+    scheduler->queue.close();
+}
+
 /** @brief 稳定目标通知中更新父配置，随后登记的观察不能回放已退役的旧代。 */
 void reentrantUpdate()
 {
@@ -321,7 +355,10 @@ int main(int argc, char** argv)
         else if (name == "reentry_stop")
             reentrantStop();
         else if (name == "reentry_update")
+        {
             reentrantUpdate();
+            reentrantLifecyclePost();
+        }
         else
             return EXIT_FAILURE;
     } catch (const std::exception& error) {

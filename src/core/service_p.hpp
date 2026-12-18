@@ -7,6 +7,7 @@
 #include <set>
 
 namespace plugin_runtime::detail {
+struct LifecycleJournal;
 struct InstanceDeclaration {
     std::vector<ServiceKey> dependencies;
     std::vector<ServiceKey> outputs;
@@ -29,6 +30,7 @@ struct PublicationControl {
 };
 struct ServiceRegistryControl {
     std::shared_ptr<IScheduler> scheduler;
+    std::shared_ptr<LifecycleJournal> lifecycle;
     std::map<ServiceKey, std::shared_ptr<BindingControl>> bindings;
     std::set<RealmId> realms{RealmId{1}};
     std::shared_ptr<ServiceRegistryControl> pin;
@@ -54,6 +56,8 @@ struct BindingControl {
     std::type_index type{typeid(void)};
     ServiceMetadata metadata;
     InstanceId provider;
+    Epoch providerEpoch = 0;
+    OperationId providerOperation;
     bool managedProvider = false;
     std::vector<std::weak_ptr<CommittedLease>> consumers;
     Promise<void> unused;
@@ -80,6 +84,8 @@ struct PreparedPublication {
     std::shared_ptr<ServiceRegistryControl> registry;
     std::vector<std::shared_ptr<BindingControl>> bindings;
 };
+/** @brief 只记录已发生的绑定变更，调用方在提交区外统一调度。 */
+void recordBinding(const BindingControl& binding) noexcept;
 Result<PreparedPublication> preparePublication(const std::shared_ptr<PublicationControl>& control);
 void applyPublication(const std::shared_ptr<PublicationControl>& control,
                       const std::vector<std::shared_ptr<BindingControl>>& bindings) noexcept;

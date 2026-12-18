@@ -1,0 +1,72 @@
+# 插件消费者技术复核
+
+本次按 [M0-03 与 M1-09 的验收条件](plugin-runtime-1.0.md#part-3)核对 [ADR-0011](adr/0011-sdk-composition.md)、调用仓、公开头文件和安装树测试。复核使用 Loom `c2cb378` 的独立源码快照。Session 只读源码，未运行 AI 集成。下文记录自动化复验和代码评审，未取得试点维护者或独立开发者签核。
+
+## M0-03 三个试点
+
+### 可选压缩 · Session 维护者
+
+[激活入口](https://github.com/03PIE-Eve/Loom-AI-Session/blob/e67b08dca2ac7df9654493c18cdf8f6bd705d993/src/activation.cpp#L169-L179)将 Gateway 声明为强依赖，普通压缩和带计量的压缩各由一个子实例观察。[会话回归](https://github.com/03PIE-Eve/Loom-AI-Session/blob/e67b08dca2ac7df9654493c18cdf8f6bd705d993/tests/session_service.cpp#L207-L231)要求在直接回答期间撤回、补回、再撤回压缩时，会话引用仍可调用，请求编号不变，替代服务只获得一个租约。
+
+用 [sdk.composition_observer](../tests/unit/composition.cpp) 的整数服务重放。先不发布，依次发布 1、撤回、发布 2、停止父实例，再发布 3。实测回调序列为 `1, 0, 2, 0`，其中 0 表示解绑。旧引用失效，父代不随可选服务换代，停止后没有 3。将可选依赖交给父代直接消费会扩大退役范围。
+
+**恢复边界。** 实测 `sdk.composition_incompatible` 中不兼容服务换成兼容服务后，子实例仍为 Failed。首次附着抛错后执行撤销，再次重试才成功。Session 和编辑器示例只检查观察器创建是否成功，未保留可直接重试的子句柄。有就地恢复需求的调用方要保存该句柄，确认快照有效后检查 `snapshot().value().failure`，纠正后调用 `retry()` 并等待回执。普通缺席进入 Pending，可随服务到达自动恢复。
+
+### 能力订阅 · Platform 维护者
+
+[Directory::observe](https://github.com/03PIE-Eve/Loom-Platform/blob/a154c67f475339f32eedc9227fafd196c71c4780/src/capability.cpp#L30-L69)通过 `events_.on(owner, …)` 把回调交给订阅者。发布者清理另按注册修订核对路由。两个订阅者同时收到开始事件，在工作进行中停止甲，乙应继续收到完成事件。重挂甲后关闭旧令牌不得移除新甲，发布者的路由修订不应改变。保留现有 EventBus 即可，不能给同一监听器再登记一套撤销。
+
+本次独立运行 [sdk.registration](../tests/unit/registration.cpp) 核对自定义服务的等价约束。甲换代时旧登记立即失效，异步撤销结束前两份租约仍在。甲停止后只剩乙的一份，关闭内核后登记表为空。另覆盖安装失败、提前关闭和安装中重入停止。此项验证 `registerOwned`，Platform 的真实订阅路径另见[归属与适配器](runtime-ownership.md#已有适配器)。
+
+### 追踪容量 · Loader 负责人
+
+[正式缓冲](https://github.com/03PIE-Eve/Loom-Platform/blob/a154c67f475339f32eedc9227fafd196c71c4780/src/observability.cpp#L10-L46)容量固定为 512，每次激活创建缓冲，目录订阅由子实例持有。目录重连只替换订阅。配置试点使用受控消费者，未给产品增加设置，也未经过工作区保存路径。
+
+1. 用 `testing::Fixture` 注册一个输出历史服务的 Runtime。每次激活按 `ctx.config()` 指定的容量创建空队列，满时移除最早记录。以 `"512"` 挂载，写入 1–12，保存实例快照与旧服务引用。
+2. 调用 `instance.update("4", first.revision)`，排空队列，核对 `target` 返回 Active。实测实例编号不变，代次 1 → 2，旧引用失效，新服务历史为空。该结果重现了普通更新会丢失本代内存状态的问题。
+3. 写入 13–18，使用第一次的修订请求容量 8。实测返回 `ConfigConflict`，代次和修订不变，仍保留 15–18。`finish()` 成功。
+
+M2-06 的目标另行验证。兼容的原位更新应在 512 → 4 → 8 后两次均保留 9–12，拒绝 0、513 和非整数后仍保持记录和运行修订。普通更新的结果不能计入这项验收。
+
+跨域和拒投分别用 [sdk.composition_contracts](../tests/unit/composition.cpp) 与 [sdk.fixture](../tests/sdk/fixture/main.cpp) 复核。外域同名服务的租约始终为零。调度器拒投后返回 `SchedulerClosed`，用户回调未执行。仍有租约和未完成的清理时，夹具报告阻塞资源，解除后才能正常结束。
+
+## M1-09 独立消费复验
+
+### 安装包与工具链
+
+| 输入 | 复核结果 |
+| --- | --- |
+| [50110469153](https://github.com/03PIE-Eve/Loom/actions/runs/50110469153) 的 Workbench SDK 2.1.0，Loom `de5f66a` | ZIP SHA-256 为 `3f49475770cd250a0ae4ceb20ab0f3e8215ff6abed2f114dbc6e7386253648c1`。包内 69 个 `include/plugin_runtime` 头文件及 Testing 的夹具头均与 `c2cb378` 逐字节相同。编辑器示例仍是旧版。 |
+| [50111923590](https://github.com/03PIE-Eve/Loom/actions/runs/50111923590) 的 `sdk-checks.xml` | 34/34，含 `sdk.installed_core_consumer`，MSVC 19.44.35222.0。 |
+| [50112636513](https://github.com/03PIE-Eve/Loom/actions/runs/50112636513) 的 `core-standalone.xml` | 搬迁安装树后 1/1，MSVC 19.44.35230.0。原始 XML 的 SHA-256 为 `16c29a015f3157cb3fbff624b22129b1e381a4078f9723627a121198053203d3`，与同批 JSON 相符。 |
+
+两个 Windows 作业的工具集目录都叫 `14.44.35207`，编译器完整版本不同。旧 ZIP 的 CMake 包要求 19.44.35222.0，不能据另一次安装树通过就推断该 ZIP 与 19.44.35230.0 兼容。旧 ZIP 在 Linux 配置时按预期拒绝非 Windows/MSVC/x64 工具链。
+
+### 仓库外对照
+
+单独用 `core-gcc-release` 预设和 GCC 14.2 构建 `plugin_runtime_core` 静态库。将其复制到含空格的新目录，另放未改动的消费者源码和旧 ZIP 解出的头文件。以空环境启动编译器，只设置 PATH、HOME、TMPDIR 和 LC_ALL。在空工作目录运行程序。依赖清单不含平台源码和构建目录，动态依赖不含 Qt。此项只验证 Linux 源码消费，未执行 Windows DLL。
+
+在独立目录内，`prefix` 指向解压树，`consumer.cpp` 每次替换为对应样例。可用下列命令复测。
+
+```bash
+g++ -std=c++17 -O1 -DNDEBUG -Wall -Wextra -Wpedantic -Werror \
+  -I "$PWD/prefix/include" -I "$PWD/prefix/include/PluginRuntimeTesting" \
+  -MMD -MF consumer.d consumer.cpp libplugin_runtime_core.a -pthread -o consumer
+./consumer
+```
+
+- ZIP 自带的编辑器输出 `off/on/off`。[当前编辑器](../examples/runtime/composition_demo.cpp)输出 `Editor epoch 1: exporter off/on/off/on, draft preserved`，保存回执结算前停止任务仍未完成。
+- [独立夹具](../tests/sdk/fixture/main.cpp)两次得到 `Pending → Failed → Active → Pending → Active → Disposed`。上述新版编辑器与夹具输出也与 50112636513 的 GCC `core.xml` 一致。
+- 另运行组合测试的 observer、incompatible、forward、reverse、contracts、declarations，注册测试和受控缓冲。连同两个版本的编辑器及夹具，共 11 次进程执行均正常退出。
+- 去掉 Testing 包含目录后，编译在夹具头失败。另用强制包含的包装头逐次模拟单个 API 改名，不修改 SDK。编辑器在 `definePlugin`、`observeService` 两处分别编译失败，夹具在 `registerOwned`、`ScopedTimer::interval` 两处分别编译失败。四项为本地负例。
+
+### 验收仍缺的证据
+
+- **A**　[安装树脚本](../tests/sdk/installed_core_consumer.cmake)将夹具与安装包中的编辑器分别配置、构建和执行。50112636513 的 Windows 通过日志截断于编译阶段，基线只记录了 cmake.exe 的可执行文件摘要。独立开发者仍需用含新版示例的同一构建按[指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)复现，保留构建提交、包或安装树摘要、编译器完整版本、Core DLL 摘要、程序输出和退出码。
+- **B**　上述安装检查覆盖组合示例和夹具。完成 M2-06 后，还须补充配置教程并从干净安装树复跑，验证拒绝更新时原有记录和修订均保持不变。
+
+## M2 候选安装文件对照
+
+[工作台 SDK 运行 50124961069](https://github.com/03PIE-Eve/Loom/actions/runs/50124961069) 对应 `0e4fcd6`。包内 include 目录的 71 个 C++ 头文件（含独立测试目标）、宿主私有的 diagnostics.hpp 和 composition_demo.cpp 与对应提交逐字节一致。示例运行到第二次服务恢复，保持草稿。
+
+另外在仅含该 ZIP 的头文件和同提交 Linux Release 静态 Core 的临时目录中，以 GCC 14.2 严格编译并执行编辑器、独立夹具、生命周期观察、依赖诊断四个入口，4/4 通过。检查编译依赖清单没有 Loom 源码路径。只跨平台复用源码和头文件。Windows DLL 的装载由 Windows 工作流验证，未计为独立开发者签核。

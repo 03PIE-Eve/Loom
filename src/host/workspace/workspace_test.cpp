@@ -2,6 +2,8 @@
  * @brief 以真实内核、驱动和配置会话验证无管理器装配、管理器重挂、同代复用与错误换代拒绝。
  */
 #include <plugin_runtime/host/workspace.hpp>
+#include "diagnostics.hpp"
+#include <algorithm>
 #include <plugin_runtime/testing/fake_scheduler.hpp>
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -104,7 +106,13 @@ void verify()
     const auto root = directory.filePath("uninstall");
     auto protection = std::make_unique<WorkspacePurgeRegistry>(root);
     CHECK(protection->enter().hasValue());
-    auto host = std::make_shared<HostWorkspace>(queue, kernel, catalog, std::move(protection), load);
+    std::vector<host::DiagnosticRecord> rows;
+    auto diagnostics = std::make_shared<host::RuntimeDiagnostics>(kernel, queue);
+    diagnostics->setSink([&](const auto& row) { rows.push_back(row); });
+    WorkspacePolicy policy;
+    policy.diagnostics = diagnostics;
+    auto host = std::make_shared<HostWorkspace>(queue, kernel, catalog, std::move(protection), load,
+        HostWorkspace::Log{}, QVector<Package>{}, Language{}, std::move(policy));
     CHECK(host->open(target, {}, writer, writer->disk).hasValue());
     CHECK(host->tracksDataRemoval());
     const auto otherFile = loader::readConfigurationFile(directory.filePath("other.yaml")).value();
@@ -121,6 +129,12 @@ void verify()
     CHECK(host->localization("test.module").text("metadata.name") == "Document");
     const auto before = host->snapshot().value().coordinator;
     CHECK(before.running.size() == 1 && activations == 1 && registrations == 1);
+    const auto firstOperation = kernel->findInstance(before.running.front().instance).value().operation().value();
+    CHECK(std::any_of(rows.begin(), rows.end(), [&](const auto& row) {
+        return row.text.rfind("runtime receipt=Configuration ", 0) == 0 && row.operation == firstOperation.id &&
+               row.text.find(" revision=" + std::to_string(accepted.revision) + " instance=" +
+                             std::to_string(firstOperation.instance.value()) + " ") != std::string::npos;
+    }));
     {
         const auto cleanup = host->planDataRemoval(catalog->package).value();
         CHECK(cleanup->currentAlias == "test.module" && cleanup->configurations.contains("{}"));
@@ -190,6 +204,15 @@ void verify()
         CHECK(receipt.tryResult()->hasValue() == success && !host->current());
         const auto final = host->observe(id).value();
         CHECK(final.request.action == action && final.phase == (success ? host::Phase::Applied : host::Phase::Failed));
+        pump();
+        CHECK(std::any_of(rows.begin(), rows.end(), [&](const auto& row) {
+            return row.operation == id && row.text.rfind("runtime receipt=Configuration ", 0) == 0 &&
+                   row.error.has_value() != success;
+        }));
+        for (const auto& row : rows) {
+            CHECK(row.text.find("test rejection") == std::string::npos);
+            CHECK(row.text.find(writer->disk.version.path) == std::string::npos);
+        }
         CHECK(!host->cancel(id).hasValue());
         CHECK(!host->submit(request, preview.fingerprint).hasValue());
         return host->inspect(request.moduleId).value();
@@ -245,6 +268,9 @@ void verify()
     auto exit = kernel->close();
     pump();
     CHECK(exit.tryResult()->value().quiescent);
+    auto stoppedDiagnostics = diagnostics->close();
+    pump();
+    CHECK(stoppedDiagnostics.tryResult()->value().quiescent);
     host.reset();
     CHECK(access.expired() && !lookup(document));
     WorkspacePurgeRegistry successor(root);

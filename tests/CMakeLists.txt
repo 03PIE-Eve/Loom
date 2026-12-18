@@ -157,6 +157,14 @@ foreach(case IN ITEMS registration scoped_timer)
     set_tests_properties(sdk.${case} PROPERTIES LABELS "sdk;core" TIMEOUT 20)
 endforeach()
 
+foreach(case IN ITEMS lifecycle_observation dependency_diagnostics)
+    add_executable(plugin_runtime_${case}_tests unit/${case}.cpp)
+    target_link_libraries(plugin_runtime_${case}_tests PRIVATE PluginRuntime::Testing)
+    plugin_runtime_target_defaults(plugin_runtime_${case}_tests)
+    add_test(NAME core.${case} COMMAND plugin_runtime_${case}_tests)
+    set_tests_properties(core.${case} PROPERTIES LABELS "core;diagnostics" TIMEOUT 30)
+endforeach()
+
 add_executable(plugin_runtime_fixture_tests sdk/fixture/main.cpp)
 target_link_libraries(plugin_runtime_fixture_tests PRIVATE PluginRuntime::Testing)
 plugin_runtime_target_defaults(plugin_runtime_fixture_tests)
@@ -191,7 +199,7 @@ foreach(case IN ITEMS preview toggle save close_preparation failure reentry guar
 endforeach()
 
 add_executable(plugin_runtime_kernel_driver_tests unit/kernel_driver.cpp)
-target_link_libraries(plugin_runtime_kernel_driver_tests PRIVATE PluginRuntime::ConfigKernel)
+target_link_libraries(plugin_runtime_kernel_driver_tests PRIVATE PluginRuntime::ConfigKernel PluginRuntime::HostLifecycle)
 plugin_runtime_target_defaults(plugin_runtime_kernel_driver_tests)
 foreach(case IN ITEMS lifecycle dependencies pending latest entry_identity retry cleanup_failure shutdown realms support ownership ownership_boundary guards delivery
     finalizer_failure inject_order inject_recovery inject_recreate inject_guards inject_graph inject_cleanup_failure rejected_mount rejected_recheck internal_delivery
@@ -599,11 +607,13 @@ if(TARGET plugin_runtime_module_native)
     include("${CMAKE_CURRENT_SOURCE_DIR}/qt/module_install.cmake")
 endif()
 
-add_executable(plugin_runtime_host_lifecycle_tests host/lifecycle.cpp)
-target_link_libraries(plugin_runtime_host_lifecycle_tests PRIVATE PluginRuntime::HostLifecycle)
-plugin_runtime_target_defaults(plugin_runtime_host_lifecycle_tests)
-add_test(NAME host.lifecycle COMMAND plugin_runtime_host_lifecycle_tests)
-set_tests_properties(host.lifecycle PROPERTIES LABELS "core;host;lifecycle" TIMEOUT 30)
+foreach(case IN ITEMS lifecycle diagnostics)
+    add_executable(plugin_runtime_host_${case}_tests host/${case}.cpp)
+    target_link_libraries(plugin_runtime_host_${case}_tests PRIVATE PluginRuntime::HostLifecycle)
+    plugin_runtime_target_defaults(plugin_runtime_host_${case}_tests)
+    add_test(NAME host.${case} COMMAND plugin_runtime_host_${case}_tests)
+    set_tests_properties(host.${case} PROPERTIES LABELS "core;host;lifecycle" TIMEOUT 30)
+endforeach()
 
 if(TARGET plugin_runtime_platform_bundle_probe)
     add_subdirectory(host/live)

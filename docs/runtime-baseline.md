@@ -51,6 +51,7 @@
 | 支持 | `Ui`、`QtUiPluginSdk` 的 `ui/*` 贡献接口，`DesktopSdk` 的 `desktop/*` 布局接口 | Desktop-Ela、AI UI、LLM、Workspace-Extensions，`sdk.installed_qt_consumer`、`platform.desktop_lifecycle` |
 | 支持 | [Native C11 接口](abi-v1.md) `plugin_runtime_abi/{module_query,plugin,state}.h`，独立入口和表协议 | Native 业务模块与 [C、C++ 夹具](../tests/abi/)，`p4.query_layout`、`p4.business_layout`、`p4.business_negotiation`、`p5.native_state_*` |
 | 宿主私有 | `loader/*`、模块目录及加载器、`publication`、`replacement*`、`WorkbenchHost::*` 和 [工作台装配](../contracts/workbench/) | 预装角色及集成宿主，`p3.kernel_driver_*`、`p5.*`、`platform.*`。禁止将宿主目录或工作区实现链接进业务 DLL |
+| 试验 | `Core` 的 `lifecycle`、`Kernel::observeLifecycle`、`Kernel::lifecycleSnapshot`、`Instance::dynamicDependencies`，由持有相应对象的宿主或开发者查询 | [M2 协议](runtime-diagnostics.md)、[依赖](runtime-dependencies.md)、`core.lifecycle_observation`、`core.dependency_diagnostics`。宿主私有日志接收端见 `host.diagnostics` |
 | 试验 | `testing/*` 仅供测试。M1 在 `Core` 上增加 `composition`、`registration`（`registerOwned`）与 `scoped_timer`。独立 `Testing` 目标提供 `testing/fixture`，接口由 [ADR-0011](adr/0011-sdk-composition.md) 跟踪 | 内核单测、独立安装工程、Session 和 UI 迁移验证。正式纳入前单列测试依赖 |
 
 Platform Contracts 和 AI Contracts 单独安装，能力桥同时消费两套接口。简体中文包只有资源，沿用格式 1。原生扩展包用格式 2。模板的 `find_package(PluginRuntime … EXACT CONFIG REQUIRED)` 使用 SDK 版本，`package.json` 的 `workbench` 记录产品版本与契约。1.x 计划保证经签核的源接口与行为。预编译 C++ 插件仍按配套工具链重建。
