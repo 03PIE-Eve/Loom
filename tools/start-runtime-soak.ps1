@@ -157,10 +157,8 @@ try {
     if (!$process.HasExited) { $process.Kill(); $null = $process.WaitForExit(10000) }
     $process.Dispose()
 }
-$arguments = @("$PSScriptRoot/runtime_soak.py", $destination)
+$arguments = @("$PSScriptRoot/runtime_soak.py", $destination, '--report', "$destination/review.json")
 if ($Smoke) { $arguments += '--smoke' }
 if ($Stress) { $arguments += '--stress' }
-$review = & $python @arguments
+& $python @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Soak evidence verification failed.' }
-$review | Set-Content -LiteralPath "$destination/review.json" -Encoding utf8
-$review

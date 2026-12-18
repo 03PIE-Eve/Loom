@@ -4,6 +4,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -171,6 +172,44 @@ class SoakReview(unittest.TestCase):
             write(root, run, rows, end)
             with self.assertRaisesRegex(ValueError, "实例缺失"):
                 soak.verify(root, stress=True)
+
+    def test_failure_report(self):
+        """资源失败须返回非零、保留各项门槛与关联分钟，不得覆盖旧结论。"""
+        for stress in (True, False):
+            with self.subTest(stress=stress), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                report = root / "review.json"
+                run, rows, end = fixture(root, stress=stress)
+                for tick, row in enumerate(rows):
+                    # 仅桌面重挂时增加私有字节。句柄首末超限，线程稳定。
+                    row["privateBytes"] += (tick + 20) // 30 * 4096
+                window = 60 if stress else 120
+                for row in rows[-window:]:
+                    row["handles"] += 12
+                write(root, run, rows, end)
+                cmd = [sys.executable, "-O", soak.__file__, str(root), "--report", str(report)]
+                if stress:
+                    cmd.append("--stress")
+                failure = subprocess.run(cmd, capture_output=True)
+                self.assertEqual(failure.returncode, 1)
+                rejected = json.loads(report.read_bytes())
+                self.assertEqual(rejected["status"], "failed")
+                self.assertEqual(rejected["violations"], ["privateBytes 持续增长", "handles 增量超限"])
+                self.assertEqual(rejected["measuredMinutes"], 0)
+                self.assertEqual(rejected["measuredExports"], 0)
+                self.assertEqual(rejected["resources"]["threads"]["delta"], 0)
+                changes = rejected["privateBytesByMinute"]
+                self.assertEqual(changes["desktop"]["sum"], (8 if stress else 48) * 4096)
+                self.assertEqual(changes["noRotation"]["sum"], 0)
+                for row in rows:
+                    row.update(privateBytes=2**28, handles=30)
+                write(root, run, rows, end)
+                self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 1)
+                self.assertEqual(json.loads(report.read_bytes()), rejected)
+                report.unlink()
+                passed = subprocess.run(cmd, capture_output=True, check=True)
+                self.assertEqual(json.loads(passed.stdout), json.loads(report.read_bytes()))
+                self.assertEqual(json.loads(passed.stdout)["status"], "passed")
 
     def test_identity(self):
         """重新计算文件摘要也不能把别的契约、错型版本或错位的启动时刻改成有效输入。"""
