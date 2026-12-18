@@ -2,7 +2,7 @@
 
 [M0-01、M0-02 验收要求](plugin-runtime-1.0.md#part-3) · [实施记录](runtime-progress.md) · [当前 SDK 用法](sdk-consumer.md)
 
-本文固定迁移前的输入。每次复测单独记录实际提交、二进制和结果。1.0 的公开面尚待签核。
+本文固定迁移前的输入。合并 #131 后的契约 9 实测见[本次证据索引](#契约-9-复验证据)。每次复测单独记录实际提交、二进制和结果。1.0 的公开面尚待签核。
 
 ## 锁定输入
 
@@ -106,3 +106,19 @@ python tools/runtime_baseline.py --preset ela-msvc-release -R $pattern `
 ```
 
 采集工具复算三个归档摘要，核对角色集合、工作台契约、提交格式和平台提交。复核人再将各仓提交与本次选定输入比对。四仓联调、发行验收和[同一进程连续运行 24 小时](mk-implementation.md#210-发布后补验)须分别留证。2.1.0 的补验与新候选也必须分开。
+
+## 契约 9 复验证据
+
+将[合并 #131 后的回归](runtime-progress.md#合并-131-后的回归)与[早期实测](runtime-progress.md#可复核的构建)分开核对。首轮使用 Loom `e4106625`。指南修正后整轮复验另存。同名测试和重复轮次不得相加。所有常规组都要有实际用例、通过状态和原始清单，不能用空组、跳过或仅有汇总的记录补齐本轮验收。
+
+| 作业 | 归档与复核方法 |
+| --- | --- |
+| [Core、独立安装及内存](https://github.com/03PIE-Eve/Loom/actions/runs/50258902885) | `core-gcc` 和 `core-msvc` 逐组核对 JSON 中提交、机器、编译器、用例名和同组 XML 摘要。`lifecycle-replay` 对照 MSVC 的 `lifecycle/`。`core-memory-reports` 按同批 511 项名单、`retained.json` 和 JUnit 重算 46 例故障保留与 303 行资源读数。 |
+| [安装 SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50258902936) | 取 `sdk-checks.xml`，逐名比对工作流要求的 72 项。推送批次 SDK ZIP 摘要为 `7665a84fe82e9dab5810a0cdd9befb700b12588efd2caa2313256e875e617d5e`。 |
+| [首次完整联装](https://github.com/03PIE-Eve/Loom/actions/runs/50259081572) | 单独构建的 SDK ZIP 摘要为 `0ba2196a95d6aebcaea94f9d0516dcf87ff41ca1ad536bfe3ddb1f27240ec317`。保留平台 26/27 的原始 XML 和制品。外部 Qt 消费者在处理指南链接时失败，后续步骤未执行。 |
+| [指南修正后重新构建](https://github.com/03PIE-Eve/Loom/actions/runs/50264979004) | `e48a16f7` 的 SDK ZIP 摘要为 `2b9581e3d72ba2aec08e87aef28434c362ca241a91ad077f25f443b34e3469c6`。取同批 `sdk-checks`、`source-integration-evidence` 和 SDK，核对恢复明细、容量、三个归档与五份 [JUnit](runtime-integration.md#从同一工作流复核)。与首次完整联装的 SDK 比对，除 DLL 和静态或导入库外，仅指南内容有变化。 |
+| [性能](https://github.com/03PIE-Eve/Loom/actions/runs/50259045052) | `release-measurements` 保存原始 CSV、机器和程序身份。[契约 9 主线比较](runtime-performance.md#契约-9-主线比较)列出复算结果、开关增量和采样局限。 |
+
+Core 的两个运行器各有 4 个逻辑 CPU，GCC 使用 Linux x86-64、GCC 13.3.0，MSVC 使用 Windows Server 2022 x64。SDK 另用 Windows Server 2022 x64、Qt 5.15.2 和 MSVC 19.44.35222.0。使用每个作业自己的镜像和工具链记录，SDK 作业未单独采集 CPU 型号和内存容量。
+
+历史 `6b358006` 的两端各 483 项在本次各 511 项清单中全部保留，新增 28 项。旧内存组的 46 个预期非零用例名称相同，保留量按各自版本的预算判断。旧普通 Core、SDK 和容量只保留逐项日志与汇总，旧角色摘要来自当时的 `sources.json`。不把新构建的 XML、归档或机器信息填入历史批次。
