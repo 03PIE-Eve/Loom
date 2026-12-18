@@ -16,7 +16,13 @@
 #include <QTimer>
 #include <QUuid>
 #include <QWidget>
+#include <QPixmapCache>
+#include <QFontDatabase>
 #include <algorithm>
+#include <windows.h>
+#include <psapi.h>
+#pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "user32.lib")
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -100,16 +106,15 @@ QJsonObject snapshot(Workbench& host, std::uint64_t cursor)
 }
 
 /** @brief 一次只撤销一个角色。在离线窗口编辑原文档并提交唯一文件，恢复后复查原服务引用。 */
-void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace)
+void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace, int slot)
 {
-    const int slot = (round - 1) % 3;
     if (slot == 0) {
         settle(host.stopDesktop());
         CHECK(host.desktopDetached() && !host.desktop());
     } else if (slot == 1) {
         settle(host.stopLogs());
         CHECK(!host.logsOnline() && !host.writeOutput("offline").hasValue());
-    } else {
+    } else if (slot == 2) {
         settle(host.stopWorkspaceExtensions());
         CHECK(!host.extensionControls());
     }
@@ -125,7 +130,7 @@ void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace
     }).value();
     if (slot == 0) settle(host.resumeDesktop([] {}));
     else if (slot == 1) settle(host.resumeLogs());
-    else settle(host.resumeWorkspaceExtensions());
+    else if (slot == 2) settle(host.resumeWorkspaceExtensions());
     work.original.withService([&](const auto& doc) { CHECK(doc.draft == work.expected); }).value();
 }
 
@@ -138,7 +143,7 @@ void report(QJsonObject record)
 }
 
 /** @brief 固定预热和计量周期，按单调时钟绝对期限采样。短测单独标记，只验证三次轮换。 */
-void exercise(Workbench& host, const QDir& workspace, bool smoke, bool stress)
+void exercise(Workbench& host, const QDir& workspace, const QString& arm)
 {
     settle(host.open(std::nullopt, workspace.path()));
     CHECK(host.desktop() && !host.workspaceOpeningError());
@@ -156,40 +161,39 @@ void exercise(Workbench& host, const QDir& workspace, bool smoke, bool stress)
             if (entry.sequence > *cursor) CHECK(entry.sequence == ++*cursor);
         }
     }).value();
-    const int last = smoke ? 3 : (stress ? 300 : 1500);
-    const int period = smoke ? 1000 : 60000;
-    const int every = smoke ? 1 : 10;
+    // 仅做短时归因对照。所有组都编辑并导出，每组新的宿主和工作区，无长稳档标记。
+    const int slot = arm.startsWith("desktop") ? 0 : arm == "logs" ? 1 : arm == "extensions" ? 2 : 3;
     QElapsedTimer clock;
     clock.start();
-    qint64 warm = 0;
-    for (int tick = 0; tick <= last; ++tick) {
-        qint64 deadline = tick * period;
-        // 强化档为整五小时。首末样本和预热分界给外部采样时钟留出余量。
-        if (stress && tick == 60) deadline += 1000;
-        if (!smoke && tick == last)
-            deadline = std::max(deadline, warm + (last - 60) * qint64(period) + 2000);
-        while (clock.elapsed() < deadline) pump(static_cast<int>(std::max<qint64>(1, deadline - clock.elapsed())));
-        const int round = tick % every == 0 ? tick / every : 0;
-        if (round) cycle(host, work, round, workspace);
-        else if (tick) work.edit();
-        const auto sequence = host.writeOutput("soak minute " + std::to_string(tick)).value();
-        pump(stress ? 2000 : 200);
-        auto row = snapshot(host, *cursor);
-        row.insert("tick", tick);
-        row.insert("smoke", smoke);
-        if (stress) row.insert("stress", true);
-        row.insert("round", round);
-        row.insert("log", qint64(sequence));
-        const auto draft = QByteArray::fromStdString(work.expected);
-        row.insert("draft", QString::fromLatin1(QCryptographicHash::hash(draft, QCryptographicHash::Sha256).toHex()));
-        const auto elapsed = clock.elapsed();
-        if (tick == 60) warm = elapsed;
-        row.insert("elapsedMs", elapsed);
-        report(row);
+    for (int tick = 0; tick <= 30; ++tick) {
+        if (tick) cycle(host, work, tick, workspace, slot);
+        if (tick && arm == "font-only") QFontDatabase::addApplicationFont(":/include/Font/WorkbenchSymbols.ttf");
+        host.writeOutput("diagnostic " + std::to_string(tick)).value();
+        pump(2000);
+        for (int pass = 0; pass < (tick == 30 ? 2 : 1); ++pass) {
+            if (pass) pump(30000);
+            if (arm == "desktop-clear") QPixmapCache::clear();
+            auto row = snapshot(host, *cursor);
+            QJsonArray fonts;
+            for (int id = 0; id < 128; ++id) {
+                const auto names = QFontDatabase::applicationFontFamilies(id);
+                if (!names.isEmpty()) fonts.append(QJsonArray{id, names.join(",")});
+            }
+            row.insert("fonts", fonts);
+            row.insert("arm", arm);
+            row.insert("tick", tick);
+            row.insert("rest", pass);
+            row.insert("widgets", QApplication::allWidgets().size());
+            row.insert("elapsedMs", clock.elapsed());
+            PROCESS_MEMORY_COUNTERS_EX mem{};
+            auto handle = GetCurrentProcess();
+            CHECK(GetProcessMemoryInfo(handle, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem), sizeof(mem)));
+            row.insert("privateBytes", qint64(mem.PrivateUsage));
+            row.insert("gdi", int(GetGuiResources(handle, GR_GDIOBJECTS)));
+            row.insert("user", int(GetGuiResources(handle, GR_USEROBJECTS)));
+            report(row);
+        }
     }
-    // 等外部监测进程取完末个样本，避免关闭释放句柄时污染稳态读数。
-    std::string confirmation;
-    CHECK(std::getline(std::cin, confirmation) && confirmation == "finish");
     CHECK(work.finish.resolve());
     settle(work.job);
     CHECK(settle(observer.close())->value().quiescent);
@@ -203,22 +207,19 @@ int main(int argc, char** argv)
         QApplication app(argc, argv);
         app.setQuitOnLastWindowClosed(false);
         const auto args = app.arguments();
-        CHECK(args.size() == 3 && (args[1] == "--smoke" || args[1] == "--stress" || args[1] == "--collect"));
-        const bool smoke = args[1] == "--smoke";
-        const bool stress = args[1] == "--stress";
-        CHECK(smoke || (app.platformName() == "windows" && sizeof(void*) == 8));
+        CHECK(args.size() == 3 && app.platformName() == "windows" && sizeof(void*) == 8);
+        const auto arm = args[1];
+        CHECK(arm == "desktop" || arm == "logs" || arm == "extensions" || arm == "control" || arm == "desktop-clear" || arm == "font-only");
         QStandardPaths::setTestModeEnabled(true);
         app.setApplicationName("Loom-Soak-" + QUuid::createUuid().toString(QUuid::WithoutBraces));
         const QDir workspace(args[2]);
         CHECK(workspace.isAbsolute() && !workspace.exists() && QDir().mkdir(workspace.path()));
         Workbench host(true);
-        exercise(host, workspace, smoke, stress);
+        exercise(host, workspace, arm);
         settle(host.close());
         host.scheduler->close().value();
         CHECK(host.closePhase() == ClosePhase::Closed && !host.kernel && !host.session && !host.desktop() && !host.logsOnline());
-        QJsonObject closed{{"closed", true}, {"smoke", smoke}};
-        if (stress) closed.insert("stress", true);
-        report(closed);
+        report({{"closed", true}, {"arm", arm}});
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
