@@ -79,10 +79,15 @@ jobs:
           Set-Content "$copy/system/added.txt" -Value 'changed'
           pwsh @base -Runtime $copy -Output "$out/reject"
           if ($LASTEXITCODE -ne 1 -or (Get-Content -Raw "$out/reject/summary.json" | ConvertFrom-Json).status -ne 'failed') { throw 'Altered installation was not rejected' }
+          Remove-Item -LiteralPath "$copy/system/added.txt","$copy/plugin_runtime_core.dll"
+          pwsh @base -Runtime $copy -Output "$out/missing"
+          if ($LASTEXITCODE -ne 1 -or (Get-Content -Raw "$out/missing/summary.json" | ConvertFrom-Json).status -ne 'failed') { throw 'Missing Core was not rejected' }
           pwsh @base -Runtime $env:LOOM_INSTALL -Output "$out/rehearse" -Rehearse
           if ($LASTEXITCODE) { throw 'Rehearsal failed' }
           $review = Get-Content -Raw "$out/rehearse/review.json" | ConvertFrom-Json
           if ($review.mode -ne 'smoke' -or $review.measuredMinutes -ne 0 -or $review.measuredExports -ne 0) { throw 'Wrong profile' }
+          $summary = Get-Content -Raw "$out/rehearse/summary.json" | ConvertFrom-Json -AsHashtable
+          if ($summary.libraries.Count -ne 9 -or $summary.status -ne 'passed') { throw 'Missing runtime library digests' }
           Get-Content "$out/rehearse/summary.json"
           Get-Content "$out/rehearse/review.json"
 

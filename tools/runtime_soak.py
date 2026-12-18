@@ -1,4 +1,4 @@
-"""离线复核同一宿主的采样、制品和导出。短测与正式计量共用断言，但证据不能互换。"""
+"""离线复核同一宿主的采样、制品和导出。冒烟、强化与正式计量共用断言，但证据不能互换。"""
 
 import argparse
 import hashlib
@@ -10,11 +10,11 @@ from statistics import median
 import zipfile
 import zlib
 
-from runtime_baseline import digest
+from runtime_baseline import digest, source_versions
 
 
-DEFAULTS = json.loads((Path(__file__).resolve().parents[1] / "app/plugin_workbench/bundles/default-plugins.json")
-                      .read_text(encoding="utf-8"))["plugins"]
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULTS = json.loads((ROOT / "app/plugin_workbench/bundles/default-plugins.json").read_bytes())["plugins"]
 ROLES = {item["role"]: item for item in DEFAULTS}
 ROTATION = ("desktop", "runtime-logs", "workspace-extensions")
 STABLE = ("windows", "objects", "leases", "bindings")
@@ -90,13 +90,14 @@ def artifacts(root, files, source):
     path = root / "verification.json"
     require(digest(path) == files["verification"], "候选报告已更改")
     report = decode(path.read_text(encoding="utf-8-sig"))
-    require(report["formatVersion"] == 3 and report["installerSmoke"] == "passed"
+    require(report["workbenchContract"] == source_versions(ROOT)["BUNDLE_CONTRACT"], "候选工作台契约不符")
+    require(integer(report["formatVersion"]) == 3 and report["installerSmoke"] == "passed"
             and re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", report["commit"])
             and re.fullmatch(r"v\d+\.\d+\.\d+", report["tag"]), "无效候选")
     require(re.fullmatch("[0-9a-f]{64}", files["installer"])
             and files["installer"] == report["installer"]["sha256"], "安装器不符")
     bundles = report["pluginLock"]["bundles"]
-    require(report["pluginLock"]["formatVersion"] == 2 and len(bundles) == len(DEFAULTS), "角色锁不完整")
+    require(integer(report["pluginLock"]["formatVersion"]) == 2 and len(bundles) == len(DEFAULTS), "角色锁不完整")
     for pin, item in zip(bundles, DEFAULTS):
         require(pin["archive"] == item["archive"] and pin["role"] == item["role"]
                 and pin["sha256"] == files[item["role"]], "归档与候选锁不符")
@@ -137,18 +138,19 @@ def growth(rows, stress=False):
         limit = {"privateBytes": max(values[0] * 0.10, 32 * 1024 * 1024), "handles": 10, "threads": 2}[metric]
         require(values[-1] - values[0] <= limit, f"{metric} 增量超限")
         require(not all(a < b for a, b in zip(values, values[1:])), f"{metric} 持续增长")
-        result[metric] = {"medians": values, "limit": limit}
+        result[metric] = {"medians": values, "delta": values[-1] - values[0], "limit": limit}
     return result
 
 
 def verify(root, smoke=False, *, stress=False):
     """核对进程身份、三种时钟、预热清单、业务账本、退出屏障与资源门槛。"""
     run = decode((root / "run.json").read_text(encoding="utf-8-sig"))
-    require(not (smoke and stress) and run["version"] == 1 and run["platform"] == "windows-x64"
+    require(not (smoke and stress) and integer(run["version"]) == 1 and run["platform"] == "windows-x64"
             and run["smoke"] is smoke and run.get("stress", False) is stress,
             "证据版本、平台或模式不符")
     require(integer(run["pid"]) != integer(run["monitor"]), "必须独立采样")
-    integer(run["started"])
+    # PowerShell 的 StartTime 是从公元元年开始的 UTC 100 ns 刻度。
+    started_ms = integer(run["started"]) // 10_000 - 62_135_596_800_000
     files = run["files"]
     artifacts(root, files, smoke or stress)
     minutes = STRESS if stress else MEASURE
@@ -175,7 +177,12 @@ def verify(root, smoke=False, *, stress=False):
             break
         require(integer(host["tick"], 0) == tick, f"样本顺序不符 {tick}")
         now = wall, elapsed, integer(host["elapsedMs"], 0)
-        if tick:
+        if tick == 0:
+            require(now[2] <= elapsed <= 100_000 and wall >= started_ms
+                    and abs(wall - started_ms - elapsed) <= 15_000, "首个心跳与进程启动时刻不符")
+        else:
+            require(now[2] <= elapsed, f"宿主时钟领先于独立秒表 {tick}")
+            require(elapsed - clocks[-1][1] <= 100_000, f"心跳超时 {tick}")
             for start, previous, current in zip(clocks[0], clocks[-1], now):
                 require(current > previous, "时钟未前进")
                 if not smoke:
@@ -198,20 +205,27 @@ def verify(root, smoke=False, *, stress=False):
             require(digest(root / "workspace" / name) == draft, f"导出内容错误 {cycle}")
             if not smoke and tick > WARMUP:
                 reference = rows[40 + (cycle - 1) % 3 * 10]["host"]
-                require(all(host[key] == reference[key] for key in STABLE), f"静止点与预热清单不符 {cycle}")
+                for key in STABLE:
+                    require(host[key] == reference[key],
+                            f"静止点与预热清单不符 {cycle} {key} {reference[key]} -> {host[key]}")
     require({p.name for p in (root / "workspace").glob("export-*")} == exports, "存在未入账的导出")
     if not smoke:
         for start, begin, finish in zip(clocks[0], clocks[WARMUP], clocks[-1]):
             require(finish - begin >= minutes * MINUTE, "预热后计量时长不足")
             if stress:
                 require(finish - start >= last * MINUTE, "强化未满 5 小时")
-        require(clocks[WARMUP][2] >= WARMUP * MINUTE, "预热时长不足")
+        require(min(clocks[WARMUP][1:]) >= WARMUP * MINUTE, "预热时长不足")
+    formal = not (smoke or stress)
+    result = {"mode": "smoke" if smoke else ("stress" if stress else "evidence-review"),
+              "pid": run["pid"], "samples": len(rows), "samplesSha256": end["samplesSha256"],
+              "measuredMinutes": MEASURE if formal else 0, "measuredExports": len(exports) - 6 if formal else 0,
+              "resources": {} if smoke else growth(rows[WARMUP + 1:], stress)}
     if stress:
-        return {"mode": "stress", "pid": run["pid"], "stressMinutes": last, "stressExports": len(exports),
-                "measuredMinutes": 0, "measuredExports": 0, "resources": growth(rows[WARMUP + 1:], stress=True)}
-    return {"mode": "smoke" if smoke else "evidence-review", "pid": run["pid"],
-            "measuredMinutes": 0 if smoke else MEASURE, "measuredExports": 0 if smoke else len(exports) - 6,
-            "resources": {} if smoke else growth(rows[WARMUP + 1:])}
+        result.update(stressMinutes=last, stressExports=len(exports))
+    if not smoke:
+        result["afterWarmupMs"] = {clock: finish - begin for clock, begin, finish in
+                                   zip(("utc", "monitor", "host"), clocks[WARMUP], clocks[-1])}
+    return result
 
 
 if __name__ == "__main__":

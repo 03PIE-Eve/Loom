@@ -1,4 +1,5 @@
 #Requires -Version 7
+
 <#
 .SYNOPSIS
 默认只核对已安装的 Loom 2.2.0 和发行凭据。显式选定演练或正式采集才构建、启动探针。
@@ -73,6 +74,13 @@ try {
         if ($files[$pin.role] -cne $pin.sha256) { throw "Role archive mismatch: $($pin.role)" }
     }
     $null = Invoke-ReleaseCommand python @("$PSScriptRoot/runtime_soak.py", $runtimePath, '--check-roles')
+    # 独立记录安装目录的运行库，避免开发终端从 PATH 补入缺失的依赖。
+    $summary.libraries = [ordered]@{}
+    foreach ($library in $recoveryRuntimeDlls) {
+        $path = Join-Path $runtimePath $library
+        if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing installed library: $library" }
+        $summary.libraries[$library] = Get-RecoveryDigest $path
+    }
     $summary.files = $files
     if ($Collect -or $Rehearse) {
         $summary.stage = 'build'
@@ -116,6 +124,11 @@ try {
             $run = Get-Content -Raw -LiteralPath "$evidence/run.json" | ConvertFrom-Json -AsHashtable
             foreach ($key in $run.files.Keys) {
                 if ($run.files[$key] -cne $files[$key]) { throw "Captured file changed since preflight: $key" }
+            }
+            foreach ($library in $recoveryRuntimeDlls) {
+                if ((Get-RecoveryDigest "$evidence/runtime/$library") -cne $summary.libraries[$library]) {
+                    throw "Installed library changed during the run: $library"
+                }
             }
             if ((Get-RecoveryTreeDigest "$evidence/runtime/system") -cne $summary.system -or
                 (Get-RecoveryDigest "$PSScriptRoot/runtime_soak.py") -cne $summary.reviewer) { throw 'System or reviewer changed.' }
