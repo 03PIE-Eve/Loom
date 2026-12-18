@@ -2,18 +2,18 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**本次交付范围为 PluginRuntime SDK 1.0.0。** 经项目方授权，先以 Workbench SDK 2.2.0 独立交付，依赖环境的项目转入发布后补测。此决定只适用于本次 SDK。原有 M3-09 技术核查仍返回 `hold`，保留 9 条未验断言及双签要求。下文的首次审查结果、失败样本和复测门槛均保留。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 独立发布。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。原有 M3-09 技术核查仍返回 `hold`，保留 9 条未验断言及双签要求。下文的首次审查结果、失败样本和复测门槛均保留。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
-| 当前 Windows 工作台安装器 | Loom 2.1.0、Workbench SDK 2.1.0、PluginRuntime 0.5.0、契约 8 | 使用原有插件及服务。无需替换安装目录的 DLL。 |
-| 新 SDK 与源码联调 | Workbench SDK 2.2.0、PluginRuntime 1.0.0、契约 9 | 新版 Context 增加捕获修订，Qt 上下文 ABI 为 2。通过契约 9 在读包时拒绝旧组合。宿主和全部原生消费者必须配套重建。Native C ABI 保持 1.0。 |
+| 使用契约 8 插件及服务 | Loom 2.1.0、Workbench SDK 2.1.0、PluginRuntime 0.5.0、契约 8 | 使用原有插件及服务。无需替换安装目录的 DLL。 |
+| 当前 Windows 工作台安装器 | Loom 2.2.0、Workbench SDK 2.2.0、PluginRuntime 1.0.0、契约 9 | 新版 Context 增加捕获修订，Qt 上下文 ABI 为 2。通过契约 9 在读包时拒绝旧组合。宿主和全部原生消费者必须配套重建。Native C ABI 保持 1.0。 |
 
 平台安装器、三个角色的正式包和可选 AI 套件有独立发布流程。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
 
 ## 正式 SDK 制品
 
-[Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 于 2026-12-18 发布，标签 `sdk-v2.2.0` 指向 [`5c829146`](https://github.com/03PIE-Eve/Loom/commit/5c82914621eee2c7de39cc1e61a573aabe4a4fe72979e98877ac7ebdfca55d8e)。[下载 Windows x64 ZIP](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.0/Workbench-SDK-2.2.0-windows-x64.zip)。本次仅发布这一个附件。已核对不可变发行状态和标签。公开下载的 ZIP 与[主线手动构建](https://github.com/03PIE-Eve/Loom/actions/runs/50217112947)的制品 `17192522406` 逐字节一致，共 8,781,978 字节。[草稿附件校验与上传](https://github.com/03PIE-Eve/Loom/actions/runs/50221329618)保留原始字节。工作台安装器保持 v2.1.0。
+[Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 于 2026-12-18 发布，标签 `sdk-v2.2.0` 指向 [`5c829146`](https://github.com/03PIE-Eve/Loom/commit/5c82914621eee2c7de39cc1e61a573aabe4a4fe72979e98877ac7ebdfca55d8e)。[下载 Windows x64 ZIP](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.0/Workbench-SDK-2.2.0-windows-x64.zip)。本次仅发布这一个附件。已核对不可变发行状态和标签。公开下载的 ZIP 与[主线手动构建](https://github.com/03PIE-Eve/Loom/actions/runs/50217112947)的制品 `17192522406` 逐字节一致，共 8,781,978 字节。[草稿附件校验与上传](https://github.com/03PIE-Eve/Loom/actions/runs/50221329618)保留原始字节。该次 SDK 发布时工作台安装器仍为 v2.1.0。
 
 同次作业使用 MSVC 19.44.35222.0。独立复算 75 个公开头、27 个导出目标、模板、联装包、恢复记录和发布清单。[两轮回归结果及提交顺序](runtime-progress.md#主线合并与回归)记录切换版本前后的验证范围。下表中的三个角色使用[锁定源码](runtime-progress.md#sdk-10-联装输入)构建。角色包和私有安装器只供演练。
 
@@ -68,7 +68,7 @@ python3 tools/runtime_release.py --sdk "$ZIP" --sha256 "$SHA256" --commit "$LOOM
 | M0-03、M1-09 | Session、Platform、Loader 维护者及独立开发者 | 逐项确认[三个试点](runtime-consumer-review.md#m0-03-三个试点)，独立开发者从干净安装树按教程复现并记录失败与修正。 |
 | M1-08、M3-06 B | 集成负责人及 AI 消费者维护者 | LLM 环境可用后补齐 A01–A06、B01–B06 的身份、批准、撤回及提交次数。分开留存受控模型与实际推理结果。计入未完成项，实际联装前必须重建匹配新 SDK 的消费者。 |
 | M3-07 | 质量和宿主负责人 | 独立 Windows x64 设备，使用最终候选和三角色[连续计量](runtime-soak.md)。完整预热后满 24 小时，1,440 份分钟样本、144 轮停启与唯一导出。替换制品或重启须从头复测。旧版 2.1.0 补验独立进行。 |
-| M3-09 | 发布负责人、平台及独立消费者复核人 | 逐项核对其余 26 项、严重缺陷、跳过项与最终安装器。正式工作台候选需使用已发布的配套角色，重做安装、联装、升级、恢复和整轮长稳。复核两份签名、不可变制品及实际回退路径。 |
+| M3-09 | 发布负责人、平台及独立消费者复核人 | 逐项核对其余 26 项、严重缺陷、跳过项与最终安装器。[正式候选验收记录](workbench-2.2-release.md)已包含配套角色、安装、升级、修复与回退。仍须核验完整长稳和可选 AI 套件的跨仓联装。复核两份签名、不可变制品及实际回退路径。 |
 
 任何必测项失败均保留失败报告、修复提交和复测范围。对于同一输入有多次运行的情况，保留各次结果。源码联装的成功不能取代最终安装候选验证。
 
