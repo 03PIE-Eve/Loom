@@ -19,7 +19,6 @@ extern "C" std::size_t __sanitizer_get_current_allocated_bytes();
 namespace {
 using namespace plugin_runtime;
 #define CHECK(expr) do { if (!(expr)) throw std::runtime_error(#expr); } while (false)
-constexpr int rounds = 10000;
 
 /** @brief 一个稳定的外部服务和事件源。每次激活都必须重新订阅、消费并发布自己的代次对象。 */
 struct Scene {
@@ -110,7 +109,7 @@ struct Scene {
     }
 
     /** @brief 更新保留同一实例，注入只保留父代，停止每轮都从空树开始。 */
-    void run(const std::string& mode, int& round)
+    void run(const std::string& mode, int rounds, int& round)
     {
         events.declare({"request"}, EventMode::Emit).value();
         input.publish().value();
@@ -165,12 +164,14 @@ struct Scene {
 /** @brief 每个场景独立进程，失败时保留出错轮次及此前所有采样。 */
 int main(int argc, char** argv)
 {
-    const std::string mode = argc == 2 ? argv[1] : "";
+    const bool stress = argc == 3 && std::string(argv[2]) == "--stress";
+    if (argc != 2 && !stress) return EXIT_FAILURE;
+    const std::string mode = argv[1];
     if (mode != "update" && mode != "inject" && mode != "stop") return EXIT_FAILURE;
     int round = 0;
     try {
         Scene scene;
-        scene.run(mode, round);
+        scene.run(mode, stress ? 100000 : 10000, round);
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << mode << " round=" << round << ' ' << error.what() << '\n';

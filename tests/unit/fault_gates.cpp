@@ -251,9 +251,11 @@ void withdraw(Run& run, bool callFirst)
 } // namespace
 
 /** @brief 每个确定性序列使用独立内核重复执行，失败时输出轮次、注入窗口和资源轨迹。 */
-int main()
+int main(int argc, char** argv)
 {
-    constexpr int rounds = 100;
+    const bool stress = argc == 2 && std::string(argv[1]) == "--stress";
+    if (argc != 1 && !stress) return EXIT_FAILURE;
+    const int rounds = stress ? 1000 : 100;
     void (*const scenarios[])(Run&) = {
         cancelParent,
         [](Run& run) { cancelOutput(run, false); },

@@ -115,11 +115,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--profile", choices=["pr", "candidate"], default="pr")
+    profiles = {"pr": (20, 200), "candidate": (100, 1000), "stress": (200, 5000)}
+    parser.add_argument("--profile", choices=profiles, default="pr")
     parser.add_argument("--seed", type=int)
     parser.add_argument("--timeout", type=float, default=30)
     args = parser.parse_args()
-    count, steps = (20, 200) if args.profile == "pr" else (100, 1000)
+    count, steps = profiles[args.profile]
     seeds = [args.seed] if args.seed is not None else range(1, count + 1)
     binary = args.binary.resolve(strict=True)
     directory = args.output
