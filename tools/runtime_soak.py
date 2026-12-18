@@ -128,18 +128,42 @@ def check_roles(host, prior, files, cycle, used):
             used.add(instance)
 
 
+class ResourceFailure(ValueError):
+    """保留全部资源读数，失败时也能复核每个窗口和超限原因。"""
+
+    def __init__(self, violations, resources):
+        super().__init__("，".join(violations))
+        self.report = {"violations": violations, "resources": resources}
+
+
 def growth(rows, stress=False):
     """正式档每两小时一个窗口，强化档每小时一个窗口。拒绝各窗口中位数持续增长。"""
     window = 60 if stress else 120
     require(len(rows) == (STRESS if stress else MEASURE), "计量时长不足")
     result = {}
+    violations = []
     for metric in METRICS:
         values = [median(row[metric] for row in rows[i:i + window]) for i in range(0, len(rows), window)]
         limit = {"privateBytes": max(values[0] * 0.10, 32 * 1024 * 1024), "handles": 10, "threads": 2}[metric]
-        require(values[-1] - values[0] <= limit, f"{metric} 增量超限")
-        require(not all(a < b for a, b in zip(values, values[1:])), f"{metric} 持续增长")
+        if values[-1] - values[0] > limit:
+            violations.append(f"{metric} 增量超限")
+        if all(a < b for a, b in zip(values, values[1:])):
+            violations.append(f"{metric} 持续增长")
         result[metric] = {"medians": values, "delta": values[-1] - values[0], "limit": limit}
+    if violations:
+        raise ResourceFailure(violations, result)
     return result
+
+
+def private_deltas(rows):
+    """按轮换所在分钟分组，只说明时间上的关联。保留无轮换分钟作对照。"""
+    groups = {key: [] for key in (*ROTATION, "noRotation")}
+    for previous, row in zip(rows, rows[1:]):
+        cycle = row["host"]["round"]
+        role = ROTATION[(cycle - 1) % len(ROTATION)] if cycle else "noRotation"
+        groups[role].append(row["privateBytes"] - previous["privateBytes"])
+    return {key: {"count": len(values), "sum": sum(values), "median": median(values)}
+            for key, values in groups.items()}
 
 
 def verify(root, smoke=False, *, stress=False):
@@ -219,18 +243,25 @@ def verify(root, smoke=False, *, stress=False):
     result = {"mode": "smoke" if smoke else ("stress" if stress else "evidence-review"),
               "pid": run["pid"], "samples": len(rows), "samplesSha256": end["samplesSha256"],
               "measuredMinutes": MEASURE if formal else 0, "measuredExports": len(exports) - 6 if formal else 0,
-              "resources": {} if smoke else growth(rows[WARMUP + 1:], stress)}
+              "status": "passed", "resources": {}}
     if stress:
         result.update(stressMinutes=last, stressExports=len(exports))
     if not smoke:
         result["afterWarmupMs"] = {clock: finish - begin for clock, begin, finish in
                                    zip(("utc", "monitor", "host"), clocks[WARMUP], clocks[-1])}
+        result["privateBytesByMinute"] = private_deltas(rows[WARMUP:])
+        try:
+            result["resources"] = growth(rows[WARMUP + 1:], stress)
+        except ResourceFailure as error:
+            error.report = {**result, **error.report, "status": "failed", "measuredMinutes": 0, "measuredExports": 0}
+            raise
     return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence", type=Path)
+    parser.add_argument("--report", type=Path, help="将通过或失败结论写入新文件，已有文件不可覆盖")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--smoke", action="store_true", help="只核查三次停启，不计入长稳")
     modes.add_argument("--stress", action="store_true", help="单独复核五小时强化记录，不计入正式长稳")
@@ -239,8 +270,19 @@ if __name__ == "__main__":
     try:
         if args.check_roles:
             check_roles_on_disk(args.evidence)
-            print(json.dumps({"mode": "role-preflight", "roles": len(ROLES)}))
+            result = {"mode": "role-preflight", "roles": len(ROLES), "status": "passed"}
         else:
-            print(json.dumps(verify(args.evidence, args.smoke, stress=args.stress), ensure_ascii=False))
+            result = verify(args.evidence, args.smoke, stress=args.stress)
     except (ValueError, OSError, TypeError, KeyError, IndexError) as error:
-        parser.exit(1, f"证据无效 {error}\n")
+        result = error.report if isinstance(error, ResourceFailure) else {"status": "failed"}
+        result["error"] = str(error)
+    body = json.dumps(result, ensure_ascii=False)
+    if args.report:
+        try:
+            with args.report.open("x", encoding="utf-8") as stream:
+                print(body, file=stream)
+        except OSError as error:
+            parser.exit(1, f"无法保存复核报告 {error}\n")
+    if result["status"] == "failed":
+        parser.exit(1, f"证据无效 {result['error']}\n")
+    print(body)

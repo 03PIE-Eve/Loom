@@ -91,33 +91,24 @@ jobs:
           Get-Content "$out/rehearse/summary.json"
           Get-Content "$out/rehearse/review.json"
 
-      - name: Compare workbench export with one role restart at a time
+      - name: Require a complete refusal report for the original five-hour record
         shell: pwsh
-        timeout-minutes: 25
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $vs = $env:SDK_VS_ROOT
-          Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
-          Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
-          $env:PATH = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:PATH"
-          cmake --preset ela-msvc-release
-          if ($LASTEXITCODE) { throw 'Configure failed' }
-          cmake --build --preset ela-msvc-release --target plugin_runtime_soak_probe
-          if ($LASTEXITCODE) { throw 'Probe build failed' }
-          $out = Join-Path $env:RUNNER_TEMP 'probe-trial/diagnostic'
-          $null = New-Item -Type Directory $out
-          $runtime = Join-Path $env:RUNNER_TEMP 'diagnostic-runtime'
-          Copy-Item -LiteralPath $env:LOOM_INSTALL -Destination $runtime -Recurse
-          Copy-Item build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe $runtime
-          $exe = Join-Path $runtime 'plugin_runtime_soak_probe.exe'
-          (Get-FileHash $exe).Hash | Set-Content "$out/probe.sha256"
-          foreach ($arm in 'control','logs','extensions','desktop','desktop-clear','font-only') {
-              Write-Host $arm
-              & $exe $arm (Join-Path $out $arm) > "$out/$arm.jsonl"
-              if ($LASTEXITCODE) { throw "Failed $arm" }
-              Get-Content "$out/$arm.jsonl" | Select-Object -Last 2
-          }
-
+          $out = Join-Path $env:RUNNER_TEMP 'probe-trial'
+          $data = Join-Path $env:RUNNER_TEMP 'five-hour'
+          gh run download 50288868956 --repo 03PIE-Eve/Loom --name source-integration-evidence --dir $data
+          if ($LASTEXITCODE) { throw 'Could not retrieve original stress evidence' }
+          python -O tools/runtime_soak.py "$data/soak-stress" --stress --report "$out/stress-review.json"
+          if ($LASTEXITCODE -ne 1) { throw 'Expected rejection of the growth trend' }
+          $report = Get-Content -Raw "$out/stress-review.json" | ConvertFrom-Json
+          if ($report.status -ne 'failed' -or $report.measuredMinutes -ne 0 -or $report.samples -ne 301 -or
+              $report.resources.privateBytes.delta -ne 18526208 -or $report.privateBytesByMinute.desktop.sum -ne 21254144 -or
+              $report.samplesSha256 -ne '4d7f27ace3637215129e88cc79c876e62b800607563b6d64bd2881c5c041693a') { throw 'Incomplete outcome' }
+          python -O tools/runtime_soak.py "$data/soak-smoke" --smoke --report "$out/source-review.json"
+          if ($LASTEXITCODE) { throw 'Smoke review failed' }
       - name: Preserve receipts for independent checks
         if: always()
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
@@ -132,4 +123,4 @@ jobs:
             ${{ runner.temp }}/probe-trial/rehearse/evidence/runtime/workbench.exe
             ${{ runner.temp }}/probe-trial/rehearse/evidence/runtime/system/*/*.dll
             ${{ runner.temp }}/probe-trial/rehearse/evidence/runtime/system/packages/*.pluginpkg
-            ${{ runner.temp }}/probe-trial/diagnostic/
+            ${{ runner.temp }}/probe-trial/*-review.json

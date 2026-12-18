@@ -111,7 +111,7 @@ try {
             $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $summaryPath
             $evidence = Join-Path $destination 'evidence'
             $options = @{ Runtime = $runtimePath; Probe = $probe; Output = $evidence }
-            $review = @("$PSScriptRoot/runtime_soak.py", $evidence)
+            $review = @("$PSScriptRoot/runtime_soak.py", $evidence, '--report', "$destination/review.json")
             if ($Collect) {
                 $options.Installer = $Installer
                 $options.Verification = $Verification
@@ -119,7 +119,14 @@ try {
                 $options.Smoke = $true
                 $review += '--smoke'
             }
-            & "$checkout/tools/start-runtime-soak.ps1" @options | Out-File -LiteralPath "$destination/collector.log"
+            # 发行采集器在写完退出回执后还会做一次旧版复核。保留其失败，同时生成完整诊断。
+            $collectorError = $null
+            try {
+                & "$checkout/tools/start-runtime-soak.ps1" @options | Out-File -LiteralPath "$destination/collector.log"
+            } catch {
+                if (!(Test-Path -LiteralPath "$evidence/exit.json" -PathType Leaf)) { throw }
+                $collectorError = $_
+            }
             $summary.stage = 'review'
             $run = Get-Content -Raw -LiteralPath "$evidence/run.json" | ConvertFrom-Json -AsHashtable
             foreach ($key in $run.files.Keys) {
@@ -132,14 +139,17 @@ try {
             }
             if ((Get-RecoveryTreeDigest "$evidence/runtime/system") -cne $summary.system -or
                 (Get-RecoveryDigest "$PSScriptRoot/runtime_soak.py") -cne $summary.reviewer) { throw 'System or reviewer changed.' }
-            $result = Invoke-ReleaseCommand python $review
-            $result | Set-Content -LiteralPath "$destination/review.json"
+            $null = Invoke-ReleaseCommand python $review
+            if ($collectorError) { throw $collectorError }
         } finally {
             Invoke-ReleaseCommand git @('-C', $root, 'worktree', 'remove', $checkout) | Out-Host
         }
     }
     $summary.status = 'passed'
     Write-Output $destination
+} catch {
+    $summary.error = $_.Exception.Message
+    throw
 } finally {
     if ($summary.status -ne 'passed') { $summary.status = 'failed' }
     $summary.finishedUtc = [DateTimeOffset]::UtcNow
