@@ -11,6 +11,26 @@
 
 平台安装器、三个角色的正式包和可选 AI 套件有独立发布流程。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
 
+## 正式 SDK 制品
+
+[Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 于 2026-12-18 发布，标签 `sdk-v2.2.0` 指向 [`5c829146`](https://github.com/03PIE-Eve/Loom/commit/5c82914621eee2c7de39cc1e61a573aabe4a4fe72979e98877ac7ebdfca55d8e)。[下载 Windows x64 ZIP](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.0/Workbench-SDK-2.2.0-windows-x64.zip)。本次仅发布这一个附件。已核对不可变发行状态和标签。公开下载的 ZIP 与[主线手动构建](https://github.com/03PIE-Eve/Loom/actions/runs/50217112947)的制品 `17192522406` 逐字节一致，共 8,781,978 字节。[草稿附件校验与上传](https://github.com/03PIE-Eve/Loom/actions/runs/50221329618)保留原始字节。工作台安装器保持 v2.1.0。
+
+同次作业使用 MSVC 19.44.35222.0。独立复算 75 个公开头、27 个导出目标、模板、联装包、恢复记录和发布清单。[两轮回归结果及提交顺序](runtime-progress.md#主线合并与回归)记录切换版本前后的验证范围。下表中的三个角色使用[锁定源码](runtime-progress.md#sdk-10-联装输入)构建。角色包和私有安装器只供演练。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| 发行 ZIP | `59c174a202c4ec1e306b1c67969e3ac45f1f540639e7dd9b87a7a75d7e7bb57a` |
+| runtime-logs 联装包 | `c4238affafcbde6d1530f749b5c8bd2e3641b3c4b3acdf115d7eaec835c00aec` |
+| workspace-extensions 联装包 | `a86565595ba4a44efd188a7ee77ae78d73d83487d94a1e3c870bbb0eaff5fb8b` |
+| desktop 联装包 | `7450f0c38f056a5582c847edf12b4e1ac0047f20badafe10b90ebe3f49cfedc6` |
+| 私有 2.2.1 安装器 | `939e8c87e5a178f4cb872130d9ac6bbfa27a4f90c5c4b199b968ed9cc34c7602` |
+| 全新安装恢复记录 | `873c0afd221bdc553ba71f5718ed4f43107397774aae3dbb46a164541f92aff8` |
+| 托管升级恢复记录 | `77fe941410df1dc95a2090f2c17fa69e74bea5884cd412a16b2f2582fad04e4a` |
+
+另从发行 ZIP 取出头文件，在 Linux 单独编译 C11 插件。基础表和扩展前缀均完成创建、启动、停止和销毁。错误 major、过短表和未知必需能力各只查询一次，未创建实例。Windows 装载、摘要预检和 Qt 消费者以同批 Windows 报告为准。
+
+本批 `review.json` 与按同一提交重新计算的结果一致。M3-09 A 仍缺签核。后续按[发布后补测与复核](#发布后补测与复核)逐项留证。即使 SDK 已交付，也不能将短测计作完整长稳，或将私有升级演练计作正式安装器验收。
+
 ## 支持矩阵与迁移
 
 | 范围 | 当前承诺与迁移操作 |
