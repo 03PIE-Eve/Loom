@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import runtime_soak as soak
@@ -29,7 +30,11 @@ def fixture(root, smoke=False):
     for index, item in enumerate(soak.DEFAULTS, 3):
         role, module = item["role"], item["moduleId"]
         instances[item["pluginId"]] = [index, 1]
-        put(role, f"runtime/system/packages/{item['archive']}")
+        package = root / "runtime/system/packages" / item["archive"]
+        package.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(item["library"], module)
+        files[role] = soak.digest(package)
         put(module, f"runtime/system/{role}/{item['library']}")
         modules[module] = [index, files[module]]
         bundles.append({"role": role, "archive": item["archive"], "sha256": files[role]})
@@ -72,6 +77,52 @@ def write(root, run, rows, end):
 
 class SoakReview(unittest.TestCase):
     """缩短时长、错身份、伪成功、增长和缺失记录都须明确失败。"""
+
+    def test_dll_from_another_build(self):
+        """归档锁未变，运行树和每次加载的摘要均已更新，仍须拒绝混用。"""
+        for smoke in (True, False):
+            with self.subTest(smoke=smoke), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                run, rows, end = fixture(root, smoke)
+                item = soak.ROLES["desktop"]
+                library = root / "runtime/system/desktop" / item["library"]
+                library.write_bytes(library.read_bytes().upper())
+                module = item["moduleId"]
+                run["files"][module] = soak.digest(library)
+                rows[0]["host"]["modules"][module][1] = run["files"][module]
+                write(root, run, rows, end)
+                with self.assertRaisesRegex(ValueError, "DLL 内容不符 desktop"):
+                    soak.verify(root, smoke)
+
+    def test_role_preflight(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            fixture(root, smoke=True)
+            runtime = root / "runtime"
+            paths = soak.check_roles_on_disk(runtime)
+            package = paths["runtime-logs"]
+            item = soak.ROLES["runtime-logs"]
+            name = item["library"]
+            for entries in ([], [name, name.upper()], [name, "./" + name]):
+                with self.subTest(entries=entries):
+                    with zipfile.ZipFile(package, "w") as archive:
+                        for entry in entries:
+                            archive.writestr(entry, item["moduleId"])
+                    with self.assertRaisesRegex(ValueError, "缺失或不唯一"):
+                        soak.check_roles_on_disk(runtime)
+            with zipfile.ZipFile(package, "w") as archive:
+                archive.writestr(name + "_.extra", item["moduleId"])
+            # ZipInfo.filename 会在零字节处截断，原始名称仍须精确匹配。
+            package.write_bytes(package.read_bytes().replace(b"_.extra", b"\0.extra"))
+            with self.assertRaisesRegex(ValueError, "缺失或不唯一"):
+                soak.check_roles_on_disk(runtime)
+            with zipfile.ZipFile(package, "w") as archive:
+                archive.writestr(name, b"")
+            with self.assertRaisesRegex(ValueError, "DLL 大小不符"):
+                soak.check_roles_on_disk(runtime)
+            package.write_bytes(b"broken")
+            with self.assertRaisesRegex(ValueError, "角色归档损坏"):
+                soak.check_roles_on_disk(runtime)
 
     def test_smoke_is_separate(self):
         with tempfile.TemporaryDirectory() as folder:
