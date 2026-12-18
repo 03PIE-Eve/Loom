@@ -73,6 +73,7 @@ set(plugin_runtime_sdk_share "${CMAKE_INSTALL_DATADIR}/PluginRuntime")
 configure_file("${PROJECT_SOURCE_DIR}/sdk/templates/core-demo/CMakeLists.txt.in" "sdk-core-demo/CMakeLists.txt" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/sdk-core-demo/CMakeLists.txt"
     "${PROJECT_SOURCE_DIR}/examples/runtime/composition_demo.cpp"
+    "${PROJECT_SOURCE_DIR}/examples/runtime/readiness_demo.cpp"
     "${PROJECT_SOURCE_DIR}/examples/runtime/trace_buffer.hpp"
     "${PROJECT_SOURCE_DIR}/examples/runtime/trace_config_demo.cpp" DESTINATION "${plugin_runtime_sdk_share}/examples/runtime")
 if(NOT TARGET plugin_runtime_qt_ui_plugin_sdk)
