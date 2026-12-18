@@ -21,10 +21,12 @@
 | 资源 | 预热后每 60 个样本取一次中位数，比较首末窗口。私有字节、句柄和线程的增量上限与正式档相同，任何指标在四个窗口中严格递增则失败。 |
 | 隔离 | 仅 `--stress` 接受强化记录。起始记录、每个快照及退出回执均须匹配强化标记。报告 `stressMinutes=300`、`stressExports=30`，正式 `measuredMinutes` 与 `measuredExports` 均为 0。 |
 
+[首次五小时实测](runtime-progress.md#windows-同进程强化)跑满了时长，在资源复核阶段被拒绝。下载该作业的原始记录执行下方命令，应得到退出码 1 和 `privateBytes 持续增长`。请保留原始样本，复核报告写到另一个尚不存在的文件。
+
 在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 手动入口填入[三个正式角色提交](runtime-progress.md#复跑与交接)，只启用 `runtime-stress`，关闭升级演练，留空 AI 输入。工作流先检查 SDK、联装和三轮冒烟。强化步骤上限 310 分钟，整个作业上限 355 分钟。失败时保留现有记录，禁止拼接重跑。下载 `source-integration-evidence`，分别核对 `soak-smoke` 和 `soak-stress` 两个目录。
 
 ```powershell
-python tools/runtime_soak.py C:/review/soak-stress --stress
+python tools/runtime_soak.py C:/review/soak-stress --stress --report C:/review/recheck-01.json
 if ($LASTEXITCODE -ne 0) { throw 'Five-hour review failed.' }
 ```
 
@@ -103,6 +105,13 @@ python tools/runtime_soak.py C:/review/smoke-01 --smoke
 ./tools/start-runtime-soak.ps1 -Runtime C:/review/installed -Probe $probe -Installer C:/review/candidate.exe -Verification C:/review/verification.json -Output C:/review/soak-01 -Collect
 python tools/runtime_soak.py C:/review/soak-01
 ```
+
+## 自动验收与失败排查
+
+- 采集器在取得完整退出回执后自动复核。离线运行时可加 `--report <新文件>`，工具拒绝覆盖已有文件。通过要求复核器退出码为 0，报告为 `status=passed`。一键入口还要求 `summary.json` 的模式正确、阶段为 `review`、结果为 `passed`。仅做预检时阶段为 `preflight`。
+- 若采集未完成，先查日志和最后一份回执，缺少复核报告不能判为通过。若发行采集器写完退出回执后拒绝结果，一键入口会保留其失败并继续用当前工具复核。任一复核失败都会使整轮失败。
+- 资源不达标时 `review.json` 保留三项指标的全部窗口中位数、首末差、上限和 `violations`。退出码为 1，正式计量不记入。缺样、错模式、换包等输入错误只记录拒绝原因，不计算不完整曲线。
+- `privateBytesByMinute` 按轮换目标和 `noRotation` 分组。每个计量分钟减去上一分钟的私有字节数，保留条数、合计和中位数。分组合计相加等于末样本与预热结束点之差，资源门槛仍比较首末窗口的中位数。
 
 ## 证据清单与门槛
 
