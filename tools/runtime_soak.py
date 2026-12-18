@@ -22,6 +22,7 @@ METRICS = ("privateBytes", "handles", "threads")
 MINUTE = 60_000
 WARMUP = 60
 MEASURE = 24 * 60
+STRESS = 4 * 60
 
 
 def require(condition, message):
@@ -75,16 +76,16 @@ def check_roles_on_disk(runtime):
     return paths
 
 
-def artifacts(root, files, smoke):
+def artifacts(root, files, source):
     """以锁定的三角色为准，重算留存的运行树、归档、库和候选验收报告摘要。"""
     runtime = root / "runtime"
     paths = check_roles_on_disk(runtime)
     paths.update(probe=runtime / "plugin_runtime_soak_probe.exe", workbench=runtime / "workbench.exe")
-    required = set(paths) if smoke else set(paths) | {"installer", "verification"}
+    required = set(paths) if source else set(paths) | {"installer", "verification"}
     require(set(files) == required, "制品集合不完整")
     for key, path in paths.items():
         require(digest(path) == files[key], f"制品摘要不符 {key}")
-    if smoke:
+    if source:
         return
     path = root / "verification.json"
     require(digest(path) == files["verification"], "候选报告已更改")
@@ -126,12 +127,13 @@ def check_roles(host, prior, files, cycle, used):
             used.add(instance)
 
 
-def growth(rows):
-    """按固定的首末两小时中位数比较，额外拒绝整天每个两小时窗口都在增长的曲线。"""
-    require(len(rows) == MEASURE, "计量时长不足")
+def growth(rows, stress=False):
+    """正式档每两小时一个窗口，强化档每小时一个窗口。拒绝各窗口中位数持续增长。"""
+    window = 60 if stress else 120
+    require(len(rows) == (STRESS if stress else MEASURE), "计量时长不足")
     result = {}
     for metric in METRICS:
-        values = [median(row[metric] for row in rows[i:i + 120]) for i in range(0, MEASURE, 120)]
+        values = [median(row[metric] for row in rows[i:i + window]) for i in range(0, len(rows), window)]
         limit = {"privateBytes": max(values[0] * 0.10, 32 * 1024 * 1024), "handles": 10, "threads": 2}[metric]
         require(values[-1] - values[0] <= limit, f"{metric} 增量超限")
         require(not all(a < b for a, b in zip(values, values[1:])), f"{metric} 持续增长")
@@ -139,16 +141,18 @@ def growth(rows):
     return result
 
 
-def verify(root, smoke=False):
+def verify(root, smoke=False, *, stress=False):
     """核对进程身份、三种时钟、预热清单、业务账本、退出屏障与资源门槛。"""
     run = decode((root / "run.json").read_text(encoding="utf-8-sig"))
-    require(run["version"] == 1 and run["platform"] == "windows-x64" and run["smoke"] is smoke,
+    require(not (smoke and stress) and run["version"] == 1 and run["platform"] == "windows-x64"
+            and run["smoke"] is smoke and run.get("stress", False) is stress,
             "证据版本、平台或模式不符")
     require(integer(run["pid"]) != integer(run["monitor"]), "必须独立采样")
     integer(run["started"])
     files = run["files"]
-    artifacts(root, files, smoke)
-    last, every = (3, 1) if smoke else (WARMUP + MEASURE, 10)
+    artifacts(root, files, smoke or stress)
+    minutes = STRESS if stress else MEASURE
+    last, every = (3, 1) if smoke else (WARMUP + minutes, 10)
     path = root / "samples.jsonl"
     rows = [decode(line) for line in path.read_text(encoding="utf-8-sig").splitlines()]
     require(len(rows) == last + 1, "采样缺失或重复")
@@ -160,7 +164,8 @@ def verify(root, smoke=False):
     exports = set()
     for tick, row in enumerate(rows + [end]):
         host = row["host"]
-        require(row["files"] == files and host["smoke"] is smoke, "制品或采样模式发生变化")
+        require(row["files"] == files and host["smoke"] is smoke and host.get("stress", False) is stress,
+                "制品或采样模式发生变化")
         require(integer(host["pid"]) == integer(row["pid"]) == run["pid"]
                 and integer(row["started"]) == run["started"], "进程发生变化")
         wall, elapsed = integer(row["wallMs"]), integer(row["elapsedMs"])
@@ -196,9 +201,14 @@ def verify(root, smoke=False):
                 require(all(host[key] == reference[key] for key in STABLE), f"静止点与预热清单不符 {cycle}")
     require({p.name for p in (root / "workspace").glob("export-*")} == exports, "存在未入账的导出")
     if not smoke:
-        for begin, finish in zip(clocks[WARMUP], clocks[-1]):
-            require(finish - begin >= MEASURE * MINUTE, "同进程未满 24 小时")
+        for start, begin, finish in zip(clocks[0], clocks[WARMUP], clocks[-1]):
+            require(finish - begin >= minutes * MINUTE, "预热后计量时长不足")
+            if stress:
+                require(finish - start >= last * MINUTE, "强化未满 5 小时")
         require(clocks[WARMUP][2] >= WARMUP * MINUTE, "预热时长不足")
+    if stress:
+        return {"mode": "stress", "pid": run["pid"], "stressMinutes": last, "stressExports": len(exports),
+                "measuredMinutes": 0, "measuredExports": 0, "resources": growth(rows[WARMUP + 1:], stress=True)}
     return {"mode": "smoke" if smoke else "evidence-review", "pid": run["pid"],
             "measuredMinutes": 0 if smoke else MEASURE, "measuredExports": 0 if smoke else len(exports) - 6,
             "resources": {} if smoke else growth(rows[WARMUP + 1:])}
@@ -209,6 +219,7 @@ if __name__ == "__main__":
     parser.add_argument("evidence", type=Path)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--smoke", action="store_true", help="只核查三次停启，不计入长稳")
+    modes.add_argument("--stress", action="store_true", help="单独复核五小时强化记录，不计入正式长稳")
     modes.add_argument("--check-roles", action="store_true", help="只核对安装目录内的角色包和 DLL")
     args = parser.parse_args()
     try:
@@ -216,6 +227,6 @@ if __name__ == "__main__":
             check_roles_on_disk(args.evidence)
             print(json.dumps({"mode": "role-preflight", "roles": len(ROLES)}))
         else:
-            print(json.dumps(verify(args.evidence, args.smoke), ensure_ascii=False))
+            print(json.dumps(verify(args.evidence, args.smoke, stress=args.stress), ensure_ascii=False))
     except (ValueError, OSError, TypeError, KeyError, IndexError) as error:
         parser.exit(1, f"证据无效 {error}\n")

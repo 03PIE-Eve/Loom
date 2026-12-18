@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import runtime_soak as soak
 
 
-def fixture(root, smoke=False):
+def fixture(root, smoke=False, *, stress=False):
     """生成声明为测试输入的最小文件树和逐分钟记录，允许单独破坏任意一项。"""
     files = {}
 
@@ -38,7 +38,7 @@ def fixture(root, smoke=False):
         put(module, f"runtime/system/{role}/{item['library']}")
         modules[module] = [index, files[module]]
         bundles.append({"role": role, "archive": item["archive"], "sha256": files[role]})
-    if not smoke:
+    if not smoke and not stress:
         files["installer"] = "a" * 64
         put("verification", "verification.json", json.dumps({
             "formatVersion": 3, "tag": "v1.0.0", "commit": "a" * 40, "installerSmoke": "passed",
@@ -48,7 +48,7 @@ def fixture(root, smoke=False):
     run = dict(common, monitor=77, version=1, platform="windows-x64", smoke=smoke)
     (root / "workspace").mkdir()
     rows = []
-    for tick in range(4 if smoke else 1501):
+    for tick in range(4 if smoke else (301 if stress else 1501)):
         draft = b"unsaved" + b"+" * tick
         cycle = tick if smoke else (0 if tick % 10 else tick // 10)
         if cycle:
@@ -63,6 +63,10 @@ def fixture(root, smoke=False):
                          handles=30, threads=8, host=host))
     end = dict(common, elapsedMs=elapsed + 1500, wallMs=elapsed + 100_500, exitCode=0,
                host={"pid": 7, "smoke": smoke, "closed": True})
+    if stress:
+        run["stress"] = True
+        for row in rows + [end]:
+            row["host"]["stress"] = True
     return run, rows, end
 
 
@@ -131,6 +135,36 @@ class SoakReview(unittest.TestCase):
             self.assertEqual(soak.verify(root, True)["measuredMinutes"], 0)
             with self.assertRaises(ValueError):
                 soak.verify(root)
+
+    def test_five_hour_run(self):
+        """三个时钟均须走满五小时，且不能充抵正式计量。"""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            run, rows, end = fixture(root, stress=True)
+            write(root, run, rows, end)
+            result = soak.verify(root, stress=True)
+            self.assertEqual((result["mode"], result["stressMinutes"], result["stressExports"]), ("stress", 300, 30))
+            self.assertEqual((result["measuredMinutes"], result["measuredExports"]), (0, 0))
+            self.assertEqual(len(result["resources"]["threads"]["medians"]), 4)
+            for smoke in (False, True):
+                with self.assertRaises(ValueError):
+                    soak.verify(root, smoke)
+            for item in (rows[-1], end):
+                item["host"]["stress"] = False
+                write(root, run, rows, end)
+                with self.assertRaisesRegex(ValueError, "模式"):
+                    soak.verify(root, stress=True)
+                item["host"]["stress"] = True
+            for key in ("elapsedMs", "wallMs"):
+                rows[0][key] += 1
+                write(root, run, rows, end)
+                with self.assertRaisesRegex(ValueError, "5 小时"):
+                    soak.verify(root, stress=True)
+                rows[0][key] -= 1
+            rows[61]["host"]["instances"] = {}
+            write(root, run, rows, end)
+            with self.assertRaisesRegex(ValueError, "实例缺失"):
+                soak.verify(root, stress=True)
 
     def test_trace(self):
         with tempfile.TemporaryDirectory() as folder:

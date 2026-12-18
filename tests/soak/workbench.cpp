@@ -138,7 +138,7 @@ void report(QJsonObject record)
 }
 
 /** @brief 固定预热和计量周期，按单调时钟绝对期限采样。短测单独标记，只验证三次轮换。 */
-void exercise(Workbench& host, const QDir& workspace, bool smoke)
+void exercise(Workbench& host, const QDir& workspace, bool smoke, bool stress)
 {
     settle(host.open(std::nullopt, workspace.path()));
     CHECK(host.desktop() && !host.workspaceOpeningError());
@@ -156,7 +156,7 @@ void exercise(Workbench& host, const QDir& workspace, bool smoke)
             if (entry.sequence > *cursor) CHECK(entry.sequence == ++*cursor);
         }
     }).value();
-    const int last = smoke ? 3 : 1500;
+    const int last = smoke ? 3 : (stress ? 300 : 1500);
     const int period = smoke ? 1000 : 60000;
     const int every = smoke ? 1 : 10;
     QElapsedTimer clock;
@@ -164,16 +164,20 @@ void exercise(Workbench& host, const QDir& workspace, bool smoke)
     qint64 warm = 0;
     for (int tick = 0; tick <= last; ++tick) {
         qint64 deadline = tick * period;
-        if (!smoke && tick == last) deadline = std::max(deadline, warm + 86401000);
+        // 强化档为整五小时。首末样本和预热分界给外部采样时钟留出余量。
+        if (stress && tick == 60) deadline += 1000;
+        if (!smoke && tick == last)
+            deadline = std::max(deadline, warm + (last - 60) * qint64(period) + 2000);
         while (clock.elapsed() < deadline) pump(static_cast<int>(std::max<qint64>(1, deadline - clock.elapsed())));
         const int round = tick % every == 0 ? tick / every : 0;
         if (round) cycle(host, work, round, workspace);
         else if (tick) work.edit();
         const auto sequence = host.writeOutput("soak minute " + std::to_string(tick)).value();
-        pump(200);
+        pump(stress ? 2000 : 200);
         auto row = snapshot(host, *cursor);
         row.insert("tick", tick);
         row.insert("smoke", smoke);
+        if (stress) row.insert("stress", true);
         row.insert("round", round);
         row.insert("log", qint64(sequence));
         const auto draft = QByteArray::fromStdString(work.expected);
@@ -199,19 +203,22 @@ int main(int argc, char** argv)
         QApplication app(argc, argv);
         app.setQuitOnLastWindowClosed(false);
         const auto args = app.arguments();
-        CHECK(args.size() == 3 && (args[1] == "--smoke" || args[1] == "--collect"));
+        CHECK(args.size() == 3 && (args[1] == "--smoke" || args[1] == "--stress" || args[1] == "--collect"));
         const bool smoke = args[1] == "--smoke";
+        const bool stress = args[1] == "--stress";
         CHECK(smoke || (app.platformName() == "windows" && sizeof(void*) == 8));
         QStandardPaths::setTestModeEnabled(true);
         app.setApplicationName("Loom-Soak-" + QUuid::createUuid().toString(QUuid::WithoutBraces));
         const QDir workspace(args[2]);
         CHECK(workspace.isAbsolute() && !workspace.exists() && QDir().mkdir(workspace.path()));
         Workbench host(true);
-        exercise(host, workspace, smoke);
+        exercise(host, workspace, smoke, stress);
         settle(host.close());
         host.scheduler->close().value();
         CHECK(host.closePhase() == ClosePhase::Closed && !host.kernel && !host.session && !host.desktop() && !host.logsOnline());
-        report({{"closed", true}, {"smoke", smoke}});
+        QJsonObject closed{{"closed", true}, {"smoke", smoke}};
+        if (stress) closed.insert("stress", true);
+        report(closed);
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
