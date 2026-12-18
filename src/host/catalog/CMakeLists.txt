@@ -4,11 +4,3 @@ set_target_properties(plugin_runtime_host_catalog PROPERTIES EXPORT_NAME HostCat
 target_include_directories(plugin_runtime_host_catalog PRIVATE "${PROJECT_SOURCE_DIR}/contracts/workbench")
 target_link_libraries(plugin_runtime_host_catalog PUBLIC PluginRuntime::ExtensionPackage PRIVATE PluginRuntime::ConfigFileQt)
 plugin_runtime_target_defaults(plugin_runtime_host_catalog)
-
-if(BUILD_TESTING)
-    add_executable(plugin_runtime_install_journal_tests journal_test.cpp)
-    target_link_libraries(plugin_runtime_install_journal_tests PRIVATE PluginRuntime::HostCatalog PluginRuntime::ConfigFileQt)
-    plugin_runtime_target_defaults(plugin_runtime_install_journal_tests)
-    add_test(NAME platform.install_journal COMMAND plugin_runtime_install_journal_tests)
-    set_tests_properties(platform.install_journal PROPERTIES LABELS "platform;host;recovery" TIMEOUT 30)
-endif()

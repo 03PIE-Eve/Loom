@@ -37,17 +37,20 @@ cmake --install build/ela-msvc-release --prefix $sdkPrefix
 
 **选择安装树。** 使用本次源码构建的安装目录，或取同一提交的 Workbench SDK artifact。发行版 2.1.0 的旧 ZIP 不含这些新增接口。当前两个版本号尚未变化，复测需另记构建提交与 ZIP 的 SHA-256。下载 ZIP 后，先用 `Get-FileHash -Algorithm SHA256 -LiteralPath $zip` 对照该次构建记录，再解压到空目录。若从源代码生成，记录 `git rev-parse HEAD` 和构建预设。
 
-**在仓库外运行。** 准备 CMake 3.21 以上、Ninja 和与 SDK 同版本的 MSVC x64 开发终端，使用动态 CRT。以下 PowerShell 命令从 Release 安装前缀根目录执行。独立工程通过精确版本导入 Core 和 Testing，构建后把配套 Core DLL 复制到示例旁。
+**在仓库外运行。** 准备 CMake 3.21 以上、Ninja 和 MSVC x64 开发终端，使用动态 CRT。用 `cl /Bv` 核对编译器版本与 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake` 中的 `PluginRuntime_SDK_COMPILER_VERSION`。相同工具集目录下的编译器补丁版本仍可能不同。以下 PowerShell 命令从含 `sdk-build.json` 的解压根目录或 Release 安装前缀根目录执行。独立工程通过精确版本导入 Core 和 Testing，构建后把配套 Core DLL 复制到示例旁。
 
 ```powershell
 $prefix = (Resolve-Path .).Path
 $demo = Join-Path $env:TEMP ("loom-demo-" + [guid]::NewGuid().ToString("N"))
-cmake -S "$prefix/share/PluginRuntime/examples/runtime" -B $demo -G Ninja -DCMAKE_BUILD_TYPE=Release "-DPluginRuntime_DIR=$prefix/lib/cmake/PluginRuntime" -DCMAKE_DISABLE_FIND_PACKAGE_Qt5=ON
+cmake -S "$prefix/share/PluginRuntime/examples/runtime" -B $demo -G Ninja '-DCMAKE_BUILD_TYPE=Release' "-DPluginRuntime_DIR=$prefix/lib/cmake/PluginRuntime" '-DCMAKE_DISABLE_FIND_PACKAGE_Qt5=ON'
+if ($LASTEXITCODE -ne 0) { throw '示例配置失败' }
 cmake --build $demo
-& "$demo/composition_demo.exe"
-if ($LASTEXITCODE -ne 0) { throw '组合示例失败' }
-& "$demo/trace_config_demo.exe"
-if ($LASTEXITCODE -ne 0) { throw '配置示例失败' }
+if ($LASTEXITCODE -ne 0) { throw '示例构建失败' }
+foreach ($exe in 'composition_demo.exe', 'trace_config_demo.exe') {
+    if (-not (Test-Path -LiteralPath "$demo/$exe" -PathType Leaf)) { throw "缺少示例程序 $exe" }
+    & "$demo/$exe"
+    if ($LASTEXITCODE -ne 0) { throw "$exe 退出码为 $LASTEXITCODE" }
+}
 ```
 
 看到 `Editor epoch 1: exporter off/on/off/on, draft preserved` 后进程以零退出。编号取自该次运行。示例先检查草稿，再发布、撤回并替换导出服务，每步核对编辑器代次。最后停止编辑器，刻意延迟保存回执，确认停止会等待保存完成，再撤回服务并核对资源。这个例子在 Kernel 内挂载插件。要生成工作台可安装的包，使用下文的 Qt UI 模板。
@@ -68,7 +71,7 @@ if ($LASTEXITCODE -ne 0) { throw '配置示例失败' }
 
 1. 生产目标链接 `PluginRuntime::Core`，引入 `<plugin_runtime/composition.hpp>`。只有测试目标需要 `PluginRuntime::Testing` 和 `<plugin_runtime/testing/fixture.hpp>`。
 2. 把插件离不开的服务写成 `ServiceInput<T>`，按参数顺序交给 `definePlugin`。例如示例的存储是强依赖。回调只在输入齐备时收到本代 `Context` 与 `ServiceRef<T>`。使用 `withService` 访问服务，借用的对象不出回调。声明输出后在激活内通过 `provide` 暂存，激活成功才对其他消费者可见。
-3. 单个同步增强使用 `observeService<T>`。服务出现时保存新引用，收到 `std::nullopt` 时撤下旧绑定。附着可能中途失败，撤销逻辑应能处理部分初始化。先检查返回值，失败时把错误交给调用者。返回的子实例可以查询、重试或提前停止。
+3. 单个同步增强使用 `observeService<T>`。先检查返回值，失败时把错误交给调用者。成功表示已创建子实例，保留它以便查询、重试或提前停止。服务起初缺席时不会触发首次通知，增强应默认关闭。服务出现时保存新引用，收到 `std::nullopt` 时撤下旧绑定。附着可能中途失败，撤销逻辑应能处理部分初始化。
 4. 多项输入或异步撤销使用 `whenServices`，传入父 Context、返回 `Task<void>` 的激活函数和各项输入。用子 Context 登记撤销，将覆盖全部在途工作的任务返回给清理回调。例如示例中 `ctx.onCleanup` 等待的保存任务属于编辑器，若改成导出专用任务，登记到导出子实例即可。避免在回调里等待自己的停止。
 5. 用定义目录验证配置。按[追踪容量示例](#只调整追踪容量)限定可原位更新的字段。其余配置沿用普通更新，等待操作目标结算，换代后重新取得服务引用。
 6. 提供自定义长期订阅时，用 `<plugin_runtime/registration.hpp>` 的 `registerOwned` 将撤销绑定到调用者，进入回调前核对注册号和准入谓词。需要延时工作时用 `<plugin_runtime/scoped_timer.hpp>` 的 `ScopedTimer::after` 或 `interval`，由实际使用方持有作用域。提前停用时请求 `close()`，核对清理回执。
@@ -78,8 +81,8 @@ if ($LASTEXITCODE -ne 0) { throw '配置示例失败' }
 | 现象 | 检查和处理 |
 | --- | --- |
 | CMake 找不到 Testing，或缺少组合头 | 确认所选前缀含 `include/plugin_runtime/composition.hpp`。核对本次安装目录、编译器完整版本和 Release 配置，换空构建目录重新配置。 |
-| 编辑器可用，增强在 Pending | 查子实例 `dependencies()` 的键、域和版本，再检查实际发布的服务。缺失服务在发布后会触发求解。 |
-| 增强在 Failed | 查 `snapshot().value().failure` 的错误和原因链。纠正类型、minor 或能力后显式调用 `retry()` 并等待稳定结果。 |
+| 编辑器可用，增强在 Pending | 查子实例 `dependencies()` 的键、域和版本。依赖的 `error` 有值且 `phase` 为 `service.missing` 时，发布匹配服务后会自动重新求解。 |
+| 增强在 Failed | 查子实例 `snapshot().value().failure` 的错误和原因链。若依赖报告 `service.type`、`service.minor` 或 `service.capability`，先纠正类型、次版本或能力，再对已静止的子实例调用 `retry()`。检查返回值，等待本次操作的 `target`，核对 `outcome` 为 `StableOutcome::Active`。首次激活失败后，`ready()` 会一直保留该次失败。 |
 | 停用后仍有工作 | 检查 `stop()` 的结果、`quiescent` 与错误列表。测试中检查 `finish()` 报告的实例、租约、effect 和计时器。释放真实阻塞源后再核对，不能以队列为空推断安全卸载。 |
 
 ## 外部消费
