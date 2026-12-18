@@ -6,7 +6,7 @@
 
 ## 接续入口
 
-1. 使用时按[配套安装](ai-plugin-installation.md)选择下表的 B 批版本。短问答只需 LLM、UI 和 Session。安装 Agent 会同时列出 Harness。需要调用普通业务能力时，再装桥、对应 P1 服务和业务插件。
+1. Loom 2.2.0 见[契约 9 版本与验收范围](ai-2.2-release.md)。复现 2.1.0 时按[配套安装](ai-plugin-installation.md#在工作台-210-安装)选择下表的 B 批版本。短问答只需 LLM、UI 和 Session。安装 Agent 会同时列出 Harness。需要调用普通业务能力时，再装桥、对应 P1 服务和业务插件。
 2. 复现时先读 [AGENTS.md](../AGENTS.md) 和[贡献指南](../CONTRIBUTING.md)，再按[验收记录](ai-p2-acceptance.md)固定提交、SDK、包摘要和模型环境。A 批用于独立交付与跨批升级对照。旧的 [1.1.0](ai-1.1.0.md) 归档仅供历史复现。
 3. 后续变更仍按仓提交、测试、审查和发布。工作台长稳与 Materials 热换版单列在[独立验证](#独立验证)，后续研究见 [P3](roadmap.md#p3-swarm-科研基础设施)。
 

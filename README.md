@@ -8,7 +8,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 ## 安装与使用
 
-**升级前请确认扩展兼容性。** Loom 2.2.0 可按需安装[五项通用服务 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0)。旧版服务 0.1.0、[AI 套件](docs/ai-plugin-installation.md)和[能力桥](docs/ai-platform-bridge.md)使用契约 8。仍需这些旧包时请保留 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)。[升级与回退指南](docs/windows-installer.md#从-210-升级)
+**升级前请确认扩展兼容性。** Loom 2.2.0 可按需安装[五项通用服务 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0)。[八个 AI 插件及可选能力桥](docs/ai-2.2-release.md)已发布契约 9 版本，LLM 相关测试暂缓。若仍依赖契约 8 的原生包，请保留 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)。[升级与回退指南](docs/windows-installer.md#从-210-升级)
 
 1. 下载 [Loom 2.2.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/Loom-2.2.0-windows-x64-setup.exe)，核对 [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/Loom-2.2.0-windows-x64-setup.exe.sha256)。[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0)
 2. 运行安装器，在开始菜单打开 **Loom**。首次启动会创建一个空工作区。也可指定目录，重开工作台时按该目录的配置恢复插件实例。
@@ -34,7 +34,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 | 哪些插件可以在线更新，发行版验证了什么 | [2.2.0 发行验收](docs/workbench-2.2-release.md) · [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
 | 如何选择和验证五项通用服务 | [版本与安装顺序](docs/extensions.md#安装与工作区) · [0.2.0 逐项验收](docs/platform-0.2-release.md) |
 | 谁负责开始页、会话、模型调用和工具授权 | [八个 AI 插件的边界](docs/ai-architecture.md) · [开始页交互](docs/ai07-start-page-ui.md) |
-| 如何选择 AI 插件，验收了哪些组合 | [P2 版本矩阵](docs/ai-implementation.md) · [实测与制品](docs/ai-p2-acceptance.md) · [能力桥设计](docs/ai-platform-bridge.md) · [模型与组合验收](docs/ai-acceptance.md) · [配套安装](docs/ai-plugin-installation.md) |
+| 如何选择 AI 插件，验收了哪些组合 | [契约 9 逐包记录](docs/ai-2.2-release.md) · [契约 8 实测与制品](docs/ai-p2-acceptance.md) · [能力桥设计](docs/ai-platform-bridge.md) · [模型与组合验收](docs/ai-acceptance.md) · [配套安装](docs/ai-plugin-installation.md) |
 
 ## 构建与参与
 

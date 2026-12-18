@@ -1,24 +1,36 @@
 # AI 配套安装、更新与卸载
 
-[八个 AI 插件](ai-architecture.md)按仓独立发布。1.1.0 的原生包对应工作台契约 7，不能装入契约 8。面向 2.1.0 的版本与实测见 [P2 矩阵](ai-implementation.md#a-线版本与工作项)和[制品核对记录](ai-p2-acceptance.md)。[组合验收](ai-acceptance.md)分别覆盖八插件独立运行和可选平台能力。桥和五项通用服务均不列为基础问答的必需配套。
+[八个 AI 插件](ai-architecture.md)和可选能力桥分仓发布，工作台安装器不含这些插件。工作台版本决定可装入的原生包。请按版本选择同一批次，勿混用契约 7、8、9 的包。AI Contracts 和 Platform Contracts 仅用于开发，无需导入。
 
-**版本范围。** 下表中的原生包使用工作台契约 8。Loom 2.2.0 与[通用服务 0.2.0](extensions.md#安装与工作区)使用契约 9，不能与下表的 AI 套件和桥混装。契约 9 的 LLM 测试暂缓。
+## 在工作台 2.2.0 安装
+
+先查[契约 9 的逐包记录与验收范围](ai-2.2-release.md)，只使用已正式发布且与工作台匹配的包。LLM 相关测试暂缓。下表列出安装依赖，版本范围含下限、不含上限。
+
+| 要用的功能 | 入口与版本 | 配套要求 |
+| --- | --- | --- |
+| 短问答 | LLM 1.6.0 | 必需 UI 和 Session，各为 `[0.14.0, 0.15.0)` |
+| 上下文压缩 | Compaction 0.6.0 | LLM 可选配套 `[0.6.0, 0.7.0)`，默认勾选，可取消 |
+| 任务编排 | Agent 0.26.0 | 必需 Harness `[0.18.0, 0.19.0)` |
+| 材料与文件 | Materials 0.5.0、Files 0.10.0 | 分别选装。读取授权快照和浏览目录分开处理 |
+| 调用业务 | Capability Bridge 0.2.0 | 在问答和编排基础上，另装 [Platform 0.2.0](extensions.md#安装与工作区) 的 Permission、Capability 与业务插件。受管操作另需 Task。按[准入规则](ai-platform-bridge.md#如何使用)开放能力 |
 
 ## 在工作台 2.1.0 安装
 
-在扩展视图选择 GitHub 安装，输入入口仓库地址并审阅配套。离线导入时，先把同一批次的 `.pluginpkg` 放入同一目录，再选入口包。AI Contracts 是开发依赖，无需导入。所有插件均在可信进程内运行。
+使用[契约 8 的 B 批正式包](ai-implementation.md#a-线版本与工作项)，[归档摘要和组合实测](ai-p2-acceptance.md)与契约 9 分开记录。LLM 1.5.0 需要 UI、Session 各 `[0.13.0, 0.14.0)`，可选 Compaction `[0.5.0, 0.6.0)`。Agent 0.25.0 需要 Harness `[0.17.0, 0.18.0)`。按需另装 Materials 0.4.0、Files 0.9.0。桥 0.1.0 配合 Platform 0.1.0 和同契约的业务插件。
 
-| 要用的功能 | 入口与配套 | 当前可接受的版本 |
-| --- | --- | --- |
-| 短问答 | [LLM 1.5.0](https://github.com/03PIE-Eve/Loom-AI-LLM)，必需 UI 和 Session | UI、Session 各 `[0.13.0, 0.14.0)` |
-| 摘要压缩 | 在 LLM 的审阅中默认勾选 Compaction，可取消或单独停用 | `[0.5.0, 0.6.0)` |
-| 任务编排 | [Agent 0.25.0](https://github.com/03PIE-Eve/Loom-AI-Agent)，必需 Harness | Harness `[0.17.0, 0.18.0)` |
-| 授权材料、目录和预览 | [Materials](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials) 与 [Files](https://github.com/03PIE-Eve/Loom-AI-Tool-Files) 各自安装 | 分别为 0.4.0、0.9.0 |
-| 调用平台能力 | [Capability Bridge 0.1.0](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge) 独立安装 | 另装 [P1 服务 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) 和业务插件，按[开放清单](ai-platform-bridge.md#如何使用)配置 |
+## 从 2.1.0 迁移与回退
+
+1. 先核对要保留的每个插件是否有契约 9 版本。缺少必需包时保留原环境。结束当前回合和在途操作，核对业务结果后从托盘退出，按[升级指南](windows-installer.md#从-210-升级)备份工作区和用户目录。另行保存自选目录中的会话历史、Harness 动作日志以及原安装器和扩展包。
+2. 工作台不会自动转换旧 DLL。安装 2.2.0 后，先用空工作区按上表重新装配并重启。确认实际运行版本后再打开原工作区，检查实例启用状态、历史位置和业务授权。未确认结果的业务操作先核对回执，避免重复执行。
+3. 需要回退时退出并隔离新版数据，按[修复与回退](windows-installer.md#修复与回退)恢复宿主、三角色、原工作区、用户目录和独立数据备份。恢复原契约 8 包后再重开，勿让旧版直接写入新版数据。迁移和回退都无需选择删除插件数据。
+
+## 选择安装来源
+
+所有原生插件在同一可信进程内运行。在扩展视图选择 GitHub 安装，输入入口仓库地址并审阅来源、版本和配套。离线安装时，先将同批 `.pluginpkg` 放在同一目录，用 PowerShell 运行 `Get-FileHash .\*.pluginpkg -Algorithm SHA256`，与对应版本的发布记录逐项核对后再选入口包。
 
 **首次使用。** 启用 LLM、UI 和 Session 后，在[「开始」页](ai07-start-page-ui.md)点击插件抽屉中间的箭头，通过模型按钮设置本机服务地址和模型，即可直接提问。缺少任一基础服务时，抽屉保留动画，隐藏会话箭头。会话历史默认保存在应用本地数据目录的 `loom-ai-session/<工作区摘要>/history`，无需预先选择文件夹。未安装增强插件或桥尚未获得可用能力时，基础对话仍可用。
 
-**更新。** 从 A 批升级时分别审阅 LLM 和 Agent 的配套更新，Files 和 Materials 单独更新。本批均声明 `restartOnly` 和 `stateTransfer=false`。运行中更新会暂存新版本，重启工作台后生效。等待工具审批时，如要停用工具插件，可先停止当前回合，避免一直等到审批结束。
+**同一契约内更新。** 分别审阅 LLM 和 Agent 的配套，Files、Materials 和桥单独更新。九个原生包均声明 `restartOnly` 和 `stateTransfer=false`。运行中更新会暂存新版本，重启工作台后生效。等待工具审批时，如要停用工具插件，可先停止当前回合，避免一直等到审批结束。
 
 ## 配套选择
 
