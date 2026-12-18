@@ -4,6 +4,8 @@ Workbench SDK 2.1.0 对应 Loom 2.1.0，包含 PluginRuntime SDK 0.5.0，使用�
 
 ## 重建既有扩展
 
+**开发分支的 Qt 插件需要重编。** 为支持[原位更新](#只调整追踪容量)，按值传递的 Context 增加了捕获修订。配套 SDK 的 CMake 助手自动生成 `toolchain.contextAbi = 2`。旧 DLL 即使版本号相同也会在加载前被拒绝。更新宿主时同步重建并替换整套 Qt 插件，回退时恢复原来的整套制品。已发布的 2.1.0 仍使用原有配套包。
+
 用 `find_package(PluginRuntime 0.5.0 EXACT CONFIG REQUIRED COMPONENTS QtUiPluginSdk)` 引用新版 SDK，通过 `plugin_runtime_add_qt_ui_plugin` 生成 Qt metadata 和工厂 IID。C++ 头文件使用 `<plugin_runtime/...>`，命名空间使用 `plugin_runtime::`。对于 Native 模块，使用 `<plugin_runtime_abi/...>` 的声明重建并导出 `plugin_runtime_module_query_v1`、`plugin_runtime_query_v1` 和所实现的可选接口。构建助手生成与产物匹配的清单、SHA-256 和 `.pluginpkg`。第三方作者可沿用既有模块和插件 ID，已有工作区按这些 ID 关联实例。
 
 当前交付面向 Windows x64、匹配 MSVC、动态 CRT 与 Qt 5.15.2 的共享 C++ 插件。安装模板的 CMakeLists 指定生产该 SDK 的精确版本。插件和实际宿主使用兼容的同一组 Core/Qt/Ui 共享库，Qt 加载器检查实际 Core 身份和 metadata。
@@ -31,7 +33,7 @@ cmake --install build/ela-msvc-release --prefix $sdkPrefix
 
 ## 先运行不依赖 Qt 的组合示例
 
-M1 开发中的 SDK 提供 [编辑器示例](../examples/runtime/composition_demo.cpp)。它在一个进程中挂载真实 Kernel、编辑器、必需的存储和可选的导出服务。测试驱动负责推进时间和队列。插件激活函数只使用公开的 Context 和服务引用。
+开发中的 SDK 提供[编辑器示例](../examples/runtime/composition_demo.cpp)和[追踪容量示例](../examples/runtime/trace_config_demo.cpp)。前者在一个进程中挂载真实 Kernel、编辑器、必需的存储和可选的导出服务。测试驱动负责推进时间和队列。插件激活函数只使用公开的 Context 和服务引用。
 
 **选择安装树。** 使用本次源码构建的安装目录，或取同一提交的 Workbench SDK artifact。发行版 2.1.0 的旧 ZIP 不含这些新增接口。当前两个版本号尚未变化，复测需另记构建提交与 ZIP 的 SHA-256。下载 ZIP 后，先用 `Get-FileHash -Algorithm SHA256 -LiteralPath $zip` 对照该次构建记录，再解压到空目录。若从源代码生成，记录 `git rev-parse HEAD` 和构建预设。
 
@@ -44,9 +46,23 @@ cmake -S "$prefix/share/PluginRuntime/examples/runtime" -B $demo -G Ninja -DCMAK
 cmake --build $demo
 & "$demo/composition_demo.exe"
 if ($LASTEXITCODE -ne 0) { throw '组合示例失败' }
+& "$demo/trace_config_demo.exe"
+if ($LASTEXITCODE -ne 0) { throw '配置示例失败' }
 ```
 
 看到 `Editor epoch 1: exporter off/on/off/on, draft preserved` 后进程以零退出。编号取自该次运行。示例先检查草稿，再发布、撤回并替换导出服务，每步核对编辑器代次。最后停止编辑器，刻意延迟保存回执，确认停止会等待保存完成，再撤回服务并核对资源。这个例子在 Kernel 内挂载插件。要生成工作台可安装的包，使用下文的 Qt UI 模板。
+
+### 只调整追踪容量
+
+第二个程序输出 `Trace epoch 1: 512 -> 4 -> 8, retained 9..12, listener closed`。它从第一次发布起一直使用同一个服务引用。写入 1–12 后，容量从 512 缩到 4，只剩 9–12。扩到 8 时已淘汰的记录不会重新出现。尝试 0、513、小数或一次同时改动容量和模式，示例会核对请求被拒绝、运行修订和记录均不变。再写入 13，只增加一条。继续写入到 18，缓冲只保留 11–18。停止实例后监听数归零。
+
+这个[追踪缓冲](../examples/runtime/trace_buffer.hpp)只接受示例约定的规范文本。必填的 `maxRecords` 是 1–512 的整数，可选的 `mode` 取 `full` 或 `brief`。独立调用时按 `{"maxRecords":4,"mode":"brief"}` 的顺序和格式传入。工作区配置则由 Loader 解析 YAML 并规范化。
+
+1. 在激活时解析 `ctx.config()`。用 `ctx.bindConfig<History>` 登记初始值和本代唯一的准备函数。准备函数接收旧值、原配置和候选配置。它先校验完整输入，再复制历史并在副本上裁剪。失败时直接返回错误。不要修改在线对象、发起 I/O、等待任务或登记新资源。
+2. 用 `ConfigCell<History>` 连接服务与订阅。每次业务调用在 owner 线程调用一次 `read()`，检查非空并在该次调用内保留所得指针。提交后新调用取得新值，旧调用仍持有原值。过期、冻结或线程不符时读取会返回空指针。旧 `Context::config()` 和通过该上下文登记的清理快照保留捕获时的配置。要同时读取当前生效值和修订，使用 `ctx.runningConfig()`。
+3. 独立宿主只在已激活实例上调用 `instance.updateInPlace(R"({"maxRecords":4})", expectedRevision)`。期望修订取自该实例的快照。成功后核对操作回执中的新修订和原代次。请求过期时先重读快照再决定是否继续。普通 `update` 仍会换代。
+
+工作区管理的实例由配置会话驱动。宿主把 `maxRecords` 列入定义目录的 `inPlaceFields`，在接受目标前使用同一验证函数。仅容量变化时可原位应用。同时变动模式时整份配置走换代，身份、域或依赖变化则重建。目标已接受但准备失败时，查看运行回执中的错误，旧值保持生效。保存冲突时磁盘仍是原内容，重新确认磁盘基线后再保存。重开工作区使用磁盘上的值。示例中的容量字段只用于受控试点。
 
 ### 从示例改成自己的插件
 
@@ -54,7 +70,7 @@ if ($LASTEXITCODE -ne 0) { throw '组合示例失败' }
 2. 把插件离不开的服务写成 `ServiceInput<T>`，按参数顺序交给 `definePlugin`。例如示例的存储是强依赖。回调只在输入齐备时收到本代 `Context` 与 `ServiceRef<T>`。使用 `withService` 访问服务，借用的对象不出回调。声明输出后在激活内通过 `provide` 暂存，激活成功才对其他消费者可见。
 3. 单个同步增强使用 `observeService<T>`。服务出现时保存新引用，收到 `std::nullopt` 时撤下旧绑定。附着可能中途失败，撤销逻辑应能处理部分初始化。先检查返回值，失败时把错误交给调用者。返回的子实例可以查询、重试或提前停止。
 4. 多项输入或异步撤销使用 `whenServices`，传入父 Context、返回 `Task<void>` 的激活函数和各项输入。用子 Context 登记撤销，将覆盖全部在途工作的任务返回给清理回调。例如示例中 `ctx.onCleanup` 等待的保存任务属于编辑器，若改成导出专用任务，登记到导出子实例即可。避免在回调里等待自己的停止。
-5. 使用 `ctx.config()` 读取本代配置。定义目录负责验证 schema。直接调用实例的 `update` 需要提供观察到的修订号，并等待返回操作的目标结果。活动实例可能换代，必须重新取得服务引用。M2 的兼容配置原位提交尚未开放。
+5. 用定义目录验证配置。按[追踪容量示例](#只调整追踪容量)限定可原位更新的字段。其余配置沿用普通更新，等待操作目标结算，换代后重新取得服务引用。
 6. 提供自定义长期订阅时，用 `<plugin_runtime/registration.hpp>` 的 `registerOwned` 将撤销绑定到调用者，进入回调前核对注册号和准入谓词。需要延时工作时用 `<plugin_runtime/scoped_timer.hpp>` 的 `ScopedTimer::after` 或 `interval`，由实际使用方持有作用域。提前停用时请求 `close()`，核对清理回执。
 
 ### 定位增强没有生效的原因

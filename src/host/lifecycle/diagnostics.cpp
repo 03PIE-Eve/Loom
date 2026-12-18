@@ -18,7 +18,7 @@ template<class Enum, std::size_t N> const char* label(Enum value, const char* co
 constexpr const char* events[] = {
     "Mounted", "Waiting", "Activating", "Activated", "Failed", "Retiring", "CleanupFailed", "Disposed",
     "BindingStaged", "BindingHeld", "BindingPublished", "BindingRetiring", "BindingReleased",
-    "LeaseAcquired", "LeaseReleased", "RolledBack"
+    "LeaseAcquired", "LeaseReleased", "RolledBack", "ConfigApplied"
 };
 constexpr const char* actions[] = {
     "Configuration", "Installation", "Replacement", "Recovery", "Uninstall", "Enable", "Disable", "Recreate"

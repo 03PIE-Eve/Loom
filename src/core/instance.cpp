@@ -21,6 +21,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <typeindex>
 #include <utility>
 #include <variant>
@@ -60,6 +61,15 @@ struct ActiveContextWaiter {
     Epoch after;
     Promise<Context> promise;
 };
+/** @brief 仅在显式登记的代次保存运行值。读取端弱引用，不延长旧代回调的寿命。 */
+struct ConfigBinding {
+    std::weak_ptr<InstanceControl> instance;
+    Epoch epoch;
+    ConfigValue value;
+    ConfigPrepare prepare;
+    bool claimed = false;
+};
+
 /** @brief owner 线程单写的实例控制块；投递失败时保守固定所有权。 */
 struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     std::shared_ptr<IScheduler> scheduler;
@@ -80,6 +90,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     Epoch targetEpoch = 0;
     ConfigRevision revision = 1;
     std::string config;
+    std::shared_ptr<ConfigBinding> configBinding;
     bool retiring = false;
     bool failed = false;
     bool queued = false;
@@ -115,7 +126,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     std::weak_ptr<const StateAdmission> stateReceipt;
     Epoch stateReceiptEpoch = 0;
     std::optional<EpochState> epochState;
-    bool stateCalling = false, retireDeferred = false;
+    bool callbackActive = false, retireDeferred = false;
 
     /** @brief 两类投递故障都永久进入诊断，丢弃通知不能覆盖同时到达的清理故障。 */
     bool deliveryBlocked() const noexcept
@@ -150,28 +161,28 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     }
 
     /** @brief 回调期间关闭准入但延后实际资源释放，返回后拒收重入失效的结果。 */
-    template <class F> auto stateCall(F action) -> decltype(action())
+    template <class F> auto guardedCall(F action, const char* phase = "instance.state") -> decltype(action())
     {
         using Output = decltype(action());
-        if (stateCalling)
-            return Output::failure(makeError(ErrorCode::ContextClosing, "state callback already in progress"));
+        if (callbackActive)
+            return Output::failure(makeError(ErrorCode::ContextClosing, "instance callback already in progress"));
         const auto captured = epoch;
-        stateCalling = true;
+        callbackActive = true;
         auto result = [&]() -> Output {
             try {
                 return action();
             } catch (...) {
-                auto error = makeError(ErrorCode::CallbackFailed, "state callback threw");
-                error.phase = "instance.state";
+                auto error = makeError(ErrorCode::CallbackFailed, "instance callback threw");
+                error.phase = phase;
                 error.instance = id;
                 return Output::failure(std::move(error));
             }
         }();
-        stateCalling = false;
+        callbackActive = false;
         if (std::exchange(retireDeferred, false))
             retire();
         if (captured != epoch || stopping || retiring || dirty || deliveryBlocked() || !scheduler->isOpen())
-            return Output::failure(makeError(ErrorCode::ContextClosing, "state callback invalidated"));
+            return Output::failure(makeError(ErrorCode::ContextClosing, "instance callback invalidated"));
         return result;
     }
 
@@ -181,6 +192,39 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         if (!own.hasValue())
             return own;
         return services ? services->replacementProviderAccess(id) : Result<void>::success();
+    }
+
+    /** @brief 普通更新、原位更新和重试共用所属线程、换版、清理与修订门禁。 */
+    Result<void> changeAccess(ConfigRevision expectedRevision, bool revise)
+    {
+        if (!scheduler->isCurrentThread()) return Result<void>::failure(makeError(ErrorCode::WrongThread, "update requires owner thread"));
+        auto allowed = mutationAccess();
+        if (!allowed.hasValue())
+            return Result<void>::failure(allowed.error());
+        if (services) {
+            auto contract = services->replacementContractAccess(runtime, dependencies, declarations, realms);
+            if (!contract.hasValue())
+                return Result<void>::failure(contract.error());
+        }
+        if (stopping) return Result<void>::failure(makeError(ErrorCode::InstanceDisposed, "instance terminated"));
+        if (!scheduler->isOpen()) return Result<void>::failure(makeError(ErrorCode::SchedulerClosed, "scheduler closed"));
+        if (retirementFailure) return Result<void>::failure(makeError(ErrorCode::CleanupFailed, "old resources or children not released"));
+        // 等待下游退出期间只能观察已启动的清理，不能用查询提前启动 close。
+        if (retiring && scope.snapshot().value().closing) {
+            auto report = scope.close().tryResult();
+            if (report && report->hasValue() && !report->value().quiescent)
+                return Result<void>::failure(makeError(ErrorCode::CleanupFailed, "old resources not released"));
+        }
+        if (expectedRevision != revision) return Result<void>::failure(makeError(ErrorCode::ConfigConflict, "revision mismatch"));
+        if (revise && revision == std::numeric_limits<ConfigRevision>::max()) return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "revision exhausted"));
+        return Result<void>::success();
+    }
+
+    /** @brief 激活回执完成后才允许原位准备；准备或状态回调中不能嵌套提交。 */
+    bool configurable() const
+    {
+        return state == InstanceState::Active && configBinding && !callbackActive && !quarantined() &&
+               target.task().isReady() && business(epoch).hasValue();
     }
 
     /** @brief 在更改修订前终结上一目标，调用者已取得的回执保留原结果。 */
@@ -434,6 +478,12 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     {
         activation.reset();
         epochState.reset();
+        if (configBinding) {
+            // 外线程可能短暂锁定弱句柄，运行值和回调仍必须在 owner 线程释放。
+            configBinding->prepare = {};
+            configBinding->value.reset();
+            configBinding.reset();
+        }
         for (const auto& output : outputs) {
             auto released = output.release();
             if (!released.hasValue()) {
@@ -477,7 +527,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     {
         LifecycleTurn turn(journal());
         if (retiring) return;
-        if (stateCalling) {
+        if (callbackActive) {
             retireDeferred = true;
             return;
         }
@@ -590,7 +640,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     void start()
     {
         LifecycleTurn turn(journal());
-        if (stopping || retiring || !dirty) return;
+        if (stopping || retiring || callbackActive || !dirty) return;
         if (!replacementAllowsActivation(replacement, services ? services->publication_ : nullptr))
             return;
         if (services && !services->replacementContractAccess(runtime, dependencies, declarations, realms).hasValue())
@@ -656,10 +706,10 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         auto self = shared_from_this();
         auto accepted = scope.effect(
             [self, captured](EffectSetupContext) {
-                auto prepared = self->stateCall([&] { return self->epochState->prepare(); });
+                auto prepared = self->guardedCall([&] { return self->epochState->prepare(); });
                 if (!prepared.hasValue())
                     return failedTask(prepared.error());
-                return (*self->activate)(Context(self, captured, self->config, self->realms));
+                return (*self->activate)(Context(self, captured, self->revision, self->config, self->realms));
             },
             "instance.activation");
         if (!accepted.hasValue()) { failure.emplace(accepted.error()); ready.reject(accepted.error()); stop(); return; }
@@ -698,7 +748,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
                 const auto waiting = self->activeContexts;
                 std::optional<Context> published;
                 if (!waiting.empty())
-                    published.emplace(Context(self, captured, self->config, self->realms));
+                    published.emplace(Context(self, captured, self->revision, self->config, self->realms));
                 self->ready.resolve();
                 self->active->resolve(ActiveReport{self->id, captured, self->revision});
                 self->target.resolve(StableReport{StableOutcome::Active, self->revision, captured});
@@ -734,7 +784,7 @@ Result<void> Context::state(StateParticipant participant) const
         return allowed;
     if (self->state != InstanceState::Loading || !self->epochState)
         return Result<void>::failure(makeError(ErrorCode::InvalidArgument, "state registration requires activation"));
-    auto bound = self->stateCall([&] { return self->epochState->bind(std::move(participant)); });
+    auto bound = self->guardedCall([&] { return self->epochState->bind(std::move(participant)); });
     if (!bound.hasValue())
         self->provisionError.emplace(bound.error());
     return bound;
@@ -766,7 +816,7 @@ Result<std::optional<StateSnapshot>> detail::InstanceStateAccess::capture(const 
         at->second.control_ != self || self->replacement.lock() != claim || self->state != InstanceState::Active ||
         self->stopping || self->retiring || self->dirty || self->deliveryBlocked() || !self->epochState)
         return Output::failure(makeError(ErrorCode::ContextClosing, "state capture requires a frozen active member"));
-    auto captured = self->stateCall([&] { return self->epochState->capture(); });
+    auto captured = self->guardedCall([&] { return self->epochState->capture(); });
     if (!captured.hasValue())
         return captured;
     auto current = claim->check();
@@ -951,7 +1001,7 @@ Result<Context> Context::isolate(std::string name, RealmId realm) const
     if (!self->services || !self->services->containsRealm(realm)) return Result<Context>::failure(makeError(ErrorCode::InvalidArgument, "foreign realm"));
     auto derived = realms_.isolate(std::move(name), realm);
     if (!derived.hasValue()) return Result<Context>::failure(derived.error());
-    return Result<Context>::success(Context(control_, epoch_, config_, derived.value()));
+    return Result<Context>::success(Context(control_, epoch_, revision_, config_, derived.value()));
 }
 /** @brief 托管输出也受本代业务权限检查，停止后不得新增绑定。 */
 Result<BindingId> Context::provideErased(ServiceKey key, std::shared_ptr<void> object, std::type_index type) const
@@ -1051,6 +1101,41 @@ Result<std::shared_ptr<detail::CommittedLease>> Context::consumeErased(const Ser
     return control->commit(registry, realms_.resolve(key), type);
 }
 
+detail::ConfigValue detail::readConfig(const std::weak_ptr<ConfigBinding>& source)
+{
+    auto binding = source.lock();
+    if (!binding) return {};
+    auto control = binding->instance.lock();
+    if (!control || !control->business(binding->epoch).hasValue()) return {};
+    return binding->value;
+}
+
+Result<std::weak_ptr<detail::ConfigBinding>>
+Context::bindConfigErased(detail::ConfigValue initial, detail::ConfigPrepare prepare) const
+{
+    using Output = Result<std::weak_ptr<detail::ConfigBinding>>;
+    const auto control = control_.lock();
+    if (!control) return Output::failure(makeError(ErrorCode::StaleContext, "instance expired"));
+    const auto allowed = control->business(epoch_);
+    if (!allowed.hasValue()) return Output::failure(allowed.error());
+    if (control->state != InstanceState::Loading || control->configBinding)
+        return Output::failure(makeError(ErrorCode::ConfigConflict, "configuration can only be bound once during activation"));
+    control->configBinding = std::make_shared<detail::ConfigBinding>(
+        detail::ConfigBinding{control_, epoch_, std::move(initial), std::move(prepare)});
+    return Output::success(control->configBinding);
+}
+
+Result<RunningConfig> Context::runningConfig() const
+{
+    const auto control = control_.lock();
+    if (!control) return Result<RunningConfig>::failure(makeError(ErrorCode::StaleContext, "instance expired"));
+    auto allowed = control->business(epoch_);
+    if (!allowed.hasValue()) return Result<RunningConfig>::failure(allowed.error());
+    if (control->state != InstanceState::Loading && control->state != InstanceState::Active)
+        return Result<RunningConfig>::failure(makeError(ErrorCode::ContextClosing, "configuration is not active"));
+    return Result<RunningConfig>::success({control->revision, control->config});
+}
+
 /** @brief 检查清理调用窗口和线程，不允许异步清理结束后复用旧能力。 */
 Result<CleanupSnapshot> CleanupContext::snapshot() const
 {
@@ -1068,7 +1153,7 @@ Result<EffectToken> Context::onCleanup(InstanceCleanup cleanup, std::string labe
     auto control = control_.lock();
     if (!control) return Result<EffectToken>::failure(makeError(ErrorCode::StaleContext, "instance context expired"));
     if (!control->scheduler->isCurrentThread()) return Result<EffectToken>::failure(makeError(ErrorCode::WrongThread, "cleanup registration requires owner thread"));
-    const CleanupSnapshot snapshot{control->id, control->runtime, epoch_, control->revision, config_};
+    const CleanupSnapshot snapshot{control->id, control->runtime, epoch_, revision_, config_};
     std::weak_ptr<IScheduler> scheduler = control->scheduler;
     return effect([cleanup = std::move(cleanup), snapshot, scheduler](EffectSetupContext setup) {
         auto added = setup.addCleanup([cleanup, snapshot, scheduler] {
@@ -1381,26 +1466,8 @@ Result<EffectToken> Context::effect(EffectSetup setup, std::string label) const
 Result<OperationHandle> Instance::change(std::string config, ConfigRevision expectedRevision, bool revise) const
 {
     auto& c = *control_;
-    if (!c.scheduler->isCurrentThread()) return Result<OperationHandle>::failure(makeError(ErrorCode::WrongThread, "update requires owner thread"));
-    auto allowed = control_->mutationAccess();
-    if (!allowed.hasValue())
-        return Result<OperationHandle>::failure(allowed.error());
-    if (c.services) {
-        auto contract = c.services->replacementContractAccess(c.runtime, c.dependencies, c.declarations, c.realms);
-        if (!contract.hasValue())
-            return Result<OperationHandle>::failure(contract.error());
-    }
-    if (c.stopping) return Result<OperationHandle>::failure(makeError(ErrorCode::InstanceDisposed, "instance terminated"));
-    if (!c.scheduler->isOpen()) return Result<OperationHandle>::failure(makeError(ErrorCode::SchedulerClosed, "scheduler closed"));
-    if (c.retirementFailure) return Result<OperationHandle>::failure(makeError(ErrorCode::CleanupFailed, "old resources or children not released"));
-    // 等待下游退出期间只能观察已启动的清理，不能用查询提前启动 close。
-    if (c.retiring && c.scope.snapshot().value().closing) {
-        auto report = c.scope.close().tryResult();
-        if (report && report->hasValue() && !report->value().quiescent)
-            return Result<OperationHandle>::failure(makeError(ErrorCode::CleanupFailed, "old resources not released"));
-    }
-    if (expectedRevision != c.revision) return Result<OperationHandle>::failure(makeError(ErrorCode::ConfigConflict, "revision mismatch"));
-    if (revise && c.revision == std::numeric_limits<ConfigRevision>::max()) return Result<OperationHandle>::failure(makeError(ErrorCode::InvalidArgument, "revision exhausted"));
+    auto allowed = c.changeAccess(expectedRevision, revise);
+    if (!allowed.hasValue()) return Result<OperationHandle>::failure(allowed.error());
     c.newOperation();
     if (revise) ++c.revision;
     c.config = std::move(config);
@@ -1417,6 +1484,82 @@ Result<OperationHandle> Instance::change(std::string config, ConfigRevision expe
 Result<OperationHandle> Instance::update(std::string config, ConfigRevision expectedRevision) const
 { return change(std::move(config), expectedRevision, true); }
 
+Result<bool> Instance::supportsInPlace() const
+{
+    const auto allowed = checkMutation();
+    if (!allowed.hasValue()) return Result<bool>::failure(allowed.error());
+    return Result<bool>::success(control_->configurable());
+}
+
+Result<OperationHandle> Instance::updateInPlace(std::string config, ConfigRevision expectedRevision) const
+{
+    return applyInPlace(std::move(config), expectedRevision, {}, nullptr);
+}
+
+Result<OperationHandle> detail::InstanceOwnershipAccess::updateInPlace(
+    const Instance& instance, const std::shared_ptr<const InstanceOwnerIdentity>& owner, std::string config,
+    ConfigRevision expected, std::string& recorded)
+{
+    if (!owner) return Result<OperationHandle>::failure(makeError(ErrorCode::InvalidArgument, "missing configuration owner"));
+    return instance.applyInPlace(std::move(config), expected, owner, &recorded);
+}
+
+Result<OperationHandle> Instance::applyInPlace(std::string config, ConfigRevision expectedRevision,
+    const std::shared_ptr<const detail::InstanceOwnerIdentity>& owner, std::string* recorded) const
+{
+    using Output = Result<OperationHandle>;
+    const auto control = control_;
+    if (!control) return Output::failure(makeError(ErrorCode::InvalidArgument, "instance moved from"));
+    auto& c = *control;
+    const auto check = [&]() -> Result<void> {
+        auto allowed = c.changeAccess(expectedRevision, true);
+        if (!allowed.hasValue()) return allowed;
+        if (owner != c.hostOwner || (recorded && *recorded != c.config) || !c.configurable())
+            return Result<void>::failure(makeError(ErrorCode::ConfigConflict, "instance cannot apply configuration in place"));
+        return Result<void>::success();
+    };
+    auto allowed = check();
+    if (!allowed.hasValue()) return Output::failure(allowed.error());
+    if (config == c.config) return operation();
+
+    const auto captured = c.epoch;
+    detail::LifecycleTurn turn(c.journal());
+    const auto previousOperation = c.operationId;
+    const auto binding = c.configBinding;
+    const auto previous = c.config;
+    binding->claimed = false;
+    auto candidate = c.guardedCall([&] {
+        return binding->prepare(binding->value.get(), previous, config);
+    }, "instance.config.prepare");
+    if (!candidate.hasValue()) return Output::failure(candidate.error());
+
+    auto value = std::move(candidate).value();
+    // 未发布的回执没有观察者。分配、完成及准备驱动记录全部发生在最后一次复核前。
+    const auto next = detail::nextOperationId();
+    const auto revision = expectedRevision + 1;
+    Promise<StableReport> target;
+    target.resolve(StableReport{StableOutcome::Active, revision, captured});
+    auto receipt = Output::success({revision, target.task(), next, c.id});
+    std::string mirror = recorded ? config : std::string{};
+    auto confirmed = check();
+    if (!confirmed.hasValue()) return Output::failure(confirmed.error());
+    if (c.epoch != captured || c.operationId != previousOperation || c.configBinding != binding || binding->claimed)
+        return Output::failure(makeError(ErrorCode::ConfigConflict, "configuration source changed during preparation"));
+
+    // 只有无失败的值切换。旧值与旧 Promise 在离开此区后才释放。
+    static_assert(std::is_nothrow_swappable_v<Promise<StableReport>>);
+    [&]() noexcept {
+        binding->value.swap(value);
+        c.config.swap(config);
+        if (recorded) recorded->swap(mirror);
+        c.revision = revision;
+        c.operationId = next;
+        std::swap(c.target, target);
+    }();
+    c.record(LifecycleKind::ConfigApplied);
+    return receipt;
+}
+
 Result<void> Instance::checkMutation() const
 {
     if (!control_)
@@ -1430,6 +1573,8 @@ Result<void> Instance::checkMutation() const
 void Instance::setReplacement(const std::shared_ptr<detail::ReplacementScopeControl>& claim) const
 {
     control_->replacement = claim;
+    // 同步回调内即使已解除换版占用，也不能再发布占用前准备的值。
+    if (control_->configBinding) control_->configBinding->claimed = true;
 }
 void Instance::clearReplacement(const std::shared_ptr<detail::ReplacementScopeControl>& claim) const
 {
@@ -1444,7 +1589,7 @@ void Instance::resumeReplacement() const
                                             control->services ? control->services->publication_ : nullptr)) {
         if (control->state == InstanceState::Active && control->business(control->epoch).hasValue()) {
             const auto waiting = control->activeContexts;
-            control->publishContext(Context(control, control->epoch, control->config, control->realms), control->epoch,
+            control->publishContext(Context(control, control->epoch, control->revision, control->config, control->realms), control->epoch,
                                     waiting);
         }
         if (control->dirty)
@@ -1708,7 +1853,7 @@ Task<Context> Instance::whenActiveAfter(Epoch afterEpoch) const
     Promise<Context> result;
     if (control.state == InstanceState::Active && control.epoch > afterEpoch &&
         control.business(control.epoch).hasValue())
-        result.resolve(Context(control_, control.epoch, control.config, control.realms));
+        result.resolve(Context(control_, control.epoch, control.revision, control.config, control.realms));
     else
         control.activeContexts.push_back({afterEpoch, result});
     return result.task();

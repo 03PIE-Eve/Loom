@@ -32,7 +32,7 @@ public:
             throw std::logic_error("configuration draft was moved from");
         return *candidate_;
     }
-    /** @brief 目标间差异仅用于审阅，不当作驱动执行计划。 */
+    /** @brief 目标间差异及当前驱动的预计动作。重试时即使目标未变，运行配置仍可能需要更新。 */
     const PlanPreview& changes() const { return changes_; }
     /** @brief 接受时再次检查此修订。 */
     std::uint64_t baseRevision() const { return changes_.baseDesiredRevision; }

@@ -83,14 +83,14 @@ private:
 /** @brief 校验版本、标识、模块引用、兄弟 id、依赖及限额；不读文件、不调用插件。 */
 Result<DocumentCandidate> validateDocument(const Document& document, ConfigurationLimits limits = {});
 /** @brief 差异预览的运行意图；NoOp 仍可能包含禁用条目的目标数据变化。 */
-enum class ChangeKind { NoOp, Add, Remove, Disable, Restart, Recreate };
+enum class ChangeKind { NoOp, Add, Remove, Disable, Restart, Recreate, InPlace };
 /** @brief 预览中的独立条目行；desiredChanged 区分目标变化与祖先重建带来的动作。 */
 struct EntryChange {
     std::string path;
     ChangeKind kind = ChangeKind::NoOp;
     bool desiredChanged = false;
 };
-/** @brief 两份目标结构的预览，不是可以直接执行的计划或真实运行状态。 */
+/** @brief 目标差异及动作预览。会话按当前运行记录细化动作，接受后仍须重新规划。 */
 struct PlanPreview {
     std::uint64_t baseDesiredRevision = 0;
     bool modulesChanged = false;

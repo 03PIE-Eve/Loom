@@ -2,6 +2,7 @@
  * @brief 声明内置插件的多代实例、配置操作及弱生命周期上下文。
  */
 #pragma once
+#include <plugin_runtime/config_cell.hpp>
 #include <plugin_runtime/effect.hpp>
 #include <plugin_runtime/migration_state.hpp>
 #include <plugin_runtime/service.hpp>
@@ -116,6 +117,30 @@ public:
     }
     /** @brief 获取当前上下文捕获的配置副本，不读取新代配置。 */
     const std::string& config() const noexcept { return config_; }
+    /** @brief 在本代业务有效时读取最新的生效修订和配置，config() 仍返回捕获时的值。 */
+    Result<RunningConfig> runningConfig() const;
+    /**
+     * @brief 在 Loading 时为本代登记唯一的原位准备函数。普通 update 仍会换代。
+     * @param initial 从本代配置得到的初始值。
+     * @param prepare 只读旧值、旧配置和候选配置，验证完整差异后返回独立的新值或错误。
+     * 禁止修改在线资源、等待或执行外部 I/O。提交区只交换值的所有权。
+     */
+    template<class T> Result<ConfigCell<T>> bindConfig(T initial, typename ConfigCell<T>::Prepare prepare) const
+    {
+        if (!prepare)
+            return Result<ConfigCell<T>>::failure(makeError(ErrorCode::InvalidArgument, "missing configuration callback"));
+        auto binding = bindConfigErased(std::make_shared<T>(std::move(initial)),
+            [prepare = std::move(prepare)](const void* value, const std::string& previous,
+                                           const std::string& next) mutable {
+                using Output = Result<detail::ConfigValue>;
+                Result<T> prepared = prepare(*static_cast<const T*>(value), previous, next);
+                if (!prepared.hasValue()) return Output::failure(prepared.error());
+                return Output::success(std::make_shared<T>(std::move(prepared).value()));
+            });
+        using Output = Result<ConfigCell<T>>;
+        if (!binding.hasValue()) return Output::failure(binding.error());
+        return Output::success(ConfigCell<T>(binding.value()));
+    }
     /** @brief 在当前激活仍有效时登记 effect；停止后拒绝新资源。 */
     Result<EffectToken> effect(EffectSetup setup, std::string label = "anonymous") const;
     /** @brief 登记独立清理组；清理中只能使用 CleanupContext，不获得激活上下文。 */
@@ -173,11 +198,14 @@ private:
     friend class ReplacementBuilder;
     Result<Instance> injectWithState(const Runtime&, std::string, std::vector<ServiceRequirement>,
                                      std::optional<StateSnapshot>, std::shared_ptr<detail::StateAdmission>) const;
+    /** @brief 与激活上下文同代，准备回调和初值由实例持有到退役。 */
+    Result<std::weak_ptr<detail::ConfigBinding>> bindConfigErased(detail::ConfigValue, detail::ConfigPrepare) const;
     /** @brief 捕获实例的弱引用，不延长实例生命周期。 */
-    explicit Context(std::weak_ptr<detail::InstanceControl> control, Epoch epoch, std::string config, RealmMap realms = {})
-        : control_(std::move(control)), epoch_(epoch), config_(std::move(config)), realms_(std::move(realms)) {}
+    explicit Context(std::weak_ptr<detail::InstanceControl> control, Epoch epoch, ConfigRevision revision, std::string config, RealmMap realms = {})
+        : control_(std::move(control)), epoch_(epoch), revision_(revision), config_(std::move(config)), realms_(std::move(realms)) {}
     std::weak_ptr<detail::InstanceControl> control_;
     Epoch epoch_;
+    ConfigRevision revision_;
     std::string config_;
     RealmMap realms_;
 };
@@ -318,6 +346,10 @@ public:
                           std::optional<StateSnapshot> state = {});
     /** @brief 在期望修订匹配时替换目标配置；返回独立稳定结果观察句柄。 */
     Result<OperationHandle> update(std::string config, ConfigRevision expectedRevision) const;
+    /** @brief 本代是否已登记原位能力且处于可用的 Active 状态，实际提交仍需复核。 */
+    Result<bool> supportsInPlace() const;
+    /** @brief 对独立实例显式请求原位更新。失败时不自动换代。配置会话拥有的实例由驱动提交。 */
+    Result<OperationHandle> updateInPlace(std::string config, ConfigRevision expectedRevision) const;
     /** @brief 对失败且已静止的实例重新激活，保留配置修订并分配新操作。 */
     Result<OperationHandle> retry() const;
     /** @brief 获取当前操作，包括 mount 的初始操作；仅 owner 线程使用。 */
@@ -361,6 +393,9 @@ private:
     ReplacementInput captureReplacementInput(InstanceId parent) const;
     Task<CleanupReport> stopForReplacement(const std::shared_ptr<detail::ReplacementScopeControl>& claim) const;
     Task<CleanupReport> stopForShutdown() const;
+    /** @brief 按真实归属复核，宿主记录和 Core 值同时交换。 */
+    Result<OperationHandle> applyInPlace(std::string config, ConfigRevision expectedRevision,
+        const std::shared_ptr<const detail::InstanceOwnerIdentity>& owner, std::string* recorded) const;
     /** @brief 接受配置替换或重试，区分配置修订与操作标识。 */
     Result<OperationHandle> change(std::string config, ConfigRevision expectedRevision, bool revise) const;
     /** @brief 持有实例共享控制块，句柄析构不执行异步停止。 */

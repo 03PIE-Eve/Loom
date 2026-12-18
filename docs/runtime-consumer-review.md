@@ -26,7 +26,7 @@
 2. 调用 `instance.update("4", first.revision)`，排空队列，核对 `target` 返回 Active。实测实例编号不变，代次 1 → 2，旧引用失效，新服务历史为空。该结果重现了普通更新会丢失本代内存状态的问题。
 3. 写入 13–18，使用第一次的修订请求容量 8。实测返回 `ConfigConflict`，代次和修订不变，仍保留 15–18。`finish()` 成功。
 
-M2-06 的目标另行验证。兼容的原位更新应在 512 → 4 → 8 后两次均保留 9–12，拒绝 0、513 和非整数后仍保持记录和运行修订。普通更新的结果不能计入这项验收。
+[M2-06 的独立试点](runtime-configuration.md)另行验证。兼容的原位更新在 512 → 4 → 8 后两次均保留 9–12，拒绝 0、513 和非整数后仍保持记录和运行修订。普通更新的结果不能计入这项验收。
 
 跨域和拒投分别用 [sdk.composition_contracts](../tests/unit/composition.cpp) 与 [sdk.fixture](../tests/sdk/fixture/main.cpp) 复核。外域同名服务的租约始终为零。调度器拒投后返回 `SchedulerClosed`，用户回调未执行。仍有租约和未完成的清理时，夹具报告阻塞资源，解除后才能正常结束。
 
@@ -60,13 +60,26 @@ g++ -std=c++17 -O1 -DNDEBUG -Wall -Wextra -Wpedantic -Werror \
 - 另运行组合测试的 observer、incompatible、forward、reverse、contracts、declarations，注册测试和受控缓冲。连同两个版本的编辑器及夹具，共 11 次进程执行均正常退出。
 - 去掉 Testing 包含目录后，编译在夹具头失败。另用强制包含的包装头逐次模拟单个 API 改名，不修改 SDK。编辑器在 `definePlugin`、`observeService` 两处分别编译失败，夹具在 `registerOwned`、`ScopedTimer::interval` 两处分别编译失败。四项为本地负例。
 
-### 验收仍缺的证据
+### 教程验收进展
 
-- **A**　[安装树脚本](../tests/sdk/installed_core_consumer.cmake)将夹具与安装包中的编辑器分别配置、构建和执行。50112636513 的 Windows 通过日志截断于编译阶段，基线只记录了 cmake.exe 的可执行文件摘要。独立开发者仍需用含新版示例的同一构建按[指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)复现，保留构建提交、包或安装树摘要、编译器完整版本、Core DLL 摘要、程序输出和退出码。
-- **B**　上述安装检查覆盖组合示例和夹具。完成 M2-06 后，还须补充配置教程并从干净安装树复跑，验证拒绝更新时原有记录和修订均保持不变。
+- **A**　[安装树脚本](../tests/sdk/installed_core_consumer.cmake)将夹具与安装包中的编辑器、追踪示例分别配置、构建和执行。50112636513 的 Windows 通过日志截断于编译阶段，基线只记录了 cmake.exe 的可执行文件摘要。独立开发者仍需用含新版示例的同一构建按[指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)复现，保留构建提交、包或安装树摘要、编译器完整版本、Core DLL 摘要、程序输出和退出码。
+- **B**　M1 的安装检查覆盖组合示例和夹具。M2-06 已增加[原位配置教程](sdk-consumer.md#只调整追踪容量)，在独立安装树中复验拒绝更新时原有记录和修订均保持不变。详见[本轮复验](runtime-progress.md#配置复验)。
 
 ## M2 候选安装文件对照
 
 [工作台 SDK 运行 50124961069](https://github.com/03PIE-Eve/Loom/actions/runs/50124961069) 对应 `0e4fcd6`。包内 include 目录的 71 个 C++ 头文件（含独立测试目标）、宿主私有的 diagnostics.hpp 和 composition_demo.cpp 与对应提交逐字节一致。示例运行到第二次服务恢复，保持草稿。
 
 另外在仅含该 ZIP 的头文件和同提交 Linux Release 静态 Core 的临时目录中，以 GCC 14.2 严格编译并执行编辑器、独立夹具、生命周期观察、依赖诊断四个入口，4/4 通过。检查编译依赖清单没有 Loom 源码路径。只跨平台复用源码和头文件。Windows DLL 的装载由 Windows 工作流验证，未计为独立开发者签核。
+
+## 原位配置教程复验
+
+M1-09 B 与 M2-06 使用同一份[编辑器和追踪示例](../examples/runtime/)。源码检查使用 `40b97a9`，工作台 SDK 作业使用只更正离线链接的 `5b91272`。两个 Windows 作业均在搬迁后的 SDK 安装树关闭 Qt 查找，实际编译并运行夹具、编辑器和追踪示例。保留两个工具链各自的结果，避免混用二进制文件。
+
+| Windows Release 来源 | 编译器 | plugin_runtime_core.dll SHA-256 |
+| --- | --- | --- |
+| [源码独立安装树](https://github.com/03PIE-Eve/Loom/actions/runs/50137481346) | MSVC 19.44.35230.0 | `1809acde2895554862b67cb0f94ebcac86bbb15decaea67ecf22310fef8196e4` |
+| [工作台 SDK ZIP](https://github.com/03PIE-Eve/Loom/actions/runs/50141947937) | MSVC 19.44.35222.0 | `da1b1cbc0e3a6a7e5036b60e69a520717128c354a9bd1943187d28d958d61ace` |
+
+ZIP 中的 72 个公开 C++ 头、宿主 diagnostics.hpp、两个示例源文件、trace_buffer.hpp 和生成 Qt 元数据的 QtPluginContract.cmake 均与同提交源码一致。另在临时目录用 ZIP 中的头和同提交 Linux GCC Debug 静态 Core 编译，依赖清单未引用源码目录。编辑器、追踪示例、测试夹具、原位提交、生命周期观察、依赖诊断 6 个入口均成功退出。追踪输出为 `Trace epoch 1: 512 -> 4 -> 8, retained 9..12, listener closed`。
+
+对同一目录的追踪示例分别用强制包含的包装头模拟 `Context::bindConfig`、`Instance::updateInPlace`、`Context::runningConfig`、`ConfigCell::read` 改名。四次均以相应成员缺失编译失败，示例和原头文件保持不变。以上为自动检查，M1-09 A 仍需未参与实现的开发者按教程独立复现。

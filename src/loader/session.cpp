@@ -4,6 +4,7 @@
 #include "session_commit_p.hpp"
 #include "session_close_p.hpp"
 #include "target_commit_p.hpp"
+#include <algorithm>
 #include <atomic>
 #include <plugin_runtime/loader/session.hpp>
 #include <exception>
@@ -171,9 +172,13 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
         auto validated = observed.value()->validate(std::move(parsed));
         if (!validated.hasValue())
             return Result<ConfigurationDraft>::failure(validated.error());
+        // 保留驱动装饰器的预检入口。一次预检同时取得真实动作，不提前执行协调器的 plan。
+        auto actions = std::make_shared<std::vector<EntryOperation>>();
+        ReconcileIntent intent;
+        intent.preview = actions;
         auto supported = [&]() -> Result<void> {
             try {
-                return driver->preflight(validated.value());
+                return driver->preflight(validated.value(), intent);
             } catch (const std::exception& error) {
                 return Result<void>::failure(makeError(ErrorCode::ConfigInvalid, error.what()));
             } catch (...) {
@@ -198,6 +203,13 @@ struct SessionControl : std::enable_shared_from_this<SessionControl> {
         auto empty = validateDocument(Document{}).value();
         const auto& base = state.value().desired ? state.value().desired->source().structure() : empty;
         auto changes = previewChanges(base, validated.value().source().structure(), state.value().desiredRevision);
+        // 目标变化按文档比较。仅借用驱动在预检时据实判定的动作，执行时重新规划。
+        for (const auto& operation : *actions) {
+            auto row = std::lower_bound(changes.entries.begin(), changes.entries.end(), operation.path,
+                                        [](const EntryChange& entry, const std::string& path) { return entry.path < path; });
+            if (row != changes.entries.end() && row->path == operation.path)
+                row->kind = operation.kind;
+        }
         return Result<ConfigurationDraft>::success(ConfigurationDraft(
             shared_from_this(), std::make_shared<const ValidatedCandidate>(std::move(validated).value()),
             std::move(changes)));

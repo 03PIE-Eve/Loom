@@ -80,7 +80,7 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
     std::function<void()> onPreflight;
     mutable std::function<void()> onRead;
     mutable std::function<void()> onSnapshot;
-    int preflights = 0;
+    int preflights = 0, plans = 0;
     /** @brief 允许在读目录时重入一次，以复核返回值和会话寿命。 */
     std::shared_ptr<const ConfigurationDefinitions> configurationDefinitions() const override
     {
@@ -98,9 +98,10 @@ struct ProtocolDriver : IConfiguredReconcileDriver {
             hook();
         return Result<void>::success();
     }
-    /** @brief 空计划隔离目录校验与实际运行时动作。 */
+    /** @brief 与 Desktop 的装饰器保持相同边界。计划不能替代预检的同步重入回调。 */
     Result<std::vector<EntryOperation>> plan(const ValidatedCandidate&, const ReconcileIntent&) override
     {
+        ++plans;
         return Result<std::vector<EntryOperation>>::success({});
     }
     /** @brief 同步结算驱动回执，不创建业务实例。 */
@@ -156,6 +157,11 @@ void invalid()
     CHECK(!ConfigurationDefinitions::create({{{"p", {}, {}}, s.runtime}}).hasValue());
     CHECK(
         !ConfigurationDefinitions::create({{{"p", {}, schema}, s.runtime}, {{"p", {}, schema}, s.runtime}}).hasValue());
+    ConfiguredPlugin policy{{"p", {}, schema}, s.runtime};
+    policy.inPlaceFields = {""};
+    CHECK(!ConfigurationDefinitions::create({policy}).hasValue());
+    policy.inPlaceFields = {"capacity", "other", "capacity"};
+    CHECK(!ConfigurationDefinitions::create({policy}).hasValue());
     CHECK(!ConfigurationDefinitions::create({{{"p", {}, schema, {"builtin", "wrong.json"}}, s.runtime}}).hasValue());
     auto moved = s.runtime;
     auto valid = std::move(moved);
@@ -345,9 +351,14 @@ void staleDraft(bool duringPreview)
     } else
         driver->current = s.table();
     ConfigurationSession session(s.scheduler, driver, s.writer, s.writer->disk);
-    if (duringPreview)
+    if (duringPreview) {
         CHECK(!session.preview(text()).hasValue());
-    else {
+        driver->current = s.table();
+        const auto before = driver->preflights;
+        driver->onPreflight = [&] { driver->current = next; };
+        CHECK(session.preview(text()).error().code == ErrorCode::ConfigConflict && !driver->onPreflight);
+        CHECK(driver->preflights == before + 1 && driver->plans == 0);
+    } else {
         auto draft = session.preview(text()).value();
         driver->current = next;
         CHECK(session.apply(draft).error().code == ErrorCode::ConfigConflict);

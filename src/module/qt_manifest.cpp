@@ -40,6 +40,7 @@ ErrorInfo error(ErrorCode code, const char* message)
 QJsonObject contract(const QtToolchain& value)
 {
     return {{"sdkVersion", QString::fromStdString(value.sdkVersion)},
+            {"contextAbi", PLUGIN_RUNTIME_QT_CONTEXT_ABI},
             {"qtVersion", QString::fromStdString(value.qtVersion)},
             {"compiler", QString::fromStdString(value.compiler)},
             {"compilerVersion", QString::fromStdString(value.compilerVersion)},

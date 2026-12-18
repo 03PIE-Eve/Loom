@@ -1,6 +1,6 @@
 include("${PROJECT_SOURCE_DIR}/cmake/QtPluginContract.cmake")
 # Qt-specific fixtures/entry point are independent of native ABI fixture setup.
-foreach(case IN ITEMS good compiler qt runtime iterator pointer sdk legacy_iid legacy_sdk legacy_state_sdk legacy_migration_sdk legacy_unload_sdk legacy_finalization_sdk missing catalog root_parent root_throw root_reenter)
+foreach(case IN ITEMS good compiler qt runtime iterator pointer sdk legacy_iid legacy_context legacy_sdk legacy_state_sdk legacy_migration_sdk legacy_unload_sdk legacy_finalization_sdk missing catalog root_parent root_throw root_reenter)
     plugin_runtime_qt_toolchain_json(toolchain)
     if(case STREQUAL "compiler")
         string(REPLACE "\"MSVC\"" "\"Other\"" toolchain "${toolchain}")
@@ -14,6 +14,9 @@ foreach(case IN ITEMS good compiler qt runtime iterator pointer sdk legacy_iid l
         string(REPLACE "\"pointerBits\":64" "\"pointerBits\":32" toolchain "${toolchain}")
     elseif(case STREQUAL "sdk")
         string(REPLACE "${PLUGIN_RUNTIME_SDK_VERSION}" "9.0.0" toolchain "${toolchain}")
+    elseif(case STREQUAL "legacy_context")
+        # 保留完全相同的 SDK 版本与工具链，模拟尚未记录捕获修订的旧 Context。
+        string(REGEX REPLACE ",\"contextAbi\":[0-9]+" "" toolchain "${toolchain}")
     elseif(case STREQUAL "legacy_sdk")
         string(REPLACE "\"sdkVersion\":\"${PLUGIN_RUNTIME_SDK_VERSION}\"" "\"sdkVersion\":\"0.1.0\"" toolchain "${toolchain}")
     elseif(case STREQUAL "legacy_state_sdk")

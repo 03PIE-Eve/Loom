@@ -71,6 +71,7 @@ const char* name(ChangeKind kind)
     case ChangeKind::Remove: return "Remove";
     case ChangeKind::Disable: return "Disable";
     case ChangeKind::Restart: return "Restart";
+    case ChangeKind::InPlace: return "InPlace";
     case ChangeKind::Recreate: return "Recreate";
     }
     return "Unknown";

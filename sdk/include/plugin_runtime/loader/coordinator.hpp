@@ -8,20 +8,22 @@
 #include <optional>
 
 namespace plugin_runtime::loader {
-/** @brief 单次协调意图。配置差异照常处理，非空插件标识将故障重试和显式重建限定在该插件。
- * 空标识用于完整工作区协调。该值不进入期望配置或后续计划。
- */
-struct ReconcileIntent {
-    std::string plugin;
-    bool recreate = false;
-};
-
 /** @brief 动作由运行驱动基于实际资源规划，不能直接使用目标之间的 PlanPreview。 */
 struct EntryOperation {
     std::string path;
     ChangeKind kind = ChangeKind::NoOp;
     bool explicitRecreate = false; // 同配置的子实例也可被显式重建。
 };
+/** @brief 单次协调意图。配置差异照常处理，非空插件标识将故障重试和显式重建限定在该插件。
+ * 空标识用于完整工作区协调。该值不进入期望配置或后续计划。
+ */
+struct ReconcileIntent {
+    std::string plugin;
+    bool recreate = false;
+    /** @brief 会话预览时接收本次预检得到的动作。驱动只在成功返回前写入，不将结果用作执行授权。 */
+    std::weak_ptr<std::vector<EntryOperation>> preview{};
+};
+
 /** @brief 运行驱动的一次稳定动作结果；清理不确定时必须停止后续执行。 */
 enum class StepOutcome { Applied, Pending, Failed };
 /** @brief Failed 必须附带错误；safeToContinue=false 表示不能在该资源状态上继续协调。 */
@@ -68,7 +70,7 @@ public:
     virtual ~IReconcileDriver() = default;
     /** @brief 无副作用检查驱动是否支持整个目标，拒绝未实现的子树、域或依赖能力。 */
     virtual Result<void> preflight(const ValidatedCandidate& target, const ReconcileIntent& intent = {}) = 0;
-    /** @brief 从实际运行资源规划完整有序动作，负责消费者先移除/提供者先添加及父子归属。 */
+    /** @brief 无副作用地规划运行资源动作，消费者先移除、提供者先添加。会话预览须单独保留 preflight 入口。 */
     virtual Result<std::vector<EntryOperation>> plan(const ValidatedCandidate& target, const ReconcileIntent& intent = {}) = 0;
     /** @brief 执行单个原子协调动作并返回稳定结果；异步期间自行保留目标，关闭必须终结在途动作。 */
     virtual Task<StepReport> apply(EntryOperation operation, std::shared_ptr<const ValidatedCandidate> target,

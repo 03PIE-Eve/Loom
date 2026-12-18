@@ -5,10 +5,11 @@
 #include <plugin_runtime/loader/configuration.hpp>
 
 namespace plugin_runtime::loader::detail {
+inline constexpr std::size_t maximumConfigurationDepth = 128;
 /** @brief 结构条目与 YAML 节点各自计深度，两种预算的可配置范围均为 1 到 128。 */
 constexpr bool validDepthLimit(std::size_t depth) noexcept
 {
-    return depth > 0 && depth <= 128;
+    return depth > 0 && depth <= maximumConfigurationDepth;
 }
 
 /** @brief 条目、深度和字节预算必须有效，模块、注入和能力个数允许设为零。 */

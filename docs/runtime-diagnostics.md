@@ -16,6 +16,7 @@
 | 事件 | 含义 |
 | --- | --- |
 | Mounted、Waiting、Activating、Activated | 登记实例、预检缺服务、启动新代、激活成功。等待消除后的激活有自己的操作号 |
+| ConfigApplied | [原位配置](runtime-configuration.md)提交后记录新的操作号和实例修订，epoch 保持不变。等价值、准备失败和过期候选不发布该事件，日志不含配置正文 |
 | Failed、Retiring、RolledBack | 记录失败、开始退役、失败代清理静止。预检失败不建立新代，也不需要回滚 |
 | CleanupFailed、Disposed | 清理未静止则保留并隔离。只有实际摘账后才报告 Disposed |
 | BindingStaged、BindingHeld、BindingPublished | 输出进入暂存、组内可用、对外可用。换版提交后到解除占用前仍对外显示 Held |
