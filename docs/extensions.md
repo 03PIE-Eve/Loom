@@ -4,7 +4,9 @@ PluginRuntime 加载与平台和工具链匹配的 `.pluginpkg`。包声明模�
 
 ## 安装与工作区
 
-[通用服务 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) 提供五个独立的 `.pluginpkg`。在扩展管理器中逐个选取本地文件，无需解压。要调用业务能力，先装 Permission，再装 Capability。Task、Storage 和 Observability 按需安装。服务包本身不添加业务命令。
+Loom 2.2.0 使用工作台契约 9。以下通用服务和 AI 套件的已发布原生包使用契约 8，仅适用于匹配的旧工作台。仍需这些包时请保留 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)，参见[升级说明](windows-installer.md#从-210-升级)。
+
+[通用服务 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) 提供五个独立的 `.pluginpkg`。核对发行页的 `SHA256SUMS` 后，在扩展管理器中逐个选取本地文件，无需解压。要调用业务能力，先装 Permission，再装 Capability。Task、Storage 和 Observability 按需安装。服务包本身不添加业务命令。
 
 [AI 套件的配套说明](ai-plugin-installation.md)列出了与工作台 2.1.0 匹配的版本。基础对话从 LLM 开始安装。只有需要调用现有业务时才需按能力另装平台服务和桥。
 

@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**2026-12-18 更新。** 工作台、五项通用服务和 [P2 可选 AI 套件](ai-implementation.md)已分别发布。P2 工作项 00–17 已完成，[PluginRuntime 1.0](#pluginruntime-10) 已[发布独立 SDK](runtime-release-review.md#正式-sdk-制品)，性能、LLM 及长稳留作发布后补测，M0 与 M1 仍待补证。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。[Windows 24 小时长稳补验](mk-implementation.md#210-发布后补验)仍待完成，可并行安排。
+**2026-12-18 更新。** [Loom 2.2.0 与三个预装角色](workbench-2.2-release.md)已发布，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。P2 工作项 00–17 已完成。五项通用服务与 [P2 可选 AI 套件](ai-implementation.md)的现有发行包仍对应契约 8。性能、LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
@@ -8,13 +8,13 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 | 阶段 | 交付物 | 当前状态 | 下一项验收 |
 | --- | --- | --- | --- |
-| [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | 2.1.0 已发布 | 同一宿主连续运行 24 小时 |
-| [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | 契约 1.1.0、服务 0.1.0 已发布 | 持续验证无 AI 的原生文档与服务退役 |
-| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | 已发布。契约 8 验收 8/8，另有桥 1/1 | [A01–B06 已通过](ai-p2-acceptance.md)，Materials 热换版另行试点 |
+| [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.0 已发布](workbench-2.2-release.md) | [同一宿主连续运行 24 小时](runtime-soak.md) |
+| [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.1.0、服务 0.1.0 已发布 | 按工作台契约 9 重建，复验无 AI 文档导出与服务退役 |
+| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | 已发布。契约 8 验收 8/8，另有桥 1/1 | 按工作台契约 9 重建后复测 [A01–B06](ai-p2-acceptance.md)，LLM 测试暂缓 |
 | [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 已发布，M3 已验证 13/18 条断言 | [主线回归通过](runtime-progress.md#主线合并与回归)，按[补测清单](runtime-release-review.md#发布后补测与复核)跟进 9 条未验断言 |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先复现消息、状态和恢复，再做两种协作策略的对照实验 |
 
-**交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独安装在 P0 上。P2 的能力桥同时依赖两边的契约。P3 可先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
+**交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独装在契约匹配的工作台上。P2 的能力桥同时依赖两边的契约。P3 可先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
 
 **贯穿四个阶段的用例是文档导出。** P0 验证插件退出和换版时草稿与导出不中断。P1 让菜单和脚本调用同一导出能力。P2 加入经用户授权的 Agent。P3 可复用该场景，对照不同成员协作策略下的完成率、耗时和资源消耗。
 
@@ -34,24 +34,24 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## P0 通用微内核与宿主
 
-目标是移除全部上层角色后，宿主仍能维持工作区、诊断故障、恢复角色或正常退出。以 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) 的实际交付为准。
+目标是移除全部上层角色后，宿主仍能维持工作区、诊断故障、恢复角色或正常退出。以 [Loom 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0) 的实际交付为准。
 
 | 批次 | 已交付范围与验收边界 |
 | --- | --- |
-| P0-0 架构与契约 | Workbench Contract 8、PluginRuntime 0.5.0 和 [Workbench SDK 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0)。独立工程使用安装后的 SDK 构建 |
+| P0-0 架构与契约 | 工作台契约 9、PluginRuntime SDK 1.0.0 和 [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。独立工程使用安装后的 SDK 构建 |
 | P0-1 运行时所有权 | 宿主持有配置会话、运行定义和驻留记录。管理器退出不带走工作区 |
 | P0-2 生命周期与目录 | [安装、启用、停用、重建、更新、卸载和恢复](adr/0009-workspace-lifecycle.md)共用预览、提交和回执。快照分列安装、配置、运行、更新与资源状态。冷启动先恢复未完成的目录事务 |
 | P0-3 受控换版 | 可信单模块在满足声明、依赖与安全点时可空闲换版。失败恢复旧服务。动态子树须能重建，配套安装不承诺整组在线切换 |
 | P0-4 上层角色解耦 | 桌面、日志、管理器可停用和重挂。关窗后后台任务继续，最小恢复入口由宿主保留 |
-| P0-5 独立交付 | 已验证无 AI 安装、升级、恢复、卸载、独立 SDK 和三个业务样例。长稳记录仍待补齐 |
+| P0-5 独立交付 | [正式候选](workbench-2.2-release.md)已验证安装、升级、修复与回退。长稳记录仍待补齐 |
 
 [三个业务包联调](independent-host.md#七类操作与独立业务包验收)以未保存文档和在途导出为基准。停用提供者只影响增强功能。提供者 A 换到 B，C 激活失败后恢复 B。核对文档实例、代次、草稿、导出结果和重开状态。
 
-[发行验收](independent-host.md#210-发行验收)已覆盖 1,000 次同镜像启停、100 轮角色重挂与 64 个驻留槽。长稳补验要在同一 Windows 进程中使用同批制品连续运行，记录内存、线程、句柄、窗口、模块驻留与业务回执。短测累计时长不能替代这份记录。[MK 专项进度](mk-implementation.md) · [内存核查基线](p1-memory.md)
+[SDK 源码联装](runtime-progress.md#主线合并与回归)已覆盖 1,000 次同镜像启停、100 轮角色重挂与 64 个驻留槽。长稳补验要在同一 Windows 进程中使用同批制品连续运行，记录内存、线程、句柄、窗口、模块驻留与业务回执。短测累计时长不能替代这份记录。[2.1.0 的长稳补验](mk-implementation.md#210-发布后补验) · [内存核查基线](p1-memory.md)
 
 ## P1 通用平台服务
 
-[Platform Contracts](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0) 供开发者构建。[Platform](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) 分发五个独立的 `.pluginpkg`，按需安装。这里的 P1 指平台服务，内存核查另行跟踪。
+[Platform Contracts](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0) 供开发者构建。[Platform](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) 分发五个独立的 `.pluginpkg`，可在 Loom 2.1.0 按需安装。这里的 P1 指平台服务，内存核查另行跟踪。
 
 | 批次 | 交付结果 |
 | --- | --- |
@@ -63,7 +63,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## P2 可选 AI 生态
 
-八个插件可在未安装 P1 的工作区独立使用。当前推荐 AI Contracts 3.1.0 对应的[同批版本](ai-implementation.md#a-线版本与工作项)。短问答只需 LLM、UI 和 Session。业务调用另外需要 Agent、Harness、能力桥、对应平台服务及实际业务提供方。
+以下验收基于 Loom 2.1.0。八个插件可在未安装 P1 的工作区独立使用。当前推荐 AI Contracts 3.1.0 对应的[同批版本](ai-implementation.md#a-线版本与工作项)。短问答只需 LLM、UI 和 Session。业务调用另外需要 Agent、Harness、能力桥、对应平台服务及实际业务提供方。
 
 | 批次 | 已交付与实际验收 |
 | --- | --- |
@@ -95,9 +95,9 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | M0 · 3 项 | 锁定支持范围、实测基线、记录试点及资源所有权 |
 | M1 · 9 项 | 测试夹具、服务组合、计时与监听、声明入口、两仓迁移及外部示例 |
 | M2 · 6 项 | 6 项必做任务的 12 条技术断言已验证。另有 3 项候选实验，按实际需求启动 |
-| M3 · 9 项 | [调度量](runtime-performance.md)与[资源保留](p1-memory.md#m3-04-资源曲线与逐例复核)已验证。[独立安装](runtime-installation.md)、[无模型四仓联装](runtime-integration.md)和[私有升级恢复](runtime-recovery.md)已通过。剩余计时、模型场景、[24 小时长稳](runtime-soak.md)和最终签核。按[发布审查](runtime-release-review.md)追踪补测和签核 |
+| M3 · 9 项 | [调度量](runtime-performance.md)与[资源保留](p1-memory.md#m3-04-资源曲线与逐例复核)已验证。[独立安装](runtime-installation.md)、[无模型四仓联装](runtime-integration.md)和[正式候选升级与回退](workbench-2.2-release.md)已通过。剩余计时、模型场景、[24 小时长稳](runtime-soak.md)和最终签核。按[发布审查](runtime-release-review.md)追踪补测和签核 |
 
-M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-Eve/Loom/commit/5c82914621eee2c7de39cc1e61a573aabe4a4fe72979e98877ac7ebdfca55d8e) 使用工作台契约 9，Native C ABI 仍为 1.0。[新三角色源码](runtime-progress.md#sdk-10-联装输入)与 SDK 成套重建。已发行的 Loom 2.1.0 安装器继续使用 SDK 2.1.0 和契约 8。新候选的稳定性验收与 2.1.0 补验分开留证。
+M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-Eve/Loom/commit/5c82914621eee2c7de39cc1e61a573aabe4a4fe72979e98877ac7ebdfca55d8e) 使用工作台契约 9，Native C ABI 仍为 1.0。[三角色源码联装](runtime-progress.md#sdk-10-联装输入)与[正式包验收](workbench-2.2-release.md)分开留证。工作台 2.2.0 的长稳验证与 2.1.0 补验分别记录。
 
 ## P3 Swarm 科研基础设施
 

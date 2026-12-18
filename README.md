@@ -4,18 +4,18 @@
 
 Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需装配界面、命令、服务与运行日志，各工作区保存自己的插件实例和配置。平台使用 C++17，Core 可独立构建。Windows 发行附带 Ela 桌面、Run Logs 和 Workspace Extensions。[架构概览](docs/architecture.md)
 
-[Loom 2.1.0](docs/independent-host.md) 可独立运行。安装器只包含通用工作台和三个预装角色。[AI 套件](docs/ai-plugin-installation.md)独立发布。在扩展视图安装 LLM 时会列出 UI、Session 和可选压缩。调用普通业务能力可另装 [Agent 与能力桥](docs/ai-platform-bridge.md)。
+[Loom 2.2.0](docs/independent-host.md) 可独立运行。安装器包含通用工作台和三个 2.2.0 预装角色，使用工作台契约 9。
 
 ## 安装与使用
 
-1. 下载 [Loom 2.1.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.1.0/Loom-2.1.0-windows-x64-setup.exe)，核对 [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.1.0/Loom-2.1.0-windows-x64-setup.exe.sha256)。[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)
+**升级前请确认扩展兼容性。** 仍依赖[五项通用服务 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0)、[AI 套件](docs/ai-plugin-installation.md)或[能力桥](docs/ai-platform-bridge.md)的用户，请继续使用 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)。这些已发布的原生包使用契约 8，不能直接装入 2.2.0。[升级与回退指南](docs/windows-installer.md#从-210-升级)
+
+1. 下载 [Loom 2.2.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/Loom-2.2.0-windows-x64-setup.exe)，核对 [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/Loom-2.2.0-windows-x64-setup.exe.sha256)。[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0)
 2. 运行安装器，在开始菜单打开 **Loom**。首次启动会创建一个空工作区。也可指定目录，重开工作台时按该目录的配置恢复插件实例。
-3. 在扩展视图选择所需的 `.pluginpkg`。可从本地安装，也可从 GitHub 查询可用扩展。简体中文作为可选语言扩展安装。
+3. 在扩展视图选择与工作台匹配的 `.pluginpkg`。可从本地安装，也可从 GitHub 查询可用扩展。简体中文作为可选语言扩展安装。
 4. 关闭窗口后，工作区和独立后台任务继续运行。在托盘选择 **Open desktop** 恢复桌面，选择 **Quit** 退出宿主。
 
 [Windows 安装与更新](docs/windows-installer.md) · [扩展与工作区](docs/extensions.md) · [桌面和语言设置](docs/desktop-settings.md) · [简体中文语言包](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases)
-
-需要通用服务时，从[服务插件发行页](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0)下载所需的 `.pluginpkg`，核对 `SHA256SUMS` 后直接从本地安装。普通用户无需下载开发契约。
 
 ## 开发插件
 
@@ -23,7 +23,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 **仍使用 Loom 2.1.0 的开发者**请下载 Workbench SDK 2.1.0，保持 PluginRuntime SDK 0.5.0 和工作台契约 8。业务插件可使用 Native C ABI，或通过 C++ 与 Qt SDK 贡献页面、命令及运行输出。安装与目标工作台匹配的 SDK，再从模板开始构建和打包。
 
-如果插件需要调用通用服务，再引入 [Platform Contracts 1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0)。
+为 2.1.0 开发调用通用服务的插件时，再引入 [Platform Contracts 1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0)。
 
 [下载 2.2.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.0/Workbench-SDK-2.2.0-windows-x64.zip) · [下载 2.1.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.1.0/Workbench-SDK-2.1.0-windows-x64.zip) · [2.1.0 SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
 
@@ -31,7 +31,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 | 想了解的内容 | 阅读入口 |
 | --- | --- |
-| 哪些插件可以在线更新，发行版验证了什么 | [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
+| 哪些插件可以在线更新，发行版验证了什么 | [2.2.0 发行验收](docs/workbench-2.2-release.md) · [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
 | 谁负责开始页、会话、模型调用和工具授权 | [八个 AI 插件的边界](docs/ai-architecture.md) · [开始页交互](docs/ai07-start-page-ui.md) |
 | 如何选择 AI 插件，验收了哪些组合 | [P2 版本矩阵](docs/ai-implementation.md) · [实测与制品](docs/ai-p2-acceptance.md) · [能力桥设计](docs/ai-platform-bridge.md) · [模型与组合验收](docs/ai-acceptance.md) · [配套安装](docs/ai-plugin-installation.md) |
 

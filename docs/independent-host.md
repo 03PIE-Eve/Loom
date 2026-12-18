@@ -1,4 +1,4 @@
-# 通用宿主 2.1 的开发与验收
+# 通用宿主 2.2 的开发与验收
 
 [ADR-0004](adr/0004-independent-host.md) 调整了原 MK 的交付顺序。平台只需要 Loom 和三个预装角色的源码。默认发行仍有桌面，模型、AI 套件和实验运行时均可缺席。[工作台安装](windows-installer.md) · [配套 SDK](sdk-consumer.md)
 
@@ -13,7 +13,7 @@
 | Workbench | Qt 事件循环、角色装配、退出屏障、换版提交顺序 | 托盘、最小诊断窗口及角色控制。关闭桌面保留会话 |
 | 独立插件 | 桌面视图、扩展发现与审阅、日志归档、业务数据与任务 | 绑定当前代的服务与回执。原来的入口在实例退役后失效 |
 
-此页的 Loom 2.1.0 安装器使用 PluginRuntime SDK 0.5.0、WorkbenchHost 2.1.0 和契约 8。当前源码已切到 [PluginRuntime SDK 1.0.0](sdk-consumer.md)、WorkbenchHost 2.2.0 和工作台契约 9。WorkbenchHost 是随产品配套的私有装配接口。原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
+Loom 2.2.0 与三个配套角色使用 [PluginRuntime SDK 1.0.0](sdk-consumer.md)、WorkbenchHost 2.2.0 和工作台契约 9。WorkbenchHost 是随产品配套的私有装配接口。原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
 
 宿主在目录恢复前取得工作区保护，直到会话与内核关闭才释放。扩展管理器停止或重挂期间，其他进程仍不能将本工作区当作离线配置清理。默认桌面首次启动需通过安装完整性和可见性检查。成功启动后可将桌面、日志和管理器全部停用，从托盘或无托盘恢复窗口重新装配。
 
@@ -89,6 +89,10 @@ foreach ($plugin in $plugins) {
 4. 卸载增强包后提交导出。核对导出文件、最新草稿、文档实例 ID 和 epoch。第二个进程复核文档、B 和已移除的增强包。
 
 下载四仓联调的 source-integration-evidence，先核对 sources.json 中的四仓提交，再查看 platform.xml 里的 host.live_update。platform.install_journal 单独模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
+
+## 2.2.0 发行验收
+
+[正式安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0)与三个独立角色均为 2.2.0。[工作台发行记录](workbench-2.2-release.md)列出锁定的角色包、全新安装、从 2.1.0 升级、损坏修复与配套回退的证据。[SDK 与源码联装](runtime-progress.md#主线合并与回归)另行留证。实际 LLM 和同一 Windows 进程连续 24 小时运行仍待补测。
 
 ## 2.1.0 发行验收
 

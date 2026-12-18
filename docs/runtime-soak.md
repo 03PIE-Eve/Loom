@@ -1,10 +1,10 @@
 # 同一工作台进程的长稳采集与复核
 
-[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**当前仍待正式实测。** 三轮冒烟和离线校验器测试只验证工具。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和新候选各自留存一整轮记录。
+[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**当前仍待正式实测。** 三轮冒烟和离线校验器测试只验证工具。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
 
 ## 测量范围
 
-[长稳探针](../tests/soak/workbench.cpp) 直接链接工作台的 `plugin_runtime_external_workbench`，在一个 Qt 事件循环中打开真实工作区，装配安装树中的桌面、日志和管理器。[独立采集器](../tools/start-runtime-soak.ps1) 启动隔离副本，观察其进程信息。探针和正式启动器的摘要分别记录。这里覆盖 Workbench 的打开、实际角色撤挂、业务服务和关闭屏障。正式 `workbench.exe` 的启动参数、托盘交互和安装器升级仍由[发行验收](independent-host.md#210-发行验收)单独验证。
+[长稳探针](../tests/soak/workbench.cpp) 直接链接工作台的 `plugin_runtime_external_workbench`，在一个 Qt 事件循环中打开真实工作区，装配安装树中的桌面、日志和管理器。[独立采集器](../tools/start-runtime-soak.ps1) 启动隔离副本，观察其进程信息。探针和正式启动器的摘要分别记录。这里覆盖 Workbench 的打开、实际角色撤挂、业务服务和关闭屏障。正式 `workbench.exe` 的启动参数、托盘交互和安装器升级仍由[发行验收](independent-host.md#220-发行验收)单独验证。
 
 复用 [DocumentWork](../tests/host/continuity/document_work.hpp) 持有真实编辑器、导出器实例和跨全程的异步服务调用。每分钟通过同一服务引用检查全文并编辑一次。每十分钟按桌面、日志、管理器的顺序轮换一个角色，确认其离线后再编辑，把当前草稿原子提交到唯一编号的导出文件，然后恢复角色并复核内容。桌面轮要求旧窗口已经撤销，后台仍能编辑和导出。日志轮要求旧写入入口失效。每次恢复只允许目标角色取得新的实例身份。运行中独立核对内核生命周期事件的连续序号、失败计数和日志标记的递增。导出使用可复算的夹具数据，无需模型、真实用户内容或网络。
 
