@@ -5,6 +5,12 @@
 供安装验收和离线测试点源加载的函数。
 #>
 
+# 工作台安装检查与长稳预检共同要求的本地运行库路径。
+$recoveryRuntimeDlls = @(
+    'plugin_runtime_core.dll', 'plugin_runtime_qt.dll', 'plugin_runtime_ui.dll',
+    'Qt5Core.dll', 'Qt5Gui.dll', 'Qt5Widgets.dll', 'platforms/qwindows.dll', 'msvcp140.dll', 'vcruntime140.dll'
+)
+
 <#
 .SYNOPSIS
 拒绝目录和重定向，按原始字节读取文件标识。

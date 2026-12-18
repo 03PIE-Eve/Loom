@@ -71,6 +71,12 @@ def integration(source, path, revision, contract):
     return {"platformCommit": revision, "workbenchContract": contract, "plugins": verified}
 
 
+def source_versions(source):
+    """用同一份 CMake 声明核对构建与离线证据的版本。"""
+    declarations = (source / "CMakeLists.txt").read_text(encoding="utf-8")
+    return dict(re.findall(r"^set\(PLUGIN_RUNTIME_(SDK_VERSION|BUNDLE_CONTRACT) ([0-9.]+)\)", declarations, re.M))
+
+
 def identify_build(source, preset):
     """从构建目录还原编译器和配置，拒绝把其他工作树的缓存当作本次构建。"""
     build = source / "build" / preset
@@ -79,8 +85,7 @@ def identify_build(source, preset):
     if Path(cache["CMAKE_HOME_DIRECTORY"]).resolve() != source:
         raise ValueError("CMake 缓存的源码目录不匹配")
     version = ".".join(cache[f"CMAKE_CACHE_{part}_VERSION"] for part in ("MAJOR", "MINOR", "PATCH"))
-    declarations = (source / "CMakeLists.txt").read_text(encoding="utf-8")
-    versions = dict(re.findall(r"^set\(PLUGIN_RUNTIME_(SDK_VERSION|BUNDLE_CONTRACT) ([0-9.]+)\)", declarations, re.M))
+    versions = source_versions(source)
     result = {"cmake": version, "generator": cache["CMAKE_GENERATOR"],
               "configuration": cache["CMAKE_BUILD_TYPE"], "product": cache["CMAKE_PROJECT_VERSION"],
               "sdk": versions["SDK_VERSION"], "workbenchContract": versions["BUNDLE_CONTRACT"],

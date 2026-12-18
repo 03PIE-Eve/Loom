@@ -1,4 +1,5 @@
 #Requires -Version 7
+
 <#
 .SYNOPSIS
 在独立 Windows 进程中监测一次工作台会话，保留每分钟的宿主快照和系统资源读数。
@@ -8,6 +9,8 @@
 同一修订的 Release 工作台探针。复制到隔离副本，不修改原安装。
 .PARAMETER Output
 尚不存在的证据目录。每轮使用新目录，失败记录不可续接。
+.PARAMETER Collect
+仅在明确请求正式采集时启用。已发布版本的核验请使用 invoke-runtime-soak.ps1。
 .PARAMETER Installer
 正式采集时用于验证候选的安装器。
 .PARAMETER Verification
@@ -24,12 +27,14 @@ param(
     [Parameter(Mandatory)][string]$Runtime,
     [Parameter(Mandatory)][string]$Probe,
     [Parameter(Mandatory)][string]$Output,
+    [Parameter(ParameterSetName='Collect')][switch]$Collect,
     [Parameter(Mandatory, ParameterSetName='Collect')][string]$Installer,
     [Parameter(Mandatory, ParameterSetName='Collect')][string]$Verification,
     [Parameter(Mandatory, ParameterSetName='Smoke')][switch]$Smoke,
     [Parameter(Mandatory, ParameterSetName='Stress')][switch]$Stress
 )
 $ErrorActionPreference = 'Stop'
+if (!$Collect -and !$Smoke -and !$Stress) { throw 'Select -Smoke, -Stress or -Collect explicitly.' }
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64' -or
     ![Environment]::Is64BitProcess -or ![Environment]::UserInteractive -or (Get-Process -Id $PID).SessionId -eq 0) {
     throw 'An interactive Windows x64 desktop is required.'
@@ -44,9 +49,7 @@ if ((Test-Path -LiteralPath $destination) -or
 }
 $python = (Get-Command python -CommandType Application | Select-Object -First 1).Source
 if (!$python) { throw 'Python 3 is required for verification.' }
-$formal = $PSCmdlet.ParameterSetName -eq 'Collect'
-if (!$formal -and !$Smoke -and !$Stress) { throw 'A test mode must be enabled.' }
-if ($formal) {
+if ($Collect) {
     . "$PSScriptRoot/platform-release-verification.ps1"
     $commit = git -C $root rev-parse HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Missing platform revision.' }
@@ -68,7 +71,7 @@ foreach ($item in $defaults) {
     $files[$item.role] = "$app/system/packages/$($item.archive)"
     $files[$item.moduleId] = "$app/system/$($item.role)/$($item.library)"
 }
-if ($formal) {
+if ($Collect) {
     $files.installer = $candidate.FullName
     $files.verification = Join-Path $destination 'verification.json'
     Copy-Item -LiteralPath $Verification -Destination $files.verification
@@ -89,7 +92,7 @@ function Measure-SoakArtifacts {
 }
 
 $initial = Measure-SoakArtifacts
-if ($formal) {
+if ($Collect) {
     $verified = Get-Content -Raw -LiteralPath $files.verification | ConvertFrom-Json
     if ($initial.installer -cne $verified.installer.sha256) { throw 'Installer changed.' }
     foreach ($pin in $verified.pluginLock.bundles) {

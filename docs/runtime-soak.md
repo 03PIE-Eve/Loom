@@ -28,7 +28,41 @@ if ($LASTEXITCODE -ne 0) { throw 'Five-hour review failed.' }
 
 本地复跑时用同源工作台运行树和探针调用下文的采集器，将 `-Smoke` 换为 `-Stress` 并指定全新输出目录。只有强化档使用这个参数。
 
-## 准备
+## 已发布 2.2.0 的一键入口
+
+[一键脚本](../tools/invoke-runtime-soak.ps1)默认仅核对已安装的发行版及凭据。它不安装或卸载软件。使用 [2.2.0 的原始候选记录](workbench-2.2-release.md#制品与复核)，保留 `verification.json` 和同级的 `fresh-install/evidence/recovery.json`，按发布页核对各文件摘要。安装器须来自同一发行。当前仓库须能解析本地 `refs/tags/v2.2.0`，只下载源码 ZIP 无法复建同一提交。
+
+在仓库根目录使用 64 位 PowerShell 7、Git 和 Python 3。先将示例路径换为本机路径。每次使用**尚不存在且位于安装目录之外**的结果目录，失败时也保留该目录。
+
+```powershell
+$inputs = @{
+    Runtime      = 'C:/review/installed'
+    Installer    = 'C:/review/Loom-2.2.0-windows-x64-setup.exe'
+    Verification = 'C:/review/candidate/verification.json'
+}
+./tools/invoke-runtime-soak.ps1 @inputs -Output C:/review/check-01
+```
+
+预检复用[候选规则](../tools/platform-release-verification.ps1)与[恢复回执](../tools/installer-recovery.ps1)。核对标签提交、契约 9、安装器、必测清单、角色锁、包内 DLL 和安装副本。新装回执绑定 `workbench.exe` 和整个 `system` 目录。另记录 9 份本地运行库的摘要，缺一即停。运行结束后再核对隔离副本。运行库前后相同只能说明本轮文件一致，其发行来源仍须由安装器及安装记录确认。
+
+演练及正式采集还需要交互式 Windows x64 桌面、MSVC 19.44.35222.0 的 x64 开发终端、CMake、Ninja 与 Qt 5.15.2。将环境变量 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 的 `msvc2019_64` 目录。入口从标签提交新建临时工作树，使用 `ela-msvc-release` 构建探针，调用该提交的原采集器，再用当前复核器验收。工作树自动清理，原安装目录保持不变。
+
+| 模式 | 执行与证据 |
+| --- | --- |
+| 省略模式 | 只预检，生成 `summary.json`，不启动探针。 |
+| `-Rehearse` | 只做三次轮换。保留 `build.log`、`collector.log`、`evidence/`、`review.json` 和 `summary.json`。正式计量为零。 |
+| `-Collect` | 仅供后续正式实测。使用独立 Windows x64 实机、普通测试账号，禁用睡眠和自动重启，预留 25 小时以上连续运行时间。本文记录的本轮测试未选用此模式。 |
+
+```powershell
+./tools/invoke-runtime-soak.ps1 @inputs -Output C:/review/trial-01 -Rehearse
+python tools/runtime_soak.py C:/review/trial-01/evidence --smoke
+```
+
+正式补测时使用单独的新目录，将演练命令的 `-Rehearse` 改为 `-Collect`，离线复核时去掉 `--smoke`。两种模式互斥。执行前检查空闲磁盘空间及电源设置。启动后不要切换该桌面会话或更新制品。先检查进程退出码，再核对 `summary.json` 中的模式、阶段、状态、工具链、制品及复核器摘要。自动通过仅覆盖当次模式。发生中断或失败要保留日志和原始记录，排查后整轮重跑。日志中可能含有本机路径，归档时注意脱敏。
+
+## 同源候选的手动入口
+
+以下步骤用于构建提交与候选报告完全相同的工作树。补验已发布的 2.2.0 优先使用上方一键入口。
 
 1. 在隔离 Windows x64 实机使用普通测试账号和交互式桌面，禁用睡眠、自动重启和计划升级。预留 25 小时以上连续运行时间和充足磁盘空间。使用 PowerShell 7、Python 3、Qt 5.15.2 和配套的 Release MSVC x64 环境。不要共享生产工作区。
 2. 完成 [M3-06 四仓联装](independent-host.md#验收入口)，锁定同一修订生成的安装器、`verification.json`、三个角色及安装目录。安装器验证须通过 `Assert-PlatformReleaseVerification`。人工核对候选来源、探针构建日志和实际安装目录，保留完整候选及构建提交。变更二进制、包、契约或机器后另开新目录。
@@ -43,7 +77,7 @@ $probe = 'build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe'
 
 分别记录安装目录和归档的摘要，仍可能接受同版本、不同构建的 DLL。采集器在启动探针前、离线复核器在读取证据时，都按默认角色清单将包内唯一的根目录 DLL 与安装副本逐块对照。预检只检查这三对文件，候选来源、安装器与归档锁仍由正式流程核验。
 
-补验已发布的 2.2.0 时，使用 `git worktree add --detach ../loom-220 v2.2.0` 建立干净工作树，在该工作树构建探针并执行原采集器。候选报告绑定其提交，不能换成当前主线。在含新版复核器的工作树执行以下预检，成功后再开始采集。结束后仍用新版复核器检查整个输出目录。
+预检时应使用包含新版复核器的工作树。原发行采集器与探针仍从对应发行提交构建和运行。
 
 ```powershell
 python tools/runtime_soak.py C:/review/installed --check-roles
@@ -59,12 +93,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Role check failed.' }
 python tools/runtime_soak.py C:/review/smoke-01 --smoke
 ```
 
-### 正式采集
+### 同源候选的正式采集
 
-使用未占用的新证据目录。脚本不会修改原安装目录。采集器先复核安装器和预装包锁，再逐分钟复算制品摘要。持续运行时保留进程、桌面会话及输出目录。工作台日志停用不影响系统采样。
+主线采集器也要求显式选择模式。正式采集暂缓，下列命令仅供后续使用。使用未占用的新证据目录。脚本不会修改原安装目录。采集器先复核安装器和预装包锁，再逐分钟复算制品摘要。持续运行时保留进程、桌面会话及输出目录。工作台日志停用不影响系统采样。
 
 ```powershell
-./tools/start-runtime-soak.ps1 -Runtime C:/review/installed -Probe $probe -Installer C:/review/candidate.exe -Verification C:/review/verification.json -Output C:/review/soak-01
+./tools/start-runtime-soak.ps1 -Runtime C:/review/installed -Probe $probe -Installer C:/review/candidate.exe -Verification C:/review/verification.json -Output C:/review/soak-01 -Collect
 python tools/runtime_soak.py C:/review/soak-01
 ```
 
@@ -84,6 +118,30 @@ python tools/runtime_soak.py C:/review/soak-01
 - 任一关键读数缺失、PID 或启动时刻变化、制品更换、断序、意外隔离、退出未确认或复核失败都保留现场。找到原因后整轮重跑，不拼接旧记录。独立保存机器和构建凭据、原始证据与复核结果。离线工具只能判断记录一致性，不能证明采集主机身份或证据来源。
 
 任何有 Python 3 的环境均可用 `python -m unittest discover -s tests/soak -v` 检查[离线复核器](../tools/runtime_soak.py)。测试在临时目录构造正反例，覆盖缺样、换进程、换包、时钟异常、旧代复活、资源阈值、草稿损坏和不完整退出，不计入真机验收。
+
+## Linux Core 压力测试
+
+使用 GCC 插桩构建单独验证生命周期、资源回收与故障路径。下列三个强化参数均为显式选择，原有 CTest 轮数不变。命令使用静态 Core，不加载 Windows 角色，不计入正式长稳。
+
+```bash
+set -euo pipefail
+cmake --preset core-gcc-sanitize
+cmake --build --preset core-gcc-sanitize --target plugin_runtime_resource_cycles_tests plugin_runtime_fault_gates_tests plugin_runtime_lifecycle_model_tests
+bin=build/core-gcc-sanitize/tests
+out=$(mktemp -d)
+export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1
+export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+export LSAN_OPTIONS=use_stacks=0:use_registers=0
+"$bin/plugin_runtime_fault_gates_tests" --stress
+for mode in update inject stop; do
+    "$bin/plugin_runtime_resource_cycles_tests" "$mode" --stress > "$out/$mode.csv"
+done
+python3 tools/check_lifecycle_model.py "$bin/plugin_runtime_lifecycle_model_tests" --profile stress --timeout 90 --output "$out/trajectories"
+```
+
+- 五个确定性闸门各 1,000 轮。更新、注入、启停各在一个进程中连续 100,000 轮。每 100 轮采样一次，另留关闭行。各场景共 1,001 行，末行要求实例、子项、绑定、租约、监听、活跃投递、调用、未完成任务和队列归零，启动与清理次数相等。
+- 生命周期用 200 个种子各 5,000 步，两个独立进程逐步重放。另在 `core-gcc-debug` 预设下重新构建同一测试，换新目录跑同一档，逐种子比较解压后的轨迹。
+- 强化场景均须退出 0，不能有检测器报告。全量插桩套件的 46 项故障保留另按[逐例清单](p1-memory.md#m3-04-资源曲线与逐例复核)核对，不套用到强化场景。
 
 ## 本轮短测
 

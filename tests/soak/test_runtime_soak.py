@@ -41,10 +41,10 @@ def fixture(root, smoke=False, *, stress=False):
     if not smoke and not stress:
         files["installer"] = "a" * 64
         put("verification", "verification.json", json.dumps({
-            "formatVersion": 3, "tag": "v1.0.0", "commit": "a" * 40, "installerSmoke": "passed",
+            "formatVersion": 3, "tag": "v2.2.0", "workbenchContract": "9", "commit": "a" * 40, "installerSmoke": "passed",
             "installer": {"sha256": files["installer"]}, "pluginLock": {"formatVersion": 2, "bundles": bundles}}))
 
-    common = {"pid": 7, "started": 9999, "files": files}
+    common = {"pid": 7, "started": (62_135_596_800_000 + 99_000) * 10_000, "files": files}
     run = dict(common, monitor=77, version=1, platform="windows-x64", smoke=smoke)
     (root / "workspace").mkdir()
     rows = []
@@ -131,10 +131,16 @@ class SoakReview(unittest.TestCase):
     def test_smoke_is_separate(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            write(root, *fixture(root, smoke=True))
+            run, rows, end = fixture(root, smoke=True)
+            write(root, run, rows, end)
             self.assertEqual(soak.verify(root, True)["measuredMinutes"], 0)
             with self.assertRaises(ValueError):
                 soak.verify(root)
+
+            rows[1]["elapsedMs"] += 100_000
+            write(root, run, rows, end)
+            with self.assertRaisesRegex(ValueError, "心跳超时"):
+                soak.verify(root, True)
 
     def test_five_hour_run(self):
         """三个时钟均须走满五小时，且不能充抵正式计量。"""
@@ -166,6 +172,32 @@ class SoakReview(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "实例缺失"):
                 soak.verify(root, stress=True)
 
+    def test_identity(self):
+        """重新计算文件摘要也不能把别的契约、错型版本或错位的启动时刻改成有效输入。"""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            run, rows, end = fixture(root)
+            for value in (True, 1.0):
+                write(root, dict(run, version=value), rows, end)
+                with self.assertRaisesRegex(ValueError, "无效计数"):
+                    soak.verify(root)
+            write(root, run, rows, end)
+            for which in ("elapsedMs", "wallMs"):
+                for item in rows + [end]:
+                    item[which] += 200_000
+                write(root, run, rows, end)
+                with self.assertRaisesRegex(ValueError, "首个心跳"):
+                    soak.verify(root)
+                for item in rows + [end]:
+                    item[which] -= 200_000
+            report = root / "verification.json"
+            changed = dict(json.loads(report.read_bytes()), workbenchContract="8")
+            report.write_text(json.dumps(changed), encoding="utf-8")
+            run["files"]["verification"] = soak.digest(report)
+            write(root, run, rows, end)
+            with self.assertRaisesRegex(ValueError, "工作台契约"):
+                soak.verify(root)
+
     def test_trace(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -181,6 +213,7 @@ class SoakReview(unittest.TestCase):
                 "pid": lambda r: r[200]["host"].update(pid=17),
                 "restart": lambda r: r[209].update(started=10000),
                 "clock": lambda r: r[140].update(wallMs=r[139]["wallMs"] + 1),
+                "warmup": lambda r: r[60].update(elapsedMs=r[60]["elapsedMs"] - 14000),
                 "short": lambda r: r[-1]["host"].update(elapsedMs=r[-1]["host"]["elapsedMs"] - 1),
                 "swap": lambda r: r[440].update(files={**run["files"], "desktop": "0" * 64}),
                 "edit": lambda r: r[500]["host"].update(draft="0" * 64),
