@@ -32,4 +32,9 @@ if ($LASTEXITCODE -ne 0) { throw '安装树验收失败' }
 | `major`、`short_table`、`required` | 分别变更业务 major、缩短表一字节、要求未知的最高位能力。[宿主](../tests/sdk/installed_native.cpp)核对发现通过、业务查询一次、`AbiMismatch` 发生在 `module.abi.table`、创建次数为零。 |
 | `digest` | 沿用有效的基础 DLL，仅将清单摘要替换为 64 个零。检查 `module.hash` 拒绝且未创建模块代次。 |
 
-Linux 可以使用相同 C 头和业务表夹具复查协商与同步启停。Windows 的文件固定、摘要预检、模块发现、DLL 装载与实际 Qt 工作台仍需相应 Windows 报告。
+Linux 可以使用相同 C 头和业务表夹具复查协商与同步启停。Windows 的文件固定、摘要预检、模块发现、DLL 装载与实际 Qt 工作台按相应 Windows 报告单独计入。
+
+
+## 本轮 Windows 证据
+
+[50199460968](https://github.com/03PIE-Eve/Loom/actions/runs/50199460968) 的 sdk-checks.xml 含 63 项，无失败或跳过。独立 Core 工程检查 SDK 版本、编译器、CRT 拒绝和动态依赖。混合前缀由 `sdk.workbench_prefix` 单独核验。基础表和扩展前缀各查询、创建一次并完成启动、销毁、驻留，没有残留资源。错误 major、短表、未知必需能力均查询一次且零创建。摘要不符未产生模块代次。上述记录见 `sdk.installed_native_consumer` 的原始输出。

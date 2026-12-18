@@ -42,11 +42,13 @@
 
 ## M3 收尾复验
 
-[源码作业](https://github.com/03PIE-Eve/Loom/actions/runs/50199464295)使用 `35d8c8c`。下列各组有重叠，不能按数量相加。
+[源码作业](https://github.com/03PIE-Eve/Loom/actions/runs/50199464295)使用 `35d8c8c`。[加入回执负例后复跑](https://github.com/03PIE-Eve/Loom/actions/runs/50201065271)使用 `558effa`，两端 Debug、独立 Core 与资源结果一致。下列各组有重叠，不能按数量相加。
 
-- GCC 与 MSVC Debug 各 508/508。MSVC Release 独立 Core 消费者 1/1。Linux 本地 GCC 14.2 同样通过 508/508。离线校验工具中，性能 6 项、重放 6 项、采样 3 项、发布清单 4 项、内存 12 项通过。PowerShell 候选报告测试通过。
+- GCC 与 MSVC Debug 各 508/508。MSVC Release 独立 Core 消费者 1/1。Linux 本地 GCC 14.2 同样通过 508/508。离线校验工具中，性能 6 项、重放 6 项、采样 3 项、发布清单和联装回执 6 项、内存 12 项通过。PowerShell 候选报告测试通过。
+- [三次固定核心复校](runtime-performance.md#云端固定核心复校)各有一个跨组超限指标，均在批量关闭。工作量验证通过，跨版本计时未执行，保留三次失败记录。
 - GCC ASan、UBSan、LSan 组共 508 项。462 项未报告错误或泄漏。46 个故障进程按预期非零退出，3,831 个对象、493,649 字节。独立重读 JUnit、按源码清单重新计算 46 行与 3,480 组分配栈，与作业产出的审查文件完全一致。未修改 retained.json。
 - `memory.update`、`memory.inject`、`memory.stop` 各有 100 次排空读数和 1 次关闭读数。插桩下各场景的前 100 次分配字节数分别稳定在 89,870、86,380、81,692。3 组最终启动与清理次数相等，资源归零，303 行与本地插桩逐行一致。
+- [Windows SDK 作业](https://github.com/03PIE-Eve/Loom/actions/runs/50199460968)基于 `35d8c8c`。63/63 项通过。原生模块恢复三个故障场景各通过 100 次，完整容量 1/1。SDK ZIP SHA-256 为 `7b6485b40d4f2231ccee30f6f21766cc1d1c4dee0e33004c3916692ae849eaa4`。编译器 19.44.35222.0，75 个头逐个与源码匹配。
 
 ## M3 复验
 
