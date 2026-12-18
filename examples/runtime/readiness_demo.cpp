@@ -61,8 +61,8 @@ int main()
 {
     try {
         using Scope = Workspace::Scope;
-        testing::Fixture app;
         int starts = 0, stops = 0;
+        testing::Fixture app;
         auto source = app.kernel.registerRuntime("source", workspace()).value();
         auto provider = app.kernel.mount(source).value();
         auto panel = definePlugin({}, [&](Context ctx, ServiceRef<Workspace>) {
@@ -84,6 +84,11 @@ int main()
         };
         const auto expect = [&](int opened, int closed) {
             app.drain().value();
+            original.withService([](Workspace& service) {
+                const auto target = service.signal.operation().value().target.tryResult();
+                check(target && target->hasValue() && target->value().outcome == StableOutcome::Active,
+                      "readiness signal did not settle");
+            }).value();
             const auto view = browser.snapshot().value();
             check(view.state == InstanceState::Active && view.epoch == epoch && view.committedLeases == 1,
                   "ordinary consumer restarted");

@@ -197,7 +197,7 @@ foreach(case IN ITEMS observer incompatible forward reverse contracts declaratio
     add_test(NAME sdk.composition_${case} COMMAND plugin_runtime_composition_tests ${case})
     set_tests_properties(sdk.composition_${case} PROPERTIES LABELS "sdk;core" TIMEOUT 20)
 endforeach()
-foreach(demo IN ITEMS composition_demo trace_config_demo readiness_demo)
+foreach(demo IN ITEMS composition_demo trace_config_demo readiness_demo call_policy_demo)
     if(TARGET plugin_runtime_${demo})
         add_test(NAME sdk.${demo} COMMAND plugin_runtime_${demo})
         set_tests_properties(sdk.${demo} PROPERTIES LABELS "sdk;core;example" TIMEOUT 20)

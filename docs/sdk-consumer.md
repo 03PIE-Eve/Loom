@@ -59,6 +59,8 @@ foreach ($exe in 'composition_demo.exe', 'trace_config_demo.exe') {
 
 看到 `Editor epoch 1: exporter off/on/off/on, draft preserved` 后进程以零退出。编号取自该次运行。示例先检查草稿，再发布、撤回并替换导出服务，每步核对编辑器代次。最后停止编辑器，刻意延迟保存回执，确认停止会等待保存完成，再撤回服务并核对资源。这个例子在 Kernel 内挂载插件。要生成工作台可安装的包，使用下文的 Qt UI 模板。
 
+当前源码的独立工程还包含 [工作区就绪与子树调用策略](runtime-experiments.md)。在本分支构建的安装树中另运行 `readiness_demo.exe` 和 `call_policy_demo.exe`。这两个示例均使用现有 SDK 接口，已发布的 2.2.0 ZIP 未附带这两个源文件。
+
 ### 只调整追踪容量
 
 第二个程序输出 `Trace epoch 1: 512 -> 4 -> 8, retained 9..12, listener closed`。它从第一次发布起一直使用同一个服务引用。写入 1–12 后，容量从 512 缩到 4，只剩 9–12。扩到 8 时已淘汰的记录不会重新出现。尝试 0、513、小数或一次同时改动容量和模式，示例会核对请求被拒绝、运行修订和记录均不变。再写入 13，只增加一条。继续写入到 18，缓冲只保留 11–18。停止实例后监听数归零。
