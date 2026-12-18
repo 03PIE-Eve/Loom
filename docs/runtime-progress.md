@@ -2,7 +2,7 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 至 M3 全部 27 项必做任务，三项 M2 候选试验单列。54 条技术断言已验证 45 条，19 项的两条断言均已验证。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)，[主线合并与回归](#主线合并与回归)已完成，环境相关项目后补。M3 已通过 13/18 条。版本变更不增加验收计数。
+本轮跟踪 M0 至 M3 全部 27 项必做任务，三项 M2 可选试验已随 [#131 合入主线](#合并-131-后的回归)，6 条断言单列。54 条技术断言已验证 47 条，21 项的两条断言均已验证。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)，[主线合并与回归](#主线合并与回归)已完成，环境相关项目后补。M3 已通过 14/18 条。版本变更不增加验收计数。
 
 开发基线为 Loom `6b358006`。M3 开发批次使用 Workbench 2.1.0、PluginRuntime SDK 0.5.0 和契约 8。SDK 交付批次切换为 Workbench 2.2.0、PluginRuntime SDK 1.0.0 和契约 9。两批 Native C ABI 均为 1.0。已发行的 2.1.0 ZIP 缺少新增接口。
 
@@ -15,7 +15,7 @@
 | 任务 | 结果 | 实施及验收依据 |
 | --- | --- | --- |
 | M0-01 版本与范围 | 通过 | [矩阵](runtime-baseline.md#接口与消费者)覆盖版本、目标、调用仓、恢复顺序和 16 个关联仓。DLL 元数据错误走 `p4.qt_preflight_sdk`。同一 DLL 的工作台契约冲突走 [host.live_update](../tests/host/live/live_update.cpp)，在激活前核对拒绝原因、运行实例、激活轨迹、会话修订和磁盘文本。 |
-| M0-02 基线 | 待性能校准 | [脚本](../tools/runtime_baseline.py)核对实际发现清单、跳过项、原始 JUnit、编译器与制品摘要。负例覆盖漏跑、重复、跳过和包摘要不符。原始工作流的部分组只有日志与汇总，新工作流才逐组存档。需在稳定设备补齐同口径样本。 |
+| M0-02 基线 | 通过 | [按组复核](runtime-baseline.md#契约-9-复验证据)源码、安装、SDK、四仓、资源与性能原表。保留首次联装失败和指南修正后全量复测。当前必测组均有实际用例，无必测跳过。 |
 | M0-03 试点 | 待消费者评审 | [三个试点按调用方复核](runtime-consumer-review.md#m0-03-三个试点)，仍待对应维护者确认。[ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。用 `w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。Session 维护者负责可选压缩，平台维护者负责能力订阅，Loader 负责人用受控追踪缓冲样例验证配置。后者已在 [M2-06](runtime-configuration.md) 中验证原位提交与普通换代。 |
 | M1-01 测试夹具 | 通过 | [独立工程](runtime-fixture.md)复用真实内核，连续两次得到 Pending → Failed → Active → Pending → Active → Disposed。保留租约、阻塞清理、步骤超限、一次拒投均有反例。安装测试搬迁前缀、禁用 Qt 查找并运行外部工程。 |
 | M1-02 可选服务 | 通过 | [observeService](../sdk/include/plugin_runtime/composition.hpp) 在子实例内先登记撤销。用 `sdk.composition_observer` 核对两次附着、两次解绑、旧引用失效及父停止。`sdk.composition_incompatible` 核对类型、minor、能力不符和失败重试。 |
@@ -34,7 +34,7 @@
 | M2-06 配置试点 | 通过 | [配置会话五组测试](../tests/unit/configuration_in_place.cpp)验证 512 → 4 → 8、非法输入、未保存重开、外部写入、重定基、依赖和身份变化、混合字段、失败换版恢复。正式 Platform 仍固定 512。[独立教程](sdk-consumer.md#只调整追踪容量)只依赖公开头。 |
 | M3-01 生命周期模型 | 通过 | [生成、重放与缩减](runtime-reliability.md#m3-01-运行与重放)使用两个独立进程逐步核对。首个反例 `mipf` 已固定。 |
 | M3-02 故障注入 | 通过 | [十行矩阵](runtime-reliability.md#m3-02-故障矩阵)覆盖闸门、独立进程、权限和恢复。 |
-| M3-03 性能 | 待稳定计时 | [13 档工作量](runtime-performance.md)及依赖图与开关对照通过。4,096 实例仍为 4,096 / 12,288 / 24,576 步。工作量不替代计时。 |
+| M3-03 性能 | 通过 | [13 档工作量与计时](runtime-performance.md#契约-9-主线比较)及依赖图与开关对照通过。同一运行器上三组默认工况均未触发双阈值。 |
 | M3-04 内存 | 通过 | [逐例复核](p1-memory.md#m3-04-资源曲线与逐例复核)核对 46 条预算和 3,480 组栈。更新、注入和停止各 10,000 轮，末轮静止。 |
 | M3-05 安装树 | 通过 | [独立构建](runtime-installation.md)覆盖搬迁后的 Core、Qt 及 C 模块。 |
 | M3-06 四仓 | A 通过，B 暂缓 | [四仓核验](runtime-integration.md)核对真实工作台的业务和角色回执。LLM 验收 B 暂缓。 |
@@ -44,7 +44,7 @@
 
 ## M2 可选试验
 
-[PR #131](https://github.com/03PIE-Eve/Loom/pull/131) 以工作台 2.2.0 和契约 9 为基线。以下结果与上表的 27 项必做任务分开统计。没有新增公共 API、改变 Qt 上下文布局或修改正式插件包。
+[PR #131](https://github.com/03PIE-Eve/Loom/pull/131) 已合入主线，工作台 2.2.0 和契约 9 保持不变。以下结果与上表的 27 项必做任务分开统计。没有新增公共 API、改变 Qt 上下文布局或修改正式插件包。
 
 | 任务 | 验收范围 | 采用决定 |
 | --- | --- | --- |
@@ -58,7 +58,43 @@
 
 首轮跨平台提交 [`63f85daa`](https://github.com/03PIE-Eve/Loom/commit/63f85daa02dfe5042c0812a828e1a73ce43fb3f8e4b2092edbab217767140a7e) 的[源码检查](https://github.com/03PIE-Eve/Loom/actions/runs/50254675154)通过 GCC 和 MSVC 各 511/511，独立安装树 1/1。插桩复核中，465 项正常退出，46 项故障保留与清单一致。[Windows x64 SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50254675210) 通过 72/72，包含 `mk_a.dynamic`、中止、越界、来源、在途、清理和恢复失败。后续加强候选身份、拒绝原因和父代关闭断言，并统一示例名单，见 [PR 的逐提交检查](https://github.com/03PIE-Eve/Loom/pull/131/checks)。
 
+## 合并 131 后的回归
+
+[PR #131](https://github.com/03PIE-Eve/Loom/pull/131) 合入 `main` 的提交为 [e4106625](https://github.com/03PIE-Eve/Loom/commit/e41066254691442be3c143dfdf828f81cf9eb57224fc475737b8069df96cf922)。第一父提交为 `6b506366`，第二父提交为 `631ed8e2`，合并文件树与第二父提交一致。对比 `sdk-v2.2.0`，`contracts`、公开头、测试头、Core 和模块 ABI 实现无差异。保留工作台契约 **9**、PluginRuntime SDK 1.0.0、Native C ABI 1.0 及 Qt 上下文 2。以下各组存在重叠，分别计数。
+
+| 来源 | 结果 |
+| --- | --- |
+| 本地干净构建 | GCC 14.2 Debug 511/511，无跳过。另对 100 个种子各执行两遍、每遍 1,000 步，解压后逐条复现 [SDK 交付时的 100 份轨迹](https://github.com/03PIE-Eve/Loom/actions/runs/50217116119)。 |
+| [主线源码检查](https://github.com/03PIE-Eve/Loom/actions/runs/50258902885) | GCC、MSVC 各 511/511，MSVC 无 Qt 安装树 1/1。两端各 20 个种子、每个 200 步、重复两遍，统一换行后逐行相同。 |
+| 同作业内存组 | 465 项正常退出，46 项按故障预算非零退出，复算 3,480 组栈、3,831 个对象和 493,649 字节。更新、注入、停止各 10,000 轮。303 行资源曲线和逐例保留记录均与 SDK 交付批次逐字节相同。 |
+| [主线 Windows SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50258902936) | Windows Server 2022 x64、Qt 5.15.2、MSVC 19.44.35222.0。72/72，含动态子树和外部消费。复核 SDK 75 个头、27 个目标、3 个 DLL。使用本次 SDK 头和主线 ABI 代码在 Linux 另跑 5 组 C11 协商，正常与扩展表均通过，主版本、短表和必选能力错误均在创建前拒绝。 |
+| [性能作业](https://github.com/03PIE-Eve/Loom/actions/runs/50259045052) | [同程序校准与跨版本比较](runtime-performance.md#契约-9-主线比较)通过。默认 51 项无退化超限。启用 8 个监听者后 1,000 次同步发送的额外开销单列。 |
+
+**第一次完整联装未通过。** [作业 50259081572](https://github.com/03PIE-Eve/Loom/actions/runs/50259081572)通过 SDK 72/72、模块恢复 3 × 100 和容量 1/1。日志、扩展管理器、桌面分别 11/11、7/7、193/193。平台 26/27，`sdk.installed_qt_consumer` 在编译外部工程前因 SDK 指南链接失效退出。后续四仓回执检查、长稳冒烟和升级演练均未启动。
+
+[修正 #133](https://github.com/03PIE-Eve/Loom/pull/133)只改 SDK 指南两行。`extensions.md` 从平台服务指引引入，`runtime-experiments.md` 从 #131 引入，两份文件都没有分发。改为直接链接服务发行页与随包的两个示例源码。复用 [原 CMake 校验](../tests/sdk/installed_consumer.cmake.in)在首次作业 ZIP 中复现失败，替换指南后通过。独立检查正式 2.2.0 ZIP 也通过。原失败记录保留，复测从头重建。
+
+**修正后主线。** [e48a16f7](https://github.com/03PIE-Eve/Loom/commit/e48a16f79b9b4229eb79cdf12ff991e1702d029e69083f6d5af25ffd6475eb83) 的[源码复跑](https://github.com/03PIE-Eve/Loom/actions/runs/50264977209)通过 GCC、MSVC 各 511/511 和独立安装 1/1。与首轮比对，40 份解压后的轨迹、资源曲线和故障保留记录均一致。两个提交之间只有指南差异，沿用前述同机性能原表。
+
+[Windows 完整复测](https://github.com/03PIE-Eve/Loom/actions/runs/50264979004)固定三个角色的正式 2.2.0 源码提交，以同轮主线 SDK 重建。下表为这次联装的归档，不替代[正式发行的三个附件](workbench-2.2-release.md#发行输入)。
+
+| 角色 | 源码提交 | 重建包 SHA-256 |
+| --- | --- | --- |
+| runtime-logs | `038ec1fdc665481a7ddc4b9bf9f8f5c2d0fea877` | `84adc783c06096fb8ada4be575172e6e30c05e45fa0eb875b1a914189c253194` |
+| workspace-extensions | `3d6cba09f387a37286335547aec7f1245f1b02ff` | `58af1cf6f80cf72ef22c244661099d405545b2a072072792699f767b9d01be84` |
+| desktop | `7b7c2cd48cf80067be21a731204f059e3aa62f48` | `480b374f876ac9bcb6c25f0d557417a297b232c4fb5e5ef4a774407f6e54c7fc` |
+
+- 安装 SDK 72/72，三个原生模块恢复场景各 100 次，容量 1/1。日志 11/11、扩展管理器 7/7、桌面 193/193、平台 27/27。原失败项 `sdk.installed_qt_consumer` 通过。五份 JUnit、SDK 及角色包与四仓回执相符。核对 4 次编辑、16 字节唯一导出、冷重开、同一后台实例 100 轮重挂、同一映像 1,000 次启停和 64 槽边界。
+- 三轮角色停启与导出只计冒烟。独立账户使用 2.2.0 正式基线和私有 2.2.1 演练安装器，核对全新安装 6 步与托管升级 9 步。损坏检测、修复、保留用户数据、禁止直接降级和配套回退均通过。回退后三个实际加载的 DLL 均与正式 2.2.0 匹配。未发布演练制品。
+- [M0-02 A 证据索引](runtime-baseline.md#契约-9-复验证据)与 [M3-03 B 计时](runtime-performance.md#契约-9-主线比较)补齐。作业内的 `review.json` 读取当时未更新的计划，保留其原始判定。按更新后的清单复核仍为 `hold`，剩余 6 条前置断言和最终签核。
+
+[消费者补验](runtime-consumer-review.md#合并后的消费者复验)覆盖平台权限与观察、Loader 和外部 SDK 工程。实际维护者评审及独立开发者复现仍待记录。未传入 AI 仓修订，未启动模型测试。发行包及其标签均未改变。
+
+复查私有演练时，先用 `private-upgrade/inputs.json` 中的 `baselineSha256` 对照[正式 2.2.0 安装器](workbench-2.2-release.md)。后继安装器 SHA-256 为 `8c7736b92de26f952ce814284a1973d8109f05d0856f9843714dbc155c5fff7a`。全新安装、托管升级两份 `recovery.json` 的 SHA-256 分别为 `85e27cf2920f92d03880a8cc1997c045796491aff05f7045e6ddedc49bde6bcf`、`8795198a74a642393f271d880f87ccfe74807921a2c42010f6903b19ccbe2902`。
+
 ## 主线合并与回归
+
+本节记录首次交付和契约切换。当前主线见[合并 131 后的回归](#合并-131-后的回归)。
 
 2026-12-18，按依赖顺序将下列 PR 合入 `main`，保留原提交。每次合并的第一父提交均为上一步主线，第二父提交为该 PR 的分支顶端。逐次比对文件树，均与通过保护检查的分支相同。表中各次主线推送的两个工作流均通过。
 
@@ -187,6 +223,8 @@
 Windows 新增采集曾在通过 493 项后因本地代码页无法输出中文而失败，见 [原始任务](https://github.com/03PIE-Eve/Loom/actions/runs/50111923654)。用 cp1252 重现后将重定向输出统一为 UTF-8。[修复后复跑](https://github.com/03PIE-Eve/Loom/actions/runs/50112636513)确认 Debug 两个预设各 493/493 和无 Qt 的安装树检查均通过。JSON 内的 JUnit 摘要与归档匹配。PR 工作流的 revision 记录合并候选提交。
 
 ### M0-02 调度与计时
+
+本节保留早期校准未通过的原始记录。后续[契约 9 主线比较](runtime-performance.md#契约-9-主线比较)已完成。
 
 Linux x86-64，Xeon Platinum 8573C，容器可见 5 个逻辑 CPU、配额 4 核和 16 GiB。GCC 14.2.0、CMake 3.31.10、Ninja 1.13.2。按[采样方法](../tests/benchmarks/README.md)固定一个逻辑 CPU。每组分别预热 5 轮、交替 50 轮，共 3 组。每轮 16 个样本，正式样本共 4,800 行。三组均在关闭后核对服务、依赖图和实例清空。
 
