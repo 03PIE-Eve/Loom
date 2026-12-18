@@ -1,6 +1,6 @@
 # 独立安装树与 Native ABI 验收
 
-[M3-05](plugin-runtime-1.0.md#part-10) 使用与宿主同提交的开发版 SDK。先按[外部开发指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)核对工具链和 SDK 摘要。发行版 2.1.0 的旧包不包含完整测试接口。
+[M3-05](plugin-runtime-1.0.md#part-11) 使用与宿主同提交的开发版 SDK。先按[外部开发指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)核对工具链和 SDK 摘要。发行版 2.1.0 的旧包不包含完整测试接口。
 
 ## 复验
 

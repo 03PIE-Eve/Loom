@@ -312,6 +312,8 @@ function Invoke-InteractiveUninstall([ValidateSet('Cancel','Keep','Delete')][str
 重新写入本轮隔离目录中的 recovery.json。
 #>
 function Write-RecoveryStep([string]$Phase, [string]$Outcome) {
+    $registered = @(Get-Registration).Count -gt 0
+    if ($registered -ne ($Phase -notin 'uninstall','final')) { throw "安装登记状态与阶段不符 $Phase。" }
     $recovery.steps.Add($Phase, $Outcome)
     [IO.File]::WriteAllText((Join-Path $evidence 'recovery.json'), ($recovery | ConvertTo-Json -Depth 6))
 }
@@ -522,9 +524,9 @@ try {
     Write-RecoveryStep 'candidate' 'opened'
     # 只破坏本轮隔离安装中的已验证归档。检测后由安装器修复，不启动损坏的候选。
     $desktop = @($state.installerPackages | Where-Object role -ceq 'desktop')
+    if ($desktop.Count -ne 1 -or !$desktop[0].archiveVerified) { throw '无法确定待验证的桌面归档。' }
     $archive = Join-Path $app "system/packages/$([IO.Path]::GetFileName($desktop[0].source))"
-    if ($desktop.Count -ne 1 -or !$desktop[0].archiveVerified -or
-        (Get-RecoveryDigest $archive) -ine $desktop[0].sha256) { throw '无法确定待验证的桌面归档。' }
+    if ((Get-RecoveryDigest $archive) -ine $desktop[0].sha256) { throw '桌面归档在检查后被改写。' }
     [IO.File]::Move($archive, (Join-Path $evidence 'before-damage.pluginpkg'))
     [IO.File]::WriteAllText($archive, 'incomplete')
     $damaged = Read-InstalledState 'damaged-package' $workspace 1
@@ -557,7 +559,7 @@ try {
             throw "日志查询工具无法读回平台来源及关闭事件：$runId"
         }
     }
-    $hashes = @(Get-ChildItem -LiteralPath $workspace -Recurse -File | Get-FileHash)
+    $savedWorkspace = Get-RecoveryTreeDigest $workspace
     if ($VerifyConfigurationRemoval) {
         $preferences = Join-Path $profilePath 'preferences/settings.json'
         $llmFixtureProfile = Join-Path $profilePath ('loom-ai/' + ('a' * 64))
@@ -572,17 +574,12 @@ try {
             $null = [IO.Directory]::CreateDirectory((Split-Path $file -Parent))
             Set-Content -LiteralPath $file -Value $suffix -Encoding UTF8
         }
-        $platformHashes = @(Get-FileHash -LiteralPath @($preferences, $sessionFile))
-        $pluginHashes = @(Get-FileHash -LiteralPath $pluginPreferences)
-        $configurationHashes = $platformHashes + $pluginHashes
-    } else {
-        $configurationHashes = @()
     }
+    $savedProfile = Get-RecoveryTreeDigest $profilePath
     Uninstall-TestProduct
     $uninstallNeeded = $false
-    foreach ($file in $configurationHashes) {
-        if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "静默卸载更改了配置：$($file.Path)" }
-    }
+    if ((Get-RecoveryTreeDigest $workspace) -cne $savedWorkspace -or
+        (Get-RecoveryTreeDigest $profilePath) -cne $savedProfile) { throw '静默卸载更改了用户数据。' }
     # Inno 从临时副本执行卸载，启动进程退出后仍可能短暂停留着卸载器自身。
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -595,9 +592,6 @@ try {
         throw '卸载后的文件或快捷方式与预期不符，应只剩用户备注。'
     }
     Assert-RecoveryWorkspace $workspace $recovery.data
-    foreach ($file in @($hashes)) {
-        if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "卸载更改了工作区文件：$($file.Path)" }
-    }
     Write-RecoveryStep 'uninstall' 'preserved'
     $uninstallNeeded = $true
     if ($PreviousInstaller) {
@@ -634,7 +628,19 @@ try {
         Assert-RecoveryWorkspace $workspace $recovery.data (Read-InstalledState 'restored-workspace')
         Write-RecoveryStep 'cleanReinstall' 'reopened'
     }
-    if ($VerifyConfigurationRemoval -and !$PreviousInstaller) {
+    if ($VerifyConfigurationRemoval) {
+        if ($PreviousInstaller) {
+            # 合并调用时只由候选卸载器执行配置选择，保留已经重开的旧版现场。
+            Uninstall-TestProduct 'rollback-uninstall'
+            Move-Item -LiteralPath $workspace -Destination (Join-Path $evidence 'rollback-workspace')
+            Move-Item -LiteralPath $profilePath -Destination (Join-Path $evidence 'rollback-profile')
+            Copy-RecoveryTree $saved $workspace $savedWorkspace
+            Copy-RecoveryTree $candidateProfile $profilePath $savedProfile
+            Install-Release $setup 'configuration-uninstall-install' -FirstInstall
+        }
+        $platformHashes = @(Get-FileHash -LiteralPath @($preferences, $sessionFile))
+        $pluginHashes = @(Get-FileHash -LiteralPath $pluginPreferences)
+        $configurationHashes = $platformHashes + $pluginHashes
         Enable-UninstallAutomation
         $externalConfig = Join-Path $evidence 'unregistered/session.yaml'
         $null = [IO.Directory]::CreateDirectory((Split-Path $externalConfig -Parent))
@@ -643,7 +649,7 @@ try {
                        (Join-Path $sessionProfile 'history/history.sqlite3'), (Join-Path $profilePath 'loom-ai-session/history-locations.json'),
                        (Join-Path $workspace 'user-export.md'), $externalConfig)
         foreach ($file in $preserved) { Set-Content -LiteralPath $file -Value $suffix -Encoding UTF8 }
-        $preservedHashes = @(Get-FileHash -LiteralPath $preserved) + $pluginHashes
+        $preservedHashes = @(Get-FileHash -LiteralPath ($preserved + (Join-Path $workspace 'recovery.draft'))) + $pluginHashes
         Invoke-InteractiveUninstall 'Cancel'
         foreach ($file in $configurationHashes) {
             if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "取消卸载更改了配置：$($file.Path)" }
@@ -676,6 +682,7 @@ try {
         [IO.Directory]::Delete($app)
     }
     Write-RecoveryStep 'final' 'uninstalled'
+    $null = Get-VerifiedRecoveryDigest (Join-Path $evidence 'recovery.json') $InstallerSha256 $PreviousInstallerSha256
     Write-Output "通过安装、修复、回退或重装、日志查询和卸载验证。记录：$evidence"
 } finally {
     try {

@@ -6,6 +6,10 @@
 | [Linux 内存报告、实例准入与万轮启停](p1-memory.md) | 配置并构建 `core-gcc-sanitize`，再运行 `python3 tools/check_core_memory.py` |
 | [PluginRuntime 1.0 的 M0 至 M2](runtime-progress.md) | [基线采集](runtime-baseline.md)、[独立工程](runtime-fixture.md)、[所有权与监听](runtime-ownership.md)、[计时器](runtime-timers.md)、[事件与日志](runtime-diagnostics.md#复验)、[动态依赖](runtime-dependencies.md)、[原位配置与保存冲突](runtime-configuration.md#复验) |
 | [M3-01 与 M3-02](runtime-reliability.md) | `core.lifecycle_model` 运行固定反例。`python3 tools/check_lifecycle_model.py build/core-gcc-debug/tests/plugin_runtime_lifecycle_model_tests --output build/replay-pr` 跑短档。夜间或候选追加 `--profile candidate` 并更换输出目录。另见[故障重复验证](runtime-reliability.md#重复验证)。 |
+| [M3-03 性能](runtime-performance.md)和 [M3-04 资源](p1-memory.md#m3-04-资源曲线与逐例复核) | 手动执行 Source verification 并选择 `compare-performance`，固定 CPU 校准后才计时。普通作业跑 `memory.update`、`memory.inject`、`memory.stop` 和故障保留对账。 |
+| [M3-05 独立安装](runtime-installation.md)和 [M3-06 联装](runtime-integration.md) | 手动作业 Workbench SDK artifact，传入三个角色的 `plugin-commits`。核对 SDK、Native C、Qt 宿主、工作区回执和完整容量。LLM 项另行安排。 |
+| [M3-07 长稳](runtime-soak.md)和 [M3-08 恢复](runtime-recovery.md) | 四仓作业执行三轮短测，可选 `source-upgrade` 另测私有安装器。正式长稳需独立 Windows 设备。恢复验收需保存两份 recovery.json。 |
+| [M3-09 支持矩阵与暂缓条件](runtime-release-review.md) | 运行 `python3 -m unittest discover -s tests/release`。下载同轮归档后用 `tools/runtime_release.py` 核对元数据、公开头与待补项。 |
 | Windows x64 Core 和 Native 模块 | `ctest --preset core-msvc-debug` |
 | Qt 平台集成、模块加载和运行日志接口 | `ctest --preset ela-msvc-release` |
 | [MK 插件动态生命周期验证](mk-a-report.md) | `ctest --preset ela-msvc-release -L "^mk_a$"`。完整容量边界另在配置时启用 `PLUGIN_RUNTIME_MK_CAPACITY=ON` |
