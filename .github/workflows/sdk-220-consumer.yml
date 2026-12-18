@@ -1,0 +1,59 @@
+name: Standalone Workbench SDK 2.2.0 consumer
+on:
+  push:
+    branches: [03pie/sdk-220-external-review]
+permissions:
+  contents: read
+
+jobs:
+  independent-build:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - name: Fetch only the external test project and the compiler installer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/install-release-msvc.ps1
+            /tests/sdk/standalone-review/
+      - name: Install the exact compiler and download the published SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $allowed = @('tools/install-release-msvc.ps1','tests/sdk/standalone-review/CMakeLists.txt',
+                       'tests/sdk/standalone-review/accept.ps1','tests/sdk/standalone-review/dependency.cpp')
+          $actual = @(Get-ChildItem -File -Recurse | Where-Object {
+              !$_.FullName.StartsWith((Join-Path $env:GITHUB_WORKSPACE '.git\'))
+          } | ForEach-Object {
+              [IO.Path]::GetRelativePath($env:GITHUB_WORKSPACE, $_.FullName).Replace('\','/')
+          })
+          if (Compare-Object $allowed $actual) { throw 'Unexpected workspace contents.' }
+          $actual
+          $vs = Join-Path $env:RUNNER_TEMP 'WorkbenchBuildTools-17.14.26'
+          ./tools/install-release-msvc.ps1 -Destination $vs
+          "SDK_VS_ROOT=$vs" >> $env:GITHUB_ENV
+          $name = 'Workbench-SDK-2.2.0-windows-x64.zip'
+          $file = Join-Path $env:RUNNER_TEMP $name
+          Invoke-WebRequest -Uri "https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.0/$name" -OutFile $file
+          "SDK_ZIP=$file" >> $env:GITHUB_ENV
+      - name: Run the consumer from an empty temporary directory
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vs = $env:SDK_VS_ROOT
+          Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
+          $check = (Resolve-Path tests/sdk/standalone-review/accept.ps1).Path
+          $dir = New-Item -Type Directory -Path "$env:RUNNER_TEMP/Outside workspace"
+          Set-Location $dir.FullName
+          pwsh -NoProfile -File $check -SdkZip $env:SDK_ZIP -Evidence "$env:RUNNER_TEMP/sdk-check"
+          if ($LASTEXITCODE -ne 0) { throw 'Standalone check failed.' }
+      - name: Save the receipt and process log
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: consumer-evidence
+          path: ${{ runner.temp }}/sdk-check/
+          if-no-files-found: warn
