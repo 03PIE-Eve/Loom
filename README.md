@@ -19,11 +19,13 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 ## 开发插件
 
-Workbench SDK 2.1.0 包含 PluginRuntime SDK 0.5.0，使用工作台契约 8。旧版原生插件（包括 AI 扩展）需用匹配的 SDK 重新构建。业务插件可使用 Native C ABI，或通过 C++ 与 Qt SDK 贡献页面、命令及运行输出。安装与目标工作台匹配的 SDK，再从模板开始构建和打包。
+[Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 包含 **PluginRuntime SDK 1.0.0**，面向工作台契约 9。可从[独立 Core 示例](docs/sdk-consumer.md#先运行不依赖-qt-的组合示例)开始。新宿主和原生插件须用同一 SDK 重建。详见[验收范围与发布后补测](docs/runtime-release-review.md)。
+
+**仍使用 Loom 2.1.0 的开发者**请下载 Workbench SDK 2.1.0，保持 PluginRuntime SDK 0.5.0 和工作台契约 8。业务插件可使用 Native C ABI，或通过 C++ 与 Qt SDK 贡献页面、命令及运行输出。安装与目标工作台匹配的 SDK，再从模板开始构建和打包。
 
 如果插件需要调用通用服务，再引入 [Platform Contracts 1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0)。
 
-[下载 Windows x64 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.1.0/Workbench-SDK-2.1.0-windows-x64.zip) · [SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
+[下载 2.2.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.0/Workbench-SDK-2.2.0-windows-x64.zip) · [下载 2.1.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.1.0/Workbench-SDK-2.1.0-windows-x64.zip) · [2.1.0 SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
 
 ## 开发进度与验收
 

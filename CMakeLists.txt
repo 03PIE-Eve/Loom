@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
-project(PluginRuntime VERSION 2.1.0 LANGUAGES C CXX)
+project(PluginRuntime VERSION 2.2.0 LANGUAGES C CXX)
 # The desktop product and the exact-toolchain business plugin SDK evolve independently.
-set(PLUGIN_RUNTIME_SDK_VERSION 0.5.0)
-set(PLUGIN_RUNTIME_BUNDLE_CONTRACT 8)
+set(PLUGIN_RUNTIME_SDK_VERSION 1.0.0)
+set(PLUGIN_RUNTIME_BUNDLE_CONTRACT 9)
 
 set(PLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX "" CACHE STRING "Override a misdecoded MSVC /showIncludes prefix")
 if(MSVC AND PLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX)
