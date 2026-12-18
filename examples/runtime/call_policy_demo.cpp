@@ -45,11 +45,17 @@ struct Gateway {
         Policy policy;
     };
     std::vector<Receipt> finished;
+    const std::shared_ptr<IScheduler> scheduler;
+    const std::shared_ptr<IClock> clock;
 
-    /** @brief 在租约覆盖的异步操作内按值捕获策略，回调时从原子代重新读取来源。 */
-    Task<void> probe(const Context& caller, Policy policy, testing::Fixture& app)
+    /** @brief 服务只接收队列与时钟，不获取宿主的内核和注册表权限。 */
+    Gateway(std::shared_ptr<IScheduler> queue, std::shared_ptr<IClock> time)
+        : scheduler(std::move(queue)), clock(std::move(time)) {}
+
+    /** @brief 在租约覆盖的异步操作内按值捕获策略，回调时从发起调用的子实例重新读取来源。 */
+    Task<void> probe(const Context& caller, Policy policy)
     {
-        auto timer = ScopedTimer::after(caller, app.scheduler, app.clock, policy.timeout,
+        auto timer = ScopedTimer::after(caller, scheduler, clock, policy.timeout,
             [this, caller, policy](CancellationToken) {
                 auto origin = caller.source();
                 if (!origin.hasValue()) return failedTask(origin.error());
@@ -72,12 +78,12 @@ struct Branch {
     }
 
     /** @brief 固定服务键并通过本域提交的租约调用，等待调用结束才完成子激活。 */
-    Result<Instance> start(testing::Fixture& app, const std::map<std::string, int>& options) const
+    Result<Instance> start(const std::map<std::string, int>& options) const
     {
         auto derived = defaults.derive(options);
         if (!derived.hasValue()) return Result<Instance>::failure(derived.error());
-        return whenServices(owner, [&app, policy = derived.value()](Context child, ServiceRef<Gateway> ref) {
-            return ref.invoke([&](Gateway& endpoint) { return endpoint.probe(child, policy, app); });
+        return whenServices(owner, [policy = derived.value()](Context child, ServiceRef<Gateway> ref) {
+            return ref.invoke([&](Gateway& endpoint) { return endpoint.probe(child, policy); });
         }, ServiceInput<Gateway>{{"gateway"}});
     }
 };
@@ -103,7 +109,7 @@ int main()
 {
     try {
         testing::Fixture app;
-        auto shared = std::make_shared<Gateway>();
+        auto shared = std::make_shared<Gateway>(app.scheduler, app.clock);
         auto binding = app.publish({"gateway"}, shared).value();
         auto runtime = app.kernel.registerPlugin("owner", [](Context) { return completedTask(); }).value();
         auto root = app.kernel.mount(runtime).value();
@@ -114,26 +120,26 @@ int main()
         const auto realm = app.kernel.services().createRealm().value();
         const auto isolated = parent.isolate(realm);
         for (const auto* field : {"caller", "approved", "capabilities", "realm"}) {
-            const auto denied = parent.start(app, {{"timeoutMs", 1}, {field, 1}});
+            const auto denied = parent.start({{"timeoutMs", 1}, {field, 1}});
             check(!denied.hasValue() && denied.error().code == ErrorCode::InvalidArgument, "trusted field accepted");
         }
-        check(!parent.start(app, {{"timeoutMs", 51}}).hasValue() &&
-              !parent.start(app, {{"timeoutMs", 0}}).hasValue() &&
-              !isolated.start(app, {{"trace", 1}}).hasValue() &&
+        check(!parent.start({{"timeoutMs", 51}}).hasValue() &&
+              !parent.start({{"timeoutMs", 0}}).hasValue() &&
+              !isolated.start({{"trace", 1}}).hasValue() &&
               root.snapshot().value().children == 0, "policy widened or invalid child created");
 
-        auto stream = parent.start(app, {}).value();
+        auto stream = parent.start({}).value();
         std::map<std::string, int> overrides{{"timeoutMs", 5}, {"trace", 0}};
-        auto measure = parent.start(app, overrides).value();
+        auto measure = parent.start(overrides).value();
         overrides.clear();
-        auto waiting = isolated.start(app, {}).value();
+        auto waiting = isolated.start({}).value();
         app.drain().value();
         check(binding.snapshot().value().activeCalls == 2 &&
               waiting.snapshot().value().state == InstanceState::Pending, "cross-realm fallback");
         app.advance(5ms).value();
         check(shared->finished.size() == 1 && binding.snapshot().value().activeCalls == 1, "short call missing");
         verify(shared->finished.front(), measure, 5ms, false);
-        auto local = std::make_shared<Gateway>();
+        auto local = std::make_shared<Gateway>(app.scheduler, app.clock);
         auto privateBinding = app.publish({"gateway", 1, realm}, local).value();
         app.drain().value();
         app.advance(45ms).value();
@@ -143,6 +149,17 @@ int main()
         check(local->finished.size() == 1 && shared->finished.size() == 2, "wrong provider");
         verify(local->finished.front(), waiting, 50ms, false);
         check(parent.defaults.trace && parent.defaults.timeout == 50ms, "parent modified");
+        // 在续接前关闭父代，已经捕获的策略不能继续产生回执或发起新调用。
+        auto pending = parent.start({}).value();
+        app.drain().value();
+        check(binding.snapshot().value().activeCalls == 1, "missing pending call");
+        auto stopped = root.stop();
+        app.drain().value();
+        check(stopped.isReady() && stopped.tryResult()->value().quiescent &&
+              pending.snapshot().value().state == InstanceState::Disposed, "pending call did not drain");
+        app.advance(50ms).value();
+        check(!parent.start({}).hasValue() && shared->finished.size() == 2 &&
+              binding.snapshot().value().activeCalls == 0, "retired caller reused");
         app.withdraw(privateBinding).value();
         app.withdraw(binding).value();
         app.finish().value();

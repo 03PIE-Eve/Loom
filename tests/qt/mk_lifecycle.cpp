@@ -383,7 +383,8 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
             int version = 0;
             ref.withService([&](int& value) { version = value; }).value();
             // 组内能读到候选与恢复输出时，组外仍没有可用的新旧服务。
-            if (take(context.source()).replacement) {
+            CHECK(take(context.source()).replacement.has_value() == (version != 1));
+            if (version != 1) {
                 for (const auto* key : {"mk.version", "mk.child"}) {
                     const auto outside = host.kernel->services().find<int>({key});
                     CHECK(!outside.hasValue() && outside.error().code == ErrorCode::DependencyMissing);
@@ -503,6 +504,9 @@ void probe(const QString& mode, const QString& root, const QStringList& paths, b
             const auto recovery = wait(retry.settled())->value();
             CHECK(recovery.outcome == ReplacementOutcome::Restored && recovery.recovered &&
                   !recovery.committed && !recovery.resourcesRetained);
+            CHECK(std::any_of(recovery.errors.begin(), recovery.errors.end(), [](const auto& error) {
+                return error.code == ErrorCode::ActivationFailed && error.message == "dynamic reader refused C";
+            }));
             CHECK(owner->checked == 2 && owner->rebuilt == 3);
             CHECK(nestedVersions == std::vector<int>({1, 2, 3, 2}));
             CHECK(!before.withService([](int&) {}).hasValue());
