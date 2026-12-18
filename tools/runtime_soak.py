@@ -4,8 +4,11 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import posixpath
 import re
 from statistics import median
+import zipfile
+import zlib
 
 from runtime_baseline import digest
 
@@ -48,16 +51,39 @@ def integer(value, minimum=1):
     return value
 
 
+def check_roles_on_disk(runtime):
+    """逐块核对安装副本和包内唯一的同名 DLL，返回本次检查的归档及库路径。"""
+    paths = {}
+    for role, item in ROLES.items():
+        name = item["library"]
+        package = runtime / "system/packages" / item["archive"]
+        installed = runtime / "system" / role / name
+        try:
+            with zipfile.ZipFile(package) as archive:
+                matches = [entry for entry in archive.infolist()
+                           if posixpath.normpath(entry.filename.replace("\\", "/")).casefold() == name.casefold()]
+                require(len(matches) == 1 and matches[0].orig_filename == name, f"包内 DLL 缺失或不唯一 {role}")
+                require(matches[0].file_size == installed.stat().st_size > 0, f"DLL 大小不符 {role}")
+                with archive.open(matches[0]) as packed, installed.open("rb") as live:
+                    for block in iter(lambda: packed.read(1024 * 1024), b""):
+                        require(live.read(len(block)) == block, f"DLL 内容不符 {role}")
+                    require(not live.read(1), f"DLL 大小不符 {role}")
+        except (zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as error:
+            raise ValueError(f"角色归档损坏或不可读 {role}") from error
+        paths[role] = package
+        paths[item["moduleId"]] = installed
+    return paths
+
+
 def artifacts(root, files, smoke):
     """以锁定的三角色为准，重算留存的运行树、归档、库和候选验收报告摘要。"""
-    paths = {"probe": "plugin_runtime_soak_probe.exe", "workbench": "workbench.exe"}
-    for role, item in ROLES.items():
-        paths[role] = f"system/packages/{item['archive']}"
-        paths[item["moduleId"]] = f"system/{role}/{item['library']}"
+    runtime = root / "runtime"
+    paths = check_roles_on_disk(runtime)
+    paths.update(probe=runtime / "plugin_runtime_soak_probe.exe", workbench=runtime / "workbench.exe")
     required = set(paths) if smoke else set(paths) | {"installer", "verification"}
     require(set(files) == required, "制品集合不完整")
     for key, path in paths.items():
-        require(digest(root / "runtime" / path) == files[key], f"制品摘要不符 {key}")
+        require(digest(path) == files[key], f"制品摘要不符 {key}")
     if smoke:
         return
     path = root / "verification.json"
@@ -181,9 +207,15 @@ def verify(root, smoke=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence", type=Path)
-    parser.add_argument("--smoke", action="store_true", help="只核查三次停启，不计入长稳")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--smoke", action="store_true", help="只核查三次停启，不计入长稳")
+    modes.add_argument("--check-roles", action="store_true", help="只核对安装目录内的角色包和 DLL")
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(args.evidence, args.smoke), ensure_ascii=False))
+        if args.check_roles:
+            check_roles_on_disk(args.evidence)
+            print(json.dumps({"mode": "role-preflight", "roles": len(ROLES)}))
+        else:
+            print(json.dumps(verify(args.evidence, args.smoke), ensure_ascii=False))
     except (ValueError, OSError, TypeError, KeyError, IndexError) as error:
         parser.exit(1, f"证据无效 {error}\n")

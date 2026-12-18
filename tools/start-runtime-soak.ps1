@@ -91,6 +91,8 @@ if (!$Smoke) {
         if ($initial[$pin.role] -cne $pin.sha256) { throw 'Unverified role archive.' }
     }
 }
+$null = & $python "$PSScriptRoot/runtime_soak.py" $app --check-roles
+if ($LASTEXITCODE -ne 0) { throw 'Installed role DLLs failed verification.' }
 $process = [Diagnostics.Process]::new()
 $info = $process.StartInfo
 $info.FileName = $exe

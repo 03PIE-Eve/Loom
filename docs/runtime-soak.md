@@ -19,6 +19,17 @@ cmake --build --preset ela-msvc-release --target plugin_runtime_soak_probe
 $probe = 'build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe'
 ```
 
+### 先核对三个角色的 DLL
+
+分别记录安装目录和归档的摘要，仍可能接受同版本、不同构建的 DLL。采集器在启动探针前、离线复核器在读取证据时，都按默认角色清单将包内唯一的根目录 DLL 与安装副本逐块对照。预检只检查这三对文件，候选来源、安装器与归档锁仍由正式流程核验。
+
+补验已发布的 2.2.0 时，使用 `git worktree add --detach ../loom-220 v2.2.0` 建立干净工作树，在该工作树构建探针并执行原采集器。候选报告绑定其提交，不能换成当前主线。在含新版复核器的工作树执行以下预检，成功后再开始采集。结束后仍用新版复核器检查整个输出目录。
+
+```powershell
+python tools/runtime_soak.py C:/review/installed --check-roles
+if ($LASTEXITCODE -ne 0) { throw 'Role check failed.' }
+```
+
 ### 三次轮换的功能冒烟
 
 将路径替换为当次四仓联装输出。只采 4 个快照、3 次真实轮换，计量分钟与正式导出数均为零。正式复核命令会拒绝这组记录。
