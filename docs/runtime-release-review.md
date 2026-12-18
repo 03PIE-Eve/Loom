@@ -2,7 +2,7 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 独立发布。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并后复测](runtime-progress.md#合并-131-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 独立发布。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #132 后的复测](runtime-progress.md#合并-132-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
@@ -66,13 +66,14 @@ python3 tools/runtime_release.py --sdk "$ZIP" --sha256 "$SHA256" --commit "$LOOM
 
 其中 16 条发行被 GitHub 标记为不可变。[Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) 与 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0) 的 `immutable` 仍为 `false`。两条发行的 8 份附件均已重新下载，与历史留存逐字节相同。该结果仅证明复核时的内容，复用时仍须检查固定摘要。没有改动发行设置。
 
-已复核正式工作台的 26 项必测记录、五组共 15 次角色加载、全新安装 6 步和托管升级 9 步。另用正式角色包和另一批同版本 DLL 构造混用反例，[长稳工具修正 #132](https://github.com/03PIE-Eve/Loom/pull/132)在启动前及离线核查时拒绝此组合。正式安装的加载回执均与各自包内 DLL 一致。补验 2.2.0 时，采集器与探针仍须来自 `v2.2.0`，使用修正后的工具单独复核。在[工具分支的 Windows 联装](https://github.com/03PIE-Eve/Loom/actions/runs/50263809226)中，新采集器对三个角色预检通过，同进程三轮轮换和离线复核通过。正式长稳计量仍为零。
+已复核正式工作台的 26 项必测记录、五组共 15 次角色加载、全新安装 6 步和托管升级 9 步。另用正式角色包和另一批同版本 DLL 构造混用反例，[长稳工具修正 #132](https://github.com/03PIE-Eve/Loom/pull/132)在启动前及离线核查时拒绝此组合。正式安装的加载回执均与各自包内 DLL 一致。补验 2.2.0 时，采集器与探针仍须来自 `v2.2.0`，使用修正后的工具单独复核。该修正已合入主线。在[工具分支的 Windows 联装](https://github.com/03PIE-Eve/Loom/actions/runs/50263809226)中，新采集器对三个角色预检通过，同进程三轮轮换和离线复核通过。正式长稳计量仍为零。
 
 [M0-02 A 的分组归档](runtime-baseline.md#契约-9-复验证据)和 [M3-03 B 的同机计时](runtime-performance.md#契约-9-主线比较)已完成。以下按当前清单跟进。
 
 | 任务 | 责任人 | 下一次签核前所需证据 |
 | --- | --- | --- |
-| M0-03 A、M1-09 A | Session、Platform、Loader 维护者及独立开发者 | 逐项确认[三个试点](runtime-consumer-review.md#m0-03-三个试点)，独立开发者从干净安装树按教程复现并记录失败与修正。 |
+| M0-03 A | Session、Platform 和 Loader 维护者 | 本轮跳过人工评审。[试点技术复验](runtime-consumer-review.md#契约-9-试点复验)已完成，仍需各维护者记录评审版本、判断及遗留事项。 |
+| M1-09 A | 未参与实现的开发者 | 本轮跳过本人复现。[正式 SDK 外部工程](runtime-consumer-review.md#正式-sdk-外部工程复验)在 Windows 自动运行通过，仍需开发者从干净安装树按教程复现并记录过程。 |
 | M1-08 B、M3-06 B | 集成负责人及 AI 消费者维护者 | LLM 环境可用后补齐 A01–A06、B01–B06 的身份、批准、撤回及提交次数。分开留存受控模型与实际推理结果。契约 9 消费者已按同版 SDK 重建。模型相关复验仍计入未完成项。 |
 | M3-07 A、B | 质量和宿主负责人 | 独立 Windows x64 设备，使用最终候选和三角色[连续计量](runtime-soak.md)。完整预热后满 24 小时，1,440 份分钟样本、144 轮停启与唯一导出。替换制品或重启须从头复测。旧版 2.1.0 补验独立进行。 |
 | M3-09 A | 发布负责人、平台及独立消费者复核人 | 逐项核对其余 26 项、严重缺陷、跳过项与最终安装器。[正式候选验收记录](workbench-2.2-release.md)已包含配套角色、安装、升级、修复与回退。仍须核验完整长稳和可选 AI 套件的跨仓联装。复核两份签名、不可变制品及实际回退路径。 |

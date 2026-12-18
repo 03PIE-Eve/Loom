@@ -2,11 +2,11 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 至 M3 全部 27 项必做任务，三项 M2 可选试验已随 [#131 合入主线](#合并-131-后的回归)，6 条断言单列。54 条技术断言已验证 47 条，21 项的两条断言均已验证。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)，[主线合并与回归](#主线合并与回归)已完成，环境相关项目后补。M3 已通过 14/18 条。版本变更不增加验收计数。
+本轮跟踪 M0 至 M3 全部 27 项必做任务，21 项的两条断言均已验证，累计通过 **47/54（87.0%）**。三项 M2 可选试验已随 [#131 合入主线](#合并-131-后的回归)，通过的 6 条断言单列。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)。[合并 #132 后的回归](#合并-132-后的回归)未增加通过数，M3 保持 14/18。
 
 开发基线为 Loom `6b358006`。M3 开发批次使用 Workbench 2.1.0、PluginRuntime SDK 0.5.0 和契约 8。SDK 交付批次切换为 Workbench 2.2.0、PluginRuntime SDK 1.0.0 和契约 9。两批 Native C ABI 均为 1.0。已发行的 2.1.0 ZIP 缺少新增接口。
 
-**本轮范围。** [随机与故障](runtime-reliability.md)后续扩展到性能、内存、安装、四仓、长稳、回退与签核。继续跟踪 [M0、M1 收尾](runtime-consumer-review.md#m3-并行复核)。本轮只执行无模型测试。AI 结果均来自此前批次，[LLM 相关验收](ai-acceptance.md)继续暂缓。
+**本轮范围。** 完成无模型技术复验。跳过 M0-03 A 的三方维护者评审和 M1-09 A 的独立开发者本人复现，两条均未勾选。[LLM 相关验收](ai-acceptance.md)继续暂缓。七条未验断言及后续所需证据见[发布审查](runtime-release-review.md#发布后补测与复核)。
 
 ## 逐项验收
 
@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | M0-01 版本与范围 | 通过 | [矩阵](runtime-baseline.md#接口与消费者)覆盖版本、目标、调用仓、恢复顺序和 16 个关联仓。DLL 元数据错误走 `p4.qt_preflight_sdk`。同一 DLL 的工作台契约冲突走 [host.live_update](../tests/host/live/live_update.cpp)，在激活前核对拒绝原因、运行实例、激活轨迹、会话修订和磁盘文本。 |
 | M0-02 基线 | 通过 | [按组复核](runtime-baseline.md#契约-9-复验证据)源码、安装、SDK、四仓、资源与性能原表。保留首次联装失败和指南修正后全量复测。当前必测组均有实际用例，无必测跳过。 |
-| M0-03 试点 | 待消费者评审 | [三个试点按调用方复核](runtime-consumer-review.md#m0-03-三个试点)，仍待对应维护者确认。[ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。用 `w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。Session 维护者负责可选压缩，平台维护者负责能力订阅，Loader 负责人用受控追踪缓冲样例验证配置。后者已在 [M2-06](runtime-configuration.md) 中验证原位提交与普通换代。 |
+| M0-03 试点 | B 通过，A 跳过人工评审 | [ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。`w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。[三个试点的技术复验](runtime-consumer-review.md#契约-9-试点复验)覆盖 Session 可选绑定、Platform 能力订阅和 Loader 受控配置。 |
 | M1-01 测试夹具 | 通过 | [独立工程](runtime-fixture.md)复用真实内核，连续两次得到 Pending → Failed → Active → Pending → Active → Disposed。保留租约、阻塞清理、步骤超限、一次拒投均有反例。安装测试搬迁前缀、禁用 Qt 查找并运行外部工程。 |
 | M1-02 可选服务 | 通过 | [observeService](../sdk/include/plugin_runtime/composition.hpp) 在子实例内先登记撤销。用 `sdk.composition_observer` 核对两次附着、两次解绑、旧引用失效及父停止。`sdk.composition_incompatible` 核对类型、minor、能力不符和失败重试。 |
 | M1-03 多依赖组合 | 通过 | `whenServices` 使用同一子代的附加契约。[两个到达顺序](../tests/unit/composition.cpp) 均只在输入齐备时启动，替换会等待旧清理，父与兄弟代次稳定。`contracts`、`declarations` 场景核对已解析键合并、异型冲突、域隔离、环、预算和暂存输出。 |
@@ -25,7 +25,7 @@
 | M1-06 监听清理 | 通过 | 复用 [EventBus 与 QtConnection](runtime-ownership.md#已有适配器)。`w6.events_once_filter`、`snapshot`、`epoch`、`async_edges` 等检查重入、域、分发中注销、代次、抛错和排空。Qt 检查队列、在途数与载荷归零。 |
 | M1-07 声明入口 | 通过 | [definePlugin](../sdk/include/plugin_runtime/composition.hpp) 产出 Runtime。`sdk.composition_declarations` 用同一个激活函数对照手写与类型化声明，检查依赖边、发布屏障、输出、停止和旧引用。GCC 严格编译分别单独包含 4 个新增头，普通 Core 的包含路径不能引入夹具。独立示例无需私有头。 |
 | M1-08 消费者 | 两仓已合并，待模型联装 | [Session](https://github.com/03PIE-Eve/Loom-AI-Session/pull/15) 22 处及 [UI](https://github.com/03PIE-Eve/Loom-AI-UI/pull/13) 17 处逐项核对。[契约 9 迁移](ai-2.2-release.md)已使用同版正式 SDK 构建两仓。早期开发批次的压缩反复切换、Agent 与 Harness 撤回后直接问答、草稿保留和视图重挂均已验证。桌面重挂、重试及强依赖撤下需 LLM 环境，暂缓 [A02–A05](ai-acceptance.md)。 |
-| M1-09 开发指南 | 待独立复核 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例) 与 [CI 所用源码](../examples/runtime/composition_demo.cpp) 一致，演示导出服务缺席、出现、撤回、恢复及等待保存。[独立消费复验](runtime-consumer-review.md#m1-09-独立消费复验)使用 M1 的 70 个公开头，在 Linux 完成 11 次执行和 4 个接口改名负例。仍需未参与开发的使用者在干净目录复现。[追踪示例](sdk-consumer.md#只调整追踪容量)已通过搬迁后的无 Qt 安装树检查。[本轮对照](runtime-consumer-review.md#原位配置教程复验)补充 6 个独立入口和 4 个配置接口改名负例，完成验收 B。 |
+| M1-09 开发指南 | B 通过，A 跳过人工复现 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例)与 [CI 示例](../examples/runtime/composition_demo.cpp)一致。[原位配置教程](runtime-consumer-review.md#原位配置教程复验)已通过搬迁安装树及接口改名负例。[正式 SDK 外部工程](runtime-consumer-review.md#正式-sdk-外部工程复验)自动复验构建、装载、依赖撤回、恢复与退出。 |
 | M2-01 生命周期 | 通过 | [协议](runtime-diagnostics.md)与 `core.lifecycle_observation` 覆盖顺序、退订、抛错、重入停止、无监听、拒投、异线程丢弃、环覆盖和快照对账。队列已有任务时，换版释放前仍显示 Held，释放后只报告一次发布。清理失败见下行。 |
 | M2-02 宿主日志 | 通过 | [同一脚本](../tests/unit/kernel_driver.cpp)的 `p3.kernel_driver_cleanup_failure` 复现等待、恢复、换版失败、旧版恢复和隔离。记录与实时树对账。`host.diagnostics` 验证安装、失败回执、日志中断、丢失计数、重挂和脱敏。`platform.host_workspace`、`platform.desktop_lifecycle` 和 `host.live_update` 分别验证配置、离线日志与桌面重挂、失败换版与旧服务恢复。 |
 | M2-03 依赖解释 | 通过 | [图与样本](runtime-dependencies.md)展示父直接消费与子观察。`core.dependency_diagnostics` 对照已声明、附加、隔离域、跨注册表和代次，区分缺失、类型、最低版本、能力和环。查询前后租约、图和激活次数相同。 |
@@ -57,6 +57,23 @@
 核对[正式 2.2.0 ZIP](runtime-release-review.md#正式-sdk-制品)的摘要和 75 个头文件后，用包内头文件、GCC 和本地 Core 再编译运行两个新示例。与 `sdk-v2.2.0` 比对，`src/core`、`sdk/include`、`sdk/testing` 和 `contracts` 没有差异。此项验证源接口，未重新装载全部 17 个正式插件。关闭示例目标时，GCC 源码测试清单从 496 项变为 497 项，仅增加子树恢复。
 
 首轮跨平台提交 [`63f85daa`](https://github.com/03PIE-Eve/Loom/commit/63f85daa02dfe5042c0812a828e1a73ce43fb3f8e4b2092edbab217767140a7e) 的[源码检查](https://github.com/03PIE-Eve/Loom/actions/runs/50254675154)通过 GCC 和 MSVC 各 511/511，独立安装树 1/1。插桩复核中，465 项正常退出，46 项故障保留与清单一致。[Windows x64 SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50254675210) 通过 72/72，包含 `mk_a.dynamic`、中止、越界、来源、在途、清理和恢复失败。后续加强候选身份、拒绝原因和父代关闭断言，并统一示例名单，见 [PR 的逐提交检查](https://github.com/03PIE-Eve/Loom/pull/131/checks)。
+
+## 合并 132 后的回归
+
+[PR #132](https://github.com/03PIE-Eve/Loom/pull/132) 于 2026-12-18 合入 `main`，合并提交 [3d2ff5bd](https://github.com/03PIE-Eve/Loom/commit/3d2ff5bd69d5db9d2ea2c64e50a75b0a150e680103d8f2e11f76bb3a01d0b650) 的文件树与通过检查的 `20463f58` 一致。相对第一父提交 `a6251155` 只改长稳预检、离线复核、测试和说明。与 `sdk-v2.2.0` 比较，契约、Core、模块实现、SDK 公开头与测试头均无变化。工作台保持 2.2.0、契约 **9**。
+
+| 检查 | 复核结果 |
+| --- | --- |
+| 本地干净构建 | GCC Debug 511/511。100 个种子各跑两遍，每遍 1,000 步，解压后与 #131 的 100 条轨迹逐字节一致。 |
+| [主线源码](https://github.com/03PIE-Eve/Loom/actions/runs/50279549468) | GCC 和 MSVC 各 511/511，无跳过，测试清单与本地一致。MSVC 独立安装树 1/1。两端各 20 个种子、每个 200 步、各跑两遍，统一换行后轨迹相同。 |
+| 同作业内存复核 | 465 项正常退出，46 项故障保留符合逐例预算。3,480 组栈、3,831 个对象、493,649 字节。保留清单与 303 行资源读数均与 [SDK 交付批次](https://github.com/03PIE-Eve/Loom/actions/runs/50217116119)逐字节一致。 |
+| [Windows 安装 SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50279549525) | 72/72。复核 75 个头文件、27 个导出目标、3 个 DLL 与随包指南。主线重建的 ZIP 含 #131 的两个新示例，SHA-256 为 `cdc1f6e26c87d738f065e0cc7855bcbc07edfe37b26a9df6a92333b279dfc7f6`。 |
+| [四仓联装](https://github.com/03PIE-Eve/Loom/actions/runs/50279550083) | 按[三角色提交](#复跑与交接)另建 SDK，72/72，三个原生模块恢复场景各 100 次，容量 1/1。日志 11/11、扩展管理器 7/7、桌面 193/193、平台 27/27。联装 SDK 的 SHA-256 为 `6c07207b87af20493ce319ccb56e6d48c0166ce1e9a8f6f2f9d34d1d29920c61`。 |
+| 离线检查 | 长稳、基准、可靠性、内存、发布五组共 35/35。用 `python -O` 重跑长稳复核器 5/5。[三角色预检](runtime-soak.md#本轮短测)拒绝全部 8 个内容不符的副本。 |
+
+联装作业还在隔离账户用正式 2.2.0 和私有 2.2.1 演练全新安装 6 步、托管升级 9 步。损坏检测、修复、保留用户数据、阻止直接降级和配套回退均通过。回退加载的三个 DLL 均与正式 2.2.0 包匹配。复算五份 JUnit、角色归档和联装回执后，分别按合并时和补充证据后的计划复核，均为 `hold`。仍缺 6 条前置断言及 M3-09 A。
+
+[M0-03 A](runtime-consumer-review.md#契约-9-试点复验)核对三个试点的调用方行为。[M1-09 A](runtime-consumer-review.md#正式-sdk-外部工程复验)单独使用已发布的 SDK ZIP，记录首次构建、依赖变化、实际装载的 DLL 与退出码。两项技术复验已完成，人工环节本轮跳过。未执行 LLM 测试，未更改发行制品或标签。
 
 ## 合并 131 后的回归
 
@@ -250,6 +267,18 @@ Linux x86-64，Xeon Platinum 8573C，容器可见 5 个逻辑 CPU、配额 4 核
 
 ## 复跑与交接
 
+复跑契约 9 的 #132 时，在 Workbench SDK artifact 的手动入口把以下正式角色提交填入 `plugin-commits`，启用 `source-upgrade`，留空 `ai-commits`。
+
+```json
+{
+  "runtime-logs": "038ec1fdc665481a7ddc4b9bf9f8f5c2d0fea877",
+  "workspace-extensions": "3d6cba09f387a37286335547aec7f1245f1b02ff",
+  "desktop": "7b7c2cd48cf80067be21a731204f059e3aa62f48"
+}
+```
+
+### 契约 8 历史输入
+
 可移植路径按[每组生成一份报告](runtime-baseline.md#每组生成一份-baselinejson)执行。从独立安装树复跑 [M1 指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)。Windows 在 Workbench SDK artifact 的手动入口指定以下两项 JSON，分别固定默认角色和两个独立消费者。两个输入都可省略。普通 PR 不会拉取业务仓。
 
 ```json
@@ -260,4 +289,4 @@ Linux x86-64，Xeon Platinum 8573C，容器可见 5 个逻辑 CPU、配额 4 核
 {"contracts":"425920f8c3c9eb9b55adf7610f0941bcb71d2a97","session":"e67b08dca2ac7df9654493c18cdf8f6bd705d993","ui":"7c9aa7e6eb115fae5a74c86d6d4e1cdb5eb750e8"}
 ```
 
-本轮只将第一个对象填入 `plugin-commits`，保持 `ai-commits` 为空。第二个对象保留上轮输入，待具备环境后另跑。记录平台提交、两仓提交和 `inputs.json` 中的 SDK 摘要。核对 `sdk-checks`、`source-integration-evidence`、`ai-consumer-tests` 里的清单与 XML。最初的基线工作流只上传角色摘要及测试报告，后续工作流另存三份预装包，供离线复算。禁止混用不同构建的包、报告和旧发行摘要。
+契约 8 开发批次只将第一个对象填入 `plugin-commits`，保持 `ai-commits` 为空。第二个对象保留上轮输入，待具备环境后另跑。记录平台提交、两仓提交和 `inputs.json` 中的 SDK 摘要。核对 `sdk-checks`、`source-integration-evidence`、`ai-consumer-tests` 里的清单与 XML。最初的基线工作流只上传角色摘要及测试报告，后续工作流另存三份预装包，供离线复算。禁止混用不同构建的包、报告和旧发行摘要。

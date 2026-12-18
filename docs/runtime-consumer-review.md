@@ -1,6 +1,8 @@
 # 插件消费者技术复核
 
-本次按 [M0-03 与 M1-09 的验收条件](plugin-runtime-1.0.md#part-3)核对 [ADR-0011](adr/0011-sdk-composition.md)、调用仓、公开头文件和安装树测试。复核使用 Loom `c2cb378` 的独立源码快照。Session 只读源码，未运行 AI 集成。下文记录自动化复验和代码评审，未取得试点维护者或独立开发者签核。
+最新记录见[契约 9 试点复验](#契约-9-试点复验)和[正式 SDK 外部工程复验](#正式-sdk-外部工程复验)。本轮跳过三方维护者评审和独立开发者本人复现。M0-03 A、M1-09 A 均保留未勾选。
+
+早期复核使用 Loom `c2cb378` 的独立源码快照，按 [M0-03 与 M1-09 的验收条件](plugin-runtime-1.0.md#part-3)核对 [ADR-0011](adr/0011-sdk-composition.md)、调用仓、公开头文件和安装树测试。Session 只读源码，未运行 AI 集成。
 
 ## M0-03 三个试点
 
@@ -118,3 +120,31 @@ ZIP 中的 72 个公开 C++ 头、宿主 diagnostics.hpp、两个示例源文件
 | M1-09 外部消费 | 在含空格的独立路径清空继承环境，C++17 严格警告构建 6/6。收银台探针、随包的组合及配置示例、夹具、主线就绪及调用策略示例各运行两次，输出一致。依赖清单未引用主仓或 Qt。去掉测试头后按预期编译失败。 |
 
 Linux 验证只用正式包的公开头、测试头和随包示例。新增示例来自主线。M0-03 A 仍待三方维护者分别记录判断，M1-09 A 仍待未参与实现的开发者在干净安装树按教程复现。未执行 Session 模型流程。
+
+## 契约 9 试点复验
+
+2026-12-18，按[合并 #132 的主线](runtime-progress.md#合并-132-后的回归)复核三个试点。以下为源码检查和自动化对照。Session 与 Platform 探针使用正式 SDK 的头文件和主线 GCC Debug 静态 Core。Loader 使用 Qt 5.15.2 和临时工作区。
+
+| 试点与评审责任 | 复现方法 | 观察与判断 |
+| --- | --- | --- |
+| [Session 0.14.0](https://github.com/03PIE-Eve/Loom-AI-Session/blob/a6e3bb37d6a3ceec74f516366f4b4e3b772ff9fa/src/activation.cpp#L169-L180) 维护者 | 核对 22 处可选绑定。用两个整数服务代表两种压缩能力，挂起主调用后撤回增强，对照子实例观察和发布者直接消费。 | 100 次进程输出一致。子实例观察时主输出仍可用，发布者保持第 1 代，主调用只完成一次。直接消费时原输出失效，发布者收到取消并进入第 2 代。保留子实例观察。错型纠正后仍须显式重试或重建，是否保留单项重试句柄待评审。未运行 Session 或模型。 |
+| [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/blob/885ae4c4195261e387749bf367d565821c1b9438/src/capability.cpp#L30-L69) 维护者 | 调用开始后停用订阅者甲，保留乙。重挂甲后关闭旧令牌。另固定权限服务和路由，让调用者换代 100 轮。 | 5 个场景通过。两次调用中甲获 3 个事件，乙获 4 个。旧授权、迟到批准和重放各拒绝 100 次，新授权各执行一次。故意绑错所有者会向已退出的甲投递。另在移除授权清理的对照中，第 1,025 次签发失败。保留订阅者、发布者和调用者各自的清理职责。 |
+| [Loader](runtime-configuration.md#确认磁盘冲突) 负责人 | 用受控追踪样例从会话目标追到运行实例。先普通更新，再在独立会话原位调整，分别检查旧引用、记录和真实磁盘。 | 普通更新换代且清空历史。原位调整 512 → 4 → 8 保持第 1 代及记录 9–12。原有 12 项通过，排队、已提交未回执、已冲突未回执各复跑 100 轮。目标修订相同时仍可能换一份外部冲突，确认前应复核所展示的快照。 |
+
+## 正式 SDK 外部工程复验
+
+[Windows 作业 50278587184](https://github.com/03PIE-Eve/Loom/actions/runs/50278587184) 只检出[外部工程及脚本](https://github.com/03PIE-Eve/Loom/tree/ee5e3d2313ef424203dadc34c8ee28273fa60b6a389dbb8285be1507ff7b6c5e/tests/sdk/standalone-review)与编译器安装脚本。验证分支与平台源码分开。输入为[正式 Workbench SDK 2.2.0](runtime-release-review.md#正式-sdk-制品)，发行提交 `5c829146`，ZIP SHA-256 为 `59c174a202c4ec1e306b1c67969e3ac45f1f540639e7dd9b87a7a75d7e7bb57a`。
+
+在 MSVC x64 19.44.35222.0 开发终端，将外部工程的三个文件与 ZIP 放到空目录，用 x64 PowerShell 7.2 以上（本次为 7.6.11）、CMake 3.31.6 和 Ninja 1.13.2 复跑。结果目录使用新路径或空目录。
+
+```powershell
+$sdk = (Resolve-Path .\Workbench-SDK-2.2.0-windows-x64.zip).Path
+$out = Join-Path $PWD ("receipt " + [guid]::NewGuid())
+pwsh -NoProfile -File .\accept.ps1 -SdkZip $sdk -Evidence $out
+if ($LASTEXITCODE -ne 0) { throw 'SDK consumer failed' }
+Get-Content "$out/result.json"
+```
+
+首次 Release 构建成功。编辑器示例保留草稿，追踪示例保留记录 9–12。外部程序确认实际装载程序旁的 Core DLL，SHA-256 为 `1ed46fb9eadc1b244af827386706f22005d3cd730e79878f71a867534d9604fa`。仅有错误主版本时保持 Pending。正确依赖到达后读到 32°F，撤回时输出消失，恢复后同一实例从第 1 代进入第 2 代，读到 68°F。旧引用两次均被拒绝。退出时静止、零错误，夹具关闭成功。
+
+`consumer-evidence` 中的 `run.log` 和 `result.json` 记录 11 步。前 10 步退出 0，最后故意改用静态 CRT，CMake 退出 1 并明确要求 `MultiThreadedDLL`。本轮覆盖进程内挂载和共享 Core 装载。M1-09 A 所需的独立开发者本人复现仍未执行。

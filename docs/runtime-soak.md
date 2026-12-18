@@ -67,4 +67,8 @@ python tools/runtime_soak.py C:/review/soak-01
 
 ## 本轮短测
 
+[合并 #132 后](runtime-progress.md#合并-132-后的回归)，用正式 2.2.0 的三个角色包在临时目录展开各自 DLL，先按包清单核对摘要，再用 `python -O` 执行预检。逐一改动三个副本的首字节和末字节，另改动桌面 DLL 的第一个 1 MiB 分块边界两侧。每次只改一个字节，长度不变。8 次均退出 1 并指明对应角色，恢复原件后通过。此项只核对文件。
+
+[主线联装 50279550083](https://github.com/03PIE-Eve/Loom/actions/runs/50279550083) 用同批源码重建的三个角色完成预检。PID 6772 下的三轮轮换、导出及退出回执复核通过。把该批桌面 DLL 换入正式包的临时对照目录，即使同步更新文件摘要，复核仍拒绝混用。冒烟记录按正式模式核验时也被拒绝，正式计量为 0 分钟、0 次导出。
+
 [Windows 作业 50207988418](https://github.com/03PIE-Eve/Loom/actions/runs/50207988418)在 PID 956 下记录起点和三轮停启，保留三个导出、制品及完整退出回执。解压 `source-integration-evidence` 后运行 `python tools/runtime_soak.py <解压目录>/soak-smoke --smoke`。下载后的离线复核同样通过，正式计量分钟数和正式导出数均为 0。M3-07 A、B 继续待验。
