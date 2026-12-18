@@ -23,6 +23,9 @@ def one(pattern, text):
 
 def capacity(log):
     """同一进程须完成同镜像循环、拒绝超额装载和关闭后清零实例。"""
+    phases = re.findall(r"MK-A08 (cycle-1|cycle-1000|overflow|limit|closed) ", log)
+    if phases != ["cycle-1", "cycle-1000", "overflow", "limit", "closed"]:
+        raise ValueError("驻留容量回执不完整或顺序异常")
     pids = set()
     for phase, counts in (
         ("cycle-1", "version=1 generations=1 retired=0 failed=0 instances=0"),
@@ -43,6 +46,8 @@ def workbench(logs):
     writer, document = one(r"M3-06 live pid=([1-9]\d*) document=(\d+/\d+) activations=11111232 "
                            r"edits=4 exportBytes=16 version=2\.0\.0\b", live)
     reader = one(r"M3-06 reopened pid=([1-9]\d*) provider=\d+ version=2\.0\.0\b", live)
+    if live.index("M3-06 live ") >= live.index("M3-06 reopened "):
+        raise ValueError("重开进程的记录先于首次激活")
     if writer == reader:
         raise ValueError("冷重开的 PID 与首轮相同")
     desktop, worker = one(r"M3-06 roles pid=([1-9]\d*) cycles=100 worker=(\d+/\d+) activations=1 revision=\d+",
