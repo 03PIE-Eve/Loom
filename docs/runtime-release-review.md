@@ -44,3 +44,22 @@ python3 tools/runtime_release.py --sdk "$ZIP" --sha256 "$SHA256" --commit "$LOOM
 | M3-09 | 发布负责人、平台及独立消费者复核人 | 核对其余 26 项、严重缺陷、跳过项与最终安装器。获批调整版本后，从头构建 SDK 和三个消费者，重做受影响的安装、联装、升级、恢复和整轮长稳。复核两份签名、不可变制品及实际回退路径。 |
 
 任何必测项失败均保留失败报告、修复提交和复测范围。对于同一输入有多次运行的情况，保留各次结果。源码联装的成功不能取代最终安装候选验证。
+
+## 本轮制品索引与结论
+
+[Windows 作业 50207988418](https://github.com/03PIE-Eve/Loom/actions/runs/50207988418)使用 [686bb32](https://github.com/03PIE-Eve/Loom/commit/686bb32ad8038f3a667f9e7e71ee211bb6797a1f152961ebc4cbc9106791998a)。源码联装使用 SDK 0.5.0、产品 2.1.0 和契约 8。安装演练只在隔离工作树把产品改为 2.1.1。下表的后继安装器只供本次演练。工件保留期受 CI 限制，须与签核时的正式发行归档分开管理。
+
+| 输入或回执 | SHA-256 |
+| --- | --- |
+| SDK ZIP | `553dd56c7ac9cfadef9e208f296e737731685cefb27ffb11d7d65d53b5c60c46` |
+| Runtime Logs `516b1f9e` | `c6fc18b7dea7f1b4b5da0727cdd6ef0c72794a8e214eb1b02a1cd07372037397` |
+| Workspace Extensions `57a6d800` | `c7e3dd7a8524ec2050e30b249ef083b93e1ee03324fa2717c8396675c249dc0c` |
+| Desktop Ela `ff341d8e` | `071c8f478a76ae247760f499ad0398a7343b6492b77415c97d2aaad2acad1c93` |
+| 正式 2.1.0 安装器 | `977172e211ee524b9f85d41772bcc337fd65d2e4d05dfa397353ad4371be73b8` |
+| 私有 2.1.1 安装器 | `9949671900475985bd4e54b011f7cd0bb2eca38749b5b989da147655640c8fb5` |
+| 全新安装 recovery.json | `60add546e36c2d95553275af8edde5e0be3efd8c72fbbb1b6f0f1ab85d7d57bd` |
+| 升级回退 recovery.json | `cf21cab0eca1b367addc7af8368d211f293204c0b2732c8782e329b37d4ed3d9` |
+
+下载同一作业的 SDK ZIP、sdk-checks 和 source-integration-evidence。后者的 source-integration 子目录包含四仓原始报告、角色归档、integration.json 与 review.json。复算 75 个安装头、7 个 PluginRuntime 目标和 20 个工作台目标的清单，确认 SDK、宿主契约、模板、三角色与归档输入一致。独立复算的审查内容与工作流生成的 JSON 一致。M3-09 B 仅确认当前制品对账及暂缓处置已完成。
+
+**M3-09 A 未通过。** 其余 26 项中，19 项技术断言完整。未完成的 7 项共缺 8 条断言，加上签核本身共 9 条。当前 SDK 仍为 0.5.0。未确认最终严重缺陷清单、正式 1.0 归档或双签。技术判定为 `hold`，未执行发布。

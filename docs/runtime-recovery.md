@@ -31,3 +31,9 @@
 在仓库根目录可离线执行 `pwsh -NoProfile -File tests/platform_release_verification.ps1`。只创建临时文件，验证摘要不匹配、内容改变、已有恢复目标、损坏备份、启停状态变化、缺少终态和重复报告均被拒绝。此命令不执行安装器。
 
 每轮的 recovery.json 记录安装器、宿主、system、配置和草稿摘要及分步结果。升级组另记备份和不可降级样本的摘要。检查 fresh-install 与 managed-upgrade 两个目录，首发升级演练改看 rehearsal-evidence。隔离账户的文件还在各目录下的 evidence 子目录中。对照同一轮的安装与卸载日志、模块快照、离线检查报告和 runs.tsv 核验现场。正式 verification.json 的 recovery.fresh 和 recovery.upgrade 分别固定两份回执的 SHA-256。任一阶段中止或缺少成功终态，不能作为通过记录。
+
+## 本轮实测
+
+[最终演练](https://github.com/03PIE-Eve/Loom/actions/runs/50207988418)使用正式 2.1.0 和本批源码角色包构建的私有 2.1.1，见[制品索引](runtime-release-review.md#本轮制品索引与结论)。两组都在一次性普通 Windows 账户中执行。全新安装组取得 6 个阶段结果，升级组取得 9 个。升级前后目录摘要一致。两组损坏桌面包均被拒，重装后重新核验 system。静默卸载后工作区和用户配置整树摘要一致。升级组拒绝未来格式，再恢复备份并用原版宿主与角色重开。两组均以已卸载且无登记结束。
+
+另下载回执和检查器报告，重新核对安装器、宿主和三角色摘要、已损坏的目标以及修复后的状态。正式候选或数据格式变化后须完整重做。

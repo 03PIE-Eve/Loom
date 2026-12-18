@@ -53,3 +53,7 @@ python tools/runtime_soak.py C:/review/soak-01
 - 任一关键读数缺失、PID 或启动时刻变化、制品更换、断序、意外隔离、退出未确认或复核失败都保留现场。找到原因后整轮重跑，不拼接旧记录。独立保存机器和构建凭据、原始证据与复核结果。离线工具只能判断记录一致性，不能证明采集主机身份或证据来源。
 
 任何有 Python 3 的环境均可用 `python -m unittest discover -s tests/soak -v` 检查[离线复核器](../tools/runtime_soak.py)。测试在临时目录构造正反例，覆盖缺样、换进程、换包、时钟异常、旧代复活、资源阈值、草稿损坏和不完整退出，不计入真机验收。
+
+## 本轮短测
+
+[Windows 作业 50207988418](https://github.com/03PIE-Eve/Loom/actions/runs/50207988418)在 PID 956 下记录起点和三轮停启，保留三个导出、制品及完整退出回执。解压 `source-integration-evidence` 后运行 `python tools/runtime_soak.py <解压目录>/soak-smoke --smoke`。下载后的离线复核同样通过，正式计量分钟数和正式导出数均为 0。M3-07 A、B 继续待验。
