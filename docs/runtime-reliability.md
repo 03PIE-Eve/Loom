@@ -26,6 +26,8 @@ python3 tools/check_lifecycle_model.py "$model" --profile candidate --seed 1 --o
 
 [生成器](../tools/check_lifecycle_model.py)按种子选择当前有前提的操作。PR 使用 1–20 各 200 步，夜间、手动源码全量和平台候选使用 1–100 各 1,000 步。[源码工作流](../.github/workflows/ci.yml)在 Linux 执行这两档之一，MSVC Debug 每次执行短档。每日检查使用默认分支，UTC 03:17 触发。正式 Windows 候选另在[本次构建目录](../tools/test-platform-release-candidate.ps1)调用 Python 3 和共享 Core 旁的模型程序。提交到默认分支后才会触发定时调度。
 
+另可显式选择 [Linux 强化档](runtime-soak.md#linux-core-压力测试)，用 `--profile stress` 重放 200 个种子各 5,000 步。常规工作流仍使用上面两档。
+
 | 操作 | 预测及核对方式 |
 | --- | --- |
 | `m`、`i`、`I` | 挂父、注入默认域子或隔离域子。子依赖同名输入。缺失时保持 Pending，另一域到达不改变目标。 |

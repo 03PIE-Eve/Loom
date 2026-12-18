@@ -2,6 +2,8 @@
 
 [PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**本轮暂缓正式实测。** 冒烟、五小时强化和 Linux 压力测试均单独留证，正式计量仍为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
 
+[本轮分项记录](runtime-progress.md#m3-07-补充验证)包括 Windows 强化、发行版入口演练、源码联装和 Linux Core 压力测试。
+
 ## 测量范围
 
 [长稳探针](../tests/soak/workbench.cpp) 直接链接工作台的 `plugin_runtime_external_workbench`，在一个 Qt 事件循环中打开真实工作区，装配安装树中的桌面、日志和管理器。[独立采集器](../tools/start-runtime-soak.ps1) 启动隔离副本，观察其进程信息。探针和正式启动器的摘要分别记录。这里覆盖 Workbench 的打开、实际角色撤挂、业务服务和关闭屏障。正式 `workbench.exe` 的启动参数、托盘交互和安装器升级仍由[发行验收](independent-host.md#220-发行验收)单独验证。
@@ -118,6 +120,8 @@ python tools/runtime_soak.py C:/review/soak-01
 - 任一关键读数缺失、PID 或启动时刻变化、制品更换、断序、意外隔离、退出未确认或复核失败都保留现场。找到原因后整轮重跑，不拼接旧记录。独立保存机器和构建凭据、原始证据与复核结果。离线工具只能判断记录一致性，不能证明采集主机身份或证据来源。
 
 任何有 Python 3 的环境均可用 `python -m unittest discover -s tests/soak -v` 检查[离线复核器](../tools/runtime_soak.py)。测试在临时目录构造正反例，覆盖缺样、换进程、换包、时钟异常、旧代复活、资源阈值、草稿损坏和不完整退出，不计入真机验收。
+
+预检及拒绝用例可用 `pwsh -NoProfile -File tests/soak/invoke_runtime_soak.ps1` 离线执行。该测试临时创建仓库与模拟发行材料，不启动工作台。
 
 ## Linux Core 压力测试
 
