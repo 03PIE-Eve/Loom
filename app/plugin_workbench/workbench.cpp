@@ -16,6 +16,8 @@
 #include "package_p.hpp"
 #include "session_close_p.hpp"
 #include "workspace_source.hpp"
+#include "ui_runtime_p.hpp"
+#include <plugin_runtime/build_info.hpp>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -306,6 +308,9 @@ Task<void> Workbench::open(const std::optional<QString>& manifestPath, const QSt
 {
     if (profile_ || closing())
         return failedTask(makeError(ErrorCode::InvalidArgument, "This workbench cannot open another workspace."));
+    // 冷启动先装配工作区。直接导入共享 UI，保证业务扩展无需等待桌面间接加载它。
+    if (ui::detail::uiCoreIdentity() != coreRuntimeIdentity())
+        return failedTask(makeError(ErrorCode::AbiMismatch, "The workbench and UI must use the same Core runtime."));
     Promise<void> ready;
     try {
         const auto workbenchRealm = checked(kernel->services().createRealm());

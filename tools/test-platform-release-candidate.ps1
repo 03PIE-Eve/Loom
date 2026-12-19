@@ -151,7 +151,7 @@ try {
     $probe = Join-Path $runtime 'plugin_runtime_linked_probe.exe'
     Copy-Item -LiteralPath (Join-Path $build 'bin/plugin_runtime_linked_probe.exe') -Destination $probe
     $motion = (New-Item -ItemType Directory -Path (Join-Path $run 'rehearsal-evidence/motion') -Force).FullName
-    $scenarios = @('film','clean,reopen','prepare,restore,reopen','prepare,clear,empty','immediate')
+    $scenarios = @('clean,film','clean,reopen','prepare,restore,reopen','prepare,clear,empty','immediate','clean,prune,empty')
     $errorsSeen = 0
     $oldToken = $env:GH_TOKEN
     try {

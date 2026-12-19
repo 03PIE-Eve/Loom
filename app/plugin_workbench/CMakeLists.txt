@@ -23,7 +23,7 @@ plugin_runtime_target_defaults(plugin_runtime_inspect)
 
 add_library(plugin_runtime_external_workbench STATIC workbench.cpp installed_update.cpp platform_update.cpp)
 target_include_directories(plugin_runtime_external_workbench PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}" "${PROJECT_SOURCE_DIR}/contracts/workbench"
-    PRIVATE "${PROJECT_SOURCE_DIR}/src/module" "${PROJECT_SOURCE_DIR}/src/loader")
+    PRIVATE "${PROJECT_SOURCE_DIR}/src/module" "${PROJECT_SOURCE_DIR}/src/loader" "${PROJECT_SOURCE_DIR}/src/ui")
 target_link_libraries(plugin_runtime_external_workbench PUBLIC plugin_runtime_workbench_inputs PluginRuntime::ModuleQt PluginRuntime::ModuleQtPreflight
     PluginRuntime::Ui PluginRuntime::ConfigSession PluginRuntime::ConfigKernel PluginRuntime::ConfigStoreQt plugin_runtime_extension_module_access PRIVATE PluginRuntime::Host bcrypt advapi32)
 plugin_runtime_target_defaults(plugin_runtime_external_workbench)
@@ -110,6 +110,10 @@ if(BUILD_TESTING)
             "${PROJECT_SOURCE_DIR}/tests/platform_update/staged_output_archive.cpp")
         target_link_libraries(plugin_runtime_platform_bundle_probe PRIVATE plugin_runtime_external_workbench Qt5::Test)
         plugin_runtime_target_defaults(plugin_runtime_platform_bundle_probe)
+        if(PLUGIN_RUNTIME_SHARED_CORE)
+            target_compile_definitions(plugin_runtime_platform_bundle_probe PRIVATE
+                PLUGIN_RUNTIME_UI_LIBRARY="$<TARGET_FILE_NAME:plugin_runtime_ui>")
+        endif()
         # 运行库清单按配置生成，隔离进程无需继承工作目录或在命令行重复传递构建路径。
         string(JOIN "\n" bundle_probe_libraries
             "$<TARGET_FILE:PluginRuntime::Core>" "$<TARGET_FILE:PluginRuntime::Qt>" "$<TARGET_FILE:PluginRuntime::Ui>"

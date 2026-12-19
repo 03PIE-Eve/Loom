@@ -96,8 +96,10 @@ void run(Workbench& host, const QDir& location, const QString& mode)
     };
     inventory();
     if (mode == "film") {
-        install("compaction");
-        install("llm");
+        for (const auto& key : {"compaction", "ui", "session", "llm"}) {
+            const auto item = get(key);
+            CHECK(!item.packageHash.isEmpty() && !item.missing && !item.pending);
+        }
         for (int i = 0; i < 30; ++i) spin();
         recordWindow(location);
     } else if (mode == "prepare" || mode == "immediate") {
@@ -114,6 +116,9 @@ void run(Workbench& host, const QDir& location, const QString& mode)
             CHECK(get(key).id.isEmpty());
         }
         CHECK(!get("compaction").packageHash.isEmpty());
+    } else if (mode == "prune") {
+        remove("ui", Action::UninstallAndRemoveWorkspaceConfig);
+        remove("session", Action::UninstallAndRemoveWorkspaceConfig);
     } else if (mode == "clean") {
         install("compaction");
         install("llm");
@@ -145,7 +150,7 @@ int main(int argc, char** argv)
         const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
         app.setApplicationVersion("2.2.3");
         applyBrand(app,QDir(app.applicationDirPath() + "/system/branding"),QDir(data.filePath("branding")));
-        if (args[3] == "film") {
+        if (args[3] == "clean") {
             CHECK(data.mkpath("preferences"));
             QFile prefs(data.filePath("preferences/settings.json"));
             CHECK(prefs.open(QIODevice::WriteOnly | QIODevice::NewOnly));

@@ -2,8 +2,15 @@
  * @brief Stable plugin-facing symbols. A retained handle always dispatches to its own desktop epoch.
  */
 #include "contribution_backend_p.hpp"
+#include "ui_runtime_p.hpp"
+#include <plugin_runtime/build_info.hpp>
 
 namespace plugin_runtime::ui {
+const void* detail::uiCoreIdentity() noexcept
+{
+    return plugin_runtime::coreRuntimeIdentity();
+}
+
 Task<void> PageHandle::ready() const
 {
     auto record = control_;
