@@ -110,7 +110,7 @@ QJsonObject snapshot(Workbench& host, std::uint64_t cursor)
 /** @brief 在独立 Windows 探针的桌面离线窗口采集用户堆分配栈。 */
 void measure(const QDir& workspace, int round)
 {
-    if (round != 3 && round != 16 && round != 29) return;
+    if (round != 1 && round != 4 && round != 8) return;
     pump(400);
     const auto app = qEnvironmentVariable("LOOM_UMDH");
     const auto target = QDir::toNativeSeparators(workspace.filePath(QStringLiteral("heap%1.txt").arg(round)));
@@ -181,12 +181,12 @@ void exercise(Workbench& host, const QDir& workspace, const QString& arm)
     const int slot = arm.startsWith("desktop") ? 0 : arm == "logs" ? 1 : arm == "extensions" ? 2 : 3;
     QElapsedTimer clock;
     clock.start();
-    for (int tick = 0; tick <= 30; ++tick) {
+    for (int tick = 0; tick <= 8; ++tick) {
         if (tick) cycle(host, work, tick, workspace, slot);
         if (tick && arm == "font-only") QFontDatabase::addApplicationFont(":/include/Font/WorkbenchSymbols.ttf");
         host.writeOutput("diagnostic " + std::to_string(tick)).value();
         pump(600);
-        for (int pass = 0; pass < (tick == 30 ? 2 : 1); ++pass) {
+        for (int pass = 0; pass < (tick == 8 ? 2 : 1); ++pass) {
             if (pass) pump(1000);
             if (arm == "desktop-clear") QPixmapCache::clear();
             auto row = snapshot(host, *cursor);

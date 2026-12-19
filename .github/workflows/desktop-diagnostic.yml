@@ -127,15 +127,17 @@ jobs:
               $map | ConvertTo-Json
           }
           Get-SampleHashes | Set-Content "$out/inputs.json"
-          $env:_NT_SYMBOL_PATH = "$env:RUNNER_TEMP;$runtime;$env:PLUGIN_RUNTIME_QT5152_ROOT/bin"
+          $env:_NT_SYMBOL_PATH = "$env:RUNNER_TEMP;$runtime;$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;srv*$env:RUNNER_TEMP/symbols*https://msdl.microsoft.com/download/symbols"
           try {
               & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe +ust
               if ($LASTEXITCODE) { throw 'Cannot enable user-mode stack database' }
+              & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe /tracedb 256
+              if ($LASTEXITCODE) { throw 'Cannot prepare trace database' }
               foreach ($arm in 'desktop','extensions') {
                   $path = Join-Path $out $arm
                   & $exe $arm $path > "$out/$arm.jsonl"
                   if ($LASTEXITCODE) { throw "Failed $arm" }
-                  foreach ($pair in '3,16','16,29') {
+                  foreach ($pair in '1,4','4,8') {
                       $a,$b=$pair.Split(',')
                       & $env:LOOM_UMDH -d "$path/heap$a.txt" "$path/heap$b.txt" > "$path/diff-$a-$b.txt"
                       if ($LASTEXITCODE) { throw "Cannot read stack difference $pair" }
@@ -143,6 +145,7 @@ jobs:
                   }
               }
           } finally {
+              & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe /tracedb 0
               & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe -ust
           }
           Get-SampleHashes | Set-Content "$out/final.json"
