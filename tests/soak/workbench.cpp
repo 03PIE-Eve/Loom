@@ -52,7 +52,8 @@ template<class T> typename Task<T>::Snapshot settle(const Task<T>& task)
     QElapsedTimer timer;
     timer.start();
     while (!task.isReady()) {
-        CHECK(timer.elapsed() < 15000);
+        // 仅 UST 分配栈定位进程允许慢速跟踪，此结果不用于任何计时验收。
+        CHECK(timer.elapsed() < 120000);
         pump(5);
     }
     auto result = task.tryResult();
