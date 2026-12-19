@@ -1,4 +1,4 @@
-name: Trace desktop Qt allocations on Windows
+name: Compare user heap allocation sites while desktop or manager is detached
 on:
   push:
     branches: [03pie/m307-qt-objects]
@@ -21,6 +21,21 @@ jobs:
           ref: 3f397687eeda4aaa390694ab5090be17bef23438
           path: build/desktop
           persist-credentials: false
+      - name: Acquire signed Microsoft x64 debugging tools for this diagnostic only
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msi = Join-Path $env:RUNNER_TEMP 'tools.msi'
+          Invoke-WebRequest -Uri 'https://download.microsoft.com/download/4/d/2/4d2b7011-606a-467e-99b4-99550bf24ffc/windowssdk/Installers/X64%20Debuggers%20And%20Tools-x64_en-us.msi' -OutFile $msi
+          if ((Get-FileHash $msi).Hash -ine 'e9eda93064502a6998dc94c85484b2e46e7c0781041653c28407df9b6cf4a22d') { throw 'SDK hash mismatch' }
+          $folder = Join-Path $env:RUNNER_TEMP 'heap-tools'
+          $res = Start-Process -FilePath msiexec.exe -Wait -PassThru -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$folder`""
+          if ($res.ExitCode -ne 0) { throw "Extract error $($res.ExitCode)" }
+          foreach ($tool in 'umdh','gflags') {
+              $exe = Get-ChildItem $folder -Recurse -Filter "$tool.exe" | Select-Object -First 1
+              if (!$exe -or (Get-AuthenticodeSignature $exe.FullName).Status -ne 'Valid') { throw "Missing verified $tool" }
+              "LOOM_$($tool.ToUpper())=$($exe.FullName)" >> $env:GITHUB_ENV
+          }
       - name: Install Qt 5.15.2
         shell: pwsh
         run: |
@@ -56,7 +71,7 @@ jobs:
 
       - name: Compare workbench export with one role restart at a time
         shell: pwsh
-        timeout-minutes: 25
+        timeout-minutes: 40
         run: |
           $ErrorActionPreference = 'Stop'
           $vs = $env:SDK_VS_ROOT
@@ -73,7 +88,7 @@ jobs:
           $env:PLUGIN_RUNTIME_WORKBENCH_SDK=$sdk
           Push-Location build/desktop
           git rev-parse HEAD | Set-Content "$out/desktop.commit"
-          cmake --preset msvc-test-release "-DCMAKE_MODULE_LINKER_FLAGS_RELEASE=/MAP:$out/desktop.map /OPT:REF /OPT:ICF" "-DWorkbenchHost_DIR=$sdk/lib/cmake/WorkbenchHost" "-DPluginRuntime_DIR=$sdk/lib/cmake/PluginRuntime"
+          cmake --preset msvc-test-release "-DCMAKE_MODULE_LINKER_FLAGS_RELEASE=/DEBUG:FULL /OPT:REF /OPT:ICF /PDB:$env:RUNNER_TEMP/plugin_runtime_desktop.pdb" "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Zi" "-DWorkbenchHost_DIR=$sdk/lib/cmake/WorkbenchHost" "-DPluginRuntime_DIR=$sdk/lib/cmake/PluginRuntime"
           if ($LASTEXITCODE) { throw 'Desktop configure failed' }
           cmake --build --preset msvc-test-release --target plugin_runtime_desktop_package plugin_runtime_ui_pages_tests
           if ($LASTEXITCODE) { throw 'Desktop build failed' }
@@ -112,11 +127,26 @@ jobs:
               $map | ConvertTo-Json
           }
           Get-SampleHashes | Set-Content "$out/inputs.json"
-          foreach ($arm in 'desktop') {
-              Write-Host $arm
-              & $exe $arm (Join-Path $out $arm) > "$out/$arm.jsonl"
-              if ($LASTEXITCODE) { throw "Failed $arm" }
-              Get-Content "$out/$arm.jsonl" | Select-Object -Last 2
+          $env:_NT_SYMBOL_PATH = "$env:RUNNER_TEMP;$runtime;$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;srv*$env:RUNNER_TEMP/symbols*https://msdl.microsoft.com/download/symbols"
+          try {
+              & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe +ust
+              if ($LASTEXITCODE) { throw 'Cannot enable user-mode stack database' }
+              & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe /tracedb 256
+              if ($LASTEXITCODE) { throw 'Cannot prepare trace database' }
+              foreach ($arm in 'desktop','extensions') {
+                  $path = Join-Path $out $arm
+                  & $exe $arm $path > "$out/$arm.jsonl"
+                  if ($LASTEXITCODE) { throw "Failed $arm" }
+                  foreach ($pair in '1,4','4,8') {
+                      $a,$b=$pair.Split(',')
+                      & $env:LOOM_UMDH -d "$path/heap$a.txt" "$path/heap$b.txt" > "$path/diff-$a-$b.txt"
+                      if ($LASTEXITCODE) { throw "Cannot read stack difference $pair" }
+                      Get-Content "$path/diff-$a-$b.txt" -TotalCount 6
+                  }
+              }
+          } finally {
+              & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe /tracedb 0
+              & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe -ust
           }
           Get-SampleHashes | Set-Content "$out/final.json"
           if ((Get-FileHash "$out/inputs.json").Hash -ne (Get-FileHash "$out/final.json").Hash) { throw 'Files changed' }
