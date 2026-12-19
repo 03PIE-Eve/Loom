@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 03PIE-Eve/Loom-Desktop-Ela
-          ref: 3f397687eeda4aaa390694ab5090be17bef23438
+          ref: ddc3fd71498d1c24efbde2e428d6d3e4174e2cd9
           path: build/desktop
           persist-credentials: false
       - name: Install Qt 5.15.2
@@ -94,7 +94,7 @@ jobs:
           cmake "-DBUNDLE_INPUT=$packages" "-DBUNDLE_DESTINATION=$fixed" -DBUNDLE_WORKBENCH_CONTRACT=9 -P cmake/StageDefaultPlugins.cmake
           if ($LASTEXITCODE) { throw 'Staging failed' }
           $env:PATH = "$sdk/bin;$env:PATH"
-          $mode = 'quick'
+          $mode = 'matched'
           $cases = [ordered]@{base=$base; candidate=$fixed}
           $running = [ordered]@{}
           function Get-SampleHashes {
@@ -114,6 +114,7 @@ jobs:
               if ($LASTEXITCODE) { throw 'Role mismatch' }
               Copy-Item build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe $runtime -Force
               Copy-Item "$sdk/bin/*.dll" $runtime
+              if ($case -eq 'candidate') { Copy-Item build/ela-msvc-release/bin/plugin_runtime_qt.dll $runtime -Force }
               Get-SampleHashes | Set-Content "$out/$case-inputs.json"
               $exe = Join-Path $runtime 'plugin_runtime_soak_probe.exe'
               foreach ($arm in 'control','desktop','extensions','mixed','logs') {

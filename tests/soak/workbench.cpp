@@ -245,7 +245,10 @@ void exercise(Workbench& host, const QDir& workspace, bool quick)
     HEAP_OPTIMIZE_RESOURCES_INFORMATION optimization{HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, 0};
     const bool ok = HeapSetInformation(GetProcessHeap(), HeapOptimizeResources,
         &optimization, sizeof(optimization)) != 0;
-    capture("trim", {{"optimized", ok}});
+    const auto optimizedError = ok ? 0 : GetLastError();
+    const auto largestFreeBlock = HeapCompact(GetProcessHeap(), 0);
+    capture("trim", {{"optimized", ok}, {"optimizeError", qint64(optimizedError)},
+                     {"largestFreeBlock", qint64(largestFreeBlock)}});
     CHECK(work.finish.resolve());
     settle(work.job);
     CHECK(settle(observer.close())->value().quiescent);

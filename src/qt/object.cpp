@@ -79,6 +79,9 @@ public:
     /** @brief 应用停止而资源未确认时保守报告失败，不在 GUI 已退出后强制析构对象。 */
     ~ObjectGuard() override
     {
+        // Qt 5 只在发送或主动断开时回收待清理节点，应用退出信号可能长时间不发送。
+        if (auto* app = QCoreApplication::instance())
+            QObject::disconnect(app, &QCoreApplication::aboutToQuit, this, nullptr);
         control_->guard = nullptr;
         if (!control_->closed.task().isReady())
             control_->closed.reject(makeError(ErrorCode::CleanupFailed, "application ended before QObject deletion confirmed"));
