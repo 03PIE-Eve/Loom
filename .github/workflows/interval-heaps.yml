@@ -94,53 +94,57 @@ jobs:
           cmake "-DBUNDLE_INPUT=$packages" "-DBUNDLE_DESTINATION=$fixed" -DBUNDLE_WORKBENCH_CONTRACT=9 -P cmake/StageDefaultPlugins.cmake
           if ($LASTEXITCODE) { throw 'Staging failed' }
           $env:PATH = "$sdk/bin;$env:PATH"
-          $mode = 'matched'
           $cases = [ordered]@{base=$base; candidate=$fixed}
-          $running = [ordered]@{}
-          function Get-SampleHashes {
-              $map = [ordered]@{}
-              foreach ($path in @('workbench.exe','plugin_runtime_soak_probe.exe','plugin_runtime_core.dll','plugin_runtime_ui.dll','plugin_runtime_qt.dll')) {
-                  $map[$path]=(Get-FileHash "$runtime/$path").Hash.ToLowerInvariant()
+          $root = $out
+          foreach ($mode in 'quick','matched') {
+              $out = Join-Path $root $mode
+              $null = New-Item -Type Directory $out
+              $running = [ordered]@{}
+              function Get-SampleHashes {
+                  $map = [ordered]@{}
+                  foreach ($path in @('workbench.exe','plugin_runtime_soak_probe.exe','plugin_runtime_core.dll','plugin_runtime_ui.dll','plugin_runtime_qt.dll')) {
+                      $map[$path]=(Get-FileHash "$runtime/$path").Hash.ToLowerInvariant()
+                  }
+                  foreach ($item in (Get-Content -Raw app/plugin_workbench/bundles/default-plugins.json | ConvertFrom-Json).plugins) {
+                      $map[$item.role]=(Get-FileHash "$runtime/system/packages/$($item.archive)").Hash.ToLowerInvariant()
+                      $map[$item.moduleId]=(Get-FileHash "$runtime/system/$($item.role)/$($item.library)").Hash.ToLowerInvariant()
+                  }
+                  $map | ConvertTo-Json
               }
-              foreach ($item in (Get-Content -Raw app/plugin_workbench/bundles/default-plugins.json | ConvertFrom-Json).plugins) {
-                  $map[$item.role]=(Get-FileHash "$runtime/system/packages/$($item.archive)").Hash.ToLowerInvariant()
-                  $map[$item.moduleId]=(Get-FileHash "$runtime/system/$($item.role)/$($item.library)").Hash.ToLowerInvariant()
-              }
-              $map | ConvertTo-Json
-          }
-          foreach ($case in $cases.Keys) {
-              $runtime = $cases[$case]
-              python tools/runtime_soak.py $runtime --check-roles
-              if ($LASTEXITCODE) { throw 'Role mismatch' }
-              Copy-Item build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe $runtime -Force
-              Copy-Item "$sdk/bin/*.dll" $runtime
-              if ($case -eq 'candidate') { Copy-Item build/ela-msvc-release/bin/plugin_runtime_qt.dll $runtime -Force }
-              Get-SampleHashes | Set-Content "$out/$case-inputs.json"
-              $exe = Join-Path $runtime 'plugin_runtime_soak_probe.exe'
-              foreach ($arm in 'control','desktop','extensions','mixed','logs') {
-                  $key = "$case-$arm"
-                  $running[$key] = Start-Process -FilePath $exe -ArgumentList $arm,"$out/$key",$mode -RedirectStandardOutput "$out/$key.jsonl" -RedirectStandardError "$out/$key.err" -NoNewWindow -PassThru
-              }
-          }
-          do {
-              Start-Sleep 30
-              foreach ($key in $running.Keys) {
-                  if ($running[$key].HasExited -and $running[$key].ExitCode) {
-                      Get-Content "$out/$key.err" -Tail 20
-                      throw "$key failed $($running[$key].ExitCode)"
+              foreach ($case in $cases.Keys) {
+                  $runtime = $cases[$case]
+                  python tools/runtime_soak.py $runtime --check-roles
+                  if ($LASTEXITCODE) { throw 'Role mismatch' }
+                  Copy-Item build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe $runtime -Force
+                  Copy-Item "$sdk/bin/*.dll" $runtime -Force
+                  if ($case -eq 'candidate') { Copy-Item build/ela-msvc-release/bin/plugin_runtime_qt.dll $runtime -Force }
+                  Get-SampleHashes | Set-Content "$out/$case-inputs.json"
+                  $exe = Join-Path $runtime 'plugin_runtime_soak_probe.exe'
+                  foreach ($arm in 'control','desktop','extensions','mixed','logs') {
+                      $key = "$case-$arm"
+                      $running[$key] = Start-Process -FilePath $exe -ArgumentList $arm,"$out/$key",$mode -RedirectStandardOutput "$out/$key.jsonl" -RedirectStandardError "$out/$key.err" -NoNewWindow -PassThru
                   }
               }
-              Get-Content "$out/candidate-mixed.jsonl" -Tail 1
-          } while (@($running.Values | Where-Object { !$_.HasExited }).Count)
-          foreach ($key in $running.Keys) {
-              $running[$key].WaitForExit()
-              if ($running[$key].ExitCode -or (Get-ChildItem "$out/$key/export-*.txt").Count -ne $(if ($mode -eq 'quick') {60} else {30})) { throw "Missing data $key" }
-              if ((Get-Content "$out/$key.jsonl" -Tail 1 | ConvertFrom-Json).stage -ne 'closedClear') { throw "Missing close $key" }
-          }
-          foreach ($case in $cases.Keys) {
-              $runtime = $cases[$case]
-              Get-SampleHashes | Set-Content "$out/$case-final.json"
-              if ((Get-FileHash "$out/$case-inputs.json").Hash -ne (Get-FileHash "$out/$case-final.json").Hash) { throw 'Files changed' }
+              do {
+                  Start-Sleep 30
+                  foreach ($key in $running.Keys) {
+                      if ($running[$key].HasExited -and $running[$key].ExitCode) {
+                          Get-Content "$out/$key.err" -Tail 20
+                          throw "$key failed $($running[$key].ExitCode)"
+                      }
+                  }
+                  Get-Content "$out/candidate-mixed.jsonl" -Tail 1
+              } while (@($running.Values | Where-Object { !$_.HasExited }).Count)
+              foreach ($key in $running.Keys) {
+                  $running[$key].WaitForExit()
+                  if ($running[$key].ExitCode -or (Get-ChildItem "$out/$key/export-*.txt").Count -ne $(if ($mode -eq 'quick') {60} else {30})) { throw "Missing data $key" }
+                  if ((Get-Content "$out/$key.jsonl" -Tail 1 | ConvertFrom-Json).stage -ne 'closedClear') { throw "Missing close $key" }
+              }
+              foreach ($case in $cases.Keys) {
+                  $runtime = $cases[$case]
+                  Get-SampleHashes | Set-Content "$out/$case-final.json"
+                  if ((Get-FileHash "$out/$case-inputs.json").Hash -ne (Get-FileHash "$out/$case-final.json").Hash) { throw 'Files changed' }
+              }
           }
       - name: Preserve raw measurements
         if: always()

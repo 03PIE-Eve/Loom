@@ -20,6 +20,9 @@
 #include <QFontDatabase>
 #include <QPlainTextEdit>
 #include <algorithm>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #include <psapi.h>
 #include "heap_snapshot.hpp"
@@ -217,7 +220,7 @@ void exercise(Workbench& host, const QDir& workspace, bool quick)
         // 强化档为整五小时。首末样本和预热分界给外部采样时钟留出余量。
         if (!quick && tick == 60) deadline += 1000;
         if (!quick && tick == last)
-            deadline = std::max(deadline, warm + (last - 60) * qint64(period) + 2000);
+            deadline = std::max<qint64>(deadline, warm + (last - 60) * qint64(period) + 2000);
         while (clockRun.elapsed() < deadline) pump(static_cast<int>(std::max<qint64>(1, deadline - clockRun.elapsed())));
         const int round = tick % every == 0 ? tick / every : 0;
         if (round) cycle(host, work, round, workspace);
