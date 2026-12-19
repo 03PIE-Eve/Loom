@@ -116,7 +116,7 @@ void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace
         settle(host.stopDesktop());
         CHECK(host.desktopDetached() && !host.desktop());
         pump(300);
-        report({{"detached", round}, {"pending", object_trace::snapshot()}, {"heap", loom_probe::heapSnapshot()}});
+        report({{"detached", round}, {"pending", object_trace::snapshot()}, {"observed", object_trace::observed}, {"released", object_trace::released}, {"heap", loom_probe::heapSnapshot()}});
     } else if (slot == 1) {
         settle(host.stopLogs());
         CHECK(!host.logsOnline() && !host.writeOutput("offline").hasValue());
@@ -229,7 +229,7 @@ int main(int argc, char** argv)
         CHECK(host.closePhase() == ClosePhase::Closed && !host.kernel && !host.session && !host.desktop() && !host.logsOnline());
         pump(1000);
         object_trace::end();
-        report({{"closed", true}, {"arm", arm}, {"pending", object_trace::snapshot()}});
+        report({{"closed", true}, {"arm", arm}, {"pending", object_trace::snapshot()}, {"observed", object_trace::observed}, {"released", object_trace::released}});
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

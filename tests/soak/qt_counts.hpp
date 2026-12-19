@@ -14,6 +14,8 @@ namespace object_trace {
 using Frames = std::array<unsigned,4>;
 inline std::map<QObject*, Frames> alive;
 inline std::mutex gate;
+inline int observed = 0;
+inline int released = 0;
 inline DWORD gui;
 inline quintptr base;
 inline DWORD size;
@@ -30,13 +32,14 @@ inline void added(QObject* object)
     }
     if (n) {
         std::lock_guard<std::mutex> guard(gate);
-        alive.emplace(object, trace);
+        if (!alive.emplace(object, trace).second) std::abort();
+        ++observed;
     }
 }
 inline void removed(QObject* object)
 {
     std::lock_guard<std::mutex> guard(gate);
-    alive.erase(object);
+    released += int(alive.erase(object));
 }
 inline void begin()
 {
