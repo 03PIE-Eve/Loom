@@ -160,7 +160,9 @@ if ($SourceRehearsal) {
         roles = $sources.plugins
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $run 'inputs.json')
 } else {
-    $candidateSdk = Install-HostedSdk $version $contract (Join-Path $work 'sdk')
+    # 隔离诊断仅测已经发行的 2.2.4 工具链和插件。升级演练使用下一补丁号，禁止交付该分支。
+    if ($version -cne '2.2.5' -or $baseline.tag -cne 'v2.2.4') { throw 'Unexpected diagnostic input.' }
+    $candidateSdk = Install-HostedSdk '2.2.4' $contract (Join-Path $work 'sdk')
     $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $candidateSdk.Path
     $toolset = $candidateSdk.Toolset
     $vs = (Get-Item -LiteralPath $env:CANDIDATE_VS_ROOT -ErrorAction Stop).FullName
