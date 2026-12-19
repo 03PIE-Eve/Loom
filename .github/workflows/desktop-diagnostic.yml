@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 03PIE-Eve/Loom-Desktop-Ela
-          ref: 3f397687eeda4aaa390694ab5090be17bef23438
+          ref: ddc3fd71498d1c24efbde2e428d6d3e4174e2cd9
           path: build/desktop
           persist-credentials: false
       - name: Acquire signed Microsoft x64 debugging tools for this diagnostic only
@@ -113,6 +113,7 @@ jobs:
           python tools/runtime_soak.py $runtime --check-roles
           if ($LASTEXITCODE) { throw 'Role mismatch' }
           Copy-Item build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe $runtime
+          Copy-Item build/ela-msvc-release/bin/plugin_runtime_qt.dll $runtime -Force
           $exe = Join-Path $runtime 'plugin_runtime_soak_probe.exe'
           (Get-FileHash $exe).Hash | Set-Content "$out/probe.sha256"
           function Get-SampleHashes {
