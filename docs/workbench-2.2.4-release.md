@@ -9,7 +9,7 @@
 ## 安装后手验
 
 1. **先核对版本。** 保存工作，从托盘退出 Loom，备份工作区、用户配置、插件数据和旧安装包。安装后确认工作台与 Ela 桌面均为 2.2.4。开启 Windows 动画效果和透明效果，若手动设置过 `LOOM_START_RENDERER`，先恢复默认设置。
-2. **核对会话入口。** 工作台安装器只包含三个默认角色。已有 AI 套件时，先检查当前版本。若 UI 版本较旧，另行导入 [AI UI 0.14.2 插件包](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.2/loom_ai_ui.pluginpkg) 并重启。首次安装请按[配套表](ai-plugin-installation.md#22-系列安装依赖)核对依赖。没有会话视图时保留扩展管理，不应出现无效的会话手柄。
+2. **核对会话入口。** 工作台安装器只包含三个默认角色。已有 AI 套件时，先检查当前版本。若 UI 版本较旧，另行导入 [AI UI 0.14.3 插件包](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.3/loom_ai_ui.pluginpkg) 并重启。首次安装请按[配套表](ai-plugin-installation.md#22-系列安装依赖)核对依赖。没有会话视图时保留扩展管理，不应出现无效的会话手柄。
 3. **对照[概览原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/)。** 无需让两个窗口尺寸相同。观察空闲绳结的两股流动轨迹、整体比例和点阵清晰度。点击、拖动手柄或在概览按 Esc，检查收放过程中绳结连续、输入框由模糊渐显到清晰。用 Shift+Enter 输入多行草稿，反向收放后检查文字和焦点。
 4. **缩放与切换材质。** 展开会话侧栏和文件区，调整宽度，检查窄窗让出阅读空间且控件不重叠。切换深浅主题、壁纸与系统透明效果，检查圆角边缘和磨砂层。禁用透明效果后应使用实色，关闭动画后应显示静帧。模型面板里的强度只调节背景色散。
 5. **检查显示设备。** 最小化再恢复，在可用的 100%、150%、200% 缩放屏幕间移动窗口，记录显卡、驱动、分辨率、缩放和异常现象。[硬件帧率与显存](start-page-v83-rendering.md#流畅度与剩余验收)单独记录。
@@ -30,7 +30,9 @@
 | 运行日志 | [2.2.0](https://github.com/03PIE-Eve/Loom-Runtime-Logs/releases/tag/v2.2.0) | 沿用上一版正式包 |
 | 工作区扩展管理器 | [2.2.0](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/releases/tag/v2.2.0) | 沿用上一版正式包 |
 
-**会话插件单独分发。** [Loom AI UI 0.14.2](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.2) 的[离线测试](https://github.com/03PIE-Eve/Loom-AI-UI/actions/runs/50518138886)通过 20/20。`loom_ai_ui.pluginpkg` 的 SHA-256 为 `4c832af9e1d107742c953659659f07ad727f4a3aa89288955bb036604b931e36`。已有 LLM 1.6.0、Session 0.14.0 可继续使用。详见[安装与重启](ai-plugin-installation.md)。
+**会话插件单独分发。** 建议使用 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3)。本次仅更新可选 UI 插件，[主线离线测试](https://github.com/03PIE-Eve/Loom-AI-UI/actions/runs/50536529210)通过 20/20。包的 SHA-256 为 `752d68b3a23aa6b492ec0d3919cd89f8bb5459c414713b4e3a9ac009eac1bbb1`。[首次打开与升级对照](start-page-v83-conversation.md#首次打开会话和审批)
+
+**工作台发布时的对照版本。** [Loom AI UI 0.14.2](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.2) 的[离线测试](https://github.com/03PIE-Eve/Loom-AI-UI/actions/runs/50518138886)通过 20/20。`loom_ai_ui.pluginpkg` 的 SHA-256 为 `4c832af9e1d107742c953659659f07ad727f4a3aa89288955bb036604b931e36`。已有 LLM 1.6.0、Session 0.14.0 可继续使用。详见[安装与重启](ai-plugin-installation.md)。
 
 对五项通用服务、八个 AI 插件和可选能力桥做静态核验，14 个正式包和 4 条配套声明均通过。复核范围包括摘要、Qt 元数据、契约和版本区间。另在[独立的 Windows 测试](development.md#工作区扩展的冷启动复验)中装载了四个 AI 包，未调用模型。
 

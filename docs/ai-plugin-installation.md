@@ -4,7 +4,7 @@
 
 ## 在工作台 2.2.4 安装
 
-工作台安装器包含 Ela 桌面 2.2.4。已有会话环境时，先检查插件版本。若 UI 版本较旧，可在扩展管理器中更新 [Loom AI UI 0.14.2](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.2) 或导入 [`loom_ai_ui.pluginpkg`](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.2/loom_ai_ui.pluginpkg)。保留现有的 LLM 1.6.0 和 Session 0.14.0，结束当前回合后重启，核对 UI 的运行版本。首次安装请从 LLM 入口审阅配套的 UI 和 Session，版本见[配套依赖](#22-系列安装依赖)。
+工作台安装器包含 Ela 桌面 2.2.4。已有会话环境时，先检查插件版本。若 UI 版本较旧，可在扩展管理器中更新 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 或导入 [`loom_ai_ui.pluginpkg`](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.3/loom_ai_ui.pluginpkg)。保留现有的 LLM 1.6.0 和 Session 0.14.0，结束当前回合后重启，核对 UI 的运行版本。首次安装请从 LLM 入口审阅配套的 UI 和 Session，版本见[配套依赖](#22-系列安装依赖)。
 
 [v83 概览与会话](start-page-v83-conversation.md)依赖桌面和 UI 配合。手验可用本地会话与多行草稿，真实模型测试继续暂缓。[包摘要与手验步骤](workbench-2.2.4-release.md#安装后手验)
 

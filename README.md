@@ -6,7 +6,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 [Loom 2.2.4](docs/independent-host.md) 可独立运行。安装器包含工作台和 Ela 桌面 2.2.4，以及运行日志和工作区扩展管理器 2.2.0。工作台契约保持 9。
 
-开始页采用 [v83 概览与会话](docs/start-page-v83-conversation.md)。使用完整会话、抽屉与状态动效前，请确认已安装 [Loom AI UI 0.14.2](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.2) 并重启工作台。[安装后手验](docs/workbench-2.2.4-release.md#安装后手验)
+开始页采用 [v83 概览与会话](docs/start-page-v83-conversation.md)。为减少首次展开和点击审批时的停顿，建议单独更新 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 并重启工作台。[安装后手验](docs/workbench-2.2.4-release.md#安装后手验)
 
 ## 安装与使用
 

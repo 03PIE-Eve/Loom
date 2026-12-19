@@ -2,9 +2,9 @@
 
 **2026-12-19 更新。** [Loom 2.2.4 与 Ela 桌面 2.2.4](workbench-2.2.4-release.md)已发布。运行日志和工作区扩展管理器沿用 2.2.0，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
-**v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，完整会话与交互动效需另装 [Loom AI UI 0.14.2](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.2) 并重启。图形上下文不可用时回退到 CPU。
+**v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 并重启。图形上下文不可用时回退到 CPU。
 
-**Windows 扩展与动效。** 2.2.3 工作台安装器止于候选。2.2.4 修复[冷启动错误 126](development.md#工作区扩展的冷启动复验)和首次打开会话的主题错位，支持[单独清除失效引用](extensions.md#移除失效引用)。[生长与安装动画](start-page-v83-conversation.md#双绳标记与重绘间隔)分别跟随会话工作状态和工作台更新进度。CPU 与 GL 按实际时间绘制亮部。
+**Windows 扩展与动效。** 2.2.3 工作台安装器止于候选。2.2.4 修复[冷启动错误 126](development.md#工作区扩展的冷启动复验)和首次打开会话的主题错位，支持[单独清除失效引用](extensions.md#移除失效引用)。[生长与安装动画](start-page-v83-conversation.md#双绳标记与重绘间隔)分别跟随会话工作状态和工作台更新进度。CPU 与 GL 按实际时间绘制亮部。[AI UI #17](https://github.com/03PIE-Eve/Loom-AI-UI/pull/17) 缓解[首次打开会话与审批面板的停顿](start-page-v83-conversation.md#首次打开会话和审批)。已有 2.2.4 的用户只需更新 UI 插件并重启。
 
 **验收进度。** 两个插件的 Windows 主线回归分别通过 221/221 和 20/20，工作台[正式候选](workbench-2.2.4-release.md)通过 26/26。请按窗口可用空间检查绳结、输入区和侧板的比例，复核状态过渡、两档磨砂、壁纸与实色模式。Windows 实机的重绘频率、跨屏显示和显存释放待[手动验收](workbench-2.2.4-release.md#安装后手验)。另外跟踪[首次打开会话的单次长间隔](start-page-v83-conversation.md#windows-录制和复测)。
 
@@ -16,7 +16,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | --- | --- | --- | --- |
 | [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.4 已发布](workbench-2.2.4-release.md) | [Windows 实机手验](workbench-2.2.4-release.md#安装后手验)，[正式长稳](runtime-soak.md)暂缓 |
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务 0.2.0 已发布，[五项服务均通过契约 9 验收](platform-0.2-release.md) | 跟踪 [P2 能力桥](ai-2.2-release.md)的接入、撤回和业务端点回执 |
-| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，UI 另发 0.14.2 | LLM 相关测试暂缓，环境具备后复验[模型与业务组合](ai-acceptance.md) |
+| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，UI 另发 0.14.3 | LLM 相关测试暂缓，环境具备后复验[模型与业务组合](ai-acceptance.md) |
 | [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.4](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.4) 已发布，必做断言 47/54（87.0%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[七条未验断言](runtime-release-review.md#发布后补测与复核) |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先复现消息、状态和恢复，再做两种协作策略的对照实验 |
 
