@@ -16,7 +16,15 @@
 #include <QTimer>
 #include <QUuid>
 #include <QWidget>
+#include <QPixmapCache>
+#include <QFontDatabase>
+#include <QPlainTextEdit>
 #include <algorithm>
+#include <windows.h>
+#include <psapi.h>
+#include "heap_snapshot.hpp"
+#pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "user32.lib")
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -99,20 +107,70 @@ QJsonObject snapshot(Workbench& host, std::uint64_t cursor)
             {"windows", QApplication::topLevelWidgets().size()}, {"objects", objectCount()}};
 }
 
+/** @brief 每条回执独立刷出，不依赖工作台日志服务是否已经重挂。 */
+void report(QJsonObject record)
+{
+    record.insert("pid", QCoreApplication::applicationPid());
+    std::cout << QJsonDocument(record).toJson(QJsonDocument::Compact).toStdString() << std::endl;
+    CHECK(std::cout.good());
+}
+
+
+QElapsedTimer clockRun;
+int tick = 0;
+QString arm;
+
+/** @brief 读取独立进程和堆计数，不跨卸载持有控件、文档或角色引用。 */
+void capture(const char* stage, QJsonObject row = {})
+{
+    const qint64 start = clockRun.elapsed();
+    PROCESS_MEMORY_COUNTERS_EX mem{};
+    auto handle = GetCurrentProcess();
+    CHECK(GetProcessMemoryInfo(handle, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem), sizeof(mem)));
+    const auto heap = loom_probe::heapSnapshot();
+    CHECK(heap.value("status").toString() == "ok");
+    int blocks = 0, chars = 0, undo = 0;
+    for (auto* widget : QApplication::allWidgets()) {
+        if (auto* edit = qobject_cast<QPlainTextEdit*>(widget)) {
+            blocks += edit->blockCount();
+            chars += edit->document()->characterCount();
+            undo += edit->isUndoRedoEnabled();
+        }
+    }
+    row.insert("arm", arm);
+    row.insert("tick", tick);
+    row.insert("stage", stage);
+    row.insert("ms", start);
+    row.insert("private", qint64(mem.PrivateUsage));
+    row.insert("gdi", int(GetGuiResources(handle, GR_GDIOBJECTS)));
+    row.insert("user", int(GetGuiResources(handle, GR_USEROBJECTS)));
+    row.insert("heap", heap);
+    row.insert("widgets", QApplication::allWidgets().size());
+    row.insert("blocks", blocks);
+    row.insert("chars", chars);
+    row.insert("undo", undo);
+    row.insert("samplingMs", clockRun.elapsed() - start);
+    report(row);
+}
+
 /** @brief 一次只撤销一个角色。在离线窗口编辑原文档并提交唯一文件，恢复后复查原服务引用。 */
 void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace)
 {
-    const int slot = (round - 1) % 3;
+    const int index = (round - 1) % 3;
+    const QString roles[] = {"desktop", "logs", "extensions"};
+    const int slot = arm == "mixed" || arm == roles[index] ? index : -1;
+    capture("before");
     if (slot == 0) {
         settle(host.stopDesktop());
         CHECK(host.desktopDetached() && !host.desktop());
     } else if (slot == 1) {
         settle(host.stopLogs());
         CHECK(!host.logsOnline() && !host.writeOutput("offline").hasValue());
-    } else {
+    } else if (slot == 2) {
         settle(host.stopWorkspaceExtensions());
         CHECK(!host.extensionControls());
     }
+    capture("offline");
     work.edit();
     const auto path = workspace.filePath(QStringLiteral("export-%1.txt").arg(round));
     CHECK(!QFile::exists(path));
@@ -125,20 +183,13 @@ void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace
     }).value();
     if (slot == 0) settle(host.resumeDesktop([] {}));
     else if (slot == 1) settle(host.resumeLogs());
-    else settle(host.resumeWorkspaceExtensions());
+    else if (slot == 2) settle(host.resumeWorkspaceExtensions());
+    capture("resumed");
     work.original.withService([&](const auto& doc) { CHECK(doc.draft == work.expected); }).value();
 }
 
-/** @brief 每条回执独立刷出，不依赖工作台日志服务是否已经重挂。 */
-void report(QJsonObject record)
-{
-    record.insert("pid", QCoreApplication::applicationPid());
-    std::cout << QJsonDocument(record).toJson(QJsonDocument::Compact).toStdString() << std::endl;
-    CHECK(std::cout.good());
-}
-
 /** @brief 固定预热和计量周期，按单调时钟绝对期限采样。短测单独标记，只验证三次轮换。 */
-void exercise(Workbench& host, const QDir& workspace, bool smoke, bool stress)
+void exercise(Workbench& host, const QDir& workspace, bool quick)
 {
     settle(host.open(std::nullopt, workspace.path()));
     CHECK(host.desktop() && !host.workspaceOpeningError());
@@ -156,40 +207,45 @@ void exercise(Workbench& host, const QDir& workspace, bool smoke, bool stress)
             if (entry.sequence > *cursor) CHECK(entry.sequence == ++*cursor);
         }
     }).value();
-    const int last = smoke ? 3 : (stress ? 300 : 1500);
-    const int period = smoke ? 1000 : 60000;
-    const int every = smoke ? 1 : 10;
-    QElapsedTimer clock;
-    clock.start();
+    const int last = quick ? 60 : 300;
+    const int period = quick ? 2200 : 60000;
+    const int every = quick ? 1 : 10;
+    clockRun.start();
     qint64 warm = 0;
-    for (int tick = 0; tick <= last; ++tick) {
+    for (tick = 0; tick <= last; ++tick) {
         qint64 deadline = tick * period;
         // 强化档为整五小时。首末样本和预热分界给外部采样时钟留出余量。
-        if (stress && tick == 60) deadline += 1000;
-        if (!smoke && tick == last)
+        if (!quick && tick == 60) deadline += 1000;
+        if (!quick && tick == last)
             deadline = std::max(deadline, warm + (last - 60) * qint64(period) + 2000);
-        while (clock.elapsed() < deadline) pump(static_cast<int>(std::max<qint64>(1, deadline - clock.elapsed())));
+        while (clockRun.elapsed() < deadline) pump(static_cast<int>(std::max<qint64>(1, deadline - clockRun.elapsed())));
         const int round = tick % every == 0 ? tick / every : 0;
         if (round) cycle(host, work, round, workspace);
         else if (tick) work.edit();
         const auto sequence = host.writeOutput("soak minute " + std::to_string(tick)).value();
-        pump(stress ? 2000 : 200);
+        pump(quick ? 500 : 2000);
         auto row = snapshot(host, *cursor);
         row.insert("tick", tick);
-        row.insert("smoke", smoke);
-        if (stress) row.insert("stress", true);
+        row.insert("quick", quick);
         row.insert("round", round);
         row.insert("log", qint64(sequence));
         const auto draft = QByteArray::fromStdString(work.expected);
         row.insert("draft", QString::fromLatin1(QCryptographicHash::hash(draft, QCryptographicHash::Sha256).toHex()));
-        const auto elapsed = clock.elapsed();
+        const auto elapsed = clockRun.elapsed();
         if (tick == 60) warm = elapsed;
         row.insert("elapsedMs", elapsed);
-        report(row);
+        capture("settled", row);
     }
-    // 等外部监测进程取完末个样本，避免关闭释放句柄时污染稳态读数。
-    std::string confirmation;
-    CHECK(std::getline(std::cin, confirmation) && confirmation == "finish");
+    tick = last;
+    pump(quick ? 3000 : 60000);
+    capture("idle");
+    // 只在最后一次有效样本之后执行。生产路径不强制清全局缓存或压缩堆。
+    QPixmapCache::clear();
+    capture("pixmapClear");
+    HEAP_OPTIMIZE_RESOURCES_INFORMATION optimization{HEAP_OPTIMIZE_RESOURCES_CURRENT_VERSION, 0};
+    const bool ok = HeapSetInformation(GetProcessHeap(), HeapOptimizeResources,
+        &optimization, sizeof(optimization)) != 0;
+    capture("trim", {{"optimized", ok}});
     CHECK(work.finish.resolve());
     settle(work.job);
     CHECK(settle(observer.close())->value().quiescent);
@@ -203,22 +259,25 @@ int main(int argc, char** argv)
         QApplication app(argc, argv);
         app.setQuitOnLastWindowClosed(false);
         const auto args = app.arguments();
-        CHECK(args.size() == 3 && (args[1] == "--smoke" || args[1] == "--stress" || args[1] == "--collect"));
-        const bool smoke = args[1] == "--smoke";
-        const bool stress = args[1] == "--stress";
-        CHECK(smoke || (app.platformName() == "windows" && sizeof(void*) == 8));
+        CHECK(args.size() == 4 && app.platformName() == "windows" && sizeof(void*) == 8);
+        arm = args[1];
+        CHECK(arm == "mixed" || arm == "control" || arm == "desktop" || arm == "extensions" || arm == "logs");
+        CHECK(args[3] == "quick" || args[3] == "matched");
         QStandardPaths::setTestModeEnabled(true);
         app.setApplicationName("Loom-Soak-" + QUuid::createUuid().toString(QUuid::WithoutBraces));
         const QDir workspace(args[2]);
         CHECK(workspace.isAbsolute() && !workspace.exists() && QDir().mkdir(workspace.path()));
-        Workbench host(true);
-        exercise(host, workspace, smoke, stress);
-        settle(host.close());
-        host.scheduler->close().value();
-        CHECK(host.closePhase() == ClosePhase::Closed && !host.kernel && !host.session && !host.desktop() && !host.logsOnline());
-        QJsonObject closed{{"closed", true}, {"smoke", smoke}};
-        if (stress) closed.insert("stress", true);
-        report(closed);
+        {
+            Workbench host(true);
+            exercise(host, workspace, args[3] == "quick");
+            settle(host.close());
+            host.scheduler->close().value();
+            CHECK(host.closePhase() == ClosePhase::Closed && !host.kernel && !host.session && !host.desktop() && !host.logsOnline());
+        }
+        pump(1000);
+        capture("closed", {{"closed", true}});
+        QPixmapCache::clear();
+        capture("closedClear");
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
