@@ -2,16 +2,24 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 独立发布。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #136 后的复测](runtime-progress.md#合并-136-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 沿用同一 SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #136 后的复测](runtime-progress.md#合并-136-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
 | 使用契约 8 插件及服务 | Loom 2.1.0、Workbench SDK 2.1.0、PluginRuntime 0.5.0、契约 8 | 使用原有插件及服务。无需替换安装目录的 DLL。 |
-| 当前 Windows 工作台安装器 | Loom 2.2.0、Workbench SDK 2.2.0、PluginRuntime 1.0.0、契约 9 | 新版 Context 增加捕获修订，Qt 上下文 ABI 为 2。通过契约 9 在读包时拒绝旧组合。宿主和全部原生消费者必须配套重建。Native C ABI 保持 1.0。 |
+| 当前 Windows 工作台安装器 | Loom 2.2.1、Workbench SDK 2.2.1、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
 
 平台安装器、三个角色、通用服务和可选 AI 套件有独立发布流程。[通用服务 0.2.0](platform-0.2-release.md)已按契约 9 发布。[契约 9 的 AI 套件和能力桥](ai-2.2-release.md)已单独发布。原有 0.1.0 服务包与[契约 8 AI 组合](ai-p2-acceptance.md)配套 2.1.0。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
 
 ## 正式 SDK 制品
+
+### Workbench SDK 2.2.1
+
+[Workbench SDK 2.2.1](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.1) 与[正式安装器](workbench-2.2.1-release.md)指向同一提交 [`05c19865`](https://github.com/03PIE-Eve/Loom/commit/05c198659d80c2ad332e4cd9c0b9c6ceb7f29be9e4ce8bb047c08fed40966f68)。[主线构建](https://github.com/03PIE-Eve/Loom/actions/runs/50480929270)通过 72/72 项检查，核对了 27 个导出目标、3 个 DLL、工作区就绪与子树调用策略示例。与 2.2.0 正式 ZIP 对照，75 个公开头文件逐字节一致。
+
+[公开 ZIP](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.1/Workbench-SDK-2.2.1-windows-x64.zip) 与[上传作业](https://github.com/03PIE-Eve/Loom/actions/runs/50482019870)使用的制品 `17307770297` 逐字节一致，共 8,788,662 字节，SHA-256 为 `a0a045ab3bc5bb5a33d3049337e0bab0a805244b39a1d765a0ddbca3b87744cf`。
+
+### Workbench SDK 2.2.0 首次交付
 
 [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 于 2026-12-18 发布，标签 `sdk-v2.2.0` 指向 [`5c829146`](https://github.com/03PIE-Eve/Loom/commit/5c82914621eee2c7de39cc1e61a573aabe4a4fe72979e98877ac7ebdfca55d8e)。[下载 Windows x64 ZIP](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.0/Workbench-SDK-2.2.0-windows-x64.zip)。本次仅发布这一个附件。已核对不可变发行状态和标签。公开下载的 ZIP 与[主线手动构建](https://github.com/03PIE-Eve/Loom/actions/runs/50217112947)的制品 `17192522406` 逐字节一致，共 8,781,978 字节。[草稿附件校验与上传](https://github.com/03PIE-Eve/Loom/actions/runs/50221329618)保留原始字节。该次 SDK 发布时工作台安装器仍为 v2.1.0。
 

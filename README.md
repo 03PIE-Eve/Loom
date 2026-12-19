@@ -4,13 +4,13 @@
 
 Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需装配界面、命令、服务与运行日志，各工作区保存自己的插件实例和配置。平台使用 C++17，Core 可独立构建。Windows 发行附带 Ela 桌面、Run Logs 和 Workspace Extensions。[架构概览](docs/architecture.md)
 
-[Loom 2.2.0](docs/independent-host.md) 可独立运行。安装器包含通用工作台和三个 2.2.0 预装角色，使用工作台契约 9。
+[Loom 2.2.1](docs/independent-host.md) 可独立运行。安装器包含工作台和 Ela 桌面 2.2.1，以及运行日志和工作区扩展管理器 2.2.0。工作台契约保持 9。
 
 ## 安装与使用
 
-**升级前请确认扩展兼容性。** Loom 2.2.0 可按需安装[五项通用服务 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0)。[八个 AI 插件及可选能力桥](docs/ai-2.2-release.md)已发布契约 9 版本，LLM 相关测试暂缓。若仍依赖契约 8 的原生包，请保留 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)。[升级与回退指南](docs/windows-installer.md#从-210-升级)
+**升级前请确认扩展兼容性。** 契约 9 下可按需安装[五项通用服务 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0)。[八个 AI 插件及可选能力桥](docs/ai-2.2-release.md)已发布契约 9 版本，LLM 相关测试暂缓。若仍依赖契约 8 的原生包，请保留 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)。[升级与回退指南](docs/windows-installer.md#从-220-升级)
 
-1. 下载 [Loom 2.2.0 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/Loom-2.2.0-windows-x64-setup.exe)，核对 [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.0/Loom-2.2.0-windows-x64-setup.exe.sha256)。[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0)
+1. 下载 [Loom 2.2.1 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.1/Loom-2.2.1-windows-x64-setup.exe)，核对 [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.1/Loom-2.2.1-windows-x64-setup.exe.sha256)。[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.1)
 2. 运行安装器，在开始菜单打开 **Loom**。首次启动会创建一个空工作区。也可指定目录，重开工作台时按该目录的配置恢复插件实例。
 3. 在扩展视图选择与工作台匹配的 `.pluginpkg`。可从本地安装，也可从 GitHub 查询可用扩展。简体中文作为可选语言扩展安装。
 4. 关闭窗口后，工作区和独立后台任务继续运行。在托盘选择 **Open desktop** 恢复桌面，选择 **Quit** 退出宿主。
@@ -19,19 +19,19 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 ## 开发插件
 
-[Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 包含 **PluginRuntime SDK 1.0.0**，面向工作台契约 9。可从[独立 Core 示例](docs/sdk-consumer.md#先运行不依赖-qt-的组合示例)开始。新宿主和原生插件须用同一 SDK 重建。详见[制品校验值和补测范围](docs/runtime-release-review.md#正式-sdk-制品)。
+[Workbench SDK 2.2.1](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.1) 包含 **PluginRuntime SDK 1.0.0**，面向工作台契约 9。可从[独立 Core 示例](docs/sdk-consumer.md#先运行不依赖-qt-的组合示例)开始。从契约 8 迁移的原生插件须用配套 SDK 重建。详见[制品校验值和补测范围](docs/runtime-release-review.md#正式-sdk-制品)。
 
 **仍使用 Loom 2.1.0 的开发者**请下载 Workbench SDK 2.1.0，保持 PluginRuntime SDK 0.5.0 和工作台契约 8。业务插件可使用 Native C ABI，或通过 C++ 与 Qt SDK 贡献页面、命令及运行输出。安装与目标工作台匹配的 SDK，再从模板开始构建和打包。
 
-调用通用服务的插件还需引入开发契约。Loom 2.2.0 配套 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0)，Loom 2.1.0 配套 [1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0)。
+调用通用服务的插件还需引入开发契约。Loom 2.2 系列配套 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0)，Loom 2.1.0 配套 [1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0)。
 
-[下载 2.2.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.0/Workbench-SDK-2.2.0-windows-x64.zip) · [下载 2.1.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.1.0/Workbench-SDK-2.1.0-windows-x64.zip) · [2.1.0 SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
+[下载 2.2.1 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.1/Workbench-SDK-2.2.1-windows-x64.zip) · [2.2.0 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) · [下载 2.1.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.1.0/Workbench-SDK-2.1.0-windows-x64.zip) · [2.1.0 SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
 
 ## 开发进度与验收
 
 | 想了解的内容 | 阅读入口 |
 | --- | --- |
-| 哪些插件可以在线更新，发行版验证了什么 | [2.2.0 发行验收](docs/workbench-2.2-release.md) · [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
+| 哪些插件可以在线更新，发行版验证了什么 | [2.2.1 发行验收](docs/workbench-2.2.1-release.md) · [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
 | 如何选择和验证五项通用服务 | [版本与安装顺序](docs/extensions.md#安装与工作区) · [0.2.0 逐项验收](docs/platform-0.2-release.md) |
 | 谁负责开始页、会话、模型调用和工具授权 | [八个 AI 插件的边界](docs/ai-architecture.md) · [开始页交互](docs/ai07-start-page-ui.md) |
 | 如何选择 AI 插件，验收了哪些组合 | [契约 9 逐包记录](docs/ai-2.2-release.md) · [契约 8 实测与制品](docs/ai-p2-acceptance.md) · [能力桥设计](docs/ai-platform-bridge.md) · [模型与组合验收](docs/ai-acceptance.md) · [配套安装](docs/ai-plugin-installation.md) |

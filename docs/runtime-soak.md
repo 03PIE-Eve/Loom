@@ -23,7 +23,9 @@
 
 [首次五小时实测](runtime-progress.md#windows-同进程强化)和[桌面修复后的整轮复验](runtime-progress.md#修复后的五小时强化)均跑满时长，触发私有内存四窗持续上升的判定。分别下载作业的原始记录执行下方命令，应得到退出码 1 和 `privateBytes 持续增长`。请保留原始样本，复核报告写到另一个尚不存在的文件。
 
-在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 手动入口填入[主线三个角色提交](runtime-progress.md#复跑与交接)。复现[历史五小时结果](runtime-progress.md#修复后的五小时强化)时仅把 `desktop` 替换为 `3f397687eeda4aaa390694ab5090be17bef23438`。只启用 `runtime-stress`，关闭升级演练，留空 AI 输入。工作流先检查 SDK、联装和三轮冒烟。强化步骤上限 310 分钟，整个作业上限 355 分钟。失败时保留现有记录，禁止拼接重跑。下载 `source-integration-evidence`，分别核对 `soak-smoke` 和 `soak-stress` 两个目录。
+以下步骤用于复现历史联装。三个角色的源码锁定 WorkbenchHost 2.2.0，须选择对应的 Loom 提交。[2.2.1 正式发行](workbench-2.2.1-release.md)使用预编译角色包，尚未做长稳测试。
+
+在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 手动入口填入[该批三个角色提交](runtime-progress.md#复跑与交接)。复现[历史五小时结果](runtime-progress.md#修复后的五小时强化)时仅把 `desktop` 替换为 `3f397687eeda4aaa390694ab5090be17bef23438`。只启用 `runtime-stress`，关闭升级演练，留空 AI 输入。工作流先检查 SDK、联装和三轮冒烟。强化步骤上限 310 分钟，整个作业上限 355 分钟。失败时保留现有记录，禁止拼接重跑。下载 `source-integration-evidence`，分别核对 `soak-smoke` 和 `soak-stress` 两个目录。
 
 ```powershell
 python tools/runtime_soak.py C:/review/soak-stress --stress --report C:/review/recheck-01.json
