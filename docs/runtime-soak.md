@@ -21,7 +21,7 @@
 | 资源 | 预热后每 60 个样本取一次中位数，比较首末窗口。私有字节、句柄和线程的增量上限与正式档相同，任何指标在四个窗口中严格递增则失败。 |
 | 隔离 | 仅 `--stress` 接受强化记录。起始记录、每个快照及退出回执均须匹配强化标记。报告 `stressMinutes=300`、`stressExports=30`，正式 `measuredMinutes` 与 `measuredExports` 均为 0。 |
 
-[首次五小时实测](runtime-progress.md#windows-同进程强化)跑满了时长，在资源复核阶段被拒绝。下载该作业的原始记录执行下方命令，应得到退出码 1 和 `privateBytes 持续增长`。请保留原始样本，复核报告写到另一个尚不存在的文件。
+[首次五小时实测](runtime-progress.md#windows-同进程强化)和[桌面修复后的整轮复验](runtime-progress.md#修复后的五小时强化)均跑满时长，触发私有内存四窗持续上升的判定。分别下载作业的原始记录执行下方命令，应得到退出码 1 和 `privateBytes 持续增长`。请保留原始样本，复核报告写到另一个尚不存在的文件。
 
 在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 手动入口填入[三个正式角色提交](runtime-progress.md#复跑与交接)，复验[桌面修复](runtime-progress.md#修复后的五小时强化)时仅把 `desktop` 替换为 `3f397687eeda4aaa390694ab5090be17bef23438`。只启用 `runtime-stress`，关闭升级演练，留空 AI 输入。工作流先检查 SDK、联装和三轮冒烟。强化步骤上限 310 分钟，整个作业上限 355 分钟。失败时保留现有记录，禁止拼接重跑。下载 `source-integration-evidence`，分别核对 `soak-smoke` 和 `soak-stress` 两个目录。
 
