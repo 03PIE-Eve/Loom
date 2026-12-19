@@ -9,6 +9,8 @@
 #include <QFile>
 #include <QThread>
 #include <array>
+#include <algorithm>
+#include <vector>
 #include <QOpenGLContext>
 #include <QOpenGLFunctions>
 #include <QOffscreenSurface>
@@ -25,6 +27,52 @@
 #include <stdexcept>
 
 namespace {
+/** @brief 只跟踪背景控件的重绘间隔，独立于窗口抓帧，排除视频写盘开销。 */
+class PaintCadence final : public QObject {
+public:
+    /** @brief 切换时先等过渡结束，记录稳定阶段的间隔分布。 */
+    void measure(QWidget* surface, const char* state, int warmup)
+    {
+        auto serve = [](int ms) {
+            QEventLoop loop;
+            QTimer::singleShot(ms, Qt::PreciseTimer, &loop, &QEventLoop::quit);
+            loop.exec();
+        };
+        serve(warmup);
+        intervals.clear();
+        intervals.reserve(2000);
+        last = -1;
+        clock.start();
+        surface->installEventFilter(this);
+        serve(4500);
+        surface->removeEventFilter(this);
+        if (intervals.empty()) throw std::runtime_error("no paint interval");
+        std::sort(intervals.begin(), intervals.end());
+        const auto quantile = [&](size_t p) { return intervals[(intervals.size()*p+99)/100-1] / 1000.; };
+        std::cout << "WINDOWS CADENCE state=" << state << " w=" << surface->window()->width()
+                  << " h=" << surface->window()->height() << " samples=" << intervals.size()
+                  << " fps=" << (intervals.size()*1000000./(last-first)) << " p50=" << quantile(50)
+                  << " p95=" << quantile(95) << " max=" << quantile(100)
+                  << " over50=" << (intervals.end()-std::upper_bound(intervals.begin(),intervals.end(),50000))
+                  << std::endl;
+    }
+private:
+    /** @brief 不读回帧，不改变窗口事件及绘制行为。 */
+    bool eventFilter(QObject*, QEvent* event) override
+    {
+        if (event->type() == QEvent::Paint) {
+            const auto now = clock.nsecsElapsed()/1000;
+            if (last >= 0) intervals.push_back(now - last);
+            else first = now;
+            last = now;
+        }
+        return false;
+    }
+    QElapsedTimer clock;
+    qint64 last = -1, first = 0;
+    std::vector<qint64> intervals;
+};
+
 /** @brief 一次绘制结束后保存已完成的窗口图像，写入离线编码所用的原始时间戳。 */
 class WindowRecorder final : public QObject {
 public:
@@ -175,6 +223,16 @@ void recordWindow(const QDir& output)
     drawer->click();
     recording.until(27000,"done");
     recording.finish();
+    PaintCadence repaint;
+    repaint.measure(banner, "overview", 1000);
+    drawer->click();
+    repaint.measure(banner, "idle", 1500);
+    view->setProperty("PluginRuntimeStartPageActivity",QStringLiteral("work"));
+    repaint.measure(banner, "work", 4800);
+    view->setProperty("PluginRuntimeStartPageActivity",QStringLiteral("approval"));
+    repaint.measure(banner, "approval", 2000);
+    view->setProperty("PluginRuntimeStartPageActivity",QStringLiteral("idle"));
+    drawer->click();
     std::cout << "WINDOWS MOTION threadedGL=" << QOpenGLContext::supportsThreadedOpenGL()
               << " live=" << view->property("PluginRuntimeStartPageActivity").toString().toStdString()
               << " actual=" << banner->property("PluginRuntimeStartRenderer").toString().toStdString() << std::endl;
