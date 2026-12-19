@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 03PIE-Eve/Loom-Desktop-Ela
-          ref: 0a64e223167a208cee966d58074bfa18573d1154
+          ref: 3f397687eeda4aaa390694ab5090be17bef23438
           path: build/desktop
           persist-credentials: false
       - name: Install Qt 5.15.2
