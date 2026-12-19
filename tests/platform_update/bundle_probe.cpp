@@ -35,6 +35,9 @@
 #include <iostream>
 #include <iterator>
 #include <stdexcept>
+#ifdef PLUGIN_RUNTIME_UI_LIBRARY
+#include <qt_windows.h>
+#endif
 
 namespace {
 using namespace plugin_runtime;
@@ -468,6 +471,12 @@ void runStagedWorkbench(StagedCase test, const QString& workspace, bool reader, 
 {
     QStandardPaths::setTestModeEnabled(true);
     require(QFileInfo(workspace).isDir(), "The isolated workspace is unavailable.");
+#ifdef PLUGIN_RUNTIME_UI_LIBRARY
+    // 在任何桌面或扩展装载之前检查实际映像。测试本身不得调用共享 UI 导出函数。
+    const auto library = QDir(QCoreApplication::applicationDirPath()).filePath(PLUGIN_RUNTIME_UI_LIBRARY);
+    require(GetModuleHandleW(QDir::toNativeSeparators(library).toStdWString().c_str()) != nullptr,
+            "The workbench must load its UI runtime before workspace extensions.");
+#endif
     const bool versionedTrial = test == StagedCase::VersionedLogsTrial;
     const bool workspaceRecovery = test == StagedCase::WorkspaceRecovery;
     const bool language = test == StagedCase::Language;

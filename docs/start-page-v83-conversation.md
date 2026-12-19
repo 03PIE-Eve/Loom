@@ -1,6 +1,6 @@
 # v83 完整概览与会话
 
-2026-12-19 开发记录。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。已发布的 [Loom 2.2.2](workbench-2.2.2-release.md) 和 AI UI 0.14.1 仍使用[上一轮渲染与会话](start-page-v83-rendering.md)。本轮按 Loom 和 Ela 桌面 2.2.3、AI UI 0.14.2 准备发行，工作台契约保持 9。
+2026-12-19 开发记录。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。已发布的 [Loom 2.2.2](workbench-2.2.2-release.md) 和 AI UI 0.14.1 仍使用[上一轮渲染与会话](start-page-v83-rendering.md)。Ela 桌面 2.2.3 和 AI UI 0.14.2 已独立发布。Loom 2.2.3 安装器未发布，完整安装包将随 2.2.4 一并修复 Windows 冷启动加载问题。工作台契约保持 9。
 
 | 范围 | 对应实现 | 负责内容 |
 | --- | --- | --- |
