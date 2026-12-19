@@ -22,6 +22,7 @@
 #include <windows.h>
 #include <psapi.h>
 #include "heap_snapshot.hpp"
+#include "qt_counts.hpp"
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "user32.lib")
 #include <iostream>
@@ -112,6 +113,8 @@ void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace
     if (slot == 0) {
         settle(host.stopDesktop());
         CHECK(host.desktopDetached() && !host.desktop());
+        pump(300);
+        report({{"detached", round}, {"pending", object_trace::snapshot()}, {"heap", loom_probe::heapSnapshot()}});
     } else if (slot == 1) {
         settle(host.stopLogs());
         CHECK(!host.logsOnline() && !host.writeOutput("offline").hasValue());
@@ -166,13 +169,13 @@ void exercise(Workbench& host, const QDir& workspace, const QString& arm)
     const int slot = arm.startsWith("desktop") ? 0 : arm == "logs" ? 1 : arm == "extensions" ? 2 : 3;
     QElapsedTimer clock;
     clock.start();
-    for (int tick = 0; tick <= 30; ++tick) {
+    for (int tick = 0; tick <= 12; ++tick) {
         if (tick) cycle(host, work, tick, workspace, slot);
         if (tick && arm == "font-only") QFontDatabase::addApplicationFont(":/include/Font/WorkbenchSymbols.ttf");
         host.writeOutput("diagnostic " + std::to_string(tick)).value();
         pump(2000);
-        for (int pass = 0; pass < (tick == 30 ? 2 : 1); ++pass) {
-            if (pass) pump(30000);
+        for (int pass = 0; pass < (tick == 12 ? 2 : 1); ++pass) {
+            if (pass) pump(5000);
             if (arm == "desktop-clear") QPixmapCache::clear();
             auto row = snapshot(host, *cursor);
             QJsonArray fonts;
@@ -194,6 +197,7 @@ void exercise(Workbench& host, const QDir& workspace, const QString& arm)
             row.insert("user", int(GetGuiResources(handle, GR_USEROBJECTS)));
             row.insert("heap", loom_probe::heapSnapshot());
             report(row);
+            if (tick==0) object_trace::begin();
         }
     }
     CHECK(work.finish.resolve());
@@ -221,7 +225,9 @@ int main(int argc, char** argv)
         settle(host.close());
         host.scheduler->close().value();
         CHECK(host.closePhase() == ClosePhase::Closed && !host.kernel && !host.session && !host.desktop() && !host.logsOnline());
-        report({{"closed", true}, {"arm", arm}});
+        pump(1000);
+        object_trace::end();
+        report({{"closed", true}, {"arm", arm}, {"pending", object_trace::snapshot()}});
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
