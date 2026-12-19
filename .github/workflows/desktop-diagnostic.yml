@@ -1,13 +1,13 @@
-name: Compare user heap allocation sites while desktop or manager is detached
+name: Ninety minute heap stack comparisons
 on:
   push:
-    branches: [03pie/m307-qt-objects]
+    branches: [03pie/m307-interval-stacks]
 permissions:
   contents: read
   actions: read
 jobs:
   rehearse:
-    timeout-minutes: 50
+    timeout-minutes: 325
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -71,7 +71,7 @@ jobs:
 
       - name: Compare workbench export with one role restart at a time
         shell: pwsh
-        timeout-minutes: 40
+        timeout-minutes: 305
         run: |
           $ErrorActionPreference = 'Stop'
           $vs = $env:SDK_VS_ROOT
@@ -134,11 +134,25 @@ jobs:
               if ($LASTEXITCODE) { throw 'Cannot enable user-mode stack database' }
               & $env:LOOM_GFLAGS /i plugin_runtime_soak_probe.exe /tracedb 256
               if ($LASTEXITCODE) { throw 'Cannot prepare trace database' }
-              foreach ($arm in 'desktop','extensions') {
+              $probes = [ordered]@{}
+              foreach ($arm in 'desktop','extensions','control') {
+                  $probes[$arm] = Start-Process -FilePath $exe -ArgumentList $arm,"$out/$arm" -NoNewWindow -RedirectStandardOutput "$out/$arm.jsonl" -RedirectStandardError "$out/$arm.txt" -PassThru
+              }
+              do {
+                  Start-Sleep 60
+                  foreach ($arm in $probes.Keys) {
+                      if ($probes[$arm].HasExited -and $probes[$arm].ExitCode) {
+                          Get-Content "$out/$arm.txt" -Tail 12
+                          throw "Failed $arm"
+                      }
+                  }
+                  Get-Content "$out/desktop.jsonl" -Tail 1
+              } while (@($probes.Values | Where-Object { !$_.HasExited }).Count)
+              foreach ($arm in $probes.Keys) {
+                  $probes[$arm].WaitForExit()
+                  if ($probes[$arm].ExitCode -or !(Get-Content "$out/$arm.jsonl" -Tail 1 | ConvertFrom-Json).closed) { throw "Missing close $arm" }
                   $path = Join-Path $out $arm
-                  & $exe $arm $path > "$out/$arm.jsonl"
-                  if ($LASTEXITCODE) { throw "Failed $arm" }
-                  foreach ($pair in '1,4','4,8') {
+                  foreach ($pair in '3,6','6,9') {
                       $a,$b=$pair.Split(',')
                       & $env:LOOM_UMDH -d "$path/heap$a.txt" "$path/heap$b.txt" > "$path/diff-$a-$b.txt"
                       if ($LASTEXITCODE) { throw "Cannot read stack difference $pair" }
