@@ -107,6 +107,8 @@ QJsonObject snapshot(Workbench& host, std::uint64_t cursor)
             {"windows", QApplication::topLevelWidgets().size()}, {"objects", objectCount()}};
 }
 
+void report(QJsonObject record);
+
 /** @brief 一次只撤销一个角色。在离线窗口编辑原文档并提交唯一文件，恢复后复查原服务引用。 */
 void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace, int slot)
 {
