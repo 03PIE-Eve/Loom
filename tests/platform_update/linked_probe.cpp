@@ -2,6 +2,8 @@
  * @brief 用正式配套包验证重开工作区后的联装与引用清理。仅在一次性测试档案下运行。
  */
 #include "workbench.hpp"
+#include "brand.hpp"
+#include "motion_probe.hpp"
 #include <plugin_runtime/module/manager.hpp>
 #include <plugin_runtime/ui/extensions.hpp>
 #include <QApplication>
@@ -93,7 +95,12 @@ void run(Workbench& host, const QDir& location, const QString& mode)
         inventory();
     };
     inventory();
-    if (mode == "prepare" || mode == "immediate") {
+    if (mode == "film") {
+        install("compaction");
+        install("llm");
+        for (int i = 0; i < 30; ++i) spin();
+        recordWindow(location);
+    } else if (mode == "prepare" || mode == "immediate") {
         install("compaction");
         install("session");
         install("ui");
@@ -135,6 +142,16 @@ int main(int argc, char** argv)
         const auto args = app.arguments();
         CHECK(args.size() == 4 && args[2].startsWith("Linked-"));
         app.setApplicationName(args[2]);
+        const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
+        app.setApplicationVersion("2.2.3");
+        applyBrand(app,QDir(app.applicationDirPath() + "/system/branding"),QDir(data.filePath("branding")));
+        if (args[3] == "film") {
+            CHECK(data.mkpath("preferences"));
+            QFile prefs(data.filePath("preferences/settings.json"));
+            CHECK(prefs.open(QIODevice::WriteOnly | QIODevice::NewOnly));
+            prefs.write(R"({"workbench.theme":"dark"})");
+            prefs.close();
+        }
         Workbench host;
         run(host, QDir(args[1]), args[3]);
         waitFor(host.close());

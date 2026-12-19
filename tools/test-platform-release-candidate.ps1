@@ -150,7 +150,8 @@ try {
     }
     $probe = Join-Path $runtime 'plugin_runtime_linked_probe.exe'
     Copy-Item -LiteralPath (Join-Path $build 'bin/plugin_runtime_linked_probe.exe') -Destination $probe
-    $scenarios = @('clean,reopen','prepare,restore,reopen','prepare,clear,empty','immediate')
+    $motion = (New-Item -ItemType Directory -Path (Join-Path $run 'rehearsal-evidence/motion') -Force).FullName
+    $scenarios = @('film','clean,reopen','prepare,restore,reopen','prepare,clear,empty','immediate')
     $errorsSeen = 0
     $oldToken = $env:GH_TOKEN
     try {
@@ -159,9 +160,19 @@ try {
             $profile = "Linked-$([guid]::NewGuid().ToString('N'))"
             foreach ($op in $scenario.Split(',')) {
                 Write-Host "LINKED TEST $scenario step=$op"
+                $env:QT_LOGGING_RULES = 'qt.qpa.gl=true'
                 & $probe $inputsDir $profile $op
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Host "LINKED EXIT $LASTEXITCODE"
+                $exitStatus = $LASTEXITCODE
+                $env:QT_LOGGING_RULES = ''
+                if ($op -eq 'film' -and $exitStatus -eq 0) {
+                    Copy-Item (Join-Path $inputsDir 'timing.csv') $motion
+                    $pinned = Join-Path $inputsDir 'requirements.txt'
+                    'imageio-ffmpeg==0.6.0 --hash=sha256:02fa47c83703c37df6bfe4896aab339013f62bf02c5ebf2dce6da56af04ffc0a' | Set-Content -LiteralPath $pinned -Encoding ascii
+                    Invoke-ReleaseCommand python @('-m','pip','install','--disable-pip-version-check','--only-binary=:all:','--require-hashes','--no-deps','-r',$pinned)
+                    Invoke-ReleaseCommand python @('-I','-B',(Join-Path $root 'tests/platform_update/encode_motion.py'),$inputsDir,$motion)
+                }
+                if ($exitStatus -ne 0) {
+                    Write-Host "LINKED EXIT $exitStatus"
                     ++$errorsSeen
                     break
                 }

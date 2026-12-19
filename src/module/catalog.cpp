@@ -579,6 +579,7 @@ Result<void> mapGenerationImage(const std::shared_ptr<Generation>& generation, I
     auto image = LoadLibraryExW(loadPath.c_str(), nullptr, search);
     if (!image) {
         auto failure = GetLastError();
+        std::cerr << "LINKED load failure=" << failure << " id=" << verified.manifest.moduleId << std::endl;
         // 搜索 DLL 所在目录时，加载器可能在路径尚未达到 MAX_PATH 时报告长度错误。
         if (failure == ERROR_FILENAME_EXCED_RANGE && loadPath != extendedPath) {
             image = LoadLibraryExW(extendedPath.c_str(), nullptr, search);
