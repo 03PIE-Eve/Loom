@@ -96,11 +96,15 @@ void run(Workbench& host, const QDir& location, const QString& mode)
         inventory();
     };
     inventory();
-    for (const auto& row : controls->list().value()) {
+    const auto desktopRows = controls->list().value();
+    bool desktopFound = false;
+    for (const auto& row : desktopRows) {
         if (!row.builtin || row.id != "org.pluginruntime.desktop") continue;
-        CHECK(row.current && row.version == "2.2.4");
+        CHECK(!desktopFound && row.current && row.version == "2.2.4" && !row.packageHash.isEmpty());
+        desktopFound = true;
         std::cout << "DESKTOP actual=" << row.version.toStdString() << " hash=" << row.packageHash.toStdString() << std::endl;
     }
+    CHECK(desktopFound);
     if (mode == "film") {
         for (const auto& key : {"compaction", "ui", "session", "llm"}) {
             const auto item = get(key);
