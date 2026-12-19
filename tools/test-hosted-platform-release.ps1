@@ -219,7 +219,7 @@ if ($SourceRehearsal) {
         $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $logsSdk.Path
         if ($logsVersion -cne '2.2.0') { throw 'Unexpected UI SDK version' }
         Get-ProbeSources 'Loom-AI-Contracts' '3f30adb71339e13ea187e347de3cace7087556d8'
-        Get-ProbeSources 'Loom-AI-UI' '9e84aab4b89d060e291bfab0ae9b4d38312ce251'
+        Get-ProbeSources 'Loom-AI-UI' '24fd43c77bc73dc08892f9e98e07acbbcf441592'
         $env:LOOM_AI_CONTRACTS = Join-Path $work 'ai'
         $aiSrc = Join-Path $work 'Loom-AI-Contracts'
         $aiBin = Join-Path $work 'ai-build'
@@ -236,7 +236,7 @@ if ($SourceRehearsal) {
                 $probeUiRelease.version -cne '0.14.3' -or $probeUiRelease.asset.sha256 -cne $digest) {
                 throw 'Unexpected trial UI archive'
             }
-            Write-Host "TRIAL UI source=9e84aab4b89d060e291bfab0ae9b4d38312ce251 version=0.14.3 sha256=$digest"
+            Write-Host "TRIAL UI source=24fd43c77bc73dc08892f9e98e07acbbcf441592 version=0.14.3 sha256=$digest"
         } finally { Pop-Location }
     } finally {
         $env:GH_TOKEN = $previousToken

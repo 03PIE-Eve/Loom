@@ -157,7 +157,7 @@ try {
     $trialTarget = Join-Path $inputsDir 'loom_ai_ui.pluginpkg'
     Copy-Item -LiteralPath $trialUi -Destination $trialTarget -Force
     if ((Get-FileHash $trialUi).Hash -cne (Get-FileHash $trialTarget).Hash) { throw 'Unexpected copy' }
-    $scenarios = @('clean,traceGlyph,traceControl')
+    $scenarios = @('clean,traceFresh,traceRepeat,prune,empty','old,oldcheck,upgrade,traceUpgrade,reopen')
     $errorsSeen = 0
     $oldToken = $env:GH_TOKEN
     try {
