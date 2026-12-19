@@ -1,8 +1,8 @@
 # 开始页 v83 绳结、流体和图形回退
 
-本文记录已发布的 2.2.2 基线。后续对照独立原型所做的亮度修正、抽屉变换、会话界面和材质处理见 [v83 完整概览与会话](start-page-v83-conversation.md)。
+本文保留 2.2.2 的渲染基线。当前版本的亮度修正、抽屉变换、会话界面和材质处理见 [v83 完整概览与会话](start-page-v83-conversation.md)。[2.2.4 发行验收](workbench-2.2.4-release.md)
 
-[Loom 2.2.2 与 Ela 桌面 2.2.2](workbench-2.2.2-release.md)已发布。会话联动需单独更新 [Loom AI UI 0.14.1](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.1) 并重启。Windows 实机画面、帧率、跨屏显示和显存释放待[手动验收](workbench-2.2.2-release.md#安装后手验)。
+[Loom 2.2.2 与 Ela 桌面 2.2.2](workbench-2.2.2-release.md) 的会话联动需单独更新 [Loom AI UI 0.14.1](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.1) 并重启。Windows 实机画面、帧率、跨屏显示和显存释放待[手动验收](workbench-2.2.2-release.md#安装后手验)。
 
 以下保留 2026-12-19 开发分支的验收记录。2.2.1 安装包使用旧版开始页动画。此项只改桌面绘制与会话视图的可选提示，工作台契约保持 9。没有要求安装 AI 套件，缺少视图提示时保留空闲绳结。
 

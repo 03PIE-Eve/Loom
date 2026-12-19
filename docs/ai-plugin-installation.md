@@ -2,6 +2,18 @@
 
 [八个 AI 插件](ai-architecture.md)和可选能力桥分仓发布，工作台安装器不含这些插件。工作台版本决定可装入的原生包。请按版本选择同一批次，勿混用契约 7、8、9 的包。AI Contracts 和 Platform Contracts 仅用于开发，无需导入。
 
+## 在工作台 2.2.4 安装
+
+工作台安装器包含 Ela 桌面 2.2.4。已有会话环境时，先检查插件版本。若 UI 版本较旧，可在扩展管理器中更新 [Loom AI UI 0.14.2](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.2) 或导入 [`loom_ai_ui.pluginpkg`](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.2/loom_ai_ui.pluginpkg)。保留现有的 LLM 1.6.0 和 Session 0.14.0，结束当前回合后重启，核对 UI 的运行版本。首次安装请从 LLM 入口审阅配套的 UI 和 Session，版本见[配套依赖](#22-系列安装依赖)。
+
+[v83 概览与会话](start-page-v83-conversation.md)依赖桌面和 UI 配合。手验可用本地会话与多行草稿，真实模型测试继续暂缓。[包摘要与手验步骤](workbench-2.2.4-release.md#安装后手验)
+
+### Windows 重启后出现错误 126
+
+如果详情页已有包名和 SHA-256，随后提示 `LoadLibraryExW failed, Windows error 126`，Windows 在加载某个模块或其依赖时失败。先从托盘退出，备份原有工作区及配置，再安装完整的 [Loom 2.2.4](workbench-2.2.4-release.md)。这一版会在打开工作区之前装载共享 UI 运行库。已经安装的 AI UI 和 Session 可保留，不必先卸载或清除会话数据。
+
+重启后核对实际运行的版本。包已缺失时，从 LLM 的安装预览核对配套项并重新安装。若仅想清除残留卡片，见[移除失效引用](extensions.md#移除失效引用)。若仍出现 126，请保留「查看日志」中的模块名、加载阶段和错误码。其他依赖缺失也可能返回相同错误。
+
 ## 在工作台 2.2.2 安装
 
 开始页空闲绳结随桌面提供。要让绳结跟随会话状态，在扩展管理器中单独更新 [Loom AI UI 0.14.1](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.1) 或导入 `loom_ai_ui.pluginpkg`。结束当前回合后重启工作台，核对实际运行的 UI 版本。已有 LLM 1.6.0、Session 0.14.0 可继续使用。[核对摘要与手验步骤](workbench-2.2.2-release.md)
