@@ -10,6 +10,11 @@
 #include <QPainter>
 #include <QLayout>
 #include <QFrame>
+#include <QLabel>
+#include <QFontInfo>
+#include <QFontDatabase>
+#include <QRawFont>
+#include <QPointer>
 #include <QPushButton>
 #include <QPlainTextEdit>
 #include <QTimer>
@@ -56,6 +61,17 @@ public:
         const auto it = std::upper_bound(paints_.begin(), paints_.end(), click);
         if (it == paints_.begin() || it == paints_.end()) throw std::runtime_error("missing background paints");
         const auto prefix = "FIRST " + condition.toStdString() + " pass=" + std::to_string(trial);
+        if (trial==1) {
+            qint64 prePeak=0, time=0;
+            int slow=0;
+            for (auto f=paints_.begin()+1; f!=it; ++f) {
+                const auto gap=*f-*(f-1);
+                if (gap>prePeak) { prePeak=gap; time=*(f-1); }
+                if (gap>50000) ++slow;
+            }
+            std::cout<<"GLYPH stage="<<condition.toStdString()<<" preRollMaxUs="<<prePeak
+                     <<" startUs="<<time<<" over50="<<slow<<std::endl;
+        }
         qint64 worst = 0;
         qint64 when = 0;
         int slow = 0;
@@ -127,7 +143,54 @@ void examineFirstOpen(const QString& condition)
     std::cout << "FIRST " << condition.toStdString() << " ready=" << window->width() << "x" << window->height()
               << " renderer=" << banner->property("PluginRuntimeStartRenderer").toString().toStdString()
               << " text=" << editor->palette().color(QPalette::Text).name().toStdString() << std::endl;
-    // 仅观察插件设置的布局，无外部启用、禁用、预热或录屏。
+    // 冷进程按小批量计时。只访问面板的固定界面文字，不收集值、用户文档与会话数据。
+    struct Item { QWidget* widget; QString text; QString kind; };
+    QVector<Item> fields;
+    const bool measure = condition == "traceGlyph";
+    if (measure) {
+        fields.append(Item{editor,editor->placeholderText(),"placeholder"});
+        auto* card=view->findChild<QFrame*>("LoomAiPolicyPanel");
+        if (!card) throw std::runtime_error("missing policy panel");
+        for (auto* w : card->findChildren<QWidget*>(QString(),Qt::FindDirectChildrenOnly)) {
+            if (w->isHidden()) continue;
+            if(auto* label=qobject_cast<QLabel*>(w))
+                fields.append(Item{w,label->text(),"label"});
+            else if(auto* button=qobject_cast<QPushButton*>(w))
+                fields.append(Item{w,button->text(),button->objectName()});
+        }
+    }
+    // 只计时间。先尝试字形查询，再请求完整控件的推荐尺寸，最后使用真实按钮打开面板。
+    QTimer timer;
+    timer.setTimerType(Qt::PreciseTimer);
+    timer.setInterval(16);
+    int index=0,position=0,width=0;
+    qint64 total=0,peak=0,batch=0,largest=0;
+    QObject::connect(&timer,&QTimer::timeout,&timer,[&]{
+        const auto frame=app->now();
+        auto& item=fields[index];
+        if(position<item.text.size()) {
+            const QFontMetrics metrics(item.widget->font());
+            do {
+                const auto start=app->now();
+                width+=metrics.horizontalAdvance(item.text.mid(position++,1));
+                const auto duration=app->now()-start;
+                total+=duration;
+                peak=std::max(peak,duration);
+            } while(position<item.text.size() && app->now()-frame<1250);
+            ++batch;
+            largest=std::max(largest,app->now()-frame);
+            return;
+        }
+        const auto hintStart=app->now();
+        const auto hint=item.widget->sizeHint();
+        const auto hintTime=app->now()-hintStart;
+        std::cout<<"GLYPH id="<<item.kind.toStdString()<<" chars="<<item.text.size()
+                 <<" batches="<<batch<<" batchMaxUs="<<largest<<" sumUs="<<total<<" maxUs="<<peak
+                 <<" hintUs="<<hintTime<<" width="<<width<<" hintW="<<hint.width()<<std::endl;
+        if(++index==fields.size()) timer.stop();
+        width=position=0;
+        largest=total=peak=batch=0;
+    });
     const QStringList panels={"LoomAiPolicyPanel","LoomAiModelPanel","LoomAiVoicePanel",
                               "LoomAiSidebar","LoomAiUserQuestion"};
     for (const auto& name : panels) {
@@ -139,6 +202,12 @@ void examineFirstOpen(const QString& condition)
     }
     for (int trial=1;trial<=3;++trial) {
         app->begin(banner);
+        if (measure && trial==1) {
+            timer.start();
+            wait(950);
+            if (timer.isActive()) throw std::runtime_error("measurement budget exceeded");
+
+        }
         wait(480);
         const auto click=app->now();
         drawer->click();
@@ -146,6 +215,15 @@ void examineFirstOpen(const QString& condition)
         wait(1310);
         if (!view->isVisible() || !editor->isVisible()) throw std::runtime_error("missing open view");
         app->summarize(click,clicked,condition,trial);
+        if (measure && trial==1) {
+            const auto original=editor->font();
+            const auto font=QRawFont::fromFont(original);
+            std::cout<<"GLYPH base="<<QFontInfo(original).family().toStdString()<<" requested="
+                     <<original.family().toStdString()<<" actual="<<font.familyName().toStdString()
+                     <<" cjk="<<font.supportsCharacter(QChar(0x95ee))<<" pixel="<<original.pixelSize()
+                     <<" fonts="<<QFontDatabase().families(QFontDatabase::SimplifiedChinese).join('|').toStdString()
+                     <<std::endl;
+        }
         if (trial==1) {
             for (const auto& name : panels) {
                 auto* panel=view->findChild<QFrame*>(name);
