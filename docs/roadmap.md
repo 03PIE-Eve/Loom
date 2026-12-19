@@ -4,7 +4,7 @@
 
 **开始页已发布。** [v83 绳结与流体](start-page-v83-rendering.md)使用 Qt 离屏 OpenGL，图形上下文不可用时回退到 CPU。空闲绳结随桌面交付，会话联动需另装 [Loom AI UI 0.14.1](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.1) 并重启。Windows 实机的重绘频率、跨屏显示和显存释放待[手动验收](workbench-2.2.2-release.md#安装后手验)。
 
-**2.2.3 发行准备。** [v83 完整概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。按不同窗口的阅读空间、绳结与输入区比例验收，覆盖连续动效、两档磨砂、壁纸和实色模式。Windows 分仓回归分别通过 213/213 和 20/20，实机联装画面与显卡验收待补。契约保持 9。已发布的 2.2.2 和 0.14.1 不包含这一轮界面改动。
+**2.2.4 发行准备。** [v83 完整概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 2.2.3](https://github.com/03PIE-Eve/Loom-Desktop-Ela/releases/tag/v2.2.3) 和 [AI UI 0.14.2](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.2) 配合实现。Windows 分仓回归分别通过 213/213 和 20/20。工作台 2.2.3 安装器在候选阶段发现冷启动加载问题，未发布。2.2.4 优先修复 [AI 扩展加载及失效引用清理](development.md#工作区扩展的冷启动复验)。验收包含保留原工作区升级、重开、重装和单独移除引用。工作台契约保持 9。显卡实机、长稳与真实模型调用继续单列。
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
