@@ -78,7 +78,7 @@ SDK、原生插件和安装器使用同一个完整 MSVC 编译器版本。工�
 
 1. 先独立构建平台 SDK，在开发终端用 `cmake --install build/ela-msvc-release --prefix <SDK目录>` 导出。将整个前缀打包到平台仓库的 `sdk-v<版本>` Release。SDK 发布与平台安装器发布使用不同标签，插件仓可以先拿到可用 SDK。
 2. 在各插件仓用发布预设生成 `.pluginpkg` 和 `plugin-release.json`，两份文件一并上传到以插件版本命名的正式 Release，例如 `v2.2.0`。平台和官方预装插件仓启用不可变 Release。先上传全部附件，再发布草稿。 [GitHub Release 管理](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
-3. 在平台仓库下载指定插件版本。版本文件以角色为键，值为各插件独立版本，例如 `{"runtime-logs":"2.2.0","workspace-extensions":"2.2.0","desktop":"2.2.2"}`。脚本验证仓库 ID、Release 不可变状态、兼容性声明和附件摘要，再生成安装器需要的 `release-lock.json`。
+3. 在平台仓库下载指定插件版本。版本文件以角色为键，值为各插件独立版本，例如 `{"runtime-logs":"2.2.0","workspace-extensions":"2.2.0","desktop":"2.2.4"}`。脚本验证仓库 ID、Release 不可变状态、兼容性声明和附件摘要，再生成安装器需要的 `release-lock.json`。
 
 ```powershell
 $output = Join-Path $PWD 'build/release-assets'
@@ -93,7 +93,7 @@ Loom 的正式发行清单以 `application/vnd.plugin-runtime.platform-release+j
 
 ### 发布候选验收与草稿交接
 
-[2.2.2](workbench-2.2.2-release.md)和[2.2.1](workbench-2.2.1-release.md)选用的预装角色包均由 Workbench SDK 2.2.0 构建。复现这些角色或 AI Contracts 3.2.0 时，按对应仓库要求使用 [2.2.0 开发包](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。安装时的契约检查和编译时的精确版本约束分别生效。
+[2.2.4](workbench-2.2.4-release.md)、[2.2.2](workbench-2.2.2-release.md) 和[2.2.1](workbench-2.2.1-release.md)选用的预装角色包均由 Workbench SDK 2.2.0 构建。复现这些角色或 AI Contracts 3.2.0 时，按对应仓库要求使用 [2.2.0 开发包](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。安装时的契约检查和编译时的精确版本约束分别生效。
 
 发布前用精确的三仓提交手动运行 `Workbench SDK artifact`。这条路径额外构建真实 Qt 镜像，检查同镜像 1,000 次启停和 64 个驻留槽的边界。装配测试在同一宿主、会话和后台实例上连续完成 100 轮日志交接、管理器退出与桌面恢复。反复启动 100 个独立进程无法验证跨轮次的资源释放。
 
@@ -128,3 +128,7 @@ git sync-release
 Windows 上使用 AI Session 0.14.0、AI UI 0.14.2、Compaction 0.6.0 和 LLM 1.6.0 的已发布包，在一次性档案中验证。只装载本地包，不配置模型服务。修复前[首次安装及下次启动](https://github.com/03PIE-Eve/Loom/actions/runs/50522657592)可看到首装成功，重开时两项扩展依次返回 126。工作台本身仍能显示桌面，仅检查窗口出现或启动汇总中的错误数会漏报。
 
 [修复后同包对照](https://github.com/03PIE-Eve/Loom/actions/runs/50522789440)包含首次联装、退出重开、保留引用卸载再联装、单独移除引用及卸载并清理当前工作区设置。验收时检查每个扩展的包摘要、缺失和待处理状态，并在另一个进程重新读取。不从测试代码主动导入 UI，不在系统目录复制 DLL。平台回归另用不依赖业务包的隔离进程，检查工作台启动前已映射安装目录中的共享 UI。
+
+[跨版本对照](https://github.com/03PIE-Eve/Loom/actions/runs/50524180114)在同一工作区先后使用 Ela 2.2.2 和 2.2.3。旧加载顺序在两版桌面下均可复现错误 126。改为宿主在打开工作区之前引用共享 UI 运行库后，连续重开工作区时原包的摘要和实例数保持不变。覆盖 Session 0.14.0 搭配 AI UI 0.14.1、0.14.2 两种组合。
+
+[2.2.4 联装与动画复验](https://github.com/03PIE-Eve/Loom/actions/runs/50528294794)使用同一版宿主与正式桌面包，在独立进程复核安装、重开、卸载、只移除引用和恢复。录屏使用本地活动提示和进度回执驱动实际控件，另在停止采集后测四种状态的重绘间隔。解码后检查像素，处理、等待、恢复、结束四段的标记出现与撤下时机正确。深色主题首次打开时，输入卡片内空白区域的灰度中位数由 147 降至 24（满量程 255）。参见[动效数据](start-page-v83-conversation.md#双绳标记与重绘间隔)。诊断程序不进入发行包。

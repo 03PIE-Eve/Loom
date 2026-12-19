@@ -8,10 +8,10 @@ PluginRuntime 加载与平台和工具链匹配的 `.pluginpkg`。包声明模�
 
 | 工作台 | 工作台契约 | 五项通用服务 | AI 套件与能力桥 |
 | --- | --- | --- | --- |
-| [Loom 2.2.2](workbench-2.2.2-release.md)、[2.2.1](workbench-2.2.1-release.md) 和 [2.2.0](workbench-2.2-release.md) | 9 | [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | [契约 9 配套与验收范围](ai-2.2-release.md)。不接受旧版原生包 |
+| [Loom 2.2.4](workbench-2.2.4-release.md)、[2.2.2](workbench-2.2.2-release.md)、[2.2.1](workbench-2.2.1-release.md) 和 [2.2.0](workbench-2.2-release.md) | 9 | [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | [契约 9 配套与验收范围](ai-2.2-release.md)。不接受旧版原生包 |
 | [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) | 8 | [Platform 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) | [契约 8 B 批](ai-plugin-installation.md#在工作台-210-安装)。基础问答无需平台服务和桥 |
 
-2.2.1 沿用为 2.2.0 构建的契约 9 包。工作台按[包契约](../contracts/workbench/package_compatibility.hpp)判定兼容性，仍需满足平台、ABI、Qt 工具链、服务及配套模块的要求。2.2.1 对可选包做了静态核验，实际联装记录见 2.2.0 的验收文档。2.2.2 的开始页会话联动需[单独更新 UI 0.14.1](ai-plugin-installation.md)并重启。
+工作台按[包契约](../contracts/workbench/package_compatibility.hpp)判断兼容性，平台、ABI、Qt 工具链、服务及配套模块也要匹配。2.2.4 已核对 14 个可选包的静态兼容性，并在 [Windows 上实际装载四个 AI 包](development.md#工作区扩展的冷启动复验)。2.2.4 的 v83 会话界面需[单独更新 UI 0.14.2](ai-plugin-installation.md#在工作台-224-安装)并重启。
 
 从对应的 Platform 发行页下载所需的 `.pluginpkg` 和 `SHA256SUMS`。在下载目录用 PowerShell 执行 `Get-FileHash .\*.pluginpkg -Algorithm SHA256`，按文件名逐项核对摘要，再在扩展管理器中逐个选取本地包。无需解压或安装开发契约。
 
@@ -20,7 +20,13 @@ PluginRuntime 加载与平台和工具链匹配的 `.pluginpkg`。包声明模�
 
 五个服务包都可在同一镜像上[重建实例](#重建与恢复)，不支持跨镜像转移运行状态。
 
-扩展包安装记录属于当前 Windows 用户。工作区通过 `session.yaml` 管理实例、启用状态和配置。启动时宿主按工作区声明装载所需模块。手动卸载有实例的普通扩展时，可选择保留或清除当前工作区的实例配置和启用状态。选择清除后，先保存工作区配置，再移除已安装包。重装时用包的默认配置创建实例。其他工作区保留原有配置，用户文档和会话历史由原应用管理。缺失引用可从扩展详情中单独移除。曾使用开发清单的工作区仍可通过 `--module <module.json>` 加载对应构件。
+扩展包安装记录属于当前 Windows 用户。工作区通过 `session.yaml` 管理实例、启用状态和配置。启动时宿主按工作区声明装载所需模块。手动卸载有实例的普通扩展时，可选择保留或清除当前工作区的实例配置和启用状态。选择清除后，先保存工作区配置，再移除已安装包。重装时用包的默认配置创建实例。其他工作区保留原有配置，用户文档和会话历史由原应用管理。缺失引用可从卡片或详情中单独移除。曾使用开发清单的工作区仍可通过 `--module <module.json>` 加载对应构件。
+
+## 移除失效引用
+
+- **要继续使用。** 卡片提示工作区引用的包缺失，且仍需要该扩展时，选「安装」恢复包。若安装或重启时出现错误 126，先按[加载失败排查步骤](ai-plugin-installation.md#windows-重启后出现错误-126)处理。
+- **只想移除失效卡片。** 在目标工作区的缺失卡片上选择「移除」（Remove），核对模块 ID 并确认。此操作清除当前工作区对该模块的引用，不删除其他工作区设置或用户文档。操作后重启，确认卡片不再出现。
+- **希望同时卸载包。** 对已安装或已损坏且支持卸载的扩展，选择「卸载」（Uninstall），按需清除当前工作区设置。保留设置时，工作区仍会显示缺包提示，便于日后恢复。
 
 支持完整清理的扩展还会显示「卸载并删除插件数据」。Loom 关闭该扩展的实例，清理所有已登记工作区中的实例配置和启用状态，并调用扩展清理它保存的应用数据。原始文件和手动导出的文件会保留。旧工作区用支持此功能的 Loom 打开后才会纳入管理。支持范围和失败原因会显示在卸载对话框中。
 
