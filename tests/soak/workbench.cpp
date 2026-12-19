@@ -59,7 +59,7 @@ template<class T> typename Task<T>::Snapshot settle(const Task<T>& task)
         pump(5);
     }
     auto result = task.tryResult();
-    CHECK(result->hasValue());
+    if (!result->hasValue()) throw std::runtime_error(result->error().phase + " " + result->error().message);
     return result;
 }
 

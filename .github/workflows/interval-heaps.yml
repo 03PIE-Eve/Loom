@@ -84,7 +84,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'Configure failed' }
           cmake --build --preset ela-msvc-release --target plugin_runtime_soak_probe
           if ($LASTEXITCODE) { throw 'Probe build failed' }
-          $base = Join-Path $env:RUNNER_TEMP 'previous/soak-stress/runtime'
+          $previous = Join-Path $env:RUNNER_TEMP 'previous/soak-stress/runtime'
+          $base = Join-Path $env:RUNNER_TEMP 'baseline'
+          $null = New-Item -Type Directory $base
+          Copy-Item "$previous/workbench.exe" $base
+          cmake "-DBUNDLE_INPUT=$previous/system/packages" "-DBUNDLE_DESTINATION=$base" -DBUNDLE_WORKBENCH_CONTRACT=9 -P cmake/StageDefaultPlugins.cmake
+          if ($LASTEXITCODE) { throw 'Cannot restore baseline manifests' }
           $fixed = Join-Path $env:RUNNER_TEMP 'candidate'
           $null = New-Item -Type Directory $fixed
           Copy-Item "$base/workbench.exe" $fixed
@@ -119,10 +124,15 @@ jobs:
                   Copy-Item "$sdk/bin/*.dll" $runtime -Force
                   if ($case -eq 'candidate') { Copy-Item build/ela-msvc-release/bin/plugin_runtime_qt.dll $runtime -Force }
                   Get-SampleHashes | Set-Content "$out/$case-inputs.json"
-                  $exe = Join-Path $runtime 'plugin_runtime_soak_probe.exe'
                   foreach ($arm in 'control','desktop','extensions','mixed','logs') {
                       $key = "$case-$arm"
-                      $running[$key] = Start-Process -FilePath $exe -ArgumentList $arm,"$out/$key",$mode -RedirectStandardOutput "$out/$key.jsonl" -RedirectStandardError "$out/$key.err" -NoNewWindow -PassThru
+                      $runtime = Join-Path $env:RUNNER_TEMP "$mode-$key"
+                      Copy-Item $cases[$case] $runtime -Recurse
+                      Get-SampleHashes | Set-Content "$out/$key-start.json"
+                      if ((Get-FileHash "$out/$key-start.json").Hash -ne (Get-FileHash "$out/$case-inputs.json").Hash) { throw 'Input mismatch' }
+                      $exe = Join-Path $runtime 'plugin_runtime_soak_probe.exe'
+                      $running[$key] = Start-Process -FilePath $exe -WorkingDirectory $runtime -ArgumentList $arm,"$out/$key",$mode -RedirectStandardOutput "$out/$key.jsonl" -RedirectStandardError "$out/$key.err" -NoNewWindow -PassThru
+                      Start-Sleep 3
                   }
               }
               do {
@@ -137,6 +147,9 @@ jobs:
               } while (@($running.Values | Where-Object { !$_.HasExited }).Count)
               foreach ($key in $running.Keys) {
                   $running[$key].WaitForExit()
+                  $runtime = Join-Path $env:RUNNER_TEMP "$mode-$key"
+                  Get-SampleHashes | Set-Content "$out/$key-end.json"
+                  if ((Get-FileHash "$out/$key-start.json").Hash -ne (Get-FileHash "$out/$key-end.json").Hash) { throw 'Runtime changed' }
                   if ($running[$key].ExitCode -or (Get-ChildItem "$out/$key/export-*.txt").Count -ne $(if ($mode -eq 'quick') {60} else {30})) { throw "Missing data $key" }
                   if ((Get-Content "$out/$key.jsonl" -Tail 1 | ConvertFrom-Json).stage -ne 'closedClear') { throw "Missing close $key" }
               }
