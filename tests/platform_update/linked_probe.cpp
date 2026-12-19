@@ -3,12 +3,13 @@
  */
 #include "workbench.hpp"
 #include "brand.hpp"
-#include "motion_probe.hpp"
+#include "first_open_probe.hpp"
 #include <plugin_runtime/module/manager.hpp>
 #include <plugin_runtime/ui/extensions.hpp>
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
+#include <QFile>
 #include <QElapsedTimer>
 #include <QStandardPaths>
 #include <QTimer>
@@ -105,7 +106,7 @@ void run(Workbench& host, const QDir& location, const QString& mode)
         std::cout << "DESKTOP actual=" << row.version.toStdString() << " hash=" << row.packageHash.toStdString() << std::endl;
     }
     CHECK(desktopFound);
-    if (mode == "film") {
+    if (mode.startsWith("trace")) {
         for (const auto& key : {"compaction", "ui", "session", "llm"}) {
             const auto item = get(key);
             CHECK(!item.packageHash.isEmpty() && !item.missing && !item.pending && item.instances == 1);
@@ -114,7 +115,7 @@ void run(Workbench& host, const QDir& location, const QString& mode)
             CHECK(item.packageHash == QString::fromLatin1(QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex()));
         }
         for (int i = 0; i < 30; ++i) spin();
-        recordWindow(location);
+        examineFirstOpen(mode);
     } else if (mode == "prepare" || mode == "immediate") {
         install("compaction");
         install("session");
@@ -156,7 +157,7 @@ void run(Workbench& host, const QDir& location, const QString& mode)
 int main(int argc, char** argv)
 {
     try {
-        QApplication app(argc, argv);
+        TraceApplication app(argc, argv);
         app.setQuitOnLastWindowClosed(false);
         app.setOrganizationName("LoomTest");
         QStandardPaths::setTestModeEnabled(true);
@@ -164,7 +165,7 @@ int main(int argc, char** argv)
         CHECK(args.size() == 4 && args[2].startsWith("Linked-"));
         app.setApplicationName(args[2]);
         const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
-        app.setApplicationVersion("2.2.4");
+        app.setApplicationVersion("2.2.5");
         applyBrand(app,QDir(app.applicationDirPath() + "/system/branding"),QDir(data.filePath("branding")));
         if (args[3] == "clean") {
             CHECK(data.mkpath("preferences"));
