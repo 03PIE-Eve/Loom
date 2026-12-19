@@ -8,6 +8,9 @@
 #include <QFontMetrics>
 #include <QImage>
 #include <QPainter>
+#include <QLayout>
+#include <QFrame>
+#include <QPushButton>
 #include <QPlainTextEdit>
 #include <QTimer>
 #include <QThread>
@@ -137,6 +140,16 @@ void examineFirstOpen(const QString& condition)
         std::cout << "FIRST " << condition.toStdString() << " fontWarmUs=" << warm.nsecsElapsed()/1000
                   << " characters=" << text.size() << std::endl;
     }
+    // 单独比较透明模式，仍由 0.14.2 的原始效果绘制输入框。
+    const bool deferred=condition.contains("defer");
+    const QStringList panels={"LoomAiPolicyPanel","LoomAiModelPanel","LoomAiVoicePanel",
+                              "LoomAiSidebar","LoomAiUserQuestion"};
+    for (const auto& name : panels) {
+        auto* panel=view->findChild<QFrame*>(name);
+        if (!panel || !panel->layout() || !panel->isHidden())
+            throw std::runtime_error("missing hidden panel " + name.toStdString());
+        if (deferred) panel->layout()->setEnabled(false);
+    }
     for (int trial=1;trial<=3;++trial) {
         app->begin(banner);
         wait(480);
@@ -146,6 +159,28 @@ void examineFirstOpen(const QString& condition)
         wait(1310);
         if (!view->isVisible() || !editor->isVisible()) throw std::runtime_error("missing open view");
         app->summarize(click,clicked,condition,trial);
+        if (trial==1) {
+            const QStringList buttons={"LoomAiPolicy","LoomAiModel","LoomAiMic","LoomAiSessionsToggle"};
+            for (int i=0;i<buttons.size();++i) {
+                auto* button=view->findChild<QPushButton*>(buttons[i]);
+                auto* panel=view->findChild<QFrame*>(panels[i]);
+                if (!button || !button->isEnabled() || !button->isVisible() || !panel->isHidden())
+                    throw std::runtime_error("missing control " + buttons[i].toStdString());
+                app->begin(banner);
+                wait(160);
+                const auto begin=app->now();
+                panel->layout()->setEnabled(true);
+                button->click();
+                const auto end=app->now();
+                wait(470);
+                if (!panel->isVisible() || panel->size().isEmpty() || !panel->layout()->isEnabled())
+                    throw std::runtime_error("inactive " + panels[i].toStdString());
+                app->summarize(begin,end,condition+"-"+buttons[i],1);
+                button->click();
+                wait(480);
+                if (!panel->isHidden()) throw std::runtime_error("still visible "+panels[i].toStdString());
+            }
+        }
         drawer->click();
         wait(500);
         if (view->isVisible()) throw std::runtime_error("unexpected open view");

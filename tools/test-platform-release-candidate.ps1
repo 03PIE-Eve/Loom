@@ -151,7 +151,7 @@ try {
     $probe = Join-Path $runtime 'plugin_runtime_linked_probe.exe'
     Copy-Item -LiteralPath (Join-Path $build 'bin/plugin_runtime_linked_probe.exe') -Destination $probe
     # 只测诊断构建，条件之间完全退出工作台，正式插件包保持不变。
-    $scenarios = @('clean,traceBase,tracefont,traceopaque,tracelatin,tracefontopaque,traceAgain')
+    $scenarios = @('clean,tracedefer,traceBase,tracedeferAgain,traceAgain')
     $errorsSeen = 0
     $oldToken = $env:GH_TOKEN
     try {
