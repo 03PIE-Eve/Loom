@@ -92,7 +92,7 @@
 
 ### 桌面资源修复与复验
 
-保持工作台契约 9。首版 [Desktop-Ela ebc26fee](https://github.com/03PIE-Eve/Loom-Desktop-Ela/commit/ebc26feea6b8a2ee1fb8c31e634666d7f85afd25) 按 QApplication 复用初始化标记，状态栏接管绘制样式。[Windows 构建 50417306457](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/50417306457) 通过 194 项检查，包括六轮开关窗口。控件级试验又在滚动条、输入框和菜单栏发现未释放的对象，后续版本单独验证。
+[桌面修复 PR #14](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/14) 保持工作台契约 9。首版 [Desktop-Ela ebc26fee](https://github.com/03PIE-Eve/Loom-Desktop-Ela/commit/ebc26feea6b8a2ee1fb8c31e634666d7f85afd25) 按 QApplication 复用初始化标记，状态栏接管绘制样式。[Windows 构建 50417306457](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/50417306457) 通过 194 项检查，包括六轮开关窗口。控件级试验又在滚动条、输入框和菜单栏发现未释放的对象，后续版本单独验证。
 
 - 每个对照组使用新进程和新工作区。沿用上轮的 30 次编辑和唯一导出、每轮 2 秒事件处理和末尾静置 30 秒。核对实载模块、目标与非目标实例、业务回执和正常退出。
 - 五个常规组的符号字体均须保持 1 个注册。单独重复注册字体的正对照仍应为 1 → 31。另查桌面组与清空图片缓存组的增长是否收敛，核对样式和动画是否随窗口释放。
@@ -110,6 +110,8 @@ Windows 的[独立探针](https://github.com/03PIE-Eve/Loom/blob/610e707f516e16d
 | [ebc26fee · 194/194](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/50417306457) | 250 | [3,000](https://github.com/03PIE-Eve/Loom/actions/runs/50419753570) | 字体稳定，74 个滚动条各留下动画、样式及基样式，输入框和菜单栏另有 12 个样式对象。 |
 | [c582d03d · 195/195](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/50418637372) | 16 | [192](https://github.com/03PIE-Eve/Loom/actions/runs/50419735497) | 滚动条持有可复用动画与样式。输入框和菜单栏先绑定实际样式再继承窗口样式表。剩余 7 个进度条动画、2 个进度环动画、5 个标签滚动动画和 2 个复选框样式对象。 |
 | [24b7fb18 · 196/196](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/50421037820) | 0 | [0](https://github.com/03PIE-Eve/Loom/actions/runs/50421047258) | 进度与标签控件的私有对象释放独占动画，扩展复选框持有自己的样式。跟踪到 47,160 次创建与 47,160 次销毁，全部离线点和最终关闭均无残留。 |
+| [0a64e223 · 198/198](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/50424809828) | 0 | [0](https://github.com/03PIE-Eve/Loom/actions/runs/50424818625) | 同色同尺寸的头像、占位图和状态符号复用原图。核对缩放、明暗色、透明度和淘汰重绘。 |
+| [3f397687 · 198/198](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/50426180692) | 0 | [0](https://github.com/03PIE-Eve/Loom/actions/runs/50426189877) | 窗口与实例灯主动断开自己的主题连接，滚动条析构不再触发样式表重算，复用实例灯原图。跟踪到的 46,198 次创建与销毁全部配对，其他接收者仍能收到主题通知。 |
 
 [首版六组](https://github.com/03PIE-Eve/Loom/actions/runs/50417419616)中，桌面组静置后私有内存净增 58.64 MiB，默认堆活动块净增 563,567 个、40.11 MiB。[第二版六组](https://github.com/03PIE-Eve/Loom/actions/runs/50418647130)分别为 24.86 MiB、63,909 个、7.94 MiB。两个版本均未用来执行五小时复验。一次首版诊断在原生窗口用例超时，另两次独立跟踪探针因缺少函数声明编译失败。原超时和验收标准未调整，表中采用成功重跑的完整记录。
 
@@ -126,7 +128,40 @@ Windows 的[独立探针](https://github.com/03PIE-Eve/Loom/blob/610e707f516e16d
 | 桌面并清图片缓存 | 4084 | 1 → 1 | +14.73 | +4.32 | +41,294 |
 | 仅重复注册字体 | 5544 | 1 → 31 | +12.97 | +12.28 | +8,833 |
 
-桌面和管理器的末十轮活动字节均逐轮上升。[另用三个进程延长到 120 轮](https://github.com/03PIE-Eve/Loom/actions/runs/50421203715)，每轮处理 1 秒事件，末尾静置 30 秒。360 个文件、业务与退出均通过。第 80 至 120 轮默认堆活动量，桌面每轮平均增加 168.7 KiB，管理器增加 64.2 KiB，仅编辑组增加 8.4 KiB。修复了已定位的 Qt 对象遗留，仍须分析其余分配。该诊断与六组短测分开，均不计入正式长稳。
+桌面和管理器的末十轮活动字节均逐轮上升。[另用三个进程延长到 120 轮](https://github.com/03PIE-Eve/Loom/actions/runs/50421203715)，每轮处理 1 秒事件，末尾静置 30 秒。360 个文件、业务与退出均通过。第 80 至 120 轮默认堆活动量，桌面每轮平均增加 168.7 KiB，管理器增加 64.2 KiB，仅编辑组增加 8.4 KiB。据此继续做堆栈差分。该诊断与六组短测分开，均不计入正式长稳。
+
+#### 用户堆分配栈
+
+另用 Windows x64 UMDH 比较[第三版](https://github.com/03PIE-Eve/Loom/actions/runs/50424641764)与[第五版](https://github.com/03PIE-Eve/Loom/actions/runs/50426253830)。每版两个独立进程，分别重挂桌面、管理器各 8 次。在第 1、4、8 次角色离线时采集。用有符号的差分记录已释放的分配。以下为第 4 到第 8 次之间按特征栈归类的净请求字节，含正负变化。符号可能受内联和相同代码合并影响。仅覆盖有可用栈的分配。
+
+| 离线角色与栈特征 | 第三版 | 第五版 |
+| --- | ---: | ---: |
+| 桌面 · ElaIcon 生成图标 | +224,320 | −1,260 |
+| 桌面 · QObjectPrivate::connectImpl | +202,752 | +4,608 |
+| 桌面 · 滚动条析构时重算样式 | +150,516 | 0 |
+| 管理器 · ElaIcon 生成图标 | +152,584 | 0 |
+| 管理器 · QObjectPrivate::connectImpl | +21,120 | +384 |
+
+两次初步跟踪因栈记录开销触发了 15 秒操作超时。完整的两次跟踪都只对单独的 UMDH 进程预留 120 秒，未用于计时验收。六组对照和五小时强化均不启用 UMDH，原超时与门槛保持不变。仍能看到日志记录、标题栏后备图标和编辑器样式分配。保留[有焦点编辑器的析构保护](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/3f397687eeda4aaa390694ab5090be17bef23438/docs/editor-lifetime.md)，不据此宣称所有堆分配已归零。
+
+#### 五小时复验前的六组对照
+
+[第四版](https://github.com/03PIE-Eve/Loom/actions/runs/50424816091)桌面组的活动堆净增降至 4.69 MiB，私有内存净增 20.12 MiB。[第五版六组](https://github.com/03PIE-Eve/Loom/actions/runs/50426187484)使用桌面 `3f397687`，与第三版同口径。180 个导出逐字节复核通过。各组进程、实载模块、角色实例、窗口、可达对象、租约、绑定和退出均符合预期。常规组没有重复注册字体，正对照仍能检出 30 次新增。下表为静置后相对起点的变化。
+
+| 组别 | PID | 字体 | 私有内存 MiB | 默认堆活动 MiB | 活动块数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 仅编辑导出 | 1352 | 1 → 1 | +1.25 | +0.08 | +1,228 |
+| 日志 | 1480 | 1 → 1 | +1.56 | +0.02 | +843 |
+| 管理器 | 3692 | 1 → 1 | +2.36 | +1.54 | +6,991 |
+| 桌面 | 5416 | 1 → 1 | +20.18 | +2.32 | +14,731 |
+| 桌面并清图片缓存 | 7568 | 1 → 1 | +22.98 | +2.09 | +13,858 |
+| 仅重复注册字体 | 6624 | 1 → 31 | +11.87 | +11.04 | +1,429 |
+
+另有[第四版 120 轮](https://github.com/03PIE-Eve/Loom/actions/runs/50424848760)和[第五版 120 轮](https://github.com/03PIE-Eve/Loom/actions/runs/50426213777)两次追加对照。第 80 至 120 轮桌面组活动堆平均每轮增量按第三、四、五版为 168.7、103.8、31.3 KiB，管理器为 64.2、16.7、7.3 KiB。第五版桌面组私有内存第 110 至 120 轮回落 100 KiB。私有提交量受堆保留和缓存影响，与活动堆增量并不同步。短测通过，后段仍有活动分配，按原规则单独判定五小时趋势。
+
+### 修复后的五小时强化
+
+[复验作业 50428170023](https://github.com/03PIE-Eve/Loom/actions/runs/50428170023)锁定 Loom `28ee53a9` 与[桌面 3f397687](https://github.com/03PIE-Eve/Loom-Desktop-Ela/commit/3f397687eeda4aaa390694ab5090be17bef23438)，日志和管理器沿用[首次强化的修订](#复跑与交接)。按源码联装重新构建并锁定整轮制品。与短测共享桌面提交，构建产物单独核验。已发起复验，结果待采集完成后判定。
 
 ### 发行版演练与工具回归
 
