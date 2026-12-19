@@ -150,8 +150,14 @@ try {
     }
     $probe = Join-Path $runtime 'plugin_runtime_linked_probe.exe'
     Copy-Item -LiteralPath (Join-Path $build 'bin/plugin_runtime_linked_probe.exe') -Destination $probe
-    # 只测诊断构建，条件之间完全退出工作台，正式插件包保持不变。
-    $scenarios = @('clean,tracedefer,traceBase,tracedeferAgain,traceAgain')
+    # 验证固定源码构建的插件及旧版升级，不改工作台的三个预装角色。
+    $oldInputs = Join-Path $run 'old-packages'
+    Copy-Item -LiteralPath $inputsDir -Destination $oldInputs -Recurse
+    $trialUi = Join-Path $root 'build/hosted-candidate/Loom-AI-UI/build/msvc-release/loom_ai_ui.pluginpkg'
+    $trialTarget = Join-Path $inputsDir 'loom_ai_ui.pluginpkg'
+    Copy-Item -LiteralPath $trialUi -Destination $trialTarget -Force
+    if ((Get-FileHash $trialUi).Hash -cne (Get-FileHash $trialTarget).Hash) { throw 'Unexpected copy' }
+    $scenarios = @('clean,traceFresh,traceRepeat,prune,empty','old,oldcheck,upgrade,traceUpgrade,reopen')
     $errorsSeen = 0
     $oldToken = $env:GH_TOKEN
     try {
@@ -161,7 +167,9 @@ try {
             foreach ($op in $scenario.Split(',')) {
                 Write-Host "LINKED TEST $scenario step=$op"
                 $env:QT_LOGGING_RULES = 'qt.qpa.gl=true'
-                & $probe $inputsDir $profile $op
+                if ($op -eq 'old') { & $probe $oldInputs $profile 'clean' }
+                elseif ($op -eq 'oldcheck') { & $probe $oldInputs $profile 'reopen' }
+                else { & $probe $inputsDir $profile $op }
                 $exitStatus = $LASTEXITCODE
                 $env:QT_LOGGING_RULES = ''
                 if ($exitStatus -ne 0) {

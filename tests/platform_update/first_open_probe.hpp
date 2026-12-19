@@ -127,28 +127,15 @@ void examineFirstOpen(const QString& condition)
     std::cout << "FIRST " << condition.toStdString() << " ready=" << window->width() << "x" << window->height()
               << " renderer=" << banner->property("PluginRuntimeStartRenderer").toString().toStdString()
               << " text=" << editor->palette().color(QPalette::Text).name().toStdString() << std::endl;
-    if (condition.contains("font") || condition.contains("latin")) {
-        QElapsedTimer warm;
-        warm.start();
-        QImage temp(210,42,QImage::Format_ARGB32_Premultiplied);
-        temp.fill(Qt::transparent);
-        QPainter p(&temp);
-        p.setFont(editor->font());
-        const QString text=condition.contains("latin")?QStringLiteral("Preview"):editor->placeholderText();
-        p.drawText(temp.rect(),Qt::AlignLeft|Qt::AlignVCenter,text);
-        p.end();
-        std::cout << "FIRST " << condition.toStdString() << " fontWarmUs=" << warm.nsecsElapsed()/1000
-                  << " characters=" << text.size() << std::endl;
-    }
-    // 单独比较透明模式，仍由 0.14.2 的原始效果绘制输入框。
-    const bool deferred=condition.contains("defer");
+    // 仅观察插件设置的布局，无外部启用、禁用、预热或录屏。
     const QStringList panels={"LoomAiPolicyPanel","LoomAiModelPanel","LoomAiVoicePanel",
                               "LoomAiSidebar","LoomAiUserQuestion"};
     for (const auto& name : panels) {
         auto* panel=view->findChild<QFrame*>(name);
         if (!panel || !panel->layout() || !panel->isHidden())
             throw std::runtime_error("missing hidden panel " + name.toStdString());
-        if (deferred) panel->layout()->setEnabled(false);
+        if (panel->layout()->isEnabled())
+            throw std::runtime_error("layout already active " + name.toStdString());
     }
     for (int trial=1;trial<=3;++trial) {
         app->begin(banner);
@@ -160,6 +147,11 @@ void examineFirstOpen(const QString& condition)
         if (!view->isVisible() || !editor->isVisible()) throw std::runtime_error("missing open view");
         app->summarize(click,clicked,condition,trial);
         if (trial==1) {
+            for (const auto& name : panels) {
+                auto* panel=view->findChild<QFrame*>(name);
+                if (!panel->isHidden() || panel->layout()->isEnabled() || !panel->layout()->geometry().isEmpty())
+                    throw std::runtime_error("layout before use " + name.toStdString());
+            }
             const QStringList buttons={"LoomAiPolicy","LoomAiModel","LoomAiMic","LoomAiSessionsToggle"};
             for (int i=0;i<buttons.size();++i) {
                 auto* button=view->findChild<QPushButton*>(buttons[i]);
@@ -169,7 +161,6 @@ void examineFirstOpen(const QString& condition)
                 app->begin(banner);
                 wait(160);
                 const auto begin=app->now();
-                panel->layout()->setEnabled(true);
                 button->click();
                 const auto end=app->now();
                 wait(470);

@@ -50,7 +50,10 @@ template<class T> typename Task<T>::Snapshot waitFor(const Task<T>& task)
 /** @brief 配套包只取本地输入，禁止对话和模型请求。 */
 void run(Workbench& host, const QDir& location, const QString& mode)
 {
-    const auto work = location.absoluteFilePath(QCoreApplication::applicationName());
+    // 新旧发行包在两个同级目录中，同一组安装、升级和重启必须使用相同工作区。
+    QDir parent = location;
+    CHECK(parent.cdUp());
+    const auto work = parent.absoluteFilePath(QCoreApplication::applicationName());
     CHECK(QDir().mkpath(work));
     waitFor(host.open(std::nullopt, work));
     CHECK(host.desktop() && !host.workspaceOpeningError());
@@ -86,7 +89,10 @@ void run(Workbench& host, const QDir& location, const QString& mode)
             std::cout << "peer " << child.item.id.toStdString() << ' ' << child.item.version.toStdString()
                       << " reuse=" << child.reuse << " selected=" << child.selected << std::endl;
         waitFor(controls->installReviewed(review));
-        CHECK(get(id).packageHash == review.sha256);
+        if (mode == "upgrade") {
+            CHECK(review.item.version == "0.14.3");
+            CHECK(get(id).pending || get(id).packageHash == review.sha256);
+        } else CHECK(get(id).packageHash == review.sha256);
         inventory();
     };
     const auto remove = [&](const QString& id, Action action) {
@@ -115,7 +121,11 @@ void run(Workbench& host, const QDir& location, const QString& mode)
             CHECK(item.packageHash == QString::fromLatin1(QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex()));
         }
         for (int i = 0; i < 30; ++i) spin();
+        CHECK(get("ui").version == "0.14.3");
         examineFirstOpen(mode);
+    } else if (mode == "upgrade") {
+        CHECK(get("ui").version == "0.14.2" && get("ui").instances == 1);
+        install("ui");
     } else if (mode == "prepare" || mode == "immediate") {
         install("compaction");
         install("session");

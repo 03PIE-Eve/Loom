@@ -204,6 +204,45 @@ if ($SourceRehearsal) {
         Pop-Location
     }
     $query = Join-Path $logsRepo 'build/msvc-release/bin/plugin_runtime_log_query.exe'
+    # 只运行隔离诊断。按提交取得 UI 及其契约，未发布的重建包只能在本次作业使用。
+    function Get-ProbeSources([string]$Project, [string]$Revision) {
+        $path = Join-Path $work $Project
+        Invoke-BuildTool git @('init','--quiet',$path)
+        Invoke-BuildTool git @('-C',$path,'fetch','--quiet','--depth=1','--no-tags',"https://github.com/03PIE-Eve/$Project.git",$Revision)
+        Invoke-BuildTool git @('-C',$path,'checkout','--quiet','--detach','FETCH_HEAD')
+        $sha = git -C $path rev-parse HEAD
+        if ($LASTEXITCODE -ne 0 -or $sha -cne $Revision) { throw "Unexpected UI trial source $Project" }
+    }
+    $previousToken = $env:GH_TOKEN
+    try {
+        $env:GH_TOKEN = ''
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $logsSdk.Path
+        if ($logsVersion -cne '2.2.0') { throw 'Unexpected UI SDK version' }
+        Get-ProbeSources 'Loom-AI-Contracts' '3f30adb71339e13ea187e347de3cace7087556d8'
+        Get-ProbeSources 'Loom-AI-UI' '9e84aab4b89d060e291bfab0ae9b4d38312ce251'
+        $env:LOOM_AI_CONTRACTS = Join-Path $work 'ai'
+        $aiSrc = Join-Path $work 'Loom-AI-Contracts'
+        $aiBin = Join-Path $work 'ai-build'
+        Invoke-BuildTool cmake @('-S',$aiSrc,'-B',$aiBin,'-G','Ninja','-DCMAKE_BUILD_TYPE=Release',"-DCMAKE_PREFIX_PATH=$($logsSdk.Path);$env:PLUGIN_RUNTIME_QT5152_ROOT")
+        Invoke-BuildTool cmake @('--install',$aiBin,'--prefix',$env:LOOM_AI_CONTRACTS)
+        Push-Location -LiteralPath (Join-Path $work 'Loom-AI-UI')
+        try {
+            Invoke-BuildTool cmake @('--preset','msvc-release','-DBUILD_TESTING=OFF')
+            Invoke-BuildTool cmake @('--build','--preset','msvc-release','--parallel','3')
+            $probeUiArchive = (Get-Item 'build/msvc-release/loom_ai_ui.pluginpkg').FullName
+            $probeUiRelease = Get-Content -LiteralPath 'build/msvc-release/plugin-release.json' -Raw | ConvertFrom-Json
+            $digest = (Get-FileHash -LiteralPath $probeUiArchive).Hash.ToLowerInvariant()
+            if ($probeUiRelease.workbenchVersion -cne '2.2.0' -or $probeUiRelease.workbenchContract -cne '9' -or
+                $probeUiRelease.version -cne '0.14.3' -or $probeUiRelease.asset.sha256 -cne $digest) {
+                throw 'Unexpected trial UI archive'
+            }
+            Write-Host "TRIAL UI source=9e84aab4b89d060e291bfab0ae9b4d38312ce251 version=0.14.3 sha256=$digest"
+        } finally { Pop-Location }
+    } finally {
+        $env:GH_TOKEN = $previousToken
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $candidateSdk.Path
+    }
+
 
 }
 
