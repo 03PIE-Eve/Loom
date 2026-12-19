@@ -7,6 +7,9 @@
 #include <QPixmap>
 #include <QBackingStore>
 #include <QFile>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
+#include <QOffscreenSurface>
 #include <QImage>
 #include <QToolButton>
 #include <QWidget>
@@ -108,6 +111,7 @@ void recordWindow(const QDir& output)
     if (!banner) throw std::runtime_error("no visible Start surface");
     auto* window = banner->window();
     window->showNormal();
+    window->setMaximumSize(1600,1000);
     window->resize(1192, 820);
     window->move(0, 0);
     window->raise();
@@ -126,7 +130,13 @@ void recordWindow(const QDir& output)
               << " height=" << window->height() << std::endl;
     WindowRecorder recording(banner,output);
     recording.until(2600,"idle");
+    QElapsedTimer latency;
+    latency.start();
     drawer->click();
+    std::cout << "WINDOWS MOTION click ms=" << latency.elapsed() << " view.dark=" << view->property("loomAiDark").toBool()
+              << " parent=" << view->parentWidget()->palette().color(QPalette::Window).name().toStdString()
+              << " view=" << view->palette().color(QPalette::Window).name().toStdString()
+              << " clear=" << window->property("PluginRuntimeReducedTransparency").toBool() << std::endl;
     recording.until(7900,"work");
     if (!view->isVisible()) throw std::runtime_error("AI start page did not open");
     view->setProperty("PluginRuntimeStartPageActivity",QStringLiteral("work"));
@@ -140,5 +150,16 @@ void recordWindow(const QDir& output)
     drawer->click();
     recording.until(27000,"done");
     recording.finish();
+    std::cout << "WINDOWS MOTION threadedGL=" << QOpenGLContext::supportsThreadedOpenGL()
+              << " live=" << view->property("PluginRuntimeStartPageActivity").toString().toStdString()
+              << " actual=" << banner->property("PluginRuntimeStartRenderer").toString().toStdString() << std::endl;
+    QOffscreenSurface surface;
+    surface.create();
+    QOpenGLContext probe;
+    if (surface.isValid() && probe.create() && probe.makeCurrent(&surface)) {
+        const auto* name = probe.functions()->glGetString(GL_RENDERER);
+        if (name) std::cout << "WINDOWS MOTION driver=" << name << std::endl;
+        probe.doneCurrent();
+    }
 }
 } // namespace
