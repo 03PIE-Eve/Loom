@@ -45,6 +45,19 @@ foreach(runtime_target IN ITEMS plugin_runtime_platform_update plugin_runtime_in
 endforeach()
 add_dependencies(plugin_runtime_workbench plugin_runtime_platform_update)
 if(BUILD_TESTING)
+    if(EXISTS "${CMAKE_BINARY_DIR}/workbench-222.cpp")
+        add_library(plugin_runtime_previous_workbench STATIC "${CMAKE_BINARY_DIR}/workbench-222.cpp" installed_update.cpp platform_update.cpp)
+        target_include_directories(plugin_runtime_previous_workbench PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}" "${PROJECT_SOURCE_DIR}/contracts/workbench"
+            PRIVATE "${PROJECT_SOURCE_DIR}/src/module" "${PROJECT_SOURCE_DIR}/src/loader" "${PROJECT_SOURCE_DIR}/src/ui")
+        target_link_libraries(plugin_runtime_previous_workbench PUBLIC plugin_runtime_workbench_inputs PluginRuntime::ModuleQt PluginRuntime::ModuleQtPreflight
+            PluginRuntime::Ui PluginRuntime::ConfigSession PluginRuntime::ConfigKernel PluginRuntime::ConfigStoreQt plugin_runtime_extension_module_access PRIVATE PluginRuntime::Host bcrypt advapi32)
+        plugin_runtime_target_defaults(plugin_runtime_previous_workbench)
+        target_compile_definitions(plugin_runtime_previous_workbench PRIVATE PLUGIN_RUNTIME_PRODUCT_VERSION="2.2.2"
+            PLUGIN_RUNTIME_BUNDLE_CONTRACT="${PLUGIN_RUNTIME_BUNDLE_CONTRACT}")
+    add_executable(plugin_runtime_previous_probe EXCLUDE_FROM_ALL brand.cpp "${PROJECT_SOURCE_DIR}/tests/platform_update/linked_probe.cpp")
+    target_link_libraries(plugin_runtime_previous_probe PRIVATE plugin_runtime_previous_workbench)
+    plugin_runtime_target_defaults(plugin_runtime_previous_probe)
+    endif()
     add_executable(plugin_runtime_linked_probe EXCLUDE_FROM_ALL brand.cpp "${PROJECT_SOURCE_DIR}/tests/platform_update/linked_probe.cpp")
     target_link_libraries(plugin_runtime_linked_probe PRIVATE plugin_runtime_external_workbench)
     plugin_runtime_target_defaults(plugin_runtime_linked_probe)

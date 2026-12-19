@@ -121,6 +121,10 @@ try {
     if ($env:PLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX) {
         $configure += "-DPLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX=$env:PLUGIN_RUNTIME_MSVC_SHOWINCLUDES_PREFIX"
     }
+    $null = New-Item -ItemType Directory -Path $build
+    $priorSource = Join-Path $build 'workbench-222.cpp'
+    Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/03PIE-Eve/Loom/v2.2.2/app/plugin_workbench/workbench.cpp' -OutFile $priorSource -MaximumRetryCount 2
+    if ((Get-FileHash -LiteralPath $priorSource).Hash -ine 'd9d6ac86fab62ed08d9a4e6332f36b034c99dbfd2dbcd5831dc1ef69fbac254f') { throw 'Old host source mismatch' }
     Invoke-ReleaseCommand cmake $configure
     Invoke-ReleaseCommand cmake @('--build', $build, '--target',
         'plugin_runtime_windows_installer', 'plugin_runtime_lifecycle_model_tests', 'plugin_runtime_platform_bundle_probe', 'plugin_runtime_platform_handoff_tests',
@@ -128,7 +132,7 @@ try {
         'plugin_runtime_package_companion_tests', 'plugin_runtime_mk_lifecycle', 'plugin_runtime_install_journal_tests',
         'plugin_runtime_desktop_selection_restart_tests', 'plugin_runtime_config_store_qt_tests',
         'plugin_runtime_desktop_extension_tests', 'plugin_runtime_host_workspace_tests',
-        'workbench_uninstall_data_tests', 'plugin_runtime_platform_product_plugins_tests', 'plugin_runtime_linked_probe')
+        'workbench_uninstall_data_tests', 'plugin_runtime_platform_product_plugins_tests', 'plugin_runtime_linked_probe', 'plugin_runtime_previous_probe')
     Invoke-ReleaseCommand cmake @('--install', $build, '--config', 'Release', '--component', 'PluginRuntimeRuntime', '--prefix', $runtime)
     Invoke-ReleaseCommand cmake @("-DBUNDLE_INPUT=$assets", "-DBUNDLE_DESTINATION=$runtime",
         "-DBUNDLE_LOCK=$lockSnapshot", "-DBUNDLE_WORKBENCH_CONTRACT=$contract",
@@ -150,8 +154,17 @@ try {
     }
     $probe = Join-Path $runtime 'plugin_runtime_linked_probe.exe'
     Copy-Item -LiteralPath (Join-Path $build 'bin/plugin_runtime_linked_probe.exe') -Destination $probe
-    $motion = (New-Item -ItemType Directory -Path (Join-Path $run 'rehearsal-evidence/motion') -Force).FullName
-    $scenarios = @('clean,film','clean,reopen','prepare,restore,reopen','prepare,clear,empty','immediate','clean,prune,empty')
+    $prior = Join-Path $runtime 'plugin_runtime_previous_probe.exe'
+    Copy-Item -LiteralPath (Join-Path $build 'bin/plugin_runtime_previous_probe.exe') -Destination $prior
+    $archive = Join-Path $inputsDir 'new-desktop.pluginpkg'
+    Invoke-WebRequest -Uri 'https://github.com/03PIE-Eve/Loom-Desktop-Ela/releases/download/v2.2.3/plugin_runtime_desktop.pluginpkg' -OutFile $archive -MaximumRetryCount 2
+    if ((Get-FileHash -LiteralPath $archive).Hash -ine 'd73b2f18cf80ecda5d341c60b12cf80e4af91a46652dfb4cb4113cf34ce966af') { throw 'Desktop mismatch' }
+    $oldUI = (New-Item -ItemType Directory -Path (Join-Path $run 'legacy')).FullName
+    Copy-Item -Path (Join-Path $inputsDir '*.pluginpkg') -Destination $oldUI
+    $archive = Join-Path $oldUI 'loom_ai_ui.pluginpkg'
+    Invoke-WebRequest -Uri 'https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.1/loom_ai_ui.pluginpkg' -OutFile $archive -MaximumRetryCount 2
+    if ((Get-FileHash -LiteralPath $archive).Hash -ine '87e29268200c3a23854093d77ed71bc06302bb976f9e30d39b1dfbf0aba6474d') { throw 'Previous UI mismatch' }
+    $scenarios = @('clean,control,affected,continued,continued','clean,upgrade,continued','pair,affected,continued','pair,upgrade,continued')
     $errorsSeen = 0
     $oldToken = $env:GH_TOKEN
     try {
@@ -161,16 +174,11 @@ try {
             foreach ($op in $scenario.Split(',')) {
                 Write-Host "LINKED TEST $scenario step=$op"
                 $env:QT_LOGGING_RULES = 'qt.qpa.gl=true'
-                & $probe $inputsDir $profile $op
+                $program = if ($op -in @('clean','pair','control','affected')) { $prior } else { $probe }
+                $packages = if ($scenario.StartsWith('pair,')) { $oldUI } else { $inputsDir }
+                & $program $packages $profile $op
                 $exitStatus = $LASTEXITCODE
                 $env:QT_LOGGING_RULES = ''
-                if ($op -eq 'film' -and $exitStatus -eq 0) {
-                    Copy-Item (Join-Path $inputsDir 'timing.csv') $motion
-                    $pinned = Join-Path $inputsDir 'requirements.txt'
-                    'imageio-ffmpeg==0.6.0 --hash=sha256:02fa47c83703c37df6bfe4896aab339013f62bf02c5ebf2dce6da56af04ffc0a' | Set-Content -LiteralPath $pinned -Encoding ascii
-                    Invoke-ReleaseCommand python @('-m','pip','install','--disable-pip-version-check','--only-binary=:all:','--require-hashes','--no-deps','-r',$pinned)
-                    Invoke-ReleaseCommand python @('-I','-B',(Join-Path $root 'tests/platform_update/encode_motion.py'),$inputsDir,$motion)
-                }
                 if ($exitStatus -ne 0) {
                     Write-Host "LINKED EXIT $exitStatus"
                     ++$errorsSeen
@@ -179,7 +187,7 @@ try {
             }
         }
     } finally { $env:GH_TOKEN = $oldToken }
-    Remove-Item -LiteralPath $probe
+    Remove-Item -LiteralPath $probe,$prior
     if ($errorsSeen) { throw "Failed $errorsSeen installation cases." }
 
     $pattern = '^(' + (($platformReleaseRequiredTests | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'

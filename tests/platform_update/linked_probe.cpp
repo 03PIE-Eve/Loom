@@ -3,11 +3,14 @@
  */
 #include "workbench.hpp"
 #include "brand.hpp"
+#include "product_profile.hpp"
+#include "workspace_extension_contract.hpp"
 #include "motion_probe.hpp"
 #include <plugin_runtime/module/manager.hpp>
 #include <plugin_runtime/ui/extensions.hpp>
 #include <QApplication>
 #include <QDir>
+#include <QCryptographicHash>
 #include <QElapsedTimer>
 #include <QStandardPaths>
 #include <QTimer>
@@ -50,7 +53,21 @@ void run(Workbench& host, const QDir& location, const QString& mode)
 {
     const auto work = location.absoluteFilePath(QCoreApplication::applicationName());
     CHECK(QDir().mkpath(work));
+    const bool upgrade = mode == "upgrade" || mode == "affected";
+    const bool previouslyAffected = mode == "affected" || mode == "control";
+    const auto app = QCoreApplication::applicationDirPath();
+    const auto data = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const auto archive = location.filePath("new-desktop.pluginpkg");
+    if (upgrade) {
+        const auto base = ProductProfile::read(app).value().package(ProductRole::Desktop).value();
+        const auto next = extensions::Catalog::previewBundled(archive).value();
+        CHECK(base.version == "2.2.2" && next.version == "2.2.3" && next.updateSource);
+        BundleOverlays store(data, app, base.workbenchContract);
+        store.stage({next.moduleId, archive, next.packageHash, base.packageHash,
+                     *next.updateSource, next.workbenchVersion, next.workbenchContract}, base).value();
+    }
     waitFor(host.open(std::nullopt, work));
+    if (upgrade) CHECK(host.selectedBundles() == BundleLaunch::Trial);
     CHECK(host.desktop() && !host.workspaceOpeningError());
     host.showDesktop([] {}).value();
     host.confirmDesktopStartup().value();
@@ -95,7 +112,36 @@ void run(Workbench& host, const QDir& location, const QString& mode)
         inventory();
     };
     inventory();
-    if (mode == "film") {
+    if (upgrade || mode == "continued" || previouslyAffected) {
+        const auto rows = controls->list().value();
+        bool sawDesktop = false;
+        for (const auto& item : rows) {
+            if (item.id != "org.pluginruntime.desktop") continue;
+            CHECK(item.builtin && item.current);
+            std::cout << "DESKTOP " << item.version.toStdString() << " phase=" << mode.toStdString()
+                      << " hash=" << item.packageHash.toStdString() << std::endl;
+            if (mode == "control") CHECK(item.version == "2.2.2");
+            else {
+                CHECK(host.selectedBundles() == BundleLaunch::Confirmed);
+                CHECK(item.packageHash == extensions::Catalog::previewBundled(archive).value().packageHash);
+            }
+            sawDesktop = true;
+        }
+        CHECK(sawDesktop);
+        for (const auto& key : {"ui", "session"}) {
+            const auto item = get(key);
+            CHECK(item.instances == 1 && !item.pending && !item.packageHash.isEmpty());
+            CHECK(item.missing == previouslyAffected);
+            const auto file = location.filePath(QString("loom_ai_") + key + ".pluginpkg");
+            QFile package(file);
+            CHECK(package.open(QIODevice::ReadOnly));
+            CHECK(item.packageHash == QString::fromLatin1(QCryptographicHash::hash(package.readAll(), QCryptographicHash::Sha256).toHex()));
+        }
+        if (!previouslyAffected) CHECK(initial->value().errors.size() == 0);
+    } else if (mode == "pair") {
+        install("session");
+        install("ui");
+    } else if (mode == "film") {
         for (const auto& key : {"compaction", "ui", "session", "llm"}) {
             const auto item = get(key);
             CHECK(!item.packageHash.isEmpty() && !item.missing && !item.pending);
@@ -148,7 +194,7 @@ int main(int argc, char** argv)
         CHECK(args.size() == 4 && args[2].startsWith("Linked-"));
         app.setApplicationName(args[2]);
         const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
-        app.setApplicationVersion("2.2.3");
+        app.setApplicationVersion(app.applicationFilePath().contains("previous_probe") ? "2.2.2" : "2.2.3");
         applyBrand(app,QDir(app.applicationDirPath() + "/system/branding"),QDir(data.filePath("branding")));
         if (args[3] == "clean") {
             CHECK(data.mkpath("preferences"));
