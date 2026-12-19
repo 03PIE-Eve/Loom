@@ -446,9 +446,16 @@ void applicationQuit(QCoreApplication& app)
     QtClock clock(scheduler);
     int discarded = 0;
     CHECK(clock.after(1h, {[] {}, [&] { ++discarded; }}).hasValue());
+    std::unique_ptr<QObject> first = std::make_unique<QObject>();
+    std::unique_ptr<QObject> second = std::make_unique<QObject>();
+    QObjectResource retired(first, scheduler), live(second, scheduler);
+    waitTask(retired.close(), scheduler);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    CHECK(retired.snapshot().value().confirmed && live.snapshot().value().alive);
     QTimer::singleShot(0, &app, &QCoreApplication::quit);
     app.exec();
     CHECK(discarded == 1 && !scheduler->isOpen());
+    CHECK(live.snapshot().value().confirmed && !live.snapshot().value().alive);
     auto closed = clock.close();
     CHECK(closed.isReady() && closed.tryResult()->hasValue() && clock.snapshot().value().nativeDestroyed);
 }
