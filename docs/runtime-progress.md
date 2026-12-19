@@ -8,6 +8,8 @@
 
 **本轮范围。** 完成无模型技术复验。跳过 M0-03 A 的三方维护者评审和 M1-09 A 的独立开发者本人复现，两条均未勾选。[LLM 相关验收](ai-acceptance.md)继续暂缓。七条未验断言及后续所需证据见[发布审查](runtime-release-review.md#发布后补测与复核)。
 
+[2.2.1 正式交付](workbench-2.2.1-release.md)使用公开的三个角色包，单独记录从 2.2.0 升级、修复和回退。下文同版本号的私有演练安装器仅保留作历史证据。必做断言仍为 47/54。
+
 ## 逐项验收
 
 “通过”表示本项 A、B 两组断言已有可复核结果。其余状态列出尚缺的证据。打勾只表示对应的技术断言已验证，版本签核另行记录。
@@ -220,7 +222,7 @@ Windows 的[独立探针](https://github.com/03PIE-Eve/Loom/blob/610e707f516e16d
 
 同批联装的 PID 3532 完成桌面、日志、管理器各一轮停启，核对 4 份快照、3 次唯一导出与正常退出。对照检查拒绝把主线桌面 DLL 放入正式 2.2.0 包的组合，也拒绝把冒烟样本计作正式长稳。隔离账户用正式 2.2.0 和私有演练版 2.2.1 完成新装 6 步、托管升级 9 步。损坏检测、修复、卸载保留用户数据、阻止直接降级及配套回退均通过。回退后实际加载的三个 DLL 摘要与正式包逐一相符。
 
-本轮未启动五小时强化、正式 25 小时长稳或 LLM 测试，未发布新版本。合并前的[中断样本](#重挂分配栈与中断样本)没有计入验收。按受测提交及更新后的计划复核，M3-09 均为 `hold`，仍缺 6 条前置断言及 M3-09 A。
+合并 #136 时未启动五小时强化、正式 25 小时长稳或 LLM 测试。该轮私有安装器未发布。合并前的[中断样本](#重挂分配栈与中断样本)没有计入验收。按受测提交及更新后的计划复核，M3-09 均为 `hold`，仍缺 6 条前置断言及 M3-09 A。
 
 ## 合并 132 后的回归
 
@@ -306,7 +308,7 @@ Windows 的[独立探针](https://github.com/03PIE-Eve/Loom/blob/610e707f516e16d
 
 [开发计划](plugin-runtime-1.0.md)对应 Loom [#120](https://github.com/03PIE-Eve/Loom/pull/120) → [#121](https://github.com/03PIE-Eve/Loom/pull/121) → [#122](https://github.com/03PIE-Eve/Loom/pull/122) → [#123](https://github.com/03PIE-Eve/Loom/pull/123) → [#124](https://github.com/03PIE-Eve/Loom/pull/124)。版本切换见 [#125](https://github.com/03PIE-Eve/Loom/pull/125)。下文的历史作业沿用当时的锁定提交。
 
-新批次使用 `sdk-artifact.yml` 的 `plugin-commits` 输入。三角色源码按 WorkbenchHost 2.2.0、PluginRuntime 1.0.0 和契约 9 精确匹配。保持 `ai-commits` 为空。启用 `source-upgrade` 时仅在临时工作树构建私有后继安装器。
+复现 [#136 的源码联装](#合并-136-后的回归)时请使用该轮 Loom 提交和下列角色版本，填写 `sdk-artifact.yml` 的 `plugin-commits` 输入。三角色源码按 WorkbenchHost 2.2.0、PluginRuntime 1.0.0 和契约 9 精确匹配。保持 `ai-commits` 为空。启用 `source-upgrade` 时仅在临时工作树构建私有后继安装器。
 
 ```json
 {

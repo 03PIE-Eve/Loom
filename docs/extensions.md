@@ -8,8 +8,10 @@ PluginRuntime 加载与平台和工具链匹配的 `.pluginpkg`。包声明模�
 
 | 工作台 | 工作台契约 | 五项通用服务 | AI 套件与能力桥 |
 | --- | --- | --- | --- |
-| [Loom 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0) | 9 | [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | [契约 9 配套与验收范围](ai-2.2-release.md)。不接受旧版原生包 |
+| [Loom 2.2.1](workbench-2.2.1-release.md) 和 [2.2.0](workbench-2.2-release.md) | 9 | [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | [契约 9 配套与验收范围](ai-2.2-release.md)。不接受旧版原生包 |
 | [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) | 8 | [Platform 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) | [契约 8 B 批](ai-plugin-installation.md#在工作台-210-安装)。基础问答无需平台服务和桥 |
+
+2.2.1 沿用为 2.2.0 构建的契约 9 包。工作台按[包契约](../contracts/workbench/package_compatibility.hpp)判定兼容性，仍需满足平台、ABI、Qt 工具链、服务及配套模块的要求。本次对可选包做了静态核验，实际联装记录见 2.2.0 的验收文档。
 
 从对应的 Platform 发行页下载所需的 `.pluginpkg` 和 `SHA256SUMS`。在下载目录用 PowerShell 执行 `Get-FileHash .\*.pluginpkg -Algorithm SHA256`，按文件名逐项核对摘要，再在扩展管理器中逐个选取本地包。无需解压或安装开发契约。
 
