@@ -1,4 +1,4 @@
-name: Check for a plateau over 120 desktop restarts
+name: Short controlled desktop lifetime diagnostics
 on:
   push:
     branches: [03pie/m307-desktop-compare]
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 03PIE-Eve/Loom-Desktop-Ela
-          ref: 0a64e223167a208cee966d58074bfa18573d1154
+          ref: 3f397687eeda4aaa390694ab5090be17bef23438
           path: build/desktop
           persist-credentials: false
       - name: Install Qt 5.15.2
@@ -56,7 +56,7 @@ jobs:
 
       - name: Compare workbench export with one role restart at a time
         shell: pwsh
-        timeout-minutes: 38
+        timeout-minutes: 25
         run: |
           $ErrorActionPreference = 'Stop'
           $vs = $env:SDK_VS_ROOT
@@ -112,7 +112,7 @@ jobs:
               $map | ConvertTo-Json
           }
           Get-SampleHashes | Set-Content "$out/inputs.json"
-          foreach ($arm in 'desktop','control','extensions') {
+          foreach ($arm in 'desktop','control','logs','extensions','desktop-clear','font-only') {
               Write-Host $arm
               & $exe $arm (Join-Path $out $arm) > "$out/$arm.jsonl"
               if ($LASTEXITCODE) { throw "Failed $arm" }

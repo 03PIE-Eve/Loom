@@ -166,12 +166,12 @@ void exercise(Workbench& host, const QDir& workspace, const QString& arm)
     const int slot = arm.startsWith("desktop") ? 0 : arm == "logs" ? 1 : arm == "extensions" ? 2 : 3;
     QElapsedTimer clock;
     clock.start();
-    for (int tick = 0; tick <= 120; ++tick) {
+    for (int tick = 0; tick <= 30; ++tick) {
         if (tick) cycle(host, work, tick, workspace, slot);
         if (tick && arm == "font-only") QFontDatabase::addApplicationFont(":/include/Font/WorkbenchSymbols.ttf");
         host.writeOutput("diagnostic " + std::to_string(tick)).value();
-        pump(1000);
-        for (int pass = 0; pass < (tick == 120 ? 2 : 1); ++pass) {
+        pump(2000);
+        for (int pass = 0; pass < (tick == 30 ? 2 : 1); ++pass) {
             if (pass) pump(30000);
             if (arm == "desktop-clear") QPixmapCache::clear();
             auto row = snapshot(host, *cursor);
