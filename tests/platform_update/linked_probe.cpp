@@ -5,6 +5,7 @@
 #include "brand.hpp"
 #include "first_open_probe.hpp"
 #include "motion_probe.hpp"
+#include <QTemporaryDir>
 #include <plugin_runtime/module/manager.hpp>
 #include <plugin_runtime/ui/extensions.hpp>
 #include <QApplication>
@@ -113,7 +114,7 @@ void run(Workbench& host, const QDir& location, const QString& mode)
         std::cout << "DESKTOP actual=" << row.version.toStdString() << " hash=" << row.packageHash.toStdString() << std::endl;
     }
     CHECK(desktopFound);
-    if (mode.startsWith("trace") || mode == "film") {
+    if (mode.startsWith("pair")) {
         for (const auto& key : {"compaction", "ui", "session", "llm"}) {
             const auto item = get(key);
             CHECK(!item.packageHash.isEmpty() && !item.missing && !item.pending && item.instances == 1);
@@ -122,9 +123,14 @@ void run(Workbench& host, const QDir& location, const QString& mode)
             CHECK(item.packageHash == QString::fromLatin1(QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex()));
         }
         for (int i = 0; i < 30; ++i) spin();
-        CHECK(get("ui").version == "0.14.3");
-        if (mode == "film") recordWindow(location);
-        else examineFirstOpen(mode);
+        CHECK(get("ui").version == (mode.startsWith("pairOld") ? "0.14.2" : "0.14.3"));
+        // 保留原先的采集和写盘负载。每次用独立目录，结束时只导出匿名时间戳。
+        QTemporaryDir temp(location.filePath("frames-XXXXXX"));
+        CHECK(temp.isValid());
+        const QDir folder(temp.path());
+        recordWindow(folder);
+        for (const auto& file : {QStringLiteral("timing.csv"), QStringLiteral("paint.csv")})
+            CHECK(QFile::copy(folder.filePath(file),location.filePath(mode+"-"+file)));
     } else if (mode == "upgrade") {
         CHECK(get("ui").version == "0.14.2" && get("ui").instances == 1);
         install("ui");

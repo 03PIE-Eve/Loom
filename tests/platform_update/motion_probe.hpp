@@ -30,6 +30,12 @@ namespace {
 /** @brief 只跟踪背景控件的重绘间隔，独立于窗口抓帧，排除视频写盘开销。 */
 class PaintCadence final : public QObject {
 public:
+    /** @brief 在独立目录保存停止录制后的绘制事件时长。 */
+    explicit PaintCadence(const QDir& folder) : times(folder.filePath("paint.csv"))
+    {
+        if (!times.open(QIODevice::WriteOnly)) throw std::runtime_error("cannot open paint log");
+        times.write("state,us\n");
+    }
     /** @brief 切换时先等过渡结束，记录稳定阶段的间隔分布。 */
     void measure(QWidget* surface, const char* state, int warmup)
     {
@@ -47,6 +53,9 @@ public:
         serve(4500);
         surface->removeEventFilter(this);
         if (intervals.empty()) throw std::runtime_error("no paint interval");
+        for (const auto interval : intervals)
+            times.write(QByteArray(state) + "," + QByteArray::number(interval) + "\n");
+        if (!times.flush()) throw std::runtime_error("paint log failed");
         std::sort(intervals.begin(), intervals.end());
         const auto quantile = [&](size_t p) { return intervals[(intervals.size()*p+99)/100-1] / 1000.; };
         std::cout << "WINDOWS CADENCE state=" << state << " w=" << surface->window()->width()
@@ -69,6 +78,7 @@ private:
         return false;
     }
     QElapsedTimer clock;
+    QFile times;
     qint64 last = -1, first = 0;
     std::vector<qint64> intervals;
 };
@@ -223,7 +233,7 @@ void recordWindow(const QDir& output)
     drawer->click();
     recording.until(27000,"done");
     recording.finish();
-    PaintCadence repaint;
+    PaintCadence repaint(output);
     repaint.measure(banner, "overview", 1000);
     drawer->click();
     repaint.measure(banner, "idle", 1500);

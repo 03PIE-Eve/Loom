@@ -158,8 +158,7 @@ try {
     if ((Get-FileHash $trialTarget).Hash -ine '752d68b3a23aa6b492ec0d3919cd89f8bb5459c414713b4e3a9ac009eac1bbb1') { throw 'Unexpected public UI package.' }
     Write-Host "TRIAL UI source=f0b6561e7cdd10447fa58add9c7c93c17ddd7c42 version=0.14.3 sha256=752d68b3a23aa6b492ec0d3919cd89f8bb5459c414713b4e3a9ac009eac1bbb1"
     $motion = (New-Item -ItemType Directory -Path (Join-Path $run 'rehearsal-evidence/motion') -Force).FullName
-    $scenarios = @('clean,film,traceFresh,traceRepeat,traceScale150,traceScale200,prune,empty','old,oldcheck,upgrade,traceUpgrade,reopen',
-        'prepare,restore,reopen','prepare,clear,empty','immediate')
+    $scenarios = @('old,pairOldA','clean,pairNewB','clean,pairNewC','old,pairOldD')
     $errorsSeen = 0
     $oldToken = $env:GH_TOKEN
     try {
@@ -169,17 +168,15 @@ try {
             foreach ($op in $scenario.Split(',')) {
                 Write-Host "LINKED TEST $scenario step=$op"
                 $env:QT_LOGGING_RULES = 'qt.qpa.gl=true'
-                if ($op -eq 'old') { & $probe $oldInputs $profile 'clean' }
-                elseif ($op -eq 'oldcheck') { & $probe $oldInputs $profile 'reopen' }
-                else { & $probe $inputsDir $profile $op }
+                $sourcePackages = if ($op -eq 'old' -or $op -like 'pairOld*') { $oldInputs } else { $inputsDir }
+                $mode = if ($op -eq 'old') { 'clean' } else { $op }
+                & $probe $sourcePackages $profile $mode
                 $exitStatus = $LASTEXITCODE
                 $env:QT_LOGGING_RULES = ''
-                if ($op -eq 'film' -and $exitStatus -eq 0) {
-                    Copy-Item (Join-Path $inputsDir 'timing.csv') $motion
-                    $pinned = Join-Path $inputsDir 'requirements.txt'
-                    'imageio-ffmpeg==0.6.0 --hash=sha256:02fa47c83703c37df6bfe4896aab339013f62bf02c5ebf2dce6da56af04ffc0a' | Set-Content -LiteralPath $pinned -Encoding ascii
-                    Invoke-ReleaseCommand python @('-m','pip','install','--disable-pip-version-check','--only-binary=:all:','--require-hashes','--no-deps','-r',$pinned)
-                    Invoke-ReleaseCommand python @('-I','-B',(Join-Path $root 'tests/platform_update/encode_motion.py'),$inputsDir,$motion)
+                if ($op -like 'pair*' -and $exitStatus -eq 0) {
+                    foreach ($result in @('timing.csv','paint.csv')) {
+                        Copy-Item -LiteralPath (Join-Path $sourcePackages "$op-$result") -Destination $motion
+                    }
                 }
                 if ($exitStatus -ne 0) {
                     Write-Host "LINKED EXIT $exitStatus"
