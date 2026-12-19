@@ -128,11 +128,48 @@ try {
         'plugin_runtime_package_companion_tests', 'plugin_runtime_mk_lifecycle', 'plugin_runtime_install_journal_tests',
         'plugin_runtime_desktop_selection_restart_tests', 'plugin_runtime_config_store_qt_tests',
         'plugin_runtime_desktop_extension_tests', 'plugin_runtime_host_workspace_tests',
-        'workbench_uninstall_data_tests', 'plugin_runtime_platform_product_plugins_tests')
+        'workbench_uninstall_data_tests', 'plugin_runtime_platform_product_plugins_tests', 'plugin_runtime_linked_probe')
     Invoke-ReleaseCommand cmake @('--install', $build, '--config', 'Release', '--component', 'PluginRuntimeRuntime', '--prefix', $runtime)
     Invoke-ReleaseCommand cmake @("-DBUNDLE_INPUT=$assets", "-DBUNDLE_DESTINATION=$runtime",
         "-DBUNDLE_LOCK=$lockSnapshot", "-DBUNDLE_WORKBENCH_CONTRACT=$contract",
         '-P', (Join-Path $root 'cmake/StageDefaultPlugins.cmake'))
+
+    $inputsDir = (New-Item -ItemType Directory -Path (Join-Path $run 'packages')).FullName
+    $inputsMap = @{
+        UI = @('0.14.2','4c832af9e1d107742c953659659f07ad727f4a3aa89288955bb036604b931e36')
+        Session = @('0.14.0','0ff258b796d7d70771a59c3abaf6b5676139294ef9e9754e58ad9f39f4d7914b')
+        Compaction = @('0.6.0','ed3f0471e13719f806078193f5ad922e2e63cda52a971aa6c30c38c3384cb2b8')
+        LLM = @('1.6.0','aa4f6d583aad523fab9383eb3b8708261f6c4f9218f82b7c2a99c670ff6caeb7')
+    }
+    foreach ($key in $inputsMap.Keys) {
+        $archive = "loom_ai_$($key.ToLowerInvariant()).pluginpkg"
+        $url = "https://github.com/03PIE-Eve/Loom-AI-$key/releases/download/v$($inputsMap[$key][0])/$archive"
+        $file = Join-Path $inputsDir $archive
+        Invoke-WebRequest -Uri $url -OutFile $file -MaximumRetryCount 2
+        if ((Get-FileHash -LiteralPath $file).Hash -ine $inputsMap[$key][1]) { throw "Mismatched $key archive" }
+    }
+    $probe = Join-Path $runtime 'plugin_runtime_linked_probe.exe'
+    Copy-Item -LiteralPath (Join-Path $build 'bin/plugin_runtime_linked_probe.exe') -Destination $probe
+    $scenarios = @('clean,reopen','prepare,restore,reopen','prepare,clear,empty','immediate')
+    $errorsSeen = 0
+    $oldToken = $env:GH_TOKEN
+    try {
+        $env:GH_TOKEN = ''
+        foreach ($scenario in $scenarios) {
+            $profile = "Linked-$([guid]::NewGuid().ToString('N'))"
+            foreach ($op in $scenario.Split(',')) {
+                Write-Host "LINKED TEST $scenario step=$op"
+                & $probe $inputsDir $profile $op
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Host "LINKED EXIT $LASTEXITCODE"
+                    ++$errorsSeen
+                    break
+                }
+            }
+        }
+    } finally { $env:GH_TOKEN = $oldToken }
+    Remove-Item -LiteralPath $probe
+    if ($errorsSeen) { throw "Failed $errorsSeen installation cases." }
 
     $pattern = '^(' + (($platformReleaseRequiredTests | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')$'
     $env:Path = "$(Join-Path $env:PLUGIN_RUNTIME_QT5152_ROOT 'bin');$savedPath"

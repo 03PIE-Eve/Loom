@@ -1,0 +1,149 @@
+/** @file linked_probe.cpp
+ * @brief 用正式配套包验证重开工作区后的联装与引用清理。仅在一次性测试档案下运行。
+ */
+#include "workbench.hpp"
+#include <plugin_runtime/module/manager.hpp>
+#include <plugin_runtime/ui/extensions.hpp>
+#include <QApplication>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QWidget>
+#include <iostream>
+#include <stdexcept>
+
+namespace {
+using namespace plugin_runtime;
+using namespace plugin_runtime::workbench;
+using Action = ui::ExtensionAction;
+#define CHECK(condition) do { if (!(condition)) throw std::runtime_error(#condition); } while (false)
+
+/** @brief 处理原生桌面事件及事务回调。 */
+void spin()
+{
+    QEventLoop loop;
+    QTimer::singleShot(25, &loop, &QEventLoop::quit);
+    loop.exec();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+}
+
+/** @brief 仅在操作有终局回执时继续，失败输出原始加载阶段。 */
+template<class T> typename Task<T>::Snapshot waitFor(const Task<T>& task)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while (!task.isReady()) {
+        CHECK(timer.elapsed() < 20000);
+        spin();
+    }
+    const auto result = task.tryResult();
+    if (!result->hasValue()) throw std::runtime_error(result->error().phase + " " + result->error().message);
+    spin();
+    return result;
+}
+
+/** @brief 配套包只取本地输入，禁止对话和模型请求。 */
+void run(Workbench& host, const QDir& location, const QString& mode)
+{
+    const auto work = location.absoluteFilePath(QCoreApplication::applicationName());
+    CHECK(QDir().mkpath(work));
+    waitFor(host.open(std::nullopt, work));
+    CHECK(host.desktop() && !host.workspaceOpeningError());
+    host.showDesktop([] {}).value();
+    host.confirmDesktopStartup().value();
+    const auto initial = waitFor(host.applyInitial().settled);
+    std::cout << "initial errors=" << initial->value().errors.size() << std::endl;
+    host.confirmBundledStartup().value();
+    auto controls = host.extensionControls();
+    CHECK(controls);
+    const auto get = [&](const QString& id) {
+        const auto all = controls->list().value();
+        for (const auto& row : all)
+            if (row.id == "org.loom.ai." + id) return row;
+        return ui::ExtensionItem{};
+    };
+    const auto inventory = [&] {
+        const auto all = controls->list().value();
+        for (const auto& row : all) {
+            if (row.builtin) continue;
+            std::cout << "item " << row.id.toStdString() << ' ' << row.version.toStdString()
+                      << " instances=" << row.instances << " missing=" << row.missing << " pending=" << row.pending
+                      << " state=" << row.state.toStdString() << " actions=";
+            for (const auto action : row.actions) std::cout << ' ' << static_cast<int>(action);
+            std::cout << std::endl;
+        }
+    };
+    const auto install = [&](const QString& id) {
+        std::cout << "preview " << id.toStdString() << std::endl;
+        const auto review = waitFor(controls->preview(location.filePath("loom_ai_" + id + ".pluginpkg")))->value();
+        CHECK(review.item.id == "org.loom.ai." + id && !review.sha256.isEmpty());
+        for (const auto& child : review.companions)
+            std::cout << "peer " << child.item.id.toStdString() << ' ' << child.item.version.toStdString()
+                      << " reuse=" << child.reuse << " selected=" << child.selected << std::endl;
+        waitFor(controls->installReviewed(review));
+        CHECK(get(id).packageHash == review.sha256);
+        inventory();
+    };
+    const auto remove = [&](const QString& id, Action action) {
+        const auto item = get(id);
+        CHECK(!item.id.isEmpty());
+        std::cout << "remove " << id.toStdString() << " action=" << static_cast<int>(action) << std::endl;
+        waitFor(controls->apply(action, item.id, {}, item.packageHash));
+        inventory();
+    };
+    inventory();
+    if (mode == "prepare" || mode == "immediate") {
+        install("compaction");
+        install("session");
+        install("ui");
+        remove("ui", Action::Uninstall);
+        remove("session", Action::Uninstall);
+        if (mode == "immediate") install("llm");
+    } else if (mode == "clear") {
+        for (const auto& key : {"ui", "session"}) {
+            CHECK(get(key).missing && get(key).packageHash.isEmpty());
+            remove(key, Action::Uninstall);
+            CHECK(get(key).id.isEmpty());
+        }
+        CHECK(!get("compaction").packageHash.isEmpty());
+    } else if (mode == "clean") {
+        install("compaction");
+        install("llm");
+    } else if (mode == "restore") {
+        CHECK(get("ui").missing && get("session").missing);
+        install("llm");
+    } else if (mode == "reopen") {
+        for (const auto& key : {"compaction", "ui", "session", "llm"}) {
+            const auto item = get(key);
+            CHECK(!item.packageHash.isEmpty() && !item.missing && !item.pending);
+        }
+    } else if (mode == "empty") {
+        CHECK(get("ui").id.isEmpty() && get("session").id.isEmpty());
+    } else throw std::runtime_error("unexpected mode");
+}
+} // namespace
+
+/** @brief 独立进程复用同一个随机测试档案，核验重启后的真实目录状态。 */
+int main(int argc, char** argv)
+{
+    try {
+        QApplication app(argc, argv);
+        app.setQuitOnLastWindowClosed(false);
+        app.setOrganizationName("LoomTest");
+        QStandardPaths::setTestModeEnabled(true);
+        const auto args = app.arguments();
+        CHECK(args.size() == 4 && args[2].startsWith("Linked-"));
+        app.setApplicationName(args[2]);
+        Workbench host;
+        run(host, QDir(args[1]), args[3]);
+        waitFor(host.close());
+        host.scheduler->close().value();
+        CHECK(host.closePhase() == ClosePhase::Closed);
+        std::cout << "LINKED PASS " << args[3].toStdString() << std::endl;
+        return EXIT_SUCCESS;
+    } catch (const std::exception& ex) {
+        std::cerr << "LINKED FAIL " << ex.what() << std::endl;
+        return EXIT_FAILURE;
+    }
+}

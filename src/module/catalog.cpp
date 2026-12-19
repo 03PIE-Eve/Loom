@@ -5,6 +5,7 @@
 #include "catalog_p.hpp"
 #include "catalog_registry_p.hpp"
 #include "native_file_p.hpp"
+#include <iostream>
 #include <algorithm>
 #include <atomic>
 #include <plugin_runtime/instance.hpp>
@@ -572,6 +573,9 @@ Result<void> mapGenerationImage(const std::shared_ptr<Generation>& generation, I
     // Bundled modules may share dependencies distributed beside the application executable.
     if (dependencies == ImageDependencies::ApplicationBundle)
         search |= LOAD_LIBRARY_SEARCH_APPLICATION_DIR;
+    std::cerr << "LINKED library=" << verified.manifest.moduleId << " path chars=" << loadPath.size()
+              << " core=" << !!GetModuleHandleW(L"plugin_runtime_core.dll") << " qt=" << !!GetModuleHandleW(L"plugin_runtime_qt.dll")
+              << " ui=" << !!GetModuleHandleW(L"plugin_runtime_ui.dll") << std::endl;
     auto image = LoadLibraryExW(loadPath.c_str(), nullptr, search);
     if (!image) {
         auto failure = GetLastError();
