@@ -92,7 +92,7 @@ foreach ($plugin in $plugins) {
 
 ## 2.2.4 发行验收
 
-[2.2.4 正式安装器](workbench-2.2.4-release.md)更新工作台和 Ela 桌面至 2.2.4，运行日志和工作区扩展管理器沿用 2.2.0。已验证全新安装、从 2.2.2 升级、损坏修复和回退。完整的 [v83 会话与概览](start-page-v83-conversation.md)需[单独更新 UI 0.14.2](ai-plugin-installation.md#在工作台-224-安装)并重启。物理显卡与跨屏待手验，长稳和真实 LLM 测试暂缓。
+[2.2.4 正式安装器](workbench-2.2.4-release.md)更新工作台和 Ela 桌面至 2.2.4，运行日志和工作区扩展管理器沿用 2.2.0。已验证全新安装、从 2.2.2 升级、损坏修复和回退。使用 [v83 会话与概览](start-page-v83-conversation.md)时建议[单独更新 UI 0.14.3](ai-plugin-installation.md#在工作台-224-安装)并重启。物理显卡与跨屏待手验，长稳和真实 LLM 测试暂缓。
 
 ## 2.2.2 发行验收
 
