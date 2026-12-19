@@ -1,5 +1,7 @@
 # 「开始」页与会话抽屉
 
+[v83 开发分支与验收](start-page-v83-conversation.md)记录概览抽屉、会话交互、流体和材质的配合方式。不同窗口按可用空间调整比例，沿用本页的挂载和撤销规则。
+
 [Ela 桌面](https://github.com/03PIE-Eve/Loom-Desktop-Ela) 拥有「开始」页、品牌动画、插件列表和视图容器。[UI 插件](https://github.com/03PIE-Eve/Loom-AI-UI) 通过 `ui.startPage/v1` 发布会话视图。LLM 只提供模型能力。原独立 AI 页签已移除。
 
 工作台安装器未附带 AI 套件。下表说明交互约定。[P2 联装记录](ai-p2-acceptance.md)提供 2.1.0 下的三包问答、桌面重挂和 200 次视图挂卸证据。
