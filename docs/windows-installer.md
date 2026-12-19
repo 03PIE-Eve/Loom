@@ -1,12 +1,21 @@
 # Windows 安装包
 
-下载 [Loom 2.2.1 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.1/Loom-2.2.1-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.1/Loom-2.2.1-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
+下载 [Loom 2.2.2 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.2/Loom-2.2.2-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.2/Loom-2.2.2-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
 
 ```powershell
-Get-FileHash .\Loom-2.2.1-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Loom-2.2.2-windows-x64-setup.exe -Algorithm SHA256
 ```
 
+## 从 2.2.1 升级
+
+1. 从托盘选择 **Quit**，确认 Loom 已退出。在安装目录外备份工作区、用户目录 `%LOCALAPPDATA%\PluginWorkbench-79f2e725` 和插件另存的数据。保留[原安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.1)与原扩展包。
+2. 运行 2.2.2 安装器并选择原安装目录。核对工作台和 Ela 桌面为 2.2.2，日志和扩展管理器为 2.2.0。检查插件启用状态和草稿。工作台契约保持 9。
+3. 若要让开始页跟随会话状态，请在扩展管理器中单独更新 [Loom AI UI 0.14.1](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.1) 并重启。[验收步骤](workbench-2.2.2-release.md#安装后手验)
+4. 预装包损坏时，退出后重跑同一安装器。需要回退时，先另存新版数据，卸载时保留配置。用原安装器恢复工作台和桌面 2.2.1、另外两个角色 2.2.0，再恢复升级前的工作区、用户目录、扩展包和插件数据，重开工作区。[发行验收](workbench-2.2.2-release.md)
+
 ## 从 2.2.0 升级
+
+以下保留 2.2.0 升至 2.2.1 的已验步骤。若按此路径继续升级，请先完成 2.2.1 的核对，再按[上一节](#从-221-升级)操作。
 
 1. 从托盘选择 **Quit**，等所有 Loom 进程退出。在安装目录外备份工作区、用户目录 `%LOCALAPPDATA%\PluginWorkbench-79f2e725`、插件另存的数据和[原安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.0)。
 2. 运行 2.2.1 安装器，选择原安装目录。工作台和 Ela 桌面更新至 2.2.1，运行日志和工作区扩展管理器仍为 2.2.0。工作台契约保持 9。重启后核对插件版本、实例启用状态和草稿。
@@ -23,7 +32,7 @@ Get-FileHash .\Loom-2.2.1-windows-x64-setup.exe -Algorithm SHA256
 
 ## 修复与回退
 
-从 2.2.0 升级的用户请按[本次升级步骤](#从-220-升级)恢复 2.2.0 配套版本。
+按原版本恢复配套包和备份。参见[从 2.2.1 升级](#从-221-升级)和[从 2.2.0 升级](#从-220-升级)。
 
 若预装包损坏，退出工作台后重跑同一份已核验的安装器。若本次从 2.1.0 升级并需回退，先退出并隔离升级后的工作区和用户数据，保留升级前的备份。卸载时选择保留配置。按[配套回退流程](runtime-recovery.md#检查顺序与终态)恢复 2.1.0 工作台、三角色及升级前的两份目录备份。若原先使用通用服务，确认恢复的是 0.1.0 包。AI 插件、能力桥及另存的历史和动作记录也须恢复到升级前的组合。
 
