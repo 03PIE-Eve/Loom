@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**2026-12-18 更新。** [Loom 2.2.0 与三个预装角色](workbench-2.2-release.md)已发布，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。性能、LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
+**2026-12-19 更新。** [Loom 2.2.0 与三个预装角色](workbench-2.2-release.md)已发布，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
@@ -11,7 +11,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.0 已发布](workbench-2.2-release.md) | [同一宿主连续运行 24 小时](runtime-soak.md) |
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务 0.2.0 已发布，[五项服务均通过契约 9 验收](platform-0.2-release.md) | 跟踪 [P2 能力桥](ai-2.2-release.md)的接入、撤回和业务端点回执 |
 | [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，宿主离线装配 5/5 通过 | LLM 相关测试暂缓，环境具备后复验[模型与业务组合](ai-acceptance.md) |
-| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 已发布，必做断言 47/54（87.0%） | [M3-07 补充验证](runtime-progress.md#m3-07-补充验证)与[七条未验断言](runtime-release-review.md#发布后补测与复核) |
+| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.0](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) 已发布，必做断言 47/54（87.0%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[七条未验断言](runtime-release-review.md#发布后补测与复核) |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先复现消息、状态和恢复，再做两种协作策略的对照实验 |
 
 **交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独装在契约匹配的工作台上。P2 的能力桥同时依赖两边的契约。P3 可先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
@@ -98,9 +98,11 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 27 项必做任务中有 21 项的两条断言均通过。余下 7 条中，本轮跳过 M0-03 A 的维护者评审和 M1-09 A 的独立开发者复现，LLM 相关的 M1-08 B、M3-06 B 继续暂缓。[Linux Core 压力测试](runtime-progress.md#linux-core-压力测试)通过。
 
-[桌面修复](runtime-progress.md#桌面资源修复与复验)已消除重复字体注册。候选通过 198 项回归与六组 180 次导出，跟踪的 46,198 个 Qt 对象全部释放。[五小时复验](runtime-progress.md#修复后的五小时强化)跑满 300 分钟，30 次停启、导出和关闭均通过。预热后私有内存首末小时中位数之差从 17.67 降至 2.71 MiB，四个窗口仍严格递增，**资源验收未通过**。下一步按原轮换间隔对比桌面、管理器的离线与空闲堆快照。
+[桌面 #14 和 Loom #136](runtime-progress.md#合并-136-后的回归)已依次合入主线，保持契约 9。桌面修复重复初始化、字体注册和重挂时的资源保留，Qt 守卫撤回自身退出订阅。主线已通过桌面 199 项、GCC 与 MSVC 各 511 项、三角色联装及隔离安装、升级和回退演练。
 
-[2.2.0 一键入口](runtime-soak.md#已发布-220-的一键入口)已通过预检和三轮演练。M3-07 A、B 的独立 Windows 设备 25 小时连续采集暂缓，M3-09 A 待前置条件满足后双签。
+[前一版五小时复验](runtime-progress.md#修复后的五小时强化)的私有内存首末小时中位数差为 2.71 MiB，四窗仍严格递增，未过资源门槛。[最后一轮修复](runtime-progress.md#重挂分配栈与中断样本)的目标分配栈在短测中已无净增长，强化复跑在第 25 分钟中断。五小时强化、正式长稳和 LLM 测试继续暂缓。恢复后需用同批制品从头采集，保留原门槛。
+
+[2.2.0 一键入口](runtime-soak.md#已发布-220-的一键入口)已通过预检和三轮演练。M3-07 A、B 待独立 Windows 设备完成 1 小时预热及 24 小时连续计量。M3-09 仍为 `hold`，待前置条件满足后双签。
 
 | 阶段 | 交付和验收 |
 | --- | --- |
