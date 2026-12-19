@@ -58,7 +58,7 @@ public:
         canvas_ = nullptr;
         const auto it = std::upper_bound(paints_.begin(), paints_.end(), click);
         if (it == paints_.begin() || it == paints_.end()) throw std::runtime_error("missing background paints");
-        const auto prefix = "FIRST " + condition.toStdString() + " pass=" + std::to_string(trial);
+        const auto prefix = (condition.endsWith("-resize") ? "RESIZE " : "FIRST ") + condition.toStdString() + " pass=" + std::to_string(trial);
         if (trial==1) {
             qint64 prePeak=0, time=0;
             int slow=0;
@@ -203,5 +203,16 @@ void examineFirstOpen(const QString& condition)
         wait(500);
         if (view->isVisible()) throw std::runtime_error("unexpected open view");
     }
+    const auto old=window->size();
+    app->begin(banner);
+    wait(310);
+    const auto begin=app->now();
+    window->resize(old.width()-112,old.height()-80);
+    const auto end=app->now();
+    wait(820);
+    app->summarize(begin,end,condition+"-resize",4);
+    std::cout << "SCALE state=" << condition.toStdString() << " ratio=" << window->devicePixelRatioF()
+              << " before=" << old.width() << "x" << old.height()
+              << " after=" << window->width() << "x" << window->height() << std::endl;
 }
 } // namespace

@@ -150,14 +150,16 @@ try {
     }
     $probe = Join-Path $runtime 'plugin_runtime_linked_probe.exe'
     Copy-Item -LiteralPath (Join-Path $build 'bin/plugin_runtime_linked_probe.exe') -Destination $probe
-    # 验证固定源码构建的插件及旧版升级，不改工作台的三个预装角色。
+    # 独立回归仅取两个正式发行的配套包组合，不改变工作台预装角色。
     $oldInputs = Join-Path $run 'old-packages'
     Copy-Item -LiteralPath $inputsDir -Destination $oldInputs -Recurse
-    $trialUi = Join-Path $root 'build/hosted-candidate/Loom-AI-UI/build/msvc-release/loom_ai_ui.pluginpkg'
     $trialTarget = Join-Path $inputsDir 'loom_ai_ui.pluginpkg'
-    Copy-Item -LiteralPath $trialUi -Destination $trialTarget -Force
-    if ((Get-FileHash $trialUi).Hash -cne (Get-FileHash $trialTarget).Hash) { throw 'Unexpected copy' }
-    $scenarios = @('clean,traceFresh,traceRepeat,prune,empty','old,oldcheck,upgrade,traceUpgrade,reopen')
+    Invoke-WebRequest -Uri 'https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.3/loom_ai_ui.pluginpkg' -OutFile $trialTarget -MaximumRetryCount 2
+    if ((Get-FileHash $trialTarget).Hash -ine '752d68b3a23aa6b492ec0d3919cd89f8bb5459c414713b4e3a9ac009eac1bbb1') { throw 'Unexpected public UI package.' }
+    Write-Host "TRIAL UI source=f0b6561e7cdd10447fa58add9c7c93c17ddd7c42 version=0.14.3 sha256=752d68b3a23aa6b492ec0d3919cd89f8bb5459c414713b4e3a9ac009eac1bbb1"
+    $motion = (New-Item -ItemType Directory -Path (Join-Path $run 'rehearsal-evidence/motion') -Force).FullName
+    $scenarios = @('clean,film,traceFresh,traceRepeat,traceScale150,traceScale200,prune,empty','old,oldcheck,upgrade,traceUpgrade,reopen',
+        'prepare,restore,reopen','prepare,clear,empty','immediate')
     $errorsSeen = 0
     $oldToken = $env:GH_TOKEN
     try {
@@ -172,6 +174,13 @@ try {
                 else { & $probe $inputsDir $profile $op }
                 $exitStatus = $LASTEXITCODE
                 $env:QT_LOGGING_RULES = ''
+                if ($op -eq 'film' -and $exitStatus -eq 0) {
+                    Copy-Item (Join-Path $inputsDir 'timing.csv') $motion
+                    $pinned = Join-Path $inputsDir 'requirements.txt'
+                    'imageio-ffmpeg==0.6.0 --hash=sha256:02fa47c83703c37df6bfe4896aab339013f62bf02c5ebf2dce6da56af04ffc0a' | Set-Content -LiteralPath $pinned -Encoding ascii
+                    Invoke-ReleaseCommand python @('-m','pip','install','--disable-pip-version-check','--only-binary=:all:','--require-hashes','--no-deps','-r',$pinned)
+                    Invoke-ReleaseCommand python @('-I','-B',(Join-Path $root 'tests/platform_update/encode_motion.py'),$inputsDir,$motion)
+                }
                 if ($exitStatus -ne 0) {
                     Write-Host "LINKED EXIT $exitStatus"
                     ++$errorsSeen

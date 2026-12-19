@@ -4,6 +4,7 @@
 #include "workbench.hpp"
 #include "brand.hpp"
 #include "first_open_probe.hpp"
+#include "motion_probe.hpp"
 #include <plugin_runtime/module/manager.hpp>
 #include <plugin_runtime/ui/extensions.hpp>
 #include <QApplication>
@@ -112,7 +113,7 @@ void run(Workbench& host, const QDir& location, const QString& mode)
         std::cout << "DESKTOP actual=" << row.version.toStdString() << " hash=" << row.packageHash.toStdString() << std::endl;
     }
     CHECK(desktopFound);
-    if (mode.startsWith("trace")) {
+    if (mode.startsWith("trace") || mode == "film") {
         for (const auto& key : {"compaction", "ui", "session", "llm"}) {
             const auto item = get(key);
             CHECK(!item.packageHash.isEmpty() && !item.missing && !item.pending && item.instances == 1);
@@ -122,7 +123,8 @@ void run(Workbench& host, const QDir& location, const QString& mode)
         }
         for (int i = 0; i < 30; ++i) spin();
         CHECK(get("ui").version == "0.14.3");
-        examineFirstOpen(mode);
+        if (mode == "film") recordWindow(location);
+        else examineFirstOpen(mode);
     } else if (mode == "upgrade") {
         CHECK(get("ui").version == "0.14.2" && get("ui").instances == 1);
         install("ui");
@@ -167,6 +169,8 @@ void run(Workbench& host, const QDir& location, const QString& mode)
 int main(int argc, char** argv)
 {
     try {
+        if (argc==4 && QByteArray(argv[3])=="traceScale150") qputenv("QT_SCALE_FACTOR","1.5");
+        if (argc==4 && QByteArray(argv[3])=="traceScale200") qputenv("QT_SCALE_FACTOR","2");
         TraceApplication app(argc, argv);
         app.setQuitOnLastWindowClosed(false);
         app.setOrganizationName("LoomTest");
