@@ -110,6 +110,7 @@ jobs:
         run: |
           python3 -B tests/benchmarks/test_calibrate.py
           python3 -m unittest discover -s tests/soak
+          pwsh -NoProfile -File tests/soak/invoke_runtime_soak.ps1
           python3 -m unittest discover -s tests/release
       - name: Test the memory report checks
         run: python3 -m unittest discover -s tests/memory

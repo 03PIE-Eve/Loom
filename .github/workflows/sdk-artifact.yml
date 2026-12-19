@@ -7,6 +7,10 @@ on:
         description: Optional JSON map of exact runtime-logs, workspace-extensions and desktop commits for source integration
         required: false
         type: string
+      runtime-stress:
+        description: Run the five-hour non-qualifying workbench test with the three pinned roles
+        type: boolean
+        default: false
       source-upgrade:
         description: Rehearse a private upgrade after the three pinned plugin builds
         type: boolean
@@ -60,12 +64,16 @@ permissions:
 jobs:
   sdk:
     runs-on: windows-2022
-    timeout-minutes: ${{ (inputs.plugin-commits || inputs.ai-commits) && 120 || 45 }}
+    timeout-minutes: ${{ inputs.runtime-stress && 355 || (inputs.plugin-commits || inputs.ai-commits) && 120 || 45 }}
     steps:
       - name: Check out platform
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Require an isolated three-role profile for the five-hour run
+        if: inputs.runtime-stress && (!inputs.plugin-commits || inputs.source-upgrade || inputs.ai-commits)
+        run: throw 'Specify only the three source commits with runtime-stress.'
 
       - name: Require the source profile for upgrade rehearsal
         if: inputs.source-upgrade && inputs.plugin-commits == ''
@@ -277,6 +285,16 @@ jobs:
           $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
           .\tools\start-runtime-soak.ps1 -Runtime (Join-Path $record.DirectoryName 'runtime') -Probe (Resolve-Path build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe).Path -Output (Join-Path $PWD 'build/soak-smoke') -Smoke
 
+      - name: Exercise one Windows workbench process for five hours
+        if: inputs.runtime-stress && success()
+        shell: pwsh
+        timeout-minutes: 310
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $record = Get-Item build/source-integration/*/sources.json
+          $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$env:Path"
+          .\tools\start-runtime-soak.ps1 -Runtime (Join-Path $record.DirectoryName 'runtime') -Probe (Resolve-Path build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe).Path -Output (Join-Path $PWD 'build/soak-stress') -Stress
+
       - name: Rehearse a private source upgrade in a disposable standard account
         if: ${{ !cancelled() && inputs.source-upgrade && steps.integration.outcome == 'success' }}
         shell: pwsh
@@ -302,12 +320,12 @@ jobs:
             build/source-integration/*/*.xml
             build/source-integration/*/*.json
             build/source-integration/*/packages/*.pluginpkg
-            build/soak-smoke/*.json*
-            build/soak-smoke/workspace/export-*.txt
-            build/soak-smoke/runtime/plugin_runtime_soak_probe.exe
-            build/soak-smoke/runtime/workbench.exe
-            build/soak-smoke/runtime/system/*/*.dll
-            build/soak-smoke/runtime/system/packages/*.pluginpkg
+            build/soak-*/*.json*
+            build/soak-*/workspace/export-*.txt
+            build/soak-*/runtime/plugin_runtime_soak_probe.exe
+            build/soak-*/runtime/workbench.exe
+            build/soak-*/runtime/system/*/*.dll
+            build/soak-*/runtime/system/packages/*.pluginpkg
             build/private-upgrade/inputs.json
             build/private-upgrade/*-user-*.txt
             build/private-upgrade/fresh-install/

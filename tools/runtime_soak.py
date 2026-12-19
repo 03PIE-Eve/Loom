@@ -1,4 +1,4 @@
-"""离线复核同一宿主的采样、制品和导出。短测与正式计量共用断言，但证据不能互换。"""
+"""离线复核同一宿主的采样、制品和导出。冒烟、强化与正式计量共用断言，但证据不能互换。"""
 
 import argparse
 import hashlib
@@ -10,11 +10,11 @@ from statistics import median
 import zipfile
 import zlib
 
-from runtime_baseline import digest
+from runtime_baseline import digest, source_versions
 
 
-DEFAULTS = json.loads((Path(__file__).resolve().parents[1] / "app/plugin_workbench/bundles/default-plugins.json")
-                      .read_text(encoding="utf-8"))["plugins"]
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULTS = json.loads((ROOT / "app/plugin_workbench/bundles/default-plugins.json").read_bytes())["plugins"]
 ROLES = {item["role"]: item for item in DEFAULTS}
 ROTATION = ("desktop", "runtime-logs", "workspace-extensions")
 STABLE = ("windows", "objects", "leases", "bindings")
@@ -22,6 +22,7 @@ METRICS = ("privateBytes", "handles", "threads")
 MINUTE = 60_000
 WARMUP = 60
 MEASURE = 24 * 60
+STRESS = 4 * 60
 
 
 def require(condition, message):
@@ -75,27 +76,28 @@ def check_roles_on_disk(runtime):
     return paths
 
 
-def artifacts(root, files, smoke):
+def artifacts(root, files, source):
     """以锁定的三角色为准，重算留存的运行树、归档、库和候选验收报告摘要。"""
     runtime = root / "runtime"
     paths = check_roles_on_disk(runtime)
     paths.update(probe=runtime / "plugin_runtime_soak_probe.exe", workbench=runtime / "workbench.exe")
-    required = set(paths) if smoke else set(paths) | {"installer", "verification"}
+    required = set(paths) if source else set(paths) | {"installer", "verification"}
     require(set(files) == required, "制品集合不完整")
     for key, path in paths.items():
         require(digest(path) == files[key], f"制品摘要不符 {key}")
-    if smoke:
+    if source:
         return
     path = root / "verification.json"
     require(digest(path) == files["verification"], "候选报告已更改")
     report = decode(path.read_text(encoding="utf-8-sig"))
-    require(report["formatVersion"] == 3 and report["installerSmoke"] == "passed"
+    require(report["workbenchContract"] == source_versions(ROOT)["BUNDLE_CONTRACT"], "候选工作台契约不符")
+    require(integer(report["formatVersion"]) == 3 and report["installerSmoke"] == "passed"
             and re.fullmatch("[0-9a-f]{40}|[0-9a-f]{64}", report["commit"])
             and re.fullmatch(r"v\d+\.\d+\.\d+", report["tag"]), "无效候选")
     require(re.fullmatch("[0-9a-f]{64}", files["installer"])
             and files["installer"] == report["installer"]["sha256"], "安装器不符")
     bundles = report["pluginLock"]["bundles"]
-    require(report["pluginLock"]["formatVersion"] == 2 and len(bundles) == len(DEFAULTS), "角色锁不完整")
+    require(integer(report["pluginLock"]["formatVersion"]) == 2 and len(bundles) == len(DEFAULTS), "角色锁不完整")
     for pin, item in zip(bundles, DEFAULTS):
         require(pin["archive"] == item["archive"] and pin["role"] == item["role"]
                 and pin["sha256"] == files[item["role"]], "归档与候选锁不符")
@@ -126,29 +128,57 @@ def check_roles(host, prior, files, cycle, used):
             used.add(instance)
 
 
-def growth(rows):
-    """按固定的首末两小时中位数比较，额外拒绝整天每个两小时窗口都在增长的曲线。"""
-    require(len(rows) == MEASURE, "计量时长不足")
+class ResourceFailure(ValueError):
+    """保留全部资源读数，失败时也能复核每个窗口和超限原因。"""
+
+    def __init__(self, violations, resources):
+        super().__init__("，".join(violations))
+        self.report = {"violations": violations, "resources": resources}
+
+
+def growth(rows, stress=False):
+    """正式档每两小时一个窗口，强化档每小时一个窗口。拒绝各窗口中位数持续增长。"""
+    window = 60 if stress else 120
+    require(len(rows) == (STRESS if stress else MEASURE), "计量时长不足")
     result = {}
+    violations = []
     for metric in METRICS:
-        values = [median(row[metric] for row in rows[i:i + 120]) for i in range(0, MEASURE, 120)]
+        values = [median(row[metric] for row in rows[i:i + window]) for i in range(0, len(rows), window)]
         limit = {"privateBytes": max(values[0] * 0.10, 32 * 1024 * 1024), "handles": 10, "threads": 2}[metric]
-        require(values[-1] - values[0] <= limit, f"{metric} 增量超限")
-        require(not all(a < b for a, b in zip(values, values[1:])), f"{metric} 持续增长")
-        result[metric] = {"medians": values, "limit": limit}
+        if values[-1] - values[0] > limit:
+            violations.append(f"{metric} 增量超限")
+        if all(a < b for a, b in zip(values, values[1:])):
+            violations.append(f"{metric} 持续增长")
+        result[metric] = {"medians": values, "delta": values[-1] - values[0], "limit": limit}
+    if violations:
+        raise ResourceFailure(violations, result)
     return result
 
 
-def verify(root, smoke=False):
+def private_deltas(rows):
+    """按轮换所在分钟分组，只说明时间上的关联。保留无轮换分钟作对照。"""
+    groups = {key: [] for key in (*ROTATION, "noRotation")}
+    for previous, row in zip(rows, rows[1:]):
+        cycle = row["host"]["round"]
+        role = ROTATION[(cycle - 1) % len(ROTATION)] if cycle else "noRotation"
+        groups[role].append(row["privateBytes"] - previous["privateBytes"])
+    return {key: {"count": len(values), "sum": sum(values), "median": median(values)}
+            for key, values in groups.items()}
+
+
+def verify(root, smoke=False, *, stress=False):
     """核对进程身份、三种时钟、预热清单、业务账本、退出屏障与资源门槛。"""
     run = decode((root / "run.json").read_text(encoding="utf-8-sig"))
-    require(run["version"] == 1 and run["platform"] == "windows-x64" and run["smoke"] is smoke,
+    require(not (smoke and stress) and integer(run["version"]) == 1 and run["platform"] == "windows-x64"
+            and run["smoke"] is smoke and run.get("stress", False) is stress,
             "证据版本、平台或模式不符")
     require(integer(run["pid"]) != integer(run["monitor"]), "必须独立采样")
-    integer(run["started"])
+    # PowerShell 的 StartTime 是从公元元年开始的 UTC 100 ns 刻度。
+    started_ms = integer(run["started"]) // 10_000 - 62_135_596_800_000
     files = run["files"]
-    artifacts(root, files, smoke)
-    last, every = (3, 1) if smoke else (WARMUP + MEASURE, 10)
+    artifacts(root, files, smoke or stress)
+    minutes = STRESS if stress else MEASURE
+    last, every = (3, 1) if smoke else (WARMUP + minutes, 10)
     path = root / "samples.jsonl"
     rows = [decode(line) for line in path.read_text(encoding="utf-8-sig").splitlines()]
     require(len(rows) == last + 1, "采样缺失或重复")
@@ -160,7 +190,8 @@ def verify(root, smoke=False):
     exports = set()
     for tick, row in enumerate(rows + [end]):
         host = row["host"]
-        require(row["files"] == files and host["smoke"] is smoke, "制品或采样模式发生变化")
+        require(row["files"] == files and host["smoke"] is smoke and host.get("stress", False) is stress,
+                "制品或采样模式发生变化")
         require(integer(host["pid"]) == integer(row["pid"]) == run["pid"]
                 and integer(row["started"]) == run["started"], "进程发生变化")
         wall, elapsed = integer(row["wallMs"]), integer(row["elapsedMs"])
@@ -170,7 +201,12 @@ def verify(root, smoke=False):
             break
         require(integer(host["tick"], 0) == tick, f"样本顺序不符 {tick}")
         now = wall, elapsed, integer(host["elapsedMs"], 0)
-        if tick:
+        if tick == 0:
+            require(now[2] <= elapsed <= 100_000 and wall >= started_ms
+                    and abs(wall - started_ms - elapsed) <= 15_000, "首个心跳与进程启动时刻不符")
+        else:
+            require(now[2] <= elapsed, f"宿主时钟领先于独立秒表 {tick}")
+            require(elapsed - clocks[-1][1] <= 100_000, f"心跳超时 {tick}")
             for start, previous, current in zip(clocks[0], clocks[-1], now):
                 require(current > previous, "时钟未前进")
                 if not smoke:
@@ -193,29 +229,60 @@ def verify(root, smoke=False):
             require(digest(root / "workspace" / name) == draft, f"导出内容错误 {cycle}")
             if not smoke and tick > WARMUP:
                 reference = rows[40 + (cycle - 1) % 3 * 10]["host"]
-                require(all(host[key] == reference[key] for key in STABLE), f"静止点与预热清单不符 {cycle}")
+                for key in STABLE:
+                    require(host[key] == reference[key],
+                            f"静止点与预热清单不符 {cycle} {key} {reference[key]} -> {host[key]}")
     require({p.name for p in (root / "workspace").glob("export-*")} == exports, "存在未入账的导出")
     if not smoke:
-        for begin, finish in zip(clocks[WARMUP], clocks[-1]):
-            require(finish - begin >= MEASURE * MINUTE, "同进程未满 24 小时")
-        require(clocks[WARMUP][2] >= WARMUP * MINUTE, "预热时长不足")
-    return {"mode": "smoke" if smoke else "evidence-review", "pid": run["pid"],
-            "measuredMinutes": 0 if smoke else MEASURE, "measuredExports": 0 if smoke else len(exports) - 6,
-            "resources": {} if smoke else growth(rows[WARMUP + 1:])}
+        for start, begin, finish in zip(clocks[0], clocks[WARMUP], clocks[-1]):
+            require(finish - begin >= minutes * MINUTE, "预热后计量时长不足")
+            if stress:
+                require(finish - start >= last * MINUTE, "强化未满 5 小时")
+        require(min(clocks[WARMUP][1:]) >= WARMUP * MINUTE, "预热时长不足")
+    formal = not (smoke or stress)
+    result = {"mode": "smoke" if smoke else ("stress" if stress else "evidence-review"),
+              "pid": run["pid"], "samples": len(rows), "samplesSha256": end["samplesSha256"],
+              "measuredMinutes": MEASURE if formal else 0, "measuredExports": len(exports) - 6 if formal else 0,
+              "status": "passed", "resources": {}}
+    if stress:
+        result.update(stressMinutes=last, stressExports=len(exports))
+    if not smoke:
+        result["afterWarmupMs"] = {clock: finish - begin for clock, begin, finish in
+                                   zip(("utc", "monitor", "host"), clocks[WARMUP], clocks[-1])}
+        result["privateBytesByMinute"] = private_deltas(rows[WARMUP:])
+        try:
+            result["resources"] = growth(rows[WARMUP + 1:], stress)
+        except ResourceFailure as error:
+            error.report = {**result, **error.report, "status": "failed", "measuredMinutes": 0, "measuredExports": 0}
+            raise
+    return result
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence", type=Path)
+    parser.add_argument("--report", type=Path, help="将通过或失败结论写入新文件，已有文件不可覆盖")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--smoke", action="store_true", help="只核查三次停启，不计入长稳")
+    modes.add_argument("--stress", action="store_true", help="单独复核五小时强化记录，不计入正式长稳")
     modes.add_argument("--check-roles", action="store_true", help="只核对安装目录内的角色包和 DLL")
     args = parser.parse_args()
     try:
         if args.check_roles:
             check_roles_on_disk(args.evidence)
-            print(json.dumps({"mode": "role-preflight", "roles": len(ROLES)}))
+            result = {"mode": "role-preflight", "roles": len(ROLES), "status": "passed"}
         else:
-            print(json.dumps(verify(args.evidence, args.smoke), ensure_ascii=False))
+            result = verify(args.evidence, args.smoke, stress=args.stress)
     except (ValueError, OSError, TypeError, KeyError, IndexError) as error:
-        parser.exit(1, f"证据无效 {error}\n")
+        result = error.report if isinstance(error, ResourceFailure) else {"status": "failed"}
+        result["error"] = str(error)
+    body = json.dumps(result, ensure_ascii=False)
+    if args.report:
+        try:
+            with args.report.open("x", encoding="utf-8") as stream:
+                print(body, file=stream)
+        except OSError as error:
+            parser.exit(1, f"无法保存复核报告 {error}\n")
+    if result["status"] == "failed":
+        parser.exit(1, f"证据无效 {result['error']}\n")
+    print(body)

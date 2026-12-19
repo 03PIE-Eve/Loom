@@ -428,8 +428,8 @@ function Start-Workbench([string]$Executable, [string]$BrandName, [string]$Modul
             if ($loaded.ContainsKey('ElaWidgetTools.dll') -or (Test-Path -LiteralPath (Join-Path $app 'ElaWidgetTools.dll'))) {
                 throw '桌面组件应由默认桌面插件包交付，发现独立 ElaWidgetTools DLL。'
             }
-            foreach ($dll in 'plugin_runtime_core.dll','plugin_runtime_qt.dll','plugin_runtime_ui.dll',
-                    'Qt5Core.dll','Qt5Gui.dll','Qt5Widgets.dll','qwindows.dll','msvcp140.dll','vcruntime140.dll') {
+            foreach ($library in $recoveryRuntimeDlls) {
+                $dll = Split-Path -Leaf $library
                 if (-not $loaded[$dll] -or -not $loaded[$dll].StartsWith(($app + '\'), [StringComparison]::OrdinalIgnoreCase)) {
                     throw "未从安装目录加载 $dll ($($loaded[$dll]))"
                 }
