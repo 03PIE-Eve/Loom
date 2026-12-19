@@ -1,6 +1,6 @@
 # 同一工作台进程的长稳采集与复核
 
-[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**本轮暂缓正式实测。** 冒烟、五小时强化和 Linux 压力测试均单独留证，正式计量仍为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
+[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**本轮暂缓强化及正式长稳。** 冒烟、五小时强化和 Linux 压力测试均单独留证，正式计量仍为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
 
 [本轮分项记录](runtime-progress.md#m3-07-补充验证)包括 Windows 强化、发行版入口演练、源码联装和 Linux Core 压力测试。
 
@@ -23,7 +23,7 @@
 
 [首次五小时实测](runtime-progress.md#windows-同进程强化)和[桌面修复后的整轮复验](runtime-progress.md#修复后的五小时强化)均跑满时长，触发私有内存四窗持续上升的判定。分别下载作业的原始记录执行下方命令，应得到退出码 1 和 `privateBytes 持续增长`。请保留原始样本，复核报告写到另一个尚不存在的文件。
 
-在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 手动入口填入[三个正式角色提交](runtime-progress.md#复跑与交接)，复验[桌面修复](runtime-progress.md#修复后的五小时强化)时仅把 `desktop` 替换为 `3f397687eeda4aaa390694ab5090be17bef23438`。只启用 `runtime-stress`，关闭升级演练，留空 AI 输入。工作流先检查 SDK、联装和三轮冒烟。强化步骤上限 310 分钟，整个作业上限 355 分钟。失败时保留现有记录，禁止拼接重跑。下载 `source-integration-evidence`，分别核对 `soak-smoke` 和 `soak-stress` 两个目录。
+在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 手动入口填入[主线三个角色提交](runtime-progress.md#复跑与交接)。复现[历史五小时结果](runtime-progress.md#修复后的五小时强化)时仅把 `desktop` 替换为 `3f397687eeda4aaa390694ab5090be17bef23438`。只启用 `runtime-stress`，关闭升级演练，留空 AI 输入。工作流先检查 SDK、联装和三轮冒烟。强化步骤上限 310 分钟，整个作业上限 355 分钟。失败时保留现有记录，禁止拼接重跑。下载 `source-integration-evidence`，分别核对 `soak-smoke` 和 `soak-stress` 两个目录。
 
 ```powershell
 python tools/runtime_soak.py C:/review/soak-stress --stress --report C:/review/recheck-01.json
@@ -166,7 +166,7 @@ python3 tools/check_lifecycle_model.py "$bin/plugin_runtime_lifecycle_model_test
 
 ## 等间隔堆快照的边界
 
-五小时常规采集继续使用原探针和外部进程。另在独立诊断分支使用同一工作台、契约 9 和同一对日志、管理器包，分别启动只编辑、只重挂桌面、只重挂日志、只重挂管理器和原轮换五组独立进程。每分钟都编辑，每十分钟都导出。被跳过的轮换保留原槽位，桌面从第 10 分钟起、管理器从第 30 分钟起每隔 30 分钟重挂。比较相同槽位、相同阶段和相同预热时长，单独报告加速预跑。
+[主线回归](runtime-progress.md#合并-136-后的回归)只执行三轮冒烟。此前的[等间隔对照](runtime-progress.md#重挂分配栈与中断样本)在完整采集前中断，原始片段只供诊断，不拼接续测。五小时强化使用原探针和外部进程。另在独立诊断分支使用同一工作台、契约 9 和同一对日志、管理器包，分别启动只编辑、只重挂桌面、只重挂日志、只重挂管理器和原轮换五组独立进程。每分钟都编辑，每十分钟都导出。被跳过的轮换保留原槽位，桌面从第 10 分钟起、管理器从第 30 分钟起每隔 30 分钟重挂。比较相同槽位、相同阶段和相同预热时长，单独报告加速预跑。
 
 记录停用前、离线、恢复、稳定后及下一分钟的默认堆活动块、空闲块、区域提交、文本和进程私有字节。保留最后一次有效读数后才允许在诊断进程清理图片缓存、请求堆回收、关闭宿主并再次观察。堆遍历覆盖范围有限，不能用进程私有字节减去默认堆活动字节推算泄漏。另用分配栈定位留存的调用点，不把带栈跟踪的开销计入常规验收。
 
