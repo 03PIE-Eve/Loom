@@ -11,7 +11,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSaveFile>
-#include <QProcess>
 #include <QSet>
 #include <QStandardPaths>
 #include <QTimer>
@@ -23,6 +22,7 @@
 #include <windows.h>
 #include <psapi.h>
 #include "heap_snapshot.hpp"
+#include "qt_counts.hpp"
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "user32.lib")
 #include <iostream>
@@ -52,8 +52,7 @@ template<class T> typename Task<T>::Snapshot settle(const Task<T>& task)
     QElapsedTimer timer;
     timer.start();
     while (!task.isReady()) {
-        // 仅 UST 分配栈定位进程允许慢速跟踪，此结果不用于任何计时验收。
-        CHECK(timer.elapsed() < 120000);
+        CHECK(timer.elapsed() < 15000);
         pump(5);
     }
     auto result = task.tryResult();
@@ -108,17 +107,7 @@ QJsonObject snapshot(Workbench& host, std::uint64_t cursor)
             {"windows", QApplication::topLevelWidgets().size()}, {"objects", objectCount()}};
 }
 
-/** @brief 在独立 Windows 探针的桌面离线窗口采集用户堆分配栈。 */
-void measure(const QDir& workspace, int round)
-{
-    if (round != 1 && round != 4 && round != 8) return;
-    pump(400);
-    const auto app = qEnvironmentVariable("LOOM_UMDH");
-    const auto target = QDir::toNativeSeparators(workspace.filePath(QStringLiteral("heap%1.txt").arg(round)));
-    const auto pid = QStringLiteral("-p:%1").arg(QCoreApplication::applicationPid());
-    CHECK(QProcess::execute(app, QStringList{pid, "-f:" + target}) == 0);
-    CHECK(QFileInfo(target).size()>1024);
-}
+void report(QJsonObject record);
 
 /** @brief 一次只撤销一个角色。在离线窗口编辑原文档并提交唯一文件，恢复后复查原服务引用。 */
 void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace, int slot)
@@ -126,14 +115,14 @@ void cycle(Workbench& host, DocumentWork& work, int round, const QDir& workspace
     if (slot == 0) {
         settle(host.stopDesktop());
         CHECK(host.desktopDetached() && !host.desktop());
-        measure(workspace, round);
+        pump(300);
+        report({{"detached", round}, {"pending", object_trace::snapshot()}, {"observed", object_trace::observed}, {"released", object_trace::released}, {"heap", loom_probe::heapSnapshot()}});
     } else if (slot == 1) {
         settle(host.stopLogs());
         CHECK(!host.logsOnline() && !host.writeOutput("offline").hasValue());
     } else if (slot == 2) {
         settle(host.stopWorkspaceExtensions());
         CHECK(!host.extensionControls());
-        measure(workspace, round);
     }
     work.edit();
     const auto path = workspace.filePath(QStringLiteral("export-%1.txt").arg(round));
@@ -182,13 +171,13 @@ void exercise(Workbench& host, const QDir& workspace, const QString& arm)
     const int slot = arm.startsWith("desktop") ? 0 : arm == "logs" ? 1 : arm == "extensions" ? 2 : 3;
     QElapsedTimer clock;
     clock.start();
-    for (int tick = 0; tick <= 8; ++tick) {
+    for (int tick = 0; tick <= 12; ++tick) {
         if (tick) cycle(host, work, tick, workspace, slot);
         if (tick && arm == "font-only") QFontDatabase::addApplicationFont(":/include/Font/WorkbenchSymbols.ttf");
         host.writeOutput("diagnostic " + std::to_string(tick)).value();
-        pump(600);
-        for (int pass = 0; pass < (tick == 8 ? 2 : 1); ++pass) {
-            if (pass) pump(1000);
+        pump(2000);
+        for (int pass = 0; pass < (tick == 12 ? 2 : 1); ++pass) {
+            if (pass) pump(5000);
             if (arm == "desktop-clear") QPixmapCache::clear();
             auto row = snapshot(host, *cursor);
             QJsonArray fonts;
@@ -210,6 +199,7 @@ void exercise(Workbench& host, const QDir& workspace, const QString& arm)
             row.insert("user", int(GetGuiResources(handle, GR_USEROBJECTS)));
             row.insert("heap", loom_probe::heapSnapshot());
             report(row);
+            if (tick==0) object_trace::begin();
         }
     }
     CHECK(work.finish.resolve());
@@ -237,7 +227,9 @@ int main(int argc, char** argv)
         settle(host.close());
         host.scheduler->close().value();
         CHECK(host.closePhase() == ClosePhase::Closed && !host.kernel && !host.session && !host.desktop() && !host.logsOnline());
-        report({{"closed", true}, {"arm", arm}});
+        pump(1000);
+        object_trace::end();
+        report({{"closed", true}, {"arm", arm}, {"pending", object_trace::snapshot()}, {"observed", object_trace::observed}, {"released", object_trace::released}});
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
