@@ -38,15 +38,9 @@ if ($ManagerCommit -or $DesktopCommit) {
     # 角色在声明的 SDK 上构建。正式清单保持只读，候选摘要仅属于本次隔离测试。
     $defaults = (Get-Content -Raw -LiteralPath (Join-Path $root 'app/plugin_workbench/bundles/default-plugins.json') |
         ConvertFrom-Json).plugins
-    $sdk = Join-Path $test 'sdk'
-    $archive = Join-Path $test 'sdk.zip'
-    $version = '2.2.0'
-    $url = "https://github.com/03PIE-Eve/Loom/releases/download/sdk-v$version/Workbench-SDK-$version-windows-x64.zip"
-    Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 2 -TimeoutSec 90
-    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine '59c174a202c4ec1e306b1c67969e3ac45f1f540639e7dd9b87a7a75d7e7bb57a') {
-        throw 'Unexpected Workbench SDK digest.'
-    }
-    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sdk)
+    $roleSdk = & (Join-Path $PSScriptRoot 'install-extension-sdk.ps1') -Directory $test
+    $sdk = $roleSdk.Path
+    $version = $roleSdk.Version
     $candidate = Join-Path $test 'candidate'
     Copy-Item -LiteralPath $packages -Destination $candidate -Recurse
     $packages = $candidate

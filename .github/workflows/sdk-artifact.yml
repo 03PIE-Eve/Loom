@@ -27,6 +27,10 @@ on:
         description: Rehearse a private upgrade after the three pinned plugin builds
         type: boolean
         default: false
+      released-role-sdk:
+        description: Private source upgrade only, build all three roles with the verified SDK 2.2.0
+        type: boolean
+        default: false
       ai-commits:
         description: Optional JSON map of exact contracts, session and ui commits for the M1 consumer tests
         required: false
@@ -48,6 +52,8 @@ on:
       - 'tools/install-release-msvc.ps1'
       - 'tools/platform-release-verification.ps1'
       - 'tools/test-platform-sources.ps1'
+      - 'tools/install-extension-sdk.ps1'
+      - 'tools/test-single-extension.ps1'
       - 'tools/test-platform-release-candidate.ps1'
       - 'tools/publish-platform-release.ps1'
   pull_request:
@@ -67,6 +73,8 @@ on:
       - 'tools/install-release-msvc.ps1'
       - 'tools/platform-release-verification.ps1'
       - 'tools/test-platform-sources.ps1'
+      - 'tools/install-extension-sdk.ps1'
+      - 'tools/test-single-extension.ps1'
       - 'tools/test-platform-release-candidate.ps1'
       - 'tools/publish-platform-release.ps1'
 
@@ -105,6 +113,10 @@ jobs:
       - name: Require the source profile for upgrade rehearsal
         if: inputs.source-upgrade && inputs.plugin-commits == ''
         run: throw 'Provide all three plugin commits for a private upgrade rehearsal.'
+
+      - name: Isolate private upgrades with the published role SDK
+        if: inputs.released-role-sdk && (!inputs.source-upgrade || !inputs.plugin-commits || inputs.single-extension || inputs.runtime-stress || inputs.ai-commits)
+        run: throw 'Use the published role SDK only with source-upgrade and three pinned role commits.'
 
       - name: Require full revisions for the optional source integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
@@ -303,13 +315,24 @@ jobs:
           path: build/peers/Loom-Desktop-Ela
           persist-credentials: false
 
-      - name: Build and test the three source plugins with this SDK
+      - name: Prepare the pinned role SDK for the private upgrade
+        id: private_sdk
+        if: inputs.released-role-sdk && inputs.source-upgrade
+        shell: pwsh
+        run: |
+          $sdk = .\tools\install-extension-sdk.ps1 -Directory $env:RUNNER_TEMP
+          "root=$($sdk.Path)" >> $env:GITHUB_OUTPUT
+          "archive=$($sdk.Archive)" >> $env:GITHUB_OUTPUT
+          "version=$($sdk.Version)" >> $env:GITHUB_OUTPUT
+          "sha256=$($sdk.Sha256)" >> $env:GITHUB_OUTPUT
+
+      - name: Build and test the three source plugins with the selected SDK
         id: integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
         shell: pwsh
         env:
           PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
-          PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.archive.outputs.sdk }}
+          PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.private_sdk.outputs.root || steps.archive.outputs.sdk }}
         run: |
           $ErrorActionPreference = 'Stop'
           $vs = $env:SDK_VS_ROOT
@@ -318,16 +341,24 @@ jobs:
           .\tools\test-platform-sources.ps1 -PluginRoot build/peers -ExpectedCommits $env:PLUGIN_COMMITS
 
       - name: Verify all four repository receipts
+        id: receipts
         if: steps.integration.outcome == 'success'
         shell: pwsh
         env:
           PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
+          ROLE_ARCHIVE: ${{ steps.private_sdk.outputs.archive || steps.archive.outputs.path }}
         run: |
           $record = Get-Item build/source-integration/*/sources.json
-          python tests/host/check_integration.py --sources $record.FullName --capacity "$env:RUNNER_TEMP/sdk-capacity.xml" --sdk "${{ steps.archive.outputs.path }}" --commit $env:GITHUB_SHA --plugins $env:PLUGIN_COMMITS
+          python tests/host/check_integration.py --sources $record.FullName --capacity "$env:RUNNER_TEMP/sdk-capacity.xml" --sdk $env:ROLE_ARCHIVE --commit $env:GITHUB_SHA --plugins $env:PLUGIN_COMMITS
           if ($LASTEXITCODE) { throw 'Source integration receipts did not match the pinned inputs.' }
           $digest = "${{ steps.sdk_upload.outputs.artifact-digest }}" -replace '^sha256:', ''
-          python tools/runtime_release.py --sdk "${{ steps.archive.outputs.path }}" --sha256 $digest --sources $record.FullName --commit $env:GITHUB_SHA --output (Join-Path $record.DirectoryName 'review.json')
+          if ('${{ inputs.released-role-sdk }}' -eq 'true') {
+            python tests/host/check_private_roles.py --host "${{ steps.archive.outputs.path }}" --host-sha256 $digest `
+              --roles $env:ROLE_ARCHIVE --role-sha256 "${{ steps.private_sdk.outputs.sha256 }}" `
+              --role-version "${{ steps.private_sdk.outputs.version }}" --sources $record.FullName --commit $env:GITHUB_SHA
+          } else {
+            python tools/runtime_release.py --sdk "${{ steps.archive.outputs.path }}" --sha256 $digest --sources $record.FullName --commit $env:GITHUB_SHA --output (Join-Path $record.DirectoryName 'review.json')
+          }
           if ($LASTEXITCODE) { throw 'SDK or role archive metadata did not match the source checkout.' }
 
       - name: Build and exercise the long-running host in smoke mode
@@ -354,7 +385,7 @@ jobs:
           .\tools\start-runtime-soak.ps1 -Runtime (Join-Path $record.DirectoryName 'runtime') -Probe (Resolve-Path build/ela-msvc-release/bin/plugin_runtime_soak_probe.exe).Path -Output (Join-Path $PWD 'build/soak-stress') -Stress
 
       - name: Rehearse a private source upgrade in a disposable standard account
-        if: ${{ !cancelled() && inputs.source-upgrade && steps.integration.outcome == 'success' }}
+        if: inputs.source-upgrade && success() && steps.receipts.outcome == 'success'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
