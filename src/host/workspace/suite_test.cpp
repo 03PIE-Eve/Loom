@@ -10,6 +10,7 @@
 #include <QTemporaryDir>
 #include <QThread>
 #include <iostream>
+#include <algorithm>
 
 namespace {
 using namespace plugin_runtime;
@@ -192,6 +193,12 @@ struct Fixture {
     }
 };
 
+/** @brief 同时核验顺序及长度，不使用 Qt 5 的已弃用 MSVC 检查迭代器。 */
+bool sameOrder(const QStringList& actual, const QStringList& expected)
+{
+    return std::equal(actual.cbegin(), actual.cend(), expected.cbegin(), expected.cend());
+}
+
 /** @brief 检查启停顺序、仅选一项、复核拒绝、撤销和安全移除。 */
 void lifecycle()
 {
@@ -202,19 +209,19 @@ void lifecycle()
     CHECK(partial.fingerprint.isEmpty());
     const auto stop = f.run(Action::Disable);
     f.wait(stop);
-    CHECK(f.progress->completed == down);
+    CHECK(sameOrder(f.progress->completed, down));
     f.started.clear();
     const auto enable = f.run(Action::Enable);
     f.wait(enable);
-    CHECK(f.progress->completed == up && f.started == up);
+    CHECK(sameOrder(f.progress->completed, up) && sameOrder(f.started, up));
     const auto single = f.run(Action::Disable, {screen});
     f.wait(single);
-    CHECK(f.progress->completed == QStringList{screen});
+    CHECK(sameOrder(f.progress->completed, QStringList{screen}));
     const auto resume = f.run(Action::Enable, {screen});
     f.wait(resume);
     const auto remove = f.run(Action::Uninstall);
     f.wait(remove);
-    CHECK(f.progress->completed == down && f.packages->installedPackages.isEmpty());
+    CHECK(sameOrder(f.progress->completed, down) && f.packages->installedPackages.isEmpty());
     CHECK(checked(parseConfiguration(checked(readConfigurationFile(f.path)).text)).structure().entries().empty());
 }
 
@@ -325,12 +332,12 @@ void interrupted()
     }
     f.progress->stop = true;
     f.wait(cancel, false);
-    CHECK(f.progress->completed == QStringList{screen});
+    CHECK(sameOrder(f.progress->completed, QStringList{screen}));
     CHECK(checked(f.host->inspect(client)).running == host::Running::Active);
     f.wait(f.run(Action::Enable, {screen}));
     f.packages->failRemove = client;
     f.wait(f.run(Action::Uninstall), false);
-    CHECK(f.progress->completed == QStringList{screen} && f.progress->current == client);
+    CHECK(sameOrder(f.progress->completed, QStringList{screen}) && f.progress->current == client);
     CHECK(f.packages->installedPackages.size() == 2 && !f.packages->installedPackages.contains(screen));
     CHECK(checked(f.host->inspect(client)).running == host::Running::Active);
     CHECK(checked(f.host->inspect(source)).running == host::Running::Active);

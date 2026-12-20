@@ -80,10 +80,17 @@ struct Relations {
     }
 };
 
+/** @brief 保留同一确认中已成功移除的入口依据，仅用于验证当前队列后续配套。 */
+struct Receipt {
+    Package package;
+    extensions::InstallOrigin origin;
+};
+
 /** @brief 执行期间只保留实际使用的写入意图。临时范围锁在当前步骤结束后释放。 */
 struct Assessment {
     SuiteReview review;
     QMap<QString, WorkspaceChange> changes;
+    QMap<QString, Receipt> receipts;
     std::shared_ptr<WorkspacePurgeRegistry::Scope> scope;
     QString indexHash;
     ConfigRevision revision = 0;
@@ -140,12 +147,12 @@ SuiteReason ownership(const SuiteRequest& request, SuiteMember& row, const QMap<
 }
 
 /** @brief 避免将组内已确认并顺序处理的删除当作先前缺包。 */
-bool compatible(const Package& root, const QMap<QString, Package>& packages, const QStringList& removed)
+bool compatible(const Package& root, const QMap<QString, Package>& packages)
 {
     for (const auto& link : root.companions) {
         const auto target = packages.constFind(link.moduleId);
         if (target == packages.cend()) {
-            if (!link.optional && !removed.contains(link.moduleId)) return false;
+            if (!link.optional) return false;
         } else if (!extensions::matchesCompanion(link, *target)) return false;
     }
     return true;
@@ -186,7 +193,7 @@ public:
         : owner_(std::move(owner)), request_(std::move(request)), progress_(std::move(progress)) {}
 
     /** @brief 预览、受理和实际开始前均从同一组真实来源计算。 */
-    static Assessment assess(const HostWorkspace& host, const SuiteRequest& request, const QStringList& removed = {})
+    static Assessment assess(const HostWorkspace& host, const SuiteRequest& request, const QMap<QString, Receipt>& removed = {})
     {
         const auto action = request.action;
         const auto* ledger = dynamic_cast<const InstallationOwnership*>(host.catalog_.get());
@@ -208,19 +215,25 @@ public:
 
         Assessment plan;
         plan.scope = std::make_shared<WorkspacePurgeRegistry::Scope>(checked(host.protection_->inspect(baseline->version)));
-        const auto origins = checked(ledger->origins());
+        auto origins = checked(ledger->origins());
         plan.indexHash = origins.indexHash;
         plan.revision = snapshot.coordinator.desiredRevision;
         const auto inventory = checked(host.collect());
         QMap<QString, Package> packages;
         for (const auto& package : inventory.installed) packages.insert(package.moduleId, package);
+        auto verified = packages;
+        for (auto it = removed.cbegin(); it != removed.cend(); ++it) {
+            if (packages.contains(it.key())) throw StartupError(stale());
+            verified.insert(it.key(), it->package);
+            origins.records.insert(it.key(), it->origin);
+        }
         const auto tree = checked(host.kernel_->snapshot(KernelView::Tree));
         auto graph = Relations(host.resident_, inventory, tree, checked(host.kernel_->services().dependencyGraph()));
         auto& review = plan.review;
         for (const auto& id : request.members) {
             if (removed.contains(id)) continue;
             SuiteMember row{id, {}, {}, {}, SuiteReason::Unknown, action};
-            row.reason = ownership(request, row, packages, origins, host.bundled_);
+            row.reason = ownership(request, row, verified, origins, host.bundled_);
             if (row.reason == SuiteReason::Ready) {
                 const auto& state = inventory.states.at(id);
                 const auto& package = *packages.constFind(id);
@@ -230,12 +243,16 @@ public:
                 });
                 const auto resident = host.resident_.find(id);
                 if (entry == target.end() || state.configured != 1 || entry->second.module != id.toStdString() ||
+                    entry->first.find('/') != std::string::npos ||
+                    std::any_of(target.begin(), target.end(), [&](const auto& nested) {
+                        return nested.first.find(entry->first + "/") == 0;
+                    }) ||
                     entry->second.disabled != entry->second.effectiveDisabled || !entry->second.inject.empty() ||
                     !entry->second.realms.empty() || resident == host.resident_.end() ||
                     resident->second.package.packageHash != package.packageHash || state.missingFile || state.unavailable ||
                     state.blocked || state.update == UpdateState::RestartRequired ||
                     !supportsWorkbenchContract(package, host.policy_.contract) ||
-                    !compatible(*packages.constFind(row.root), packages, removed)) row.reason = SuiteReason::Conflict;
+                    !compatible(*verified.constFind(row.root), verified)) row.reason = SuiteReason::Conflict;
                 else if (action == Action::Enable && graph.missing.contains(id)) {
                     row.related = graph.missing.value(id);
                     row.reason = SuiteReason::Dependency;
@@ -255,6 +272,7 @@ public:
                     else {
                         for (const auto& instance : preview.value().affected)
                             graph.link(id, graph.owners[instance.instance]);
+                        plan.receipts.insert(id, {package, origins.records.value(id)});
                         plan.changes.insert(id, std::move(change));
                     }
                 }
@@ -322,6 +340,8 @@ public:
         *progress_ = {};
         order_ = approval.review.order;
         actions_ = approval.changes;
+        approved_ = approval.receipts;
+        index_ = approval.indexHash;
         external_ = approval.scope->versions;
         exclusive_ = approval.scope->exclusive;
         submit(*host, approval);
@@ -355,7 +375,7 @@ private:
     void submit(HostWorkspace& host, const Assessment& fresh)
     {
         if (fresh.review.fingerprint.isEmpty() || order_.isEmpty() ||
-            !fresh.review.order.contains(order_.first()) || fresh.scope->versions != external_ ||
+            fresh.review.order.first() != order_.first() || fresh.indexHash != index_ || fresh.scope->versions != external_ ||
             fresh.scope->exclusive != exclusive_) throw StartupError(stale());
         for (const auto& id : order_) {
             const auto row = fresh.changes.constFind(id);
@@ -401,7 +421,10 @@ private:
                 (action != Action::Enable && !actual.instances.empty())) throw StartupError(stale());
             progress_->completed.append(id);
             progress_->current.clear();
-            if (action == Action::Uninstall) removed_.append(id);
+            if (action == Action::Uninstall) {
+                removed_.insert(id, approved_.value(id));
+                index_ = checked(dynamic_cast<const InstallationOwnership&>(*host->catalog_).origins()).indexHash;
+            }
             order_.removeFirst();
             request_.selected.removeAll(id);
             if (order_.isEmpty()) {
@@ -434,7 +457,9 @@ private:
     SuiteRequest request_;
     std::shared_ptr<SuiteProgress> progress_;
     std::shared_ptr<HostWorkspace::SuiteGuard> guard_;
-    QStringList order_, removed_;
+    QStringList order_;
+    QString index_;
+    QMap<QString, Receipt> approved_, removed_;
     QMap<QString, WorkspaceChange> actions_;
     QMap<QString, QString> external_;
     bool exclusive_ = false;
