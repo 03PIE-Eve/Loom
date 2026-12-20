@@ -116,6 +116,18 @@ void run(Workbench& host, const QDir& samples, const QString& step, bool require
         act(moduleId, Action::Disable);
         install(review("ui-old"));
         CHECK(find(moduleId).enablement == ui::ExtensionEnablement::Disabled);
+        check(previous, previous, false);
+        std::cout << "SINGLE scenario=update-disabled-resident\n";
+        const auto disabledNext = review("ui-next");
+        CHECK(disabledNext.impactFingerprint.isEmpty() && (!requireForecast || disabledNext.item.pending));
+        install(disabledNext);
+        check(next, previous, true);
+        CHECK(find(moduleId).enablement == ui::ExtensionEnablement::Disabled);
+        const auto rollback = review("ui-old");
+        CHECK(!rollback.item.pending);
+        install(rollback);
+        check(previous, previous, false);
+        CHECK(find(moduleId).enablement == ui::ExtensionEnablement::Disabled);
         act(moduleId, Action::Enable);
         check(previous, previous, false);
     } else if (step == "update") {
@@ -138,7 +150,15 @@ void run(Workbench& host, const QDir& samples, const QString& step, bool require
         CHECK(!settled(controls->installReviewed(incoming))->hasValue());
         install(review("ui-old"));
         check(previous, previous, false);
-        install(review("ui-next"));
+        std::cout << "SINGLE scenario=restore-newer-over-resident\n";
+        act(moduleId, Action::Uninstall);
+        const auto kept = find(moduleId);
+        CHECK(kept.missing && kept.packageHash.isEmpty() && kept.instances == 1 && !kept.pending);
+        CHECK(resident() == previous);
+        const auto restored = review("ui-next");
+        CHECK(restored.installedHash.isEmpty() && restored.impactFingerprint.isEmpty());
+        if (requireForecast) CHECK(restored.item.pending);
+        install(restored);
         check(next, previous, true);
     } else if (step == "keep") {
         check(next, next, false);
