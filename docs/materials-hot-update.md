@@ -2,6 +2,10 @@
 
 2026-12-20 · [插件管理专项](plugin-management.md) · [现有包和重启对照](plugin-management-validation.md) · [路线图](roadmap.md)
 
+## 在 Loom 2.2.7 上复验
+
+[Windows 验收](https://github.com/03PIE-Eve/Loom/actions/runs/50673453062) 使用 2.2.7 主线和正式预装包。管理器 2.2.2 在确认安装前即提示从已加载的 0.5.0 升级到 0.6.0 需要重开。使用 0.6.0 正式包和仅供测试的两个后续版本，分别验证直接读取和 Harness 订阅的同进程换版、等待空闲、取消、失败恢复和再次启动。六个阶段全部通过。[回执检查与复跑记录](workbench-2.2.7-release.md#热更新复验)
+
 ## 合并与交付
 
 [宿主 #147](https://github.com/03PIE-Eve/Loom/pull/147) 先并入 [880d386](https://github.com/03PIE-Eve/Loom/commit/880d3861cb8ba9f922310778b1754395612d9af5f2967aab4c35182caaf4ac25)，随后 [插件 #7](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/7) 并入 [b5e7fc5](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/commit/b5e7fc5980077a67c7d8f4bf5a6fcfb52a47b60b)。两次合并的文件树与各自通过验收的分支相同。两个功能 PR 之后，由 [Loom #148](https://github.com/03PIE-Eve/Loom/pull/148) 更新版本，[Materials #8](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/8) 固定宿主并准备正式包。安装器使用已发布的三个角色，Materials 单独分发。

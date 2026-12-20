@@ -1,14 +1,26 @@
 # Windows 安装包
 
-下载 [Loom 2.2.6 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.6/Loom-2.2.6-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.6/Loom-2.2.6-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
+下载 [Loom 2.2.7 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.7/Loom-2.2.7-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.7/Loom-2.2.7-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
 
 ```powershell
-Get-FileHash .\Loom-2.2.6-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Loom-2.2.7-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 从 2.2.6 升级
+
+1. 保存工作，备份工作区、`%LOCALAPPDATA%\PluginWorkbench-79f2e725`、插件单独保存的数据和原插件包。保留 [2.2.6 安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.6)。
+2. 从托盘退出 Loom。核对上面的 SHA-256，运行完整安装器，选原目录覆盖安装。无需先卸载或清空插件。旧版更新若提示 `12002`，可直接使用此方法。
+3. 打开原工作区，确认 **帮助 → 关于 Loom** 为 2.2.7。预装角色应为 Ela 桌面 2.2.9、工作区扩展管理器 2.2.2 和运行日志 2.2.0。安装或更新[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 后，选择该语言并退出重开。
+4. 在首页设置切换到 **应用图标与文件夹**。先核对原有实例、启停和设置，再试[整理与组合管理](plugin-management.md#用户入口)。旧安装没有新联装凭据，仍可单独管理。请勿为了分组而卸载重装。
+5. 修复预装包可退出后重跑 2.2.7 安装器。若要回退，先另存新版数据，从托盘退出，在卸载时保留配置，再安装 2.2.6 并恢复与它对应的备份。直接覆盖降级会被阻止。
+
+[安装、升级、损坏修复与回退结果](workbench-2.2.7-release.md) · [Windows 手验步骤](workbench-2.2.7-release.md#安装后手验)
 
 ## 从 2.2.5 升级
 
-如果点击左上角 Logo 后，绳结接近填满，随后弹出 `Could not connect to GitHub. (12002)`，先在 **帮助 → 关于 Loom** 核对工作台版本。该提示来自下载请求。旧版更新器仍使用原有下载逻辑，可直接运行上面的完整安装器。
+下文记录 2.2.5 到 2.2.6 的升级。当前版本见[从 2.2.6 升级](#从-226-升级)。
+
+如果点击左上角 Logo 后，绳结接近填满，随后弹出 `Could not connect to GitHub. (12002)`，先在 **帮助 → 关于 Loom** 核对工作台版本。该提示来自下载请求。旧版更新器仍使用原有下载逻辑，可直接运行 [2.2.6 完整安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.6)。
 
 1. 保存工作，备份工作区、`%LOCALAPPDATA%\PluginWorkbench-79f2e725` 和插件单独保存的数据。保留 [2.2.5 安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.5)与原插件包。
 2. 从托盘退出 Loom，核对安装器 SHA-256，运行后选择原安装目录。无需先卸载，也无需删除工作区或扩展。
