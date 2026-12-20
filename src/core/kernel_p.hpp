@@ -13,6 +13,11 @@ struct ReplacementSelection {
     std::map<InstanceId, Instance> instances;
     std::vector<ReplacementInput> inputs;
     std::vector<InstanceId> anchors{};
+    /** @brief 只有独立订阅者会保留范围外的父节点。父树也受影响时统一重建。 */
+    bool keepsParent(const ReplacementMember& member) const
+    {
+        return member.parent.valid() && !instances.count(member.parent);
+    }
 };
 struct OwnedInstance {
     Instance instance;
@@ -49,11 +54,15 @@ struct KernelControl : std::enable_shared_from_this<KernelControl> {
     Result<void> admit(RuntimeId runtime, WorkloadId workload, std::size_t depth = 1) const;
     Result<Instance> findInstance(InstanceId id) const;
     Result<KernelOwnership> inspectOwnership() const;
+    /** @brief 仅对单一、真实、已声明的托管依赖返回提供者，无法证明时保留整树重建。 */
+    InstanceId subscriptionProvider(const Instance& instance) const;
     Result<ReplacementClosure> replacementClosure(const std::vector<RuntimeId>& requested) const;
     Result<ReplacementSelection> selectReplacement(const std::vector<RuntimeId>& requested, bool captureInputs = false,
-                                                   const std::vector<InstanceId>& anchors = {}) const;
+                                                   const std::vector<InstanceId>& anchors = {},
+                                                   bool rebindSubscriptions = false) const;
     Result<ReplacementScope> reserveReplacement(const std::vector<RuntimeId>& requested,
-                                                const std::vector<InstanceId>& anchors = {});
+                                                const std::vector<InstanceId>& anchors = {},
+                                                bool rebindSubscriptions = false);
     Result<std::vector<ReplacementScopeSnapshot>> replacements() const;
     Task<void> whenReplacementReleased(OperationId operation) const;
     /** @brief 预检与执行共用注册表视图。无任务参数时只验证定义，零值仍需核对默认组的准入。 */

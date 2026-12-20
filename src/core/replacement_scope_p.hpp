@@ -30,6 +30,8 @@ struct ReplacementScopeControl : std::enable_shared_from_this<ReplacementScopeCo
     ReplacementFailureFlag blocked;
     bool cancelled = false;
     bool releasing = false;
+    /** @brief 完整宿主计划已固定键权限；未封存的低层 Scope 保持原动态入场。 */
+    bool planSealed = false;
     std::size_t next = 0;
     CleanupReport report{true, {}};
     Promise<CleanupReport> stopped;
@@ -40,8 +42,9 @@ struct ReplacementScopeControl : std::enable_shared_from_this<ReplacementScopeCo
     std::set<RuntimeId> stagedRuntimes;
     std::set<RuntimeId> borrowedRuntimes;
     std::set<ServiceKey> stagedOutputs;
-    /** @brief 完整宿主计划已固定键权限；未封存的低层 Scope 保持原动态入场。 */
-    bool planSealed = false;
+    /** @brief 仅已审阅的更新持有订阅退役屏障，普通实例和低层替换无需保留此账目。 */
+    using SubscriptionBarriers = std::map<InstanceId, Promise<CleanupReport>>;
+    std::unique_ptr<SubscriptionBarriers> subscriptions;
     struct BindingRead {
         std::shared_ptr<BindingControl> binding;
         bool candidate = false, recovery = false;

@@ -70,10 +70,16 @@ Result<ReplacementBuilder> CoreReplacementAccess::builder(const ReplacementScope
             makeError(ErrorCode::ConfigConflict, "builder requires actual scope Kernel"));
     return control->builder();
 }
-Result<ReplacementScope> CoreReplacementAccess::reserve(Kernel& kernel, const std::vector<RuntimeId>& runtimes,
-                                                        const std::vector<InstanceId>& anchors)
+Result<ReplacementClosure> CoreReplacementAccess::reviewUpdate(const Kernel& kernel, RuntimeId runtime)
 {
-    return kernel.control_->reserveReplacement(runtimes, anchors);
+    auto selection = kernel.control_->selectReplacement({runtime}, false, {}, true);
+    if (!selection.hasValue()) return Result<ReplacementClosure>::failure(selection.error());
+    return Result<ReplacementClosure>::success(std::move(selection).value().closure);
+}
+Result<ReplacementScope> CoreReplacementAccess::reserve(Kernel& kernel, const std::vector<RuntimeId>& runtimes,
+                                                        const std::vector<InstanceId>& anchors, bool rebindSubscriptions)
+{
+    return kernel.control_->reserveReplacement(runtimes, anchors, rebindSubscriptions);
 }
 std::shared_ptr<std::atomic_bool> CoreReplacementAccess::failureSignal(const ReplacementScope& scope,
                                                                        const Kernel& kernel) noexcept

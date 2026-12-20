@@ -39,7 +39,7 @@ Result<detail::KernelOwnership> detail::KernelControl::inspectOwnership() const
 
 Result<detail::ReplacementSelection>
 detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested, bool captureInputs,
-                                         const std::vector<InstanceId>& anchors) const
+                                         const std::vector<InstanceId>& anchors, bool rebindSubscriptions) const
 {
     using Output = Result<ReplacementSelection>;
     if (!scheduler_->isCurrentThread())
@@ -110,6 +110,17 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
         }
 
     std::set<InstanceId> affected;
+    // 只允许目标服务的独立动态订阅者保留原实例。显式配置或已登记工厂仍需重建。
+    const auto canRebind = [&](const ReplacementMember& member) {
+        if (!rebindSubscriptions || member.state != InstanceState::Active ||
+            std::find(anchors.begin(), anchors.end(), member.instance) != anchors.end() ||
+            std::any_of(runtimes_.begin(), runtimes_.end(),
+                        [&](const auto& entry) { return entry.second.id() == member.runtime; }))
+            return false;
+        const auto provider = subscriptionProvider(owned.at(member.instance).instance);
+        const auto source = owned.find(provider);
+        return source != owned.end() && selected.count(source->second.member.runtime) != 0;
+    };
     std::deque<InstanceId> queue;
     for (const auto id : anchors) {
         if (!id.valid() || !owned.count(id))
@@ -125,8 +136,8 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
         const auto id = queue.front();
         queue.pop_front();
         const auto& node = owned.at(id).member;
-        // 一个子实例不能脱离仍持有它的祖先单独重建，整个实际拥有单元一起占用。
-        if (node.parent.valid() && affected.insert(node.parent).second) {
+        // 订阅者继续归原父实例管理，其他子实例不得脱离祖先单独重建。
+        if (node.parent.valid() && !canRebind(node) && affected.insert(node.parent).second) {
             if (!owned.count(node.parent))
                 return Output::failure(
                     failure(ErrorCode::ConfigConflict, "owning ancestor is not controlled", node.parent));
@@ -195,6 +206,7 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
     if (captureInputs) {
         selection.inputs.reserve(selection.closure.members.size());
         for (const auto& member : selection.closure.members) {
+            if (selection.keepsParent(member)) continue;
             auto input = owned.at(member.instance).instance.captureReplacementInput(member.parent);
             const auto definition = std::find_if(runtimes_.begin(), runtimes_.end(), [&](const auto& entry) {
                 return entry.second.id() == member.runtime;

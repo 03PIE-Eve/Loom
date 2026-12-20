@@ -119,10 +119,10 @@ Result<void> replacementOutputAccess(const std::shared_ptr<ServiceRegistryContro
 }
 
 Result<ReplacementScope> KernelControl::reserveReplacement(const std::vector<RuntimeId>& requested,
-                                                           const std::vector<InstanceId>& anchors)
+                                                           const std::vector<InstanceId>& anchors, bool rebindSubscriptions)
 {
     using Output = Result<ReplacementScope>;
-    auto selected = selectReplacement(requested, true, anchors);
+    auto selected = selectReplacement(requested, true, anchors, rebindSubscriptions);
     if (!selected.hasValue())
         return Output::failure(selected.error());
     const auto registry = services_->control_;
@@ -161,6 +161,12 @@ Result<ReplacementScope> KernelControl::reserveReplacement(const std::vector<Run
     control->kernel = shared_from_this();
     control->scheduler = scheduler_;
     control->selection = std::move(selected).value();
+    if (rebindSubscriptions) {
+        control->subscriptions = std::make_unique<ReplacementScopeControl::SubscriptionBarriers>();
+        for (const auto& member : control->selection.closure.members)
+            if (control->selection.keepsParent(member))
+                control->subscriptions->try_emplace(member.instance);
+    }
     // 所有可分配操作先在本地完成；发布四张索引及实例标记期间不调用外部代码。
     auto operations = registry->replacements;
     auto runtimes = registry->replacementRuntimes;
@@ -301,7 +307,8 @@ Result<void> ReplacementScopeControl::freeze()
         if (!inputs.hasValue())
             return inputs;
     }
-    auto latest = kernel->selectReplacement(selection.closure.runtimes, false, selection.anchors);
+    auto latest = kernel->selectReplacement(selection.closure.runtimes, false, selection.anchors,
+                                            subscriptions != nullptr);
     if (!latest.hasValue())
         return Result<void>::failure(latest.error());
     if (!sameSelection(selection, latest.value()))

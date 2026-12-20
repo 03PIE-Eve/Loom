@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**2026-12-19 更新。** [Loom 2.2.4 与 Ela 桌面 2.2.4](workbench-2.2.4-release.md)已发布。运行日志和工作区扩展管理器沿用 2.2.0，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
+**2026-12-20 更新。** [Loom 2.2.4 与 Ela 桌面 2.2.4](workbench-2.2.4-release.md)已发布。运行日志和工作区扩展管理器沿用 2.2.0，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
 **v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 并重启。图形上下文不可用时回退到 CPU。
 
@@ -9,6 +9,10 @@
 **验收进度。** 两个插件的 Windows 主线回归分别通过 221/221 和 20/20，工作台[正式候选](workbench-2.2.4-release.md)通过 26/26。请按窗口可用空间检查绳结、输入区和侧板的比例，复核状态过渡、两档磨砂、壁纸与实色模式。Windows 实机的重绘频率、跨屏显示和显存释放待[手动验收](workbench-2.2.4-release.md#安装后手验)。另外跟踪[首次打开会话的单次长间隔](start-page-v83-conversation.md#windows-录制和复测)。
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
+
+**2026-12-20 · [插件管理专项](plugin-management.md)**　[跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [验收记录](plugin-management-validation.md)。分支修复换版预告缺失与跨版本恢复误报缺包。桌面候选支持应用图标、联装后整理、15 项登记目录与按生效方式选择更新。Windows 私有演练已核对升级、修复和回退。下一步完善组合安装归属、共享使用保护与人工验收。契约 9，尚未合并或发布。
+
+**2026-12-20 · [Materials 空闲热更新试点](materials-hot-update.md)**　MAT-01 至 MAT-06 通过。[Windows 两组共 6 个阶段](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50623521480)验证同进程 DLL 换版、正式 Harness [订阅重绑](adr/0014-idle-update-subscriptions.md)、旧引用失效、审批撤回、失败回退和重开。Core 双平台各 512/512，内存检查符合原基线。正式 0.5.0 首次升级仍需重开工作台。保持契约 9，宿主和插件候选未合并或发布。
 
 ## 全局进度
 
@@ -88,7 +92,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | P2-4 | 复用 P1 文档导出，验证三种调用方、取消与提交竞争、授权失效、故障对账和可选服务退出 |
 | P2-5 | 从正式 SDK 重建同批插件，完成 A01–B06、整组升级与在线安装。撤桥保留文档与直接问答 |
 
-八个插件和桥均声明 `restartOnly`，升级后重启生效。[动态子树重建与恢复](runtime-experiments.md#m2-09-动态子树)限于隔离试验，正式 Materials 未启用在线更新。真实推理遵循现有回环端点约束，模拟模型和真实模型分开留证。
+正式发布的八个插件和桥均声明 `restartOnly`，升级后重启生效。[动态子树重建与恢复](runtime-experiments.md#m2-09-动态子树)限于隔离试验。[Materials 试点](materials-hot-update.md)已在修正后的宿主完成 0.6.0 → 0.6.1 同进程换版，正式 0.5.0 仍按旧代规则重开。真实推理遵循现有回环端点约束，模拟模型和真实模型分开留证。
 
 [契约 9 逐包记录](ai-2.2-release.md) · [契约 8 实测、PR 与摘要](ai-p2-acceptance.md) · [能力桥与回执](ai-platform-bridge.md) · [模型环境和十二组验收](ai-acceptance.md) · [配套安装](ai-plugin-installation.md)
 

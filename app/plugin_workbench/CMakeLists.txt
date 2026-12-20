@@ -45,6 +45,11 @@ foreach(runtime_target IN ITEMS plugin_runtime_platform_update plugin_runtime_in
 endforeach()
 add_dependencies(plugin_runtime_workbench plugin_runtime_platform_update)
 if(BUILD_TESTING)
+    add_executable(plugin_runtime_single_extension EXCLUDE_FROM_ALL brand.cpp
+        "${PROJECT_SOURCE_DIR}/tests/platform_update/single_extension.cpp")
+    target_link_libraries(plugin_runtime_single_extension PRIVATE plugin_runtime_external_workbench)
+    target_compile_definitions(plugin_runtime_single_extension PRIVATE PLUGIN_RUNTIME_PRODUCT_VERSION="${PROJECT_VERSION}")
+    plugin_runtime_target_defaults(plugin_runtime_single_extension)
     add_executable(plugin_runtime_soak_probe EXCLUDE_FROM_ALL "${PROJECT_SOURCE_DIR}/tests/soak/workbench.cpp")
     target_link_libraries(plugin_runtime_soak_probe PRIVATE plugin_runtime_external_workbench)
     plugin_runtime_target_defaults(plugin_runtime_soak_probe)

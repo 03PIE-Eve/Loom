@@ -2,6 +2,7 @@
  * @brief 用实际替换闭包和在途调用核验影响范围，不建立业务租约。
  */
 #include "lifecycle.hpp"
+#include "../../core/replacement_inspect_p.hpp"
 #include "diagnostics.hpp"
 #include <algorithm>
 #include <stdexcept>
@@ -43,7 +44,9 @@ Result<OperationPreview> LifecycleService::preview(const LifecycleRequest& reque
     OperationPreview result{request, std::move(state).value(), {}, false};
     result.waiting = result.before.busy;
     if (request.mode == ApplyMode::OnRestart || !result.before.runtime.valid()) return Output::success(std::move(result));
-    auto scope = kernel_->replacementClosure({result.before.runtime});
+    auto scope = request.action == Action::Update && request.mode == ApplyMode::WhenIdle
+        ? plugin_runtime::detail::CoreReplacementAccess::reviewUpdate(*kernel_, result.before.runtime)
+        : kernel_->replacementClosure({result.before.runtime});
     if (!scope.hasValue()) return Output::failure(scope.error());
     result.affected = std::move(scope).value().members;
     auto graph = kernel_->services().dependencyGraph();

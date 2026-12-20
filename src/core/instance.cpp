@@ -387,6 +387,15 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         }
     }
 
+    /** @brief 退役屏障属于本次换版，不能复用实例永久停止的回执。 */
+    void finishSubscription(const CleanupReport& report)
+    {
+        const auto claim = replacement.lock();
+        if (!claim || !claim->subscriptions || claim->state != ReplacementScopeState::Stopping) return;
+        const auto pending = claim->subscriptions->find(id);
+        if (pending != claim->subscriptions->end()) pending->second.resolve(report);
+    }
+
     /** @brief 资源清理及租约调用均静止后，释放 committed 并收敛实例目标。 */
     void finishRetire(const CleanupReport& report)
     {
@@ -421,6 +430,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             record(LifecycleKind::RolledBack);
             target.resolve(StableReport{StableOutcome::Failed, revision, epoch});
         }
+        finishSubscription(report);
     }
 
     /** @brief 子实例或本代清理未静止时保留资源，并向当前目标及后到 stop 报告。 */
@@ -434,6 +444,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         record(LifecycleKind::CleanupFailed, ErrorCode::CleanupFailed);
         target.resolve(StableReport{StableOutcome::Failed, revision, targetEpoch});
         if (stopping) stopped.resolve(report);
+        finishSubscription(report);
     }
 
     /** @brief 后登记者先释放，任何失败都保留尚未执行的所有者，不越过失败继续析构。 */
@@ -1616,8 +1627,40 @@ Task<CleanupReport> Instance::stopForReplacement(const std::shared_ptr<detail::R
 {
     if (!control_->scheduler->isCurrentThread() || control_->replacement.lock() != claim)
         return detail::queryFailure<CleanupReport>(ErrorCode::InvalidArgument, "foreign replacement stop");
-    return control_->stop();
+    if (!claim->subscriptions) return control_->stop();
+    const auto barrier = claim->subscriptions->find(control_->id);
+    if (barrier == claim->subscriptions->end()) return control_->stop();
+    if (control_->stopping || control_->retiring || control_->dirty || control_->callbackActive ||
+        control_->state != InstanceState::Active)
+        return detail::queryFailure<CleanupReport>(ErrorCode::ContextClosing, "subscription changed before retirement");
+    auto done = barrier->second.task();
+    control_->invalidate();
+    return done;
 }
+
+InstanceId detail::KernelControl::subscriptionProvider(const Instance& instance) const
+{
+    const auto& state = *instance.control_;
+    if (state.dependencies.size() != 1 || state.committed.size() != 1 || !state.declarations.empty() ||
+        !state.outputs.empty() || !state.children.empty() || state.stateContract || state.configBinding ||
+        state.stopping || state.dirty || state.retiring || state.callbackActive)
+        return {};
+    const auto& lease = state.committed.front();
+    const auto& required = state.dependencies.front();
+    if (!lease->managed || !lease->binding->managedProvider || lease->epoch != state.epoch ||
+        lease->binding->state != BindingState::Published ||
+        !matchesCommitted(lease, state.realms.resolve(required.key), required.type, services_->control_))
+        return {};
+    // 可选输出允许候选不再发布，不能将它当作承诺可重新取得的依赖。
+    const auto source = instances_.find(lease->binding->provider);
+    if (source == instances_.end()) return {};
+    const auto& root = *source->second.control_;
+    for (const auto& output : root.declarations)
+        if (output.required && matchesCommitted(lease, root.realms.resolve(output.key), output.type, services_->control_))
+            return root.id;
+    return {};
+}
+
 Task<CleanupReport> Instance::stopForShutdown() const
 {
     return control_->stop();
