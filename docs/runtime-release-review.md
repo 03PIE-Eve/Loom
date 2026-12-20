@@ -2,16 +2,22 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.5 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #136 后的复测](runtime-progress.md#合并-136-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.6 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #136 后的复测](runtime-progress.md#合并-136-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
 | 使用契约 8 插件及服务 | Loom 2.1.0、Workbench SDK 2.1.0、PluginRuntime 0.5.0、契约 8 | 使用原有插件及服务。无需替换安装目录的 DLL。 |
-| 当前 Windows 工作台安装器 | Loom 2.2.5、Workbench SDK 2.2.5、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
+| 当前 Windows 工作台安装器 | Loom 2.2.6、Workbench SDK 2.2.6、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
 
 平台安装器、三个角色、通用服务和可选 AI 套件有独立发布流程。[通用服务 0.2.0](platform-0.2-release.md)已按契约 9 发布。[契约 9 的 AI 套件和能力桥](ai-2.2-release.md)已单独发布。原有 0.1.0 服务包与[契约 8 AI 组合](ai-p2-acceptance.md)配套 2.1.0。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
 
 ## 正式 SDK 制品
+
+### Workbench SDK 2.2.6
+
+[SDK ZIP](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.6/Workbench-SDK-2.2.6-windows-x64.zip) 共 8,811,044 字节，SHA-256 为 `f983b6eb5d8d020c9bf3dcf1e322caf49283f0377a6a1ae2cfbe2833c00c903b`。与[工作台安装器](workbench-2.2.6-release.md)来自同一提交 [`3049ca22`](https://github.com/03PIE-Eve/Loom/commit/3049ca22343d180539fedaf3d01f37bf9a5fd0df2ded1aebb77a337900494ccb)。PluginRuntime SDK 保持 1.0.0，工作台契约保持 9。
+
+[发布构建](https://github.com/03PIE-Eve/Loom/actions/runs/50641540285)通过 72/72。复核 27 个导出目标、3 个 DLL 和 75 个公开头文件，`include/` 与 2.2.0 逐文件一致。[联装演练](https://github.com/03PIE-Eve/Loom/actions/runs/50641562740)将使用 Workbench SDK 2.2.0 构建的三个角色与新宿主一起验证，四组测试共通过 285 项。长稳、真实推理与独立签核继续跟踪。
 
 ### Workbench SDK 2.2.5
 

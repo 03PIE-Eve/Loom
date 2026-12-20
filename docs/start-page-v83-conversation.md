@@ -1,6 +1,6 @@
 # v83 完整概览与会话
 
-当前建议使用 [Loom 2.2.5 与 Ela 桌面 2.2.7](workbench-2.2.5-release.md) 和 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-225-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
+当前建议使用 [Loom 2.2.6 与 Ela 桌面 2.2.8](workbench-2.2.6-release.md) 和 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-226-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
 
 | 范围 | 对应实现 | 负责内容 |
 | --- | --- | --- |
@@ -23,7 +23,9 @@
 | 位置 | 触发 | 验收方法 |
 | --- | --- | --- |
 | 会话底栏右侧 | 当前会话正在工作 | 对照[生长动画](https://loom-knot-growth.lemonyjade6.chatgpt.site/)。依次生长、短暂停留、依次收回，每轮 4.24 秒，下一轮交换先后。等待确认时标记消失，背景保持展开、减速。工作恢复后标记再出现，结束、折回概览或移除会话时隐藏 |
-| 工作台左上角 | 工作台更新下载及校验 | 对照[安装进度](https://loom-knot-growth.lemonyjade6.chatgpt.site/install.html)。未知长度只显示淡色结，收到进度后跟随实际值，49% 附近换股。下载阶段最多 99%，校验成功并移交时才达到 100%。取消后复原 |
+| 工作台左上角 | 工作台更新下载及校验 | 对照[安装进度](https://loom-knot-growth.lemonyjade6.chatgpt.site/install.html)。等待下载时保留完整描边，按实际进度填充，49% 附近换股。下载阶段最多 99%，校验成功并移交时才达到 100%。超时重试时重新从描边开始 |
+
+[Ela 桌面 2.2.8](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/24) 让进度控件使用静态 Logo 的实际尺寸和中心，保留原有点击范围。切换菜单字体、主题及显示缩放后，应以当前 Logo 为准。按[工作台 2.2.6 手验步骤](workbench-2.2.6-release.md#安装后手验)复核。
 
 [Qt 侧实现及复验命令](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/v2.2.4/docs/start-page.md)记录了状态来源、绘制线程和释放次序。按原型的时间函数与轮廓复核两轮共 8,480 个时间点及 51 张遮罩。将透明度归一化到 0 至 1，单张遮罩的平均绝对误差最大约为 0.00153。使用两个辅助线程与只用渲染线程时，在 1192 × 820 与 1920 × 1080 的空闲、展开和过渡共 6 张样本逐像素一致。还在 100%、150%、200% 缩放下检查了首次打开的深色输入区、减少动效、重挂和销毁。
 

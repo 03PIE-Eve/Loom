@@ -13,7 +13,7 @@
 | Workbench | Qt 事件循环、角色装配、退出屏障、换版提交顺序 | 托盘、最小诊断窗口及角色控制。关闭桌面保留会话 |
 | 独立插件 | 桌面视图、扩展发现与审阅、日志归档、业务数据与任务 | 绑定当前代的服务与回执。原来的入口在实例退役后失效 |
 
-Loom 2.2.5 与三个配套角色使用 [PluginRuntime SDK 1.0.0](sdk-consumer.md) 和工作台契约 9。工作台提供 WorkbenchHost 2.2.5，三个预装包使用 Workbench SDK 2.2.0 构建。WorkbenchHost 是随产品配套的私有装配接口。原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
+Loom 2.2.6 与三个配套角色使用 [PluginRuntime SDK 1.0.0](sdk-consumer.md) 和工作台契约 9。工作台提供 WorkbenchHost 2.2.6，三个预装包使用 Workbench SDK 2.2.0 构建。WorkbenchHost 是随产品配套的私有装配接口。原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
 
 宿主在目录恢复前取得工作区保护，直到会话与内核关闭才释放。扩展管理器停止或重挂期间，其他进程仍不能将本工作区当作离线配置清理。默认桌面首次启动需通过安装完整性和可见性检查。成功启动后可将桌面、日志和管理器全部停用，从托盘或无托盘恢复窗口重新装配。
 
@@ -90,13 +90,17 @@ foreach ($plugin in $plugins) {
 
 下载四仓联调的 source-integration-evidence，先核对 sources.json 中的四仓提交，再查看 platform.xml 里的 host.live_update。platform.install_journal 单独模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
 
+## 2.2.6 发行验收
+
+[Windows 工作台 2.2.6](workbench-2.2.6-release.md) 使用 Ela 2.2.8、运行日志 2.2.0 和工作区扩展管理器 2.2.1。管理器负责下载和校验，桌面按校验状态展示进度，宿主接收已核验的本地安装器。旧版用户可[手动升级](windows-installer.md#从-225-升级)。
+
 ## 2.2.5 发行验收
 
 [Windows 工作台 2.2.5](workbench-2.2.5-release.md) 使用 Ela 2.2.7、运行日志 2.2.0 和工作区扩展管理器 2.2.0。[Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) 独立发布。空闲换版时保留可复用的消费者连接、撤销原提供方的旧引用，按[订阅边界](adr/0014-idle-update-subscriptions.md)重新绑定。
 
 ## 2.2.4 发行验收
 
-[2.2.4 正式安装器](workbench-2.2.4-release.md)更新工作台和 Ela 桌面至 2.2.4，运行日志和工作区扩展管理器沿用 2.2.0。已验证全新安装、从 2.2.2 升级、损坏修复和回退。使用 [v83 会话与概览](start-page-v83-conversation.md)时建议[单独更新 UI 0.14.3](ai-plugin-installation.md#在工作台-225-安装)并重启。物理显卡与跨屏待手验，长稳和真实 LLM 测试暂缓。
+[2.2.4 正式安装器](workbench-2.2.4-release.md)更新工作台和 Ela 桌面至 2.2.4，运行日志和工作区扩展管理器沿用 2.2.0。已验证全新安装、从 2.2.2 升级、损坏修复和回退。使用 [v83 会话与概览](start-page-v83-conversation.md)时建议[单独更新 UI 0.14.3](ai-plugin-installation.md#在工作台-226-安装)并重启。物理显卡与跨屏待手验，长稳和真实 LLM 测试暂缓。
 
 ## 2.2.2 发行验收
 

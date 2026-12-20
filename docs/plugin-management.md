@@ -6,6 +6,8 @@
 
 ## 当前交付
 
+[Loom 2.2.6](workbench-2.2.6-release.md) 的下载修复与标题栏尺寸调整已交付。[管理器 2.2.1 的重试范围和验证](plugin-management-validation.md#226-更新下载)包括平台安装器与插件包。组合管理、跨版本恢复状态修复和语言包改动单独跟踪。
+
 [Loom 2.2.5](workbench-2.2.5-release.md) 已交付宿主的订阅重绑，另发 [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0)。下表还包括各专项分支的进度。跨版本恢复的缺包误报及重启预告修复仍在[管理器 #10](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/10)。桌面组合入口及中文包候选单独跟踪。
 
 | 范围 | 已在分支实现和验证 | 剩余边界 |

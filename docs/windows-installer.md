@@ -1,12 +1,25 @@
 # Windows 安装包
 
-下载 [Loom 2.2.5 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.5/Loom-2.2.5-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.5/Loom-2.2.5-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
+下载 [Loom 2.2.6 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.6/Loom-2.2.6-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.6/Loom-2.2.6-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
 
 ```powershell
-Get-FileHash .\Loom-2.2.5-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Loom-2.2.6-windows-x64-setup.exe -Algorithm SHA256
 ```
 
+## 从 2.2.5 升级
+
+如果点击左上角 Logo 后，绳结接近填满，随后弹出 `Could not connect to GitHub. (12002)`，先在 **帮助 → 关于 Loom** 核对工作台版本。该提示来自下载请求。旧版更新器仍使用原有下载逻辑，可直接运行上面的完整安装器。
+
+1. 保存工作，备份工作区、`%LOCALAPPDATA%\PluginWorkbench-79f2e725` 和插件单独保存的数据。保留 [2.2.5 安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.5)与原插件包。
+2. 从托盘退出 Loom，核对安装器 SHA-256，运行后选择原安装目录。无需先卸载，也无需删除工作区或扩展。
+3. 重开原工作区，在 **帮助 → 关于 Loom** 确认 2.2.6。核对 Ela 桌面 2.2.8、工作区扩展管理器 2.2.1 和运行日志 2.2.0。保留的插件配置和工作区引用按原配置检查。
+4. 若需修复预装包，退出后重跑 2.2.6 安装器。回退时另存新版数据，卸载时选择保留配置，再安装 2.2.5 并恢复对应备份。直接覆盖降级会被阻止。
+
+后续更新发生临时超时时，最多重试两次，每次重新下载，进度从零开始。若仍超时，请检查代理和到 GitHub 发行附件的连接。参见[下载与安装验收](workbench-2.2.6-release.md)。
+
 ## 从 2.2.4 升级
+
+以下记录 2.2.4 到 2.2.5 的升级。继续升级见[从 2.2.5 升级](#从-225-升级)。
 
 1. 在托盘选择 **Quit**。备份工作区、`%LOCALAPPDATA%\PluginWorkbench-79f2e725` 和各插件单独保存的数据。保留 [2.2.4 安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.4)及原扩展包。
 2. 在原目录安装 2.2.5，重开工作区。核对工作台 2.2.5、Ela 桌面 2.2.7、运行日志及工作区扩展管理器 2.2.0，检查会话、草稿和插件启用状态。

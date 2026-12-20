@@ -93,7 +93,7 @@ Loom 的正式发行清单以 `application/vnd.plugin-runtime.platform-release+j
 
 ### 发布候选验收与草稿交接
 
-[2.2.5](workbench-2.2.5-release.md)、[2.2.4](workbench-2.2.4-release.md)、[2.2.2](workbench-2.2.2-release.md) 和[2.2.1](workbench-2.2.1-release.md)选用的预装角色包均由 Workbench SDK 2.2.0 构建。复现这些角色或 AI Contracts 3.2.0 时，按对应仓库要求使用 [2.2.0 开发包](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。安装时的契约检查和编译时的精确版本约束分别生效。
+[2.2.6](workbench-2.2.6-release.md)、[2.2.5](workbench-2.2.5-release.md)、[2.2.4](workbench-2.2.4-release.md)、[2.2.2](workbench-2.2.2-release.md) 和[2.2.1](workbench-2.2.1-release.md)选用的预装角色包均由 Workbench SDK 2.2.0 构建。复现这些角色或 AI Contracts 3.2.0 时，按对应仓库要求使用 [2.2.0 开发包](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。安装时的契约检查和编译时的精确版本约束分别生效。
 
 发布前用精确的三仓提交手动运行 `Workbench SDK artifact`。这条路径额外构建真实 Qt 镜像，检查同镜像 1,000 次启停和 64 个驻留槽的边界。装配测试在同一宿主、会话和后台实例上连续完成 100 轮日志交接、管理器退出与桌面恢复。反复启动 100 个独立进程无法验证跨轮次的资源释放。
 
