@@ -4,6 +4,7 @@
 #include "brand.hpp"
 #include "workbench.hpp"
 #include "suite_service.hpp"
+#include "suite_ui.hpp"
 #include "workspace_extension_contract.hpp"
 #include <plugin_runtime/ui/extensions.hpp>
 #include <QApplication>
@@ -52,7 +53,7 @@ template<class T> typename Task<T>::Snapshot completed(const Task<T>& task)
 }
 
 /** @brief 同一对历史 DLL 分别作为来源未知的旧安装和本版新联装，逐进程区分写权限。 */
-void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, const QDir& samples, const QString& step)
+void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, const QDir& samples, const QString& step, bool desktop)
 {
     const QStringList ids{QStringLiteral("org.loom.test.entry"), QStringLiteral("org.loom.test.member")};
     auto* suites = dynamic_cast<SuiteService*>(workbench.lifecycle());
@@ -79,11 +80,15 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
         const auto progress = std::make_shared<SuiteProgress>();
         CHECK(!settled(suites->applySuite(request, review.fingerprint + "0", progress))->hasValue());
         CHECK(progress->completed.isEmpty() && progress->current.isEmpty());
-        completed(suites->applySuite(request, review.fingerprint, progress));
-        CHECK(progress->current.isEmpty() && std::equal(review.order.cbegin(), review.order.cend(),
-              progress->completed.cbegin(), progress->completed.cend()));
+        if (desktop) {
+            test::confirm(QDir(samples.filePath("evidence")), ids, action);
+        } else {
+            completed(suites->applySuite(request, review.fingerprint, progress));
+            CHECK(progress->current.isEmpty() && std::equal(review.order.cbegin(), review.order.cend(),
+                  progress->completed.cbegin(), progress->completed.cend()));
+        }
         CHECK(!settled(suites->applySuite(request, review.fingerprint, std::make_shared<SuiteProgress>()))->hasValue());
-        std::cout << "SUITE completed=" << progress->completed.join(",").toStdString() << '\n';
+        std::cout << "SUITE path=" << (desktop ? "desktop" : "host") << " order=" << review.order.join(",").toStdString() << '\n';
     };
     if (step == "migration") {
         const SuiteRequest request{host::Action::Uninstall, ids, ids};
@@ -125,8 +130,9 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
 }
 
 /** @brief 比较目录、工作区引用和实际驻留来源。驻留记录不等于业务依赖已就绪。 */
-void run(Workbench& host, const QDir& samples, const QString& step, bool requireForecast, const QString& desktopVersion)
+void run(Workbench& host, const QDir& samples, const QString& step, const QString& mode, const QString& desktopVersion)
 {
+    const bool requireForecast = mode != "published";
     const auto work = samples.filePath(QCoreApplication::applicationName());
     CHECK(QDir().mkpath(work));
     completed(host.open(std::nullopt, work));
@@ -179,7 +185,7 @@ void run(Workbench& host, const QDir& samples, const QString& step, bool require
     };
     const auto desktop = find("org.pluginruntime.desktop");
     CHECK(desktop.builtin && desktop.current && desktop.version == desktopVersion);
-    if (step == "migration" || step.startsWith("suite-")) return verifySuite(host, *controls, samples, step);
+    if (step == "migration" || step.startsWith("suite-")) return verifySuite(host, *controls, samples, step, mode == "integrated");
     const auto previous = QStringLiteral("0.14.2");
     const auto next = QStringLiteral("0.14.3");
     if (step == "install") {
@@ -291,7 +297,7 @@ int main(int argc, char** argv)
         app.setOrganizationName("LoomTest");
         QStandardPaths::setTestModeEnabled(true);
         const auto args = app.arguments();
-        CHECK(args.size() == 6 && !args[5].isEmpty() && (args[4] == "candidate" || args[4] == "published"));
+        CHECK(args.size() == 6 && !args[5].isEmpty() && (args[4] == "candidate" || args[4] == "published" || args[4] == "integrated"));
         CHECK(QRegularExpression("^Single-[a-f0-9]{32}$").match(args[2]).hasMatch());
         app.setApplicationName(args[2]);
         app.setApplicationVersion(PLUGIN_RUNTIME_PRODUCT_VERSION);
@@ -299,7 +305,7 @@ int main(int argc, char** argv)
         CHECK(data.dirName() == args[2] && ((args[3] != "install" && args[3] != "suite-install") || !data.exists()));
         applyBrand(app, QDir(app.applicationDirPath() + "/system/branding"), QDir(data.filePath("branding")));
         Workbench host;
-        run(host, QDir(args[1]), args[3], args[4] == "candidate", args[5]);
+        run(host, QDir(args[1]), args[3], args[4], args[5]);
         completed(host.close());
         host.scheduler->close().value();
         CHECK(host.closePhase() == ClosePhase::Closed);

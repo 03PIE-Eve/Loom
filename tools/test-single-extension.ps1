@@ -120,7 +120,7 @@ try {
     Copy-Item -LiteralPath build/ela-msvc-release/bin/plugin_runtime_single_extension.exe -Destination $probe
     $desktop = @((Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json).bundles | Where-Object role -CEQ 'desktop')
     if ($desktop.Count -ne 1 -or !$desktop[0].version) { throw 'Missing desktop version.' }
-    $mode = if ($ManagerCommit) { 'candidate' } else { 'published' }
+    $mode = if ($ManagerCommit -and $DesktopCommit) { 'integrated' } elseif ($ManagerCommit) { 'candidate' } else { 'published' }
     foreach ($step in 'install','update','keep','forget','clear','language','translate','remove-language','empty') {
         Write-Host "SINGLE starting $step"
         & $probe $samples $profileName $step $mode $desktop[0].version
@@ -159,9 +159,13 @@ try {
         }
         if ($LASTEXITCODE -ne 0) { throw "Previous-version migration failed at $step." }
     }
+    # 两个角色同时指定时，通过真实菜单操作。每项记录实际确认界面与读回结果。
     $fresh = 'Single-' + [guid]::NewGuid().ToString('N')
     foreach ($step in 'suite-install','suite-disable','suite-remove','suite-empty') {
         & $probe $samples $fresh $step $mode $desktop[0].version
         if ($LASTEXITCODE -ne 0) { throw "Suite check failed at $step." }
+    }
+    if ($mode -ceq 'integrated' -and @(Get-ChildItem -Path "$samples/evidence/*.png" -File).Count -ne 6) {
+        throw 'Expected three pairs of review and completion captures.'
     }
 } finally { Pop-Location }

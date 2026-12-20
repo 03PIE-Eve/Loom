@@ -8,7 +8,7 @@ on:
         required: false
         type: string
       single-extension:
-        description: Check published single-plugin install, update, restart and uninstall in an isolated profile
+        description: Verify single packages, previous profiles and native suites. Supply both role commits to exercise the desktop menu.
         type: boolean
         default: false
       manager-commit:
@@ -289,6 +289,16 @@ jobs:
           Import-Module (Join-Path $env:SDK_VS_ROOT 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $env:SDK_VS_ROOT -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
           .\tools\test-single-extension.ps1 -ManagerCommit "$env:MANAGER_COMMIT" -DesktopCommit "$env:DESKTOP_COMMIT"
+
+      - name: Keep isolated package test reports and fixture dialogs
+        if: always() && inputs.single-extension && (inputs.manager-commit || inputs.desktop-commit)
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: single-extension-evidence
+          path: |
+            build/single-extension/*/*.xml
+            build/single-extension/*/samples/evidence/*.png
+          if-no-files-found: warn
 
       - name: Check out Loom-Runtime-Logs for source integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
