@@ -81,6 +81,8 @@
 ## 独立验证
 
 - **L1 · 工作台长稳。** [2.1.0 连续运行 24 小时](mk-implementation.md#210-发布后补验)仍待单独留证。短时重挂和多进程测试不能替代连续运行。
-- **H1 · Materials 换版。** 本批原生包均声明 `restartOnly`、`stateTransfer=false`。Materials 已验证相同镜像下的停用、重挂与授权失效。跨镜像在线替换仍需实际根所有者通过 `IReplacementOwner` 验证候选和恢复子树，覆盖 A → B、C 激活失败恢复 B、忙时停止和超时。缺少恢复计划时要在[预检](../src/replacement/preflight.cpp)拒绝。
+- **H1 · Materials 换版。** 契约 8 这批原生包均声明 `restartOnly`、`stateTransfer=false`。Materials 已验证相同镜像下的停用、重挂与授权失效。按当时的子树方案，跨镜像在线替换需要实际根所有者通过 `IReplacementOwner` 验证候选和恢复子树，覆盖 A → B、C 激活失败恢复 B、忙时停止和超时。缺少恢复计划时要在[预检](../src/replacement/preflight.cpp)拒绝。
+
+契约 9 的 [Materials 0.6.0](materials-hot-update.md#正式版验收) 改由根实例直接发布服务。Loom 2.2.5 的同进程换版、旧引用失效、激活失败恢复与重开已通过 Windows 验收。原动态子树的迁移方案仍属[独立试验](runtime-experiments.md#m2-09-动态子树)。
 
 [拆分记录](ai-plugin-split.md)与[旧版实测](ai-1.1.0.md)保留用于回归选例。[后续扩展](ai05-extension-backlog.md)单独立项。

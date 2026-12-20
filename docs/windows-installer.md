@@ -1,12 +1,22 @@
 # Windows 安装包
 
-下载 [Loom 2.2.4 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.4/Loom-2.2.4-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.4/Loom-2.2.4-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
+下载 [Loom 2.2.5 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.5/Loom-2.2.5-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.5/Loom-2.2.5-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
 
 ```powershell
-Get-FileHash .\Loom-2.2.4-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Loom-2.2.5-windows-x64-setup.exe -Algorithm SHA256
 ```
 
+## 从 2.2.4 升级
+
+1. 在托盘选择 **Quit**。备份工作区、`%LOCALAPPDATA%\PluginWorkbench-79f2e725` 和各插件单独保存的数据。保留 [2.2.4 安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.4)及原扩展包。
+2. 在原目录安装 2.2.5，重开工作区。核对工作台 2.2.5、Ela 桌面 2.2.7、运行日志及工作区扩展管理器 2.2.0，检查会话、草稿和插件启用状态。
+3. 需要资料工具时，另行安装 [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0)。若 0.5.0 已加载，请再退出并重开一次，核对实际运行版本。后续兼容版本支持[空闲时热更新](workbench-2.2.5-release.md#安装后手验)。
+4. 建议直接更新扩展。管理器 2.2.0 若在保留引用卸载后、同一进程恢复另一版本时同时提示缺包和待重启，请先退出并重开工作台。仍提示缺包时检查文件和日志，避免误删数据。[已知问题](plugin-management-validation.md#225-发行复核)
+5. 预装包损坏时退出并重跑 2.2.5 安装器。如需回退，先另存新版数据，卸载时保留配置，装回 2.2.4 及原插件，然后恢复对应版本的备份并重开工作区。不要让旧版直接打开新版数据。[恢复验收](workbench-2.2.5-release.md#安装与恢复)
+
 ## 从 2.2.2 升级
+
+本节记录 2.2.2 升到 2.2.4 的步骤。继续升级见[从 2.2.4 升级](#从-224-升级)。
 
 若已独立更新 Ela 2.2.3 后发现 AI 扩展无法重开，请安装完整的工作台 2.2.4。先保留插件及配置，重开原工作区核对扩展状态。[错误 126 的处置](ai-plugin-installation.md#windows-重启后出现错误-126)
 

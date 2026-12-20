@@ -4,6 +4,17 @@
 
 本次核对工作台契约 9。Windows 实包测试使用干净的临时档案。所有重启均指退出并重开工作台。未启动模型服务，未执行正式长稳，未操作用户的安装目录。
 
+## 2.2.5 发行复核
+
+[正式安装器与配套包](workbench-2.2.5-release.md)使用 Ela 2.2.7、运行日志与工作区扩展管理器 2.2.0。正式版与对照版结果分开记录，保留下方 2.2.4 基线。
+
+- 将[原始清单](#现有可选包)中的 Materials 0.5.0 换为 [0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0)，归档 SHA-256 为 `b41b9ac03fadd9cb77ff1de7a1c1e4c53d54641358144a738ce4093d4ac65053`。核对最新正式附件、包内 DLL 摘要和契约，再用 2.2.5 的 `readPresentation` 与 `installedUpdateMode` 验证。14 个可选原生包中，8 个为 `restartOnly`、5 个为 `recreate`，仅 Materials 声明 `replaceWhenIdle`。
+- 0.5.0 与 0.6.0 之间双向切换均返回 `OnRestart`。为 0.6.0 构造版本递增、DLL 不同、其余声明不变的测试清单时，判定为 `WhenIdle`。仅改新包声明无法让其余 13 个已驻留的旧包热更新。以上属于清单判定。[Windows DLL 实测](materials-hot-update.md#正式版验收)使用 0.6.0 正式包和两个隔离后继包。
+- **正式管理器的扩展场景未通过。** [2.2.5 补充单包测试](https://github.com/03PIE-Eve/Loom/actions/runs/50629272643)使用 UI 0.14.2 和 0.14.3。直接更新时状态为 `pending=1 missing=0`。卸载保留工作区引用，同一进程装入另一版本后，清单报 `pending=1 missing=1`。本轮停在第二阶段。[2.2.4 历史测试](https://github.com/03PIE-Eve/Loom/actions/runs/50612804832)使用相同的测试代码，27 条 `SINGLE` 输出逐条一致。预览仍可能未预告重启。
+- 管理器 2.2.0 将已卸载的旧工厂不可用也计为缺包。**优先直接更新**。若已恢复且同时收到缺包和待重启提示，先从托盘退出并重开，核对实际版本。若重开仍缺包，请检查文件与日志，勿直接清除数据。
+- [重开诊断](https://github.com/03PIE-Eve/Loom/actions/runs/50630801468)只让诊断脚本在报错后继续用同一档案执行后续进程，保留全部原断言和失败状态。重开后读回 `inventory=0.14.3 resident=0.14.3 instances=1 pending=0 missing=0`。其余七个阶段全部通过。诊断合计 8/9，`update` 仍为失败。
+- [管理器单变量对照](https://github.com/03PIE-Eve/Loom/actions/runs/50630506572)保持工作台与桌面不变，单独替换成 [#10](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/10) 的 `19365e9`。九个进程阶段全部通过，覆盖 UI 更新与卸载、中文包 1.0.0 和 1.0.3 的切换与清理。对照版未随 2.2.5 发布。
+
 ## Windows 正式包与候选对照
 
 Loom 2.2.4、Ela 2.2.7、Runtime Logs 2.2.0，比较 Workspace Extensions 2.2.0 与候选管理器。使用同一组已核验的归档，分别创建独立档案。每一行均通过管理器和工作台读回，AI UI 的驻留版本另由输出源核对。
@@ -61,7 +72,7 @@ Loom 2.2.4、Ela 2.2.7、Runtime Logs 2.2.0，比较 Workspace Extensions 2.2.0 
 
 ## 现有可选包
 
-本表是验收时的归档快照。用发布资产摘要核对包，对照 `package.json`、原生包 `module.json`、登记的模块和插件身份。表格链接到当时的具体版本，摘要取整个 `.pluginpkg`。实际发现入口由[桌面登记清单](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/e3ba758966c2d6f4feb9c56da4af4d53a74c2648/extension-catalog.json)维护。
+本表保留 0.6.0 发布前的基线，供复核首次迁移和历史对照。用发布资产摘要核对包，对照 `package.json`、原生包 `module.json`、登记的模块和插件身份。表格链接到当时的具体版本，摘要取整个 `.pluginpkg`。实际发现入口由[桌面登记清单](https://github.com/03PIE-Eve/Loom-Desktop-Ela/blob/e3ba758966c2d6f4feb9c56da4af4d53a74c2648/extension-catalog.json)维护。
 
 | 模块 | 发行包 | 声明 | 入口 | SHA-256 |
 | --- | --- | --- | --- | --- |
@@ -81,7 +92,7 @@ Loom 2.2.4、Ela 2.2.7、Runtime Logs 2.2.0，比较 Workspace Extensions 2.2.0 
 | org.loom.platform.storage | [0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | `recreate` | 本地导入 | `71df0c7bc9c78339655a43e822259b09a34b8dd0ad21acd8927b9a2e838d89fa` |
 | org.loom.platform.task | [0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | `recreate` | 本地导入 | `33a2e81b537bdfe39b3732659c6669e80359726d1a19b6a69db7d8398d9428fe` |
 
-9 个 AI 相关原生包为 `restartOnly`，5 个平台服务为 `recreate`。后者允许重建实例。两者在已有不同驻留镜像时都不能仅靠重建完成 DLL 热替换。现有发行样本没有 `replaceWhenIdle` 原生包。此判断来自声明与宿主规划实现，实际换版对照限于前文的 AI UI、语言包和另列的测试插件。
+这批基线中，9 个 AI 相关原生包为 `restartOnly`，5 个平台服务为 `recreate`。后者允许重建实例。两者在已有不同驻留镜像时都不能仅靠重建完成 DLL 热替换。这批样本没有 `replaceWhenIdle` 原生包。此判断来自声明与宿主规划实现，实际换版对照限于前文的 AI UI、语言包和另列的测试插件。
 
 LLM 声明 UI 和 Session 必需、Compaction 可选。Agent 声明 Harness 必需。依赖由原入口按版本范围审阅。可选项、用户整理和已有安装记录不能证明删除权限。平台服务位于同一多包发布中，缺少可供当前在线流程核验的单模块发行描述，保留本地导入。
 
@@ -114,7 +125,7 @@ LLM 声明 UI 和 Session 必需、Compaction 可选。Agent 声明 Harness 必�
 - Linux Qt 5.15.2 使用 [Contracts 3.2.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/tree/3f30adb71339e13ea187e347de3cace7087556d8)，直接编译正式版服务源码和[现有契约测试](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/blob/76cf85e6f505f0b55e21278cbe75daa8b64ed421/tests/material_test.cpp)。验证合法读取、摘要不符、取消、旧引用失效和重新挂载。
 - 独立 Core 夹具用同一份激活实现构造不同运行时定义。受影响的三个实例为根、发布服务的子实例和测试消费者。分别执行新代提交、候选激活失败后恢复。检查隔离发布、旧绑定失效、新代标识、读回内容与引用、停止静止和作用域释放。两个测试均通过。
 - 上述两项仅验证 Core 及插件代码。随后用 [Materials #7](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/7) 和 [Loom #147](https://github.com/03PIE-Eve/Loom/pull/147) 验收真实 Windows DLL。原宿主因动态子树预检拒绝正式 Harness 场景。保留独立的订阅子实例后，影响范围由 15 个实例降至 3 个，直接组与 Harness 组均通过首次迁移、同进程换版及故障恢复、重开共 6 个阶段。
-- [MAT-01 至 MAT-06 回执与复现](materials-hot-update.md)单列候选版本、实际 DLL 摘要及安装与在用版本。试点未发布，未改变上表的正式包统计。
+- [MAT-01 至 MAT-06 回执与复现](materials-hot-update.md)单列候选版本、实际 DLL 摘要及安装与在用版本。0.6.0 发布后的统计见[本轮复核](#225-发行复核)。
 
 ## 复验入口
 

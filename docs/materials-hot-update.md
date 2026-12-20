@@ -4,7 +4,31 @@
 
 ## 合并与交付
 
-[宿主 #147](https://github.com/03PIE-Eve/Loom/pull/147) 先并入 [880d386](https://github.com/03PIE-Eve/Loom/commit/880d3861cb8ba9f922310778b1754395612d9af5f2967aab4c35182caaf4ac25)，随后 [插件 #7](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/7) 并入 [b5e7fc5](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/commit/b5e7fc5980077a67c7d8f4bf5a6fcfb52a47b60b)。两次合并的文件树与各自通过验收的分支相同。下文记录试点，发行包须另行核验。安装器使用已发布的三个角色，Materials 单独分发。
+[宿主 #147](https://github.com/03PIE-Eve/Loom/pull/147) 先并入 [880d386](https://github.com/03PIE-Eve/Loom/commit/880d3861cb8ba9f922310778b1754395612d9af5f2967aab4c35182caaf4ac25)，随后 [插件 #7](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/7) 并入 [b5e7fc5](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/commit/b5e7fc5980077a67c7d8f4bf5a6fcfb52a47b60b)。两次合并的文件树与各自通过验收的分支相同。两个功能 PR 之后，由 [Loom #148](https://github.com/03PIE-Eve/Loom/pull/148) 更新版本，[Materials #8](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/8) 固定宿主并准备正式包。安装器使用已发布的三个角色，Materials 单独分发。
+
+### 正式版验收
+
+[工作台 2.2.5](workbench-2.2.5-release.md) 和 [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) 已发布。先升级工作台。若 0.5.0 已在运行，装完 0.6.0 后请完全退出并重开工作台。管理器 2.2.0 可能到提交后才显示待重开。从 0.6.0 开始，后续兼容的独立更新才可在空闲时生效。
+
+[Windows 主线记录](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50628893437) 固定 [Loom `ac8dfd47`](https://github.com/03PIE-Eve/Loom/commit/ac8dfd4738cbf77a93f6891c4bdae167f584cf8d4e9c9821359bce836ba45a74) 与 [Materials `6aa7c255`](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/commit/6aa7c2557097416cd2c994c446f765d6aabdffe3)。两组各通过 `migrate`、`live`、`reopen`。仅 `live` 内的切换和失败恢复使用同一个进程。
+
+| 消费者 | 三阶段 PID | 同一进程内的服务实例，按初始、换版、恢复排列 |
+| --- | --- | --- |
+| 直接读取 | 1516、7040、1720 | 4 → 6 → 10 |
+| Harness 0.18.0 | 7728、5168、7312 | 4 → 20 → 24 |
+
+Harness 的资料连接 `19` 和父实例 `13` 保持不变，订阅代次从 1 经 2 到 3。新代接手后旧引用与迟到审批均失效。0.6.2 激活失败时恢复 0.6.1 的 DLL，以新实例和新服务引用重新提供读取。重开后仍能重新授权并读取。资料所有者使用临时内存快照。
+
+| 正式构建与测试输入 | SHA-256 |
+| --- | --- |
+| [0.6.0 正式包](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/download/v0.6.0/loom_ai_tool_materials.pluginpkg) | `b41b9ac03fadd9cb77ff1de7a1c1e4c53d54641358144a738ce4093d4ac65053` |
+| 0.6.0 实载 DLL | `b86961d5c4c373549f1d7956e27da6e8627bbe258b0e987b03e801aecd3aa2a7` |
+| 0.6.1 换版测试包 | `2eaa5ace34da95551aab789cf9bec9ba296ca52a2798224ca3b32c9a69b43025` |
+| 0.6.2 激活失败测试包 | `cf94a779050abc77a1ec77a75975432e643f223738ae5cea5d8ec535a8d5432e` |
+| `materials-evidence` 归档 | `c378f8fe279b9bba9f3cafdea40762f6640b6b942a7f01c6f38800ed442fa678` |
+| `plugin-release-assets` 归档 | `f8835771ad5e8c9f1e3c4d4b2787294ed0aeb9a7205e5e71865272910d0978cc` |
+
+用两个归档比对版本、进程、实际模块、连接、审批与恢复回执。12 组刻意改错的记录均被拒绝。只发布 0.6.0。0.6.1 和 0.6.2 限于本轮隔离测试。下文的旧提交、摘要、PID 和断言统计保留为试点历史。
 
 ## 目标与约束
 
@@ -33,7 +57,7 @@
 
 ## 验收结果
 
-2026-12-20，[Windows x64 终验](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50623521480)通过两组各三个阶段。每组用独立临时档案运行 `migrate`、`live`、`reopen`。仅在 `live` 内判断同进程换版。两组均使用真实 Windows DLL 和工作台管理器。第二组增加正式 Harness 0.18.0。资料所有者由测试程序提供，使用内存快照，没有接入实际 Session 或调用模型。
+2026-12-20，[试点分支 Windows x64 终验](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50623521480)通过两组各三个阶段。每组用独立临时档案运行 `migrate`、`live`、`reopen`。仅在 `live` 内判断同进程换版。两组均使用真实 Windows DLL 和工作台管理器。第二组增加正式 Harness 0.18.0。资料所有者由测试程序提供，使用内存快照，没有接入实际 Session 或调用模型。
 
 | 项目 | 结论 | 验收记录 |
 | --- | --- | --- |
@@ -48,7 +72,7 @@
 
 ## 版本和复验
 
-- 固定 [Loom 06bdaaf](https://github.com/03PIE-Eve/Loom/commit/06bdaafa13a2c659b44c9152df6d13ce6aabb823f1f40782e231cf2e708a86d7) 与 [Materials 224d8f2](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/commit/224d8f2fa37bea0d5770a2928df0445731d64e1c)。`build.json` 的 `4cc858b` 是 PR 工作流生成的临时合并提交，文件树与插件分支一致。
+- **试点分支**固定 [Loom 06bdaaf](https://github.com/03PIE-Eve/Loom/commit/06bdaafa13a2c659b44c9152df6d13ce6aabb823f1f40782e231cf2e708a86d7) 与 [Materials 224d8f2](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/commit/224d8f2fa37bea0d5770a2928df0445731d64e1c)。`build.json` 的 `4cc858b` 是 PR 工作流生成的临时合并提交，文件树与插件分支一致。
 - Windows Server 2022，MSVC 14.44.35207，Qt 5.15.2。预装角色为 Ela 2.2.7、Run Logs 2.2.0 和 Workspace Extensions 2.2.0。版本与包摘要见 `roles.json`。
 - 下面的 SHA-256 仅对应本轮产物。重建时按同一轮清单、运行文件和恢复回执核对，不能混用不同轮次的文件。
 
