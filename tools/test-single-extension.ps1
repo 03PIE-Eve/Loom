@@ -10,7 +10,7 @@
 使用该角色声明的 SDK 编译，并在本轮独立目录内替代默认管理器，额外断言重启预告。
 .PARAMETER DesktopCommit
 可选的桌面完整提交号。预先检出到 build/peers/Loom-Desktop-Ela。使用同一份 SDK 构建、
-测试并替换隔离目录中的桌面，用于验证桌面和管理器同时安装的情况。
+测试并替换隔离目录中的桌面。完整验收后再重复偏好关闭、外部编辑和文件占用检查。
 .OUTPUTS
 打印每次启动的安装版本、驻留版本、缺包和下次生效状态。
 #>
@@ -76,6 +76,14 @@ if ($ManagerCommit -or $DesktopCommit) {
                 cmake --preset $preset "-DWorkbenchHost_DIR=$sdk/lib/cmake/WorkbenchHost" "-DPluginRuntime_DIR=$sdk/lib/cmake/PluginRuntime"
                 cmake --build --preset $preset
                 ctest --preset $preset --no-tests=error --output-on-failure --output-junit (Join-Path $test "$key.xml")
+                if ($key -ceq 'desktop') {
+                    # 文件夹与卡片布局共用偏好文件。每项重复 10 次，首个失败直接阻断验收。
+                    $cases = '^ui\.optimization_(roundtrip|user_settings_file|transient_settings_lock|locked)$'
+                    $result = Join-Path $test 'desktop-settings-repeat.xml'
+                    ctest --preset $preset -R $cases --repeat until-fail:10 --no-tests=error --output-on-failure --output-junit $result
+                    $report = [xml](Get-Content -LiteralPath $result -Raw)
+                    if (@($report.testsuite.testcase).Count -ne 4) { throw 'Incomplete Windows settings coverage.' }
+                }
             } finally { Pop-Location }
             $package = Join-Path $source "build/$preset/bin/system/packages/$($role.archive)"
             Copy-Item -LiteralPath $package -Destination (Join-Path $candidate $role.archive) -Force
