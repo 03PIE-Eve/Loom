@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**Windows 更新超时修复。** 工作台 2.2.6 计划随附[工作区扩展管理器 2.2.1](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/11)。验收包括只差最后一字节时触发 WinHTTP 12002、重试后校验、取消与失败不提交、从正式版 2.2.5 升级及回退。工作台契约保持 9。
+**Windows 更新超时修复。** 工作台 2.2.6 计划随附[工作区扩展管理器 2.2.1](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/11) 和 [Ela 桌面 2.2.8](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/24)。标题栏安装进度与静态 Logo 同尺寸、同中心。验收包括只差最后一字节时触发 WinHTTP 12002、重试后校验、取消与失败不提交、从正式版 2.2.5 升级及回退。工作台契约保持 9。
 
 **2026-12-20 更新。** [Loom 2.2.5 与 Ela 桌面 2.2.7](workbench-2.2.5-release.md)已发布。运行日志和工作区扩展管理器沿用 2.2.0，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
