@@ -89,7 +89,10 @@ Result<void> ReplacementOperationControl::prepare(ReplacementRequest request)
             return Result<void>::failure(owners.error());
         anchors.insert(anchors.end(), owners.value().begin(), owners.value().end());
     }
-    auto reserved = CoreReplacementAccess::reserve(*host.kernel, requested, anchors);
+    // 只有工作台已审阅的单包更新采用订阅者重绑。显式重建协议始终接收完整子树。
+    const bool reviewed = host.confirmedMembers && host.configurations.size() == 1 &&
+                          host.definitions.size() == 1 && host.owners.empty();
+    auto reserved = CoreReplacementAccess::reserve(*host.kernel, requested, anchors, reviewed);
     if (!reserved.hasValue())
         return Result<void>::failure(reserved.error());
     work.scope = std::make_shared<ReplacementScope>(std::move(reserved).value());

@@ -21,4 +21,6 @@
 
 ## 当前状态
 
-已完成方案设计，逐项结果随验证更新。当前正式版本 0.5.0 仍使用 `restartOnly`。只有两代均满足宿主准入条件的增量更新才可空闲切换。
+- MAT-01 的根实例已经直接发布端口。首轮 Windows [离线测试与发行构建](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50619749450)通过，0.6.0 为候选。失败夹具与 B 都处于独立测试目标。
+- MAT-04 在 Core 复现了嵌套订阅把父树和旁支纳入重建的问题。按 [ADR 0014](adr/0014-idle-update-subscriptions.md) 对可安全撤销的订阅仅退役旧激活。Linux `host.subscription` 覆盖提交、恢复、取消、真实清理屏障和两个整树对照。Core Debug 512/512 通过。宿主不引入 AI 服务依赖。
+- 实包端到端验证进行中。正式版本 0.5.0 仍使用 `restartOnly`。只有两代均满足宿主准入条件的增量更新才可空闲切换。

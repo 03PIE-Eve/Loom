@@ -86,6 +86,8 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     std::atomic_bool notificationBlocked{false};
     Promise<void> ready;
     Promise<CleanupReport> stopped;
+    // 换版只结束订阅者当前的激活，实例本身仍由父节点管理。
+    std::unique_ptr<Promise<CleanupReport>> subscriptionRetired;
     Epoch epoch = 0;
     Epoch targetEpoch = 0;
     ConfigRevision revision = 1;
@@ -421,6 +423,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
             record(LifecycleKind::RolledBack);
             target.resolve(StableReport{StableOutcome::Failed, revision, epoch});
         }
+        if (auto pending = std::move(subscriptionRetired)) pending->resolve(report);
     }
 
     /** @brief 子实例或本代清理未静止时保留资源，并向当前目标及后到 stop 报告。 */
@@ -434,6 +437,7 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
         record(LifecycleKind::CleanupFailed, ErrorCode::CleanupFailed);
         target.resolve(StableReport{StableOutcome::Failed, revision, targetEpoch});
         if (stopping) stopped.resolve(report);
+        if (auto pending = std::move(subscriptionRetired)) pending->resolve(report);
     }
 
     /** @brief 后登记者先释放，任何失败都保留尚未执行的所有者，不越过失败继续析构。 */
@@ -1616,8 +1620,32 @@ Task<CleanupReport> Instance::stopForReplacement(const std::shared_ptr<detail::R
 {
     if (!control_->scheduler->isCurrentThread() || control_->replacement.lock() != claim)
         return detail::queryFailure<CleanupReport>(ErrorCode::InvalidArgument, "foreign replacement stop");
-    return control_->stop();
+    if (!claim->selection.subscriptions.count(control_->id)) return control_->stop();
+    if (control_->stopping || control_->retiring || control_->dirty || control_->callbackActive ||
+        control_->state != InstanceState::Active)
+        return detail::queryFailure<CleanupReport>(ErrorCode::ContextClosing, "subscription changed before retirement");
+    control_->subscriptionRetired = std::make_unique<Promise<CleanupReport>>();
+    auto done = control_->subscriptionRetired->task();
+    control_->invalidate();
+    return done;
 }
+
+InstanceId detail::KernelControl::subscriptionProvider(const Instance& instance) const
+{
+    const auto& state = *instance.control_;
+    if (state.dependencies.size() != 1 || state.committed.size() != 1 || !state.declarations.empty() ||
+        !state.outputs.empty() || !state.children.empty() || state.stateContract || state.configBinding ||
+        state.stopping || state.dirty || state.retiring || state.callbackActive)
+        return {};
+    const auto& lease = state.committed.front();
+    const auto& required = state.dependencies.front();
+    if (!lease->managed || !lease->binding->managedProvider || lease->epoch != state.epoch ||
+        lease->binding->state != BindingState::Published ||
+        !matchesCommitted(lease, state.realms.resolve(required.key), required.type, services_->control_))
+        return {};
+    return lease->binding->provider;
+}
+
 Task<CleanupReport> Instance::stopForShutdown() const
 {
     return control_->stop();

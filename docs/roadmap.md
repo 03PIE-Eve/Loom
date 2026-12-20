@@ -12,7 +12,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 **2026-12-20 · [插件管理专项](plugin-management.md)**　[跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [验收记录](plugin-management-validation.md)。分支修复换版预告缺失与跨版本恢复误报缺包。桌面候选支持应用图标、联装后整理、15 项登记目录与按生效方式选择更新。Windows 私有演练已核对升级、修复和回退。下一步完善组合安装归属、共享使用保护与人工验收。契约 9，尚未合并或发布。
 
-**2026-12-20 · [Materials 空闲热更新试点](materials-hot-update.md)**　按 MAT-01 至 MAT-06 核对真实 Windows DLL 换版、Harness 消费者、旧引用和回退。正式 0.5.0 首次迁移仍需重开工作台。契约 9，未发布。
+**2026-12-20 · [Materials 空闲热更新试点](materials-hot-update.md)**　已完成根服务改造与[动态订阅重绑](adr/0014-idle-update-subscriptions.md)的内核验证。Windows DLL、Harness 消费者、旧引用和回退正在验收。正式 0.5.0 首次迁移仍需重开工作台。契约 9，未发布。
 
 ## 全局进度
 

@@ -25,7 +25,8 @@ Task<CleanupReport> failedStop(ErrorInfo error)
 }
 bool sameSelection(const ReplacementSelection& a, const ReplacementSelection& b)
 {
-    if (a.closure.stopOrder != b.closure.stopOrder || a.closure.runtimes != b.closure.runtimes ||
+    if (a.subscriptions != b.subscriptions || a.closure.stopOrder != b.closure.stopOrder ||
+        a.closure.runtimes != b.closure.runtimes ||
         a.outputs.size() != b.outputs.size() || a.closure.members.size() != b.closure.members.size())
         return false;
     for (std::size_t i = 0; i != a.outputs.size(); ++i)
@@ -119,10 +120,10 @@ Result<void> replacementOutputAccess(const std::shared_ptr<ServiceRegistryContro
 }
 
 Result<ReplacementScope> KernelControl::reserveReplacement(const std::vector<RuntimeId>& requested,
-                                                           const std::vector<InstanceId>& anchors)
+                                                           const std::vector<InstanceId>& anchors, bool rebindSubscriptions)
 {
     using Output = Result<ReplacementScope>;
-    auto selected = selectReplacement(requested, true, anchors);
+    auto selected = selectReplacement(requested, true, anchors, rebindSubscriptions);
     if (!selected.hasValue())
         return Output::failure(selected.error());
     const auto registry = services_->control_;
@@ -301,7 +302,8 @@ Result<void> ReplacementScopeControl::freeze()
         if (!inputs.hasValue())
             return inputs;
     }
-    auto latest = kernel->selectReplacement(selection.closure.runtimes, false, selection.anchors);
+    auto latest = kernel->selectReplacement(selection.closure.runtimes, false, selection.anchors,
+                                            selection.rebindSubscriptions);
     if (!latest.hasValue())
         return Result<void>::failure(latest.error());
     if (!sameSelection(selection, latest.value()))

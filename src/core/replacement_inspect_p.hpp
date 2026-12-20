@@ -66,8 +66,11 @@ struct CoreReplacementAccess {
     static Result<ReplacementBuilder> builder(const ReplacementScope&, const Kernel&);
     static Result<void> statePlan(const ReplacementScope&, const Kernel&, std::vector<StateConstruction>,
                                   std::shared_ptr<StateBudget>, bool required);
+    /** @brief 工作台审阅与实际占用共用叶订阅判定。公开的低层闭包仍要求完整重建。 */
+    static Result<ReplacementClosure> reviewUpdate(const Kernel&, RuntimeId);
     /** @brief 宿主逻辑条目选择实际祖先；Core 从唯一真实图核对并原子占用，不把编号当作来源。 */
-    static Result<ReplacementScope> reserve(Kernel&, const std::vector<RuntimeId>&, const std::vector<InstanceId>&);
+    static Result<ReplacementScope> reserve(Kernel&, const std::vector<RuntimeId>&, const std::vector<InstanceId>&,
+                                            bool rebindSubscriptions = false);
     static std::shared_ptr<std::atomic_bool> failureSignal(const ReplacementScope&, const Kernel&) noexcept;
     static void retainFailure(const ReplacementScope&) noexcept;
     static Result<OriginalReplacementView> original(const ReplacementScope&, const Kernel&);

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <plugin_runtime/kernel.hpp>
 #include <map>
+#include <set>
 
 namespace plugin_runtime::detail {
 struct ReplacementSelection {
@@ -13,6 +14,9 @@ struct ReplacementSelection {
     std::map<InstanceId, Instance> instances;
     std::vector<ReplacementInput> inputs;
     std::vector<InstanceId> anchors{};
+    /** @brief 仍受父实例管理的叶订阅者。占用并退役旧激活，不重建实例本身。 */
+    std::set<InstanceId> subscriptions{};
+    bool rebindSubscriptions = false;
 };
 struct OwnedInstance {
     Instance instance;
@@ -49,11 +53,15 @@ struct KernelControl : std::enable_shared_from_this<KernelControl> {
     Result<void> admit(RuntimeId runtime, WorkloadId workload, std::size_t depth = 1) const;
     Result<Instance> findInstance(InstanceId id) const;
     Result<KernelOwnership> inspectOwnership() const;
+    /** @brief 仅对单一、真实、已声明的托管依赖返回提供者，无法证明时保留整树重建。 */
+    InstanceId subscriptionProvider(const Instance& instance) const;
     Result<ReplacementClosure> replacementClosure(const std::vector<RuntimeId>& requested) const;
     Result<ReplacementSelection> selectReplacement(const std::vector<RuntimeId>& requested, bool captureInputs = false,
-                                                   const std::vector<InstanceId>& anchors = {}) const;
+                                                   const std::vector<InstanceId>& anchors = {},
+                                                   bool rebindSubscriptions = false) const;
     Result<ReplacementScope> reserveReplacement(const std::vector<RuntimeId>& requested,
-                                                const std::vector<InstanceId>& anchors = {});
+                                                const std::vector<InstanceId>& anchors = {},
+                                                bool rebindSubscriptions = false);
     Result<std::vector<ReplacementScopeSnapshot>> replacements() const;
     Task<void> whenReplacementReleased(OperationId operation) const;
     /** @brief 预检与执行共用注册表视图。无任务参数时只验证定义，零值仍需核对默认组的准入。 */
