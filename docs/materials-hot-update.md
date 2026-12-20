@@ -19,14 +19,47 @@
 | MAT-05 回退 | 提交有效但激活失败的隔离候选。检查失败阶段、恢复范围、旧服务引用与工作区 | 失败候选没有成为对外可用版本。B 的有效实例和消费者恢复，读回结果正确，重开仍为 B，不遗留待生效项 |
 | MAT-06 复验 | 固定源码、三个预装角色、正式插件和工具链版本。将构建、测试、运行证据与文档交叉核对 | 留存可复验命令、版本、失败记录、进程与摘要。区分模拟资料所有者和真实消费者。不得将试点包列为已发布版本 |
 
-## 试点过程
+## 对照和修正
 
 - [插件 #7](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/7) 的根实例直接发布端口。A 取自同轮 `plugin-release-assets`。失败夹具与 B 都是独立测试目标。0.5.0、Harness 0.18.0 和三个预装角色使用正式包。0.6.0、0.6.1 和 0.6.2 都未发布。
 - [原宿主对照](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50621561924)中，直接消费者在 PID 3108 完成 A → B、恢复和重开。装入正式 Harness 后，工作台把 15 个实例纳入替换，包含另一棵父树和不相关的动态子实例。没有完整的拥有者重建协议，宿主在预检中拒绝更新。该轮按失败留证。
 - 按 [ADR 0014](adr/0014-idle-update-subscriptions.md) 只退役独立订阅者的激活。`host.subscription` 检查审阅重算、调用等待、取消、清理屏障、候选隔离、正常发布和故障恢复。有输出、已注册工厂、携带迁移状态、仅有可选提供、父树另有依赖、额外获得其他租约六种情形均保留原有完整重建规则。
 - [首次 Windows 跑通](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50622176809)为 6/6。Harness 组影响范围降至 3 个实例，即资料服务、对照消费者及 Harness 的资料连接。PID 5900 内由实例 4 切换到 20，失败后恢复为实例 24。新进程 7868 仍运行 B。
-- [首版内存检查](https://github.com/03PIE-Eve/Loom/actions/runs/50622043462)发现新增成员扩大普通实例及替换事务的故障保留量。改由审阅事务持有订阅退役回执，保留原有计量标准。定向检查中 60 项正常结算、4 项故障保留准确匹配，等待最终全量复核。
+- [首版内存检查](https://github.com/03PIE-Eve/Loom/actions/runs/50622043462)发现新增成员扩大普通实例及替换事务的故障保留量。改由审阅事务持有订阅退役回执，保留原有计量标准。定向检查中 60 项正常结算、4 项故障保留与基准逐项匹配。全量复核也通过，未更改阈值。
+
+## 验收结果
+
+2026-12-20，[Windows x64 终验](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50623521480)通过两组各三个阶段。每组用独立临时档案运行 `migrate`、`live`、`reopen`。仅在 `live` 内判断同进程换版。两组均使用真实 Windows DLL 和工作台管理器。第二组增加正式 Harness 0.18.0。资料所有者由测试程序提供，使用内存快照，没有接入实际 Session 或调用模型。
+
+| 项目 | 结论 | 验收记录 |
+| --- | --- | --- |
+| MAT-01 | 通过 | 普通包 A 的契约测试 1/1。归档仅含一份 DLL、两个清单和两份说明。解包摘要与两次真实加载均一致。A 和 B 均声明 `replaceWhenIdle`，不交接状态 |
+| MAT-02 | 通过 | 两组首次安装 A 后仍在运行 0.5.0，`pending=1`。重开进入 A，`pending=0`。首次迁移不计入在线成功 |
+| MAT-03 | 通过 | 直接组 PID 6844，Harness 组 PID 7636。A → B 同进程完成，两组影响范围分别为 2、3。修改过的审阅被拒绝。占用期间可取消并继续读取。审阅后新开始的调用也会让提交等待，释放后切换，旧审阅失效 |
+| MAT-04 | 通过 | Harness 连接实例 19 和父实例 13 保持不变。初始、换版、恢复后三次激活代次为 1、2、3，依次绑定资料实例 4、20、24。旧引用和旧代动作失效，两次待批授权均撤销，迟到批准被拒绝。三次有效读取各核销一次 |
+| MAT-05 | 通过 | 0.6.2 故障夹具在激活时拒绝服务。两组均收到 `ActivationFailed` 和关联恢复回执。B 的 DLL 和安装代次不变，恢复后实例与服务标识更新。新进程 3236、7632 均读回 B，无待生效项 |
+| MAT-06 | 通过 | 已核对工作流归档、实际加载的文件、消费者调用、工作区与重开记录。两组未出现额外服务。下方保留版本、摘要与复验步骤 |
+
+[宿主源码回归](https://github.com/03PIE-Eve/Loom/actions/runs/50623304011)通过 GCC 和 MSVC 各 512/512，[Windows 安装版 SDK](https://github.com/03PIE-Eve/Loom/actions/runs/50623303988)通过 72/72。Linux 内存检查 466 项退出时无报告，46 项故障保留与基准一致。本地 `host.subscription` 连续通过 20 次，Qt 5.15.2 插件契约与换版对照 2/2，安装与发布辅助测试 7/7。
+
+## 版本和复验
+
+- 固定 [Loom 06bdaaf](https://github.com/03PIE-Eve/Loom/commit/06bdaafa13a2c659b44c9152df6d13ce6aabb823f1f40782e231cf2e708a86d7) 与 [Materials 224d8f2](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/commit/224d8f2fa37bea0d5770a2928df0445731d64e1c)。`build.json` 的 `4cc858b` 是 PR 工作流生成的临时合并提交，文件树与插件分支一致。
+- Windows Server 2022，MSVC 14.44.35207，Qt 5.15.2。预装角色为 Ela 2.2.7、Run Logs 2.2.0 和 Workspace Extensions 2.2.0。版本与包摘要见 `roles.json`。
+- 下面的 SHA-256 仅对应本轮产物。重建时按同一轮清单、运行文件和恢复回执核对，不能混用不同轮次的文件。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| A · 0.6.0 插件归档 | `83c8d430e90a9accc7f674a9af8e8ceda67eb905da05aa1b6fda92b33056b737` |
+| A · 0.6.0 实际 DLL | `29b220976c0332dbe915c7f4b0924f8bd261f18344ddd6fda4337b90f9b06f48` |
+| B · 0.6.1 插件归档 | `3353069d76531d93b01091498263dbdb1442997f356e24d8238af08f8f09cc98` |
+| B · 0.6.1 实际 DLL，含恢复与重开 | `5cad197b2aca96c802cfc962846eee1967f289666a0a23fe155a82485cd45c7e` |
+| `materials-evidence` 工作流 ZIP | `2c7c6be33198e41290b5d6988de27efa5141da75fca24056cde05b7182313819` |
+
+1. 使用 [Core 构建和测试预设](testing.md)，运行 `ctest --preset core-gcc-debug -R '^host\.subscription$' --repeat until-fail:20 --no-tests=error`。
+2. 在插件分支运行 `gh workflow run release-artifacts.yml --repo 03PIE-Eve/Loom-AI-Tool-Materials --ref 03pie/materials-hot-update`。也可按[固定提交的本地复验步骤](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/blob/224d8f2fa37bea0d5770a2928df0445731d64e1c/docs/design.md)运行。无需发布插件。
+3. 取同一轮 `materials-evidence` 和 `plugin-release-assets`，比对 `build.json`、`roles.json`、`plugin-release.json` 及解包后的 `module.json`。在 `results.txt` 按组检查六条 `MAT PASS`，核对 `pid`、`dll`、`connection`、`previousRetired`、`staleApprovalRejected`、`recovered` 与重开结果。
 
 ## 使用边界
 
-正式 0.5.0 当前仍是 `restartOnly`。首次迁移按旧代规则重开。管理器 2.2.0 的首次升级预览没有预告重开，提交后会显示待生效。[管理器 #10 的预告修正](plugin-management-validation.md)另行跟踪。只有两代均符合条件且宿主能安全处理依赖时，才可以在同一进程更换 DLL。旧 DLL 可继续映射，当前代和可调用的服务必须唯一。试点不授权其他插件或整组热更新。
+该结论适用于上述宿主和插件候选，未合并或发布。正式 0.5.0 当前仍是 `restartOnly`。首次迁移按旧代规则重开。管理器 2.2.0 的首次升级预览没有预告重开，提交后会显示待生效。[管理器 #10 的预告修正](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/10)另行跟踪。只有两代均符合条件且宿主能安全处理依赖时，才可以在同一进程更换 DLL。旧 DLL 可继续映射，当前代和可调用的服务必须唯一。试点不授权其他插件或整组热更新。

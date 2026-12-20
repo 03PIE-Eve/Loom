@@ -113,7 +113,8 @@ LLM 声明 UI 和 Session 必需、Compaction 可选。Agent 声明 Harness 必�
 
 - Linux Qt 5.15.2 使用 [Contracts 3.2.0](https://github.com/03PIE-Eve/Loom-AI-Contracts/tree/3f30adb71339e13ea187e347de3cace7087556d8)，直接编译正式版服务源码和[现有契约测试](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/blob/76cf85e6f505f0b55e21278cbe75daa8b64ed421/tests/material_test.cpp)。验证合法读取、摘要不符、取消、旧引用失效和重新挂载。
 - 独立 Core 夹具用同一份激活实现构造不同运行时定义。受影响的三个实例为根、发布服务的子实例和测试消费者。分别执行新代提交、候选激活失败后恢复。检查隔离发布、旧绑定失效、新代标识、读回内容与引用、停止静止和作用域释放。两个测试均通过。
-- 这轮没有替换 Windows DLL，也没有装入真实 Harness。若开展试点，应先用两份明确允许换代的私有候选包，验证已授权材料的作用域、执行中排空、旧代授权不跨代复用、失败恢复与终态版本。任何检查失败都不能把已安装版本当成在用版本。
+- 上述两项仅验证 Core 及插件代码。随后用 [Materials #7](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/7) 和 [Loom #147](https://github.com/03PIE-Eve/Loom/pull/147) 验收真实 Windows DLL。原宿主因动态子树预检拒绝正式 Harness 场景。保留独立的订阅子实例后，影响范围由 15 个实例降至 3 个，直接组与 Harness 组均通过首次迁移、同进程换版及故障恢复、重开共 6 个阶段。
+- [MAT-01 至 MAT-06 回执与复现](materials-hot-update.md)单列候选版本、实际 DLL 摘要及安装与在用版本。试点未发布，未改变上表的正式包统计。
 
 ## 复验入口
 
