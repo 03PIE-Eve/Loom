@@ -8,10 +8,10 @@ PluginRuntime 加载与平台和工具链匹配的 `.pluginpkg`。包声明模�
 
 | 工作台 | 工作台契约 | 五项通用服务 | AI 套件与能力桥 |
 | --- | --- | --- | --- |
-| [Loom 2.2.5](workbench-2.2.5-release.md)、[2.2.4](workbench-2.2.4-release.md)、[2.2.2](workbench-2.2.2-release.md)、[2.2.1](workbench-2.2.1-release.md) 和 [2.2.0](workbench-2.2-release.md) | 9 | [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | [契约 9 配套与验收范围](ai-2.2-release.md)。不接受旧版原生包 |
+| [Loom 2.2.6](workbench-2.2.6-release.md)、[2.2.5](workbench-2.2.5-release.md)、[2.2.4](workbench-2.2.4-release.md)、[2.2.2](workbench-2.2.2-release.md)、[2.2.1](workbench-2.2.1-release.md) 和 [2.2.0](workbench-2.2-release.md) | 9 | [Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0) | [契约 9 配套与验收范围](ai-2.2-release.md)。不接受旧版原生包 |
 | [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0) | 8 | [Platform 0.1.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.1.0) | [契约 8 B 批](ai-plugin-installation.md#在工作台-210-安装)。基础问答无需平台服务和桥 |
 
-工作台按[包契约](../contracts/workbench/package_compatibility.hpp)判断兼容性，平台、ABI、Qt 工具链、服务及配套模块也要匹配。2.2.4 已核对 14 个可选包的静态兼容性，并在 [Windows 上实际装载四个 AI 包](development.md#工作区扩展的冷启动复验)。使用 v83 会话界面时建议[单独更新 UI 0.14.3](ai-plugin-installation.md#在工作台-225-安装)并重启。
+工作台按[包契约](../contracts/workbench/package_compatibility.hpp)判断兼容性，平台、ABI、Qt 工具链、服务及配套模块也要匹配。2.2.4 已核对 14 个可选包的静态兼容性，并在 [Windows 上实际装载四个 AI 包](development.md#工作区扩展的冷启动复验)。使用 v83 会话界面时建议[单独更新 UI 0.14.3](ai-plugin-installation.md#在工作台-226-安装)并重启。
 
 从对应的 Platform 发行页下载所需的 `.pluginpkg` 和 `SHA256SUMS`。在下载目录用 PowerShell 执行 `Get-FileHash .\*.pluginpkg -Algorithm SHA256`，按文件名逐项核对摘要，再在扩展管理器中逐个选取本地包。无需解压或安装开发契约。
 
