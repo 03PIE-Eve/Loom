@@ -10,9 +10,9 @@
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
-**2026-12-20 · [插件管理专项](plugin-management.md)**　[跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [验收记录](plugin-management-validation.md)。分支修复换版预告缺失与跨版本恢复误报缺包。桌面候选支持应用图标、联装后整理、15 项登记目录与按生效方式选择更新。Windows 私有演练已核对升级、修复和回退。下一步完善组合安装归属、共享使用保护与人工验收。契约 9，尚未合并或发布。
+**2026-12-20 · [插件管理专项](plugin-management.md)**　[跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [验收记录](plugin-management-validation.md)。分支修复换版预告缺失与跨版本恢复误报缺包。桌面候选支持应用图标、联装后整理、15 项登记目录与按生效方式选择更新。Windows 私有演练已核对升级、修复和回退。[宿主 #147](https://github.com/03PIE-Eve/Loom/pull/147) 已合并。管理器、桌面和语言包的专项分支单独跟踪。下一步完善组合安装归属、共享使用保护与人工验收。
 
-**2026-12-20 · [Materials 空闲热更新试点](materials-hot-update.md)**　MAT-01 至 MAT-06 通过。[Windows 两组共 6 个阶段](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50623521480)验证同进程 DLL 换版、正式 Harness [订阅重绑](adr/0014-idle-update-subscriptions.md)、旧引用失效、审批撤回、失败回退和重开。Core 双平台各 512/512，内存检查符合原基线。正式 0.5.0 首次升级仍需重开工作台。保持契约 9，宿主和插件候选未合并或发布。
+**2026-12-20 · [Materials 空闲热更新试点](materials-hot-update.md)**　MAT-01 至 MAT-06 通过。[Windows 两组共 6 个阶段](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/50623521480)验证同进程 DLL 换版、正式 Harness [订阅重绑](adr/0014-idle-update-subscriptions.md)、旧引用失效、审批撤回、失败回退和重开。Core 双平台各 512/512，内存检查符合原基线。正式 0.5.0 首次升级仍需重开工作台。宿主和插件已依次合并。准备 Workbench SDK 2.2.5、Loom 2.2.5 与 Materials 0.6.0，待主线回归与正式候选验收。契约 9。
 
 ## 全局进度
 
