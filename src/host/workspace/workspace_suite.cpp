@@ -19,9 +19,11 @@ using extensions::InstallationOwnership;
 using Edges = std::map<QString, std::set<QString>>;
 
 /** @brief 任何来源、依赖或配置变化均要求重新审阅，不重用旧确认。 */
-ErrorInfo stale()
+ErrorInfo stale(const char* phase = "suite.review")
 {
-    return makeError(ErrorCode::ConfigConflict, "The suite, dependencies or workspace changed. Review again.");
+    auto error = makeError(ErrorCode::ConfigConflict, "The suite, dependencies or workspace changed. Review again.");
+    error.phase = phase;
+    return error;
 }
 
 /** @brief 消费者包含声明边、等待者及已实际提交的动态租约。子实例归入其所属模块。 */
@@ -361,7 +363,7 @@ public:
         if (!host || !progress_ || fingerprint.isEmpty() || progress_->stop || host->current() || !host->suite_.expired())
             throw StartupError(stale());
         auto approval = assess(*host, request_);
-        if (approval.review.fingerprint != fingerprint) throw StartupError(stale());
+        if (approval.review.fingerprint != fingerprint) throw StartupError(stale("suite.approval"));
         host->suite_ = shared_from_this();
         *progress_ = {};
         order_ = approval.review.order;
@@ -381,14 +383,14 @@ private:
         try {
             if (progress_->stop) return Result<Execution>::failure(cancelled());
             auto fresh = assess(host, request_, removed_);
-            if (fresh.review.fingerprint != expected) return Result<Execution>::failure(stale());
+            if (fresh.review.fingerprint != expected) return Result<Execution>::failure(stale("suite.start"));
             guard_->verify = [weak = owner_, scope = fresh.scope, index = fresh.indexHash] {
                 const auto current = weak.lock();
                 if (!current) return Result<void>::failure(stale());
                 const auto state = current->snapshot();
                 if (!state.hasValue() || !state.value().store.baseline) return Result<void>::failure(stale());
                 const auto ledger = dynamic_cast<const InstallationOwnership&>(*current->catalog_).origins();
-                if (!ledger.hasValue() || ledger.value().indexHash != index) return Result<void>::failure(stale());
+                if (!ledger.hasValue() || ledger.value().indexHash != index) return Result<void>::failure(stale("suite.ledger"));
                 return scope->verify(state.value().store.baseline->version);
             };
             return host.start(actions_[order_.first()], preview, guard_);
@@ -402,11 +404,11 @@ private:
     {
         if (fresh.review.fingerprint.isEmpty() || order_.isEmpty() ||
             fresh.review.order.first() != order_.first() || fresh.indexHash != index_ || fresh.scope->versions != external_ ||
-            fresh.scope->exclusive != exclusive_) throw StartupError(stale());
+            fresh.scope->exclusive != exclusive_) throw StartupError(stale("suite.scope"));
         for (const auto& id : order_) {
             const auto row = fresh.changes.constFind(id);
             if (row == fresh.changes.cend() || row->installedHash != actions_[id].installedHash ||
-                row->action != actions_[id].action) throw StartupError(stale());
+                row->action != actions_[id].action) throw StartupError(stale("suite.action"));
         }
         const auto& first = order_.first();
         const auto preview = checked(host.plan(actions_[first]));
@@ -444,7 +446,7 @@ private:
                 (action == Action::Uninstall && (actual.installation != Installation::Absent || actual.configured != 0)) ||
                 (action == Action::Disable && actual.enablement != Enablement::Disabled) ||
                 (action == Action::Enable && (actual.enablement != Enablement::Enabled || actual.running != Running::Active)) ||
-                (action != Action::Enable && !actual.instances.empty())) throw StartupError(stale());
+                (action != Action::Enable && !actual.instances.empty())) throw StartupError(stale("suite.readback"));
             progress_->completed.append(id);
             progress_->current.clear();
             if (action == Action::Uninstall) {
@@ -472,7 +474,7 @@ private:
             const auto host = owner_.lock();
             if (!host) throw StartupError(stale());
             const auto fresh = assess(*host, request_, removed_);
-            if (fresh.revision != guard_->revision) throw StartupError(stale());
+            if (fresh.revision != guard_->revision) throw StartupError(stale("suite.revision"));
             submit(*host, fresh);
         } catch (const StartupError& error) {
             done_.reject(error.detail);

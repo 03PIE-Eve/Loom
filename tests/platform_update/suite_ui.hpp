@@ -19,6 +19,7 @@
 #include <QMenu>
 #include <QPointer>
 #include <QTimer>
+#include <iostream>
 #include <stdexcept>
 
 namespace plugin_runtime::workbench::test {
@@ -98,9 +99,15 @@ inline void confirm(const QDir& output, const QStringList& members, host::Action
         return close->isEnabled() && close->text() == desktopText("extensions.suiteClose");
     });
     const auto total = desktopText("extensions.suiteTotals").arg(members.size()).arg(members.size());
-    if (control<QLabel>(dialog, "PluginRuntimeSuiteSummary")->text() != total)
-        throw std::runtime_error("incomplete suite receipt");
     capture("-done");
+    const auto* summary = control<QLabel>(dialog, "PluginRuntimeSuiteSummary");
+    if (summary->text() != total) {
+        std::cerr << "SUITE expected=" << total.toStdString() << " result=" << summary->text().toStdString()
+                  << " detail=" << summary->toolTip().toStdString() << '\n';
+        for (const auto* row : dialog->findChildren<QLabel*>("PluginRuntimeSuiteStatus"))
+            std::cerr << "SUITE row=" << row->text().toStdString() << '\n';
+        throw std::runtime_error("incomplete suite receipt");
+    }
     control<QAbstractButton>(dialog, "PluginRuntimeSuiteClose")->click();
     until("review did not close", [&] { return !dialog || !dialog->isVisible(); });
 }

@@ -82,7 +82,18 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
         CHECK(!settled(suites->applySuite(request, review.fingerprint + "0", progress))->hasValue());
         CHECK(progress->completed.isEmpty() && progress->current.isEmpty());
         if (desktop) {
-            test::confirm(QDir(samples.filePath("evidence")), ids, action);
+            try {
+                test::confirm(QDir(samples.filePath("evidence")), ids, action);
+            } catch (...) {
+                // 无论回执是否到达都保留现场。不能重试写入来掩盖第一次失败。
+                for (const auto& id : ids) {
+                    const auto state = workbench.lifecycle()->inspect(id);
+                    if (state.hasValue())
+                        std::cerr << "SUITE " << id.toStdString() << " configured=" << state.value().configured
+                                  << " active=" << state.value().instances.size() << " revision=" << state.value().revision << '\n';
+                }
+                throw;
+            }
         } else {
             completed(suites->applySuite(request, review.fingerprint, progress));
             CHECK(progress->current.isEmpty() && std::equal(review.order.cbegin(), review.order.cend(),
