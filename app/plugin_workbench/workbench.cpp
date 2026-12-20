@@ -770,10 +770,18 @@ loader::AcceptedTarget Workbench::applyInitial()
 
 Result<void> Workbench::checkRoleChange() const
 {
+    const auto ready = checkChangeReadiness();
+    if (!ready.hasValue()) return ready;
+    if (workspace_ && workspace_->changing())
+        return Result<void>::failure(makeError(ErrorCode::ConfigConflict, "The workspace has pending changes."));
+    return Result<void>::success();
+}
+
+Result<void> Workbench::checkChangeReadiness() const
+{
     if (!scheduler->isCurrentThread())
-        return Result<void>::failure(makeError(ErrorCode::WrongThread, "Changing workbench roles requires the application thread."));
-    if (closing() || !kernel || !session || !desktopConfirmed_ || (workspace_ && workspace_->current()) ||
-        (roleChange_ && !roleChange_->isReady()))
+        return Result<void>::failure(makeError(ErrorCode::WrongThread, "Workbench changes require the application thread."));
+    if (closing() || !kernel || !session || !desktopConfirmed_ || (roleChange_ && !roleChange_->isReady()))
         return Result<void>::failure(makeError(ErrorCode::ContextClosing, "Workbench is starting, changing roles or closing."));
     return Result<void>::success();
 }

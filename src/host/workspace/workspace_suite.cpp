@@ -360,7 +360,7 @@ public:
     Task<void> begin(const QString& fingerprint)
     {
         const auto host = owner_.lock();
-        if (!host || !progress_ || fingerprint.isEmpty() || progress_->stop || host->current() || !host->suite_.expired())
+        if (!host || !progress_ || fingerprint.isEmpty() || progress_->stop || host->changing())
             throw StartupError(stale());
         auto approval = assess(*host, request_);
         if (approval.review.fingerprint != fingerprint) throw StartupError(stale("suite.approval"));
@@ -497,7 +497,7 @@ private:
 Result<SuiteReview> HostWorkspace::reviewSuite(const SuiteRequest& request) const
 {
     try {
-        if (current() || !suite_.expired()) throw StartupError(stale());
+        if (changing()) throw StartupError(stale());
         return Result<SuiteReview>::success(SuiteRun::assess(*this, request).review);
     } catch (const StartupError& error) {
         return Result<SuiteReview>::failure(error.detail);

@@ -19,6 +19,7 @@
 #include <QMenu>
 #include <QPointer>
 #include <QTimer>
+#include <functional>
 #include <iostream>
 #include <stdexcept>
 
@@ -46,7 +47,8 @@ template<class T> T* control(QObject* window, const char* name)
 }
 
 /** @brief 仅操作随机测试档案中的两个已确认模块。归档截图只包含测试对话框。 */
-inline void confirm(const QDir& output, const QStringList& members, host::Action action)
+inline void confirm(const QDir& output, const QStringList& members, host::Action action,
+                    const std::function<void()>& verifyAdmission)
 {
     QPointer<QWidget> owner;
     until("missing app layout", [&] {
@@ -93,6 +95,7 @@ inline void confirm(const QDir& output, const QStringList& members, host::Action
     };
     capture("-review");
     submit->click();
+    verifyAdmission();
     // 进度可能先到达总数，任务结算后按钮才从停止变为关闭。
     until("no confirmed desktop receipt", [&] {
         auto* close = control<QAbstractButton>(dialog, "PluginRuntimeSuiteClose");

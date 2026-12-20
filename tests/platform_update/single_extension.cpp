@@ -83,7 +83,15 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
         CHECK(progress->completed.isEmpty() && progress->current.isEmpty());
         if (desktop) {
             try {
-                test::confirm(QDir(samples.filePath("evidence")), ids, action);
+                test::confirm(QDir(samples.filePath("evidence")), ids, action, [&] {
+                    // 仅当前组合可继续复核。即使不涉及日志，也不能插入另一次角色切换。
+                    const auto active = workbench.activeOperation();
+                    CHECK(active && workbench.logsOnline());
+                    const auto denied = workbench.stopLogs().tryResult();
+                    CHECK(denied && !denied->hasValue() && denied->error().code == ErrorCode::ConfigConflict);
+                    const auto current = workbench.activeOperation();
+                    CHECK(current && current->id == active->id && workbench.logsOnline());
+                });
             } catch (...) {
                 // 无论回执是否到达都保留现场。不能重试写入来掩盖第一次失败。
                 for (const auto& id : ids) {

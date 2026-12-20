@@ -118,6 +118,7 @@ struct Fixture {
     QString path = dir.filePath("session.yaml");
     std::shared_ptr<SuiteProgress> progress;
     QStringList started;
+    bool ready = true;
 
     /** @brief 区分磁盘工作区、服务循环、新空工作区与尚未保存的配置。 */
     enum class Initial { Saved, Cycle, Empty, Unsaved };
@@ -142,7 +143,13 @@ struct Fixture {
             return Result<LoadedWorkspaceRuntime>::success({runtime, {runtime.id(), GenerationId{1},
                 id.toStdString(), item.version.toStdString(), item.pluginId.toStdString()}});
         };
-        host = std::make_shared<HostWorkspace>(queue, kernel, packages, std::move(protection), load);
+        WorkspacePolicy policy;
+        policy.admit = [this] {
+            if (!ready) return Result<void>::failure(makeError(ErrorCode::ContextClosing, "Workbench is closing."));
+            return Result<void>::success();
+        };
+        host = std::make_shared<HostWorkspace>(queue, kernel, packages, std::move(protection), load,
+            HostWorkspace::Log{}, QVector<Package>{}, Language{}, std::move(policy));
         QString yaml("formatVersion: 1\nmodules:\n");
         for (const auto& id : all) yaml += "  " + id + ": {manifest: module.json}\n";
         yaml += "plugins:\n";
@@ -358,20 +365,34 @@ void interrupted()
     const auto preview = checked(f.host->reviewSuite(disable));
     f.packages->ledger.indexHash += "-edited";
     f.wait(f.host->applySuite(disable, preview.fingerprint, std::make_shared<SuiteProgress>()), false);
-    f.writer->refuse = true;
     const auto old = checked(readConfigurationFile(f.path));
+    const auto closing = f.run(Action::Disable);
+    f.ready = false;
+    f.wait(closing, false);
+    CHECK(f.progress->completed.isEmpty() && checked(readConfigurationFile(f.path)).text == old.text);
+    CHECK(checked(f.host->inspect(screen)).running == host::Running::Active);
+    f.ready = true;
+    f.writer->refuse = true;
     f.wait(f.run(Action::Disable), false);
     CHECK(f.progress->completed.isEmpty() && checked(readConfigurationFile(f.path)).text == old.text);
     f.writer->refuse = false;
+    const WorkspaceChange single{Action::Disable, screen, f.packages->ledger.records.value(screen).packageHash};
+    const auto prior = checked(f.host->preview(single));
     const auto cancel = f.run(Action::Disable);
+    CHECK(f.host->current() && f.host->changing());
+    CHECK(!f.host->preview(single).hasValue() && !f.host->submit(single, prior.fingerprint).hasValue());
     QElapsedTimer clock;
     clock.start();
     while (f.progress->completed.isEmpty() && !cancel.isReady() && clock.elapsed() < 3000) {
         f.pump();
         QThread::msleep(1);
     }
+    // 第一步已完成，下一步尚未进入生命周期，仍要保护整组操作。
+    CHECK(!f.host->current() && f.host->changing());
+    CHECK(!f.host->preview(single).hasValue() && !f.host->reviewSuite(disable).hasValue());
     f.progress->stop = true;
     f.wait(cancel, false);
+    CHECK(!f.host->changing() && f.host->preview(single).hasValue());
     CHECK(sameOrder(f.progress->completed, QStringList{screen}));
     CHECK(checked(f.host->inspect(client)).running == host::Running::Active);
     f.wait(f.run(Action::Enable, {screen}));

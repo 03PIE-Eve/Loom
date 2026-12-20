@@ -78,6 +78,8 @@ public:
     Task<void> applySuite(SuiteRequest request, QString fingerprint, std::shared_ptr<SuiteProgress> progress) override;
     /** @brief 仅在未关闭的宿主线程查询活动编号。 */
     std::optional<OperationId> current() const { return lifecycle_.current(); }
+    /** @brief 外部操作不得插入活动事务或组合步骤之间。内部复核仍走同一工作台就绪检查。 */
+    bool changing() const { return scheduler_->isCurrentThread() && (current() || !suite_.expired()); }
     /** @brief 管理器重挂后仍能查询同一回执。 */
     Result<host::OperationSnapshot> observe(OperationId id) const override { return lifecycle_.observe(id); }
     /** @brief 等待期间立即撤回，执行期由底层决定是否可撤回。 */
