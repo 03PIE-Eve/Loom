@@ -30,7 +30,7 @@ $runtime = Join-Path $test 'runtime'
 $packages = Join-Path $test 'roles'
 $versions = Join-Path $test 'versions.json'
 $samples = (New-Item -ItemType Directory -Path (Join-Path $test 'samples')).FullName
-@{ 'runtime-logs' = '2.2.0'; 'workspace-extensions' = '2.2.0'; desktop = '2.2.7' } |
+@{ 'runtime-logs' = '2.2.0'; 'workspace-extensions' = '2.2.1'; desktop = '2.2.8' } |
     ConvertTo-Json | Set-Content -LiteralPath $versions -Encoding utf8
 $lock = & (Join-Path $root 'tools/prepare-default-plugins.ps1') -Versions $versions -OutputDirectory $packages -WorkbenchContract 9
 $pins = [ordered]@{ 'workspace-extensions' = $ManagerCommit; desktop = $DesktopCommit }
@@ -38,9 +38,11 @@ if ($ManagerCommit -or $DesktopCommit) {
     # 角色在声明的 SDK 上构建。正式清单保持只读，候选摘要仅属于本次隔离测试。
     $defaults = (Get-Content -Raw -LiteralPath (Join-Path $root 'app/plugin_workbench/bundles/default-plugins.json') |
         ConvertFrom-Json).plugins
-    $roleSdk = & (Join-Path $PSScriptRoot 'install-extension-sdk.ps1') -Directory $test
-    $sdk = $roleSdk.Path
-    $version = $roleSdk.Version
+    $sdk = (Resolve-Path -LiteralPath $env:PLUGIN_RUNTIME_WORKBENCH_SDK).Path
+    $metadata = Join-Path $sdk 'lib/cmake/PluginRuntime/WorkbenchHostReleaseContract.cmake'
+    $declaration = Select-String -LiteralPath $metadata -Pattern '^set\(WorkbenchHost_VERSION "([0-9.]+)"\)$'
+    if ($declaration.Count -ne 1) { throw 'The candidate must use the installed Workbench SDK.' }
+    $version = $declaration.Matches[0].Groups[1].Value
     $candidate = Join-Path $test 'candidate'
     Copy-Item -LiteralPath $packages -Destination $candidate -Recurse
     $packages = $candidate

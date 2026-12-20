@@ -9,6 +9,7 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
+#include <QMap>
 #include <optional>
 #include <vector>
 #include <functional>
@@ -136,13 +137,39 @@ public:
     virtual Result<void> selectLanguage(const QString& moduleId, const QString& expectedPackageHash, bool enable) = 0;
 };
 
+/** @brief 同一安装事务内保存的来源证明。无批次表示独立装入，缺记录表示未知。 */
+struct InstallOrigin {
+    QString packageHash, root, batch, workspace;
+};
+
+/** @brief 目录锁内的实际选择及来源。当前工作区用路径摘要标识。 */
+struct InstallLedger {
+    QMap<QString, InstallOrigin> records;
+    QString workspace, indexHash;
+};
+
+/** @brief 仅宿主查询安装来源并在用户单独接管时退出组合管理。 */
+class InstallationOwnership {
+public:
+    /** @brief 目录拥有回执，与工作区的管理器代次无关。 */
+    virtual ~InstallationOwnership() = default;
+    /** @brief 只读取得当前已提交选择的回执。 */
+    virtual Result<InstallLedger> origins() const = 0;
+    /** @brief 显式启用已由套件装入的单项后，套件不再拥有该项。 */
+    virtual Result<void> takeOwnership(const QString& moduleId, const QString& expectedHash) = 0;
+};
+
 /** @brief 工作区宿主的目录实现。仅宿主和独立测试程序链接实现库。 */
-class Catalog final : public ICatalog {
+class Catalog final : public ICatalog, public InstallationOwnership {
 public:
     /** @brief 当前发行版用户目录下的扩展存储根。 */
     static QString defaultRoot();
     /** @brief 固定目录。构造不触发目录扫描、恢复或回收。 */
     explicit Catalog(QString root = defaultRoot());
+    /** @brief 同一索引中取得实际包身份和配套归属。 */
+    Result<InstallLedger> origins() const override;
+    /** @brief 锁内核验被显式启用的安装，取消其组合写权限。 */
+    Result<void> takeOwnership(const QString& moduleId, const QString& expectedHash) override;
     /** @brief 在默认包安装、工作区会话装配和回收前调用。路径由宿主提供。 */
     Result<void> recover(const QString& workspaceFile = {});
     /** @brief 显式重试以往未能安全删除的制品，未决事务期间拒绝执行。 */

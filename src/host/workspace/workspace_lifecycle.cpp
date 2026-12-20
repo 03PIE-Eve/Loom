@@ -137,6 +137,8 @@ Result<WorkspacePreview> HostWorkspace::preview(const WorkspaceChange& change) c
 Result<OperationId> HostWorkspace::submit(WorkspaceChange change, const QString& expected)
 {
     using Output = Result<OperationId>;
+    if (!suite_.expired())
+        return Output::failure(makeError(ErrorCode::ConfigConflict, "A suite operation is still running."));
     auto confirmed = plan(change);
     if (!confirmed.hasValue()) return Output::failure(confirmed.error());
     if (weak_from_this().expired() || expected != fingerprint(change, confirmed.value()))

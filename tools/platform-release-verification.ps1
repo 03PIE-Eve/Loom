@@ -19,6 +19,7 @@ $platformReleaseRequiredTests = @(
     'platform.configured_default_plugins'
     'platform.generic_payload'
     'platform.host_workspace'
+    'platform.host_suite'
     'platform.install_journal'
     'platform.desktop_selection_restart'
     'p3.store_qt_interrupted_save'

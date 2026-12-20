@@ -70,7 +70,7 @@ def check(args):
         "desktop": ["p3.workbench_history"],
         "workspace-extensions": ["extensions.workspace_online"],
         "runtime-logs": ["logging.l5_retention"],
-        "platform": ["host.live_update", "platform.host_workspace", "platform.desktop_lifecycle"],
+        "platform": ["host.live_update", "platform.host_workspace", "platform.host_suite", "platform.desktop_lifecycle"],
         "capacity": ["mk_a.qt_capacity"],
     }
     for name, required in reports.items():

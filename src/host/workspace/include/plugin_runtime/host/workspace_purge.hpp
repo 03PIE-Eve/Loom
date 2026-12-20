@@ -6,6 +6,7 @@
 #include <plugin_runtime/loader/session.hpp>
 #include <plugin_runtime/loader/qt_file.hpp>
 #include <QDir>
+#include <QSet>
 #include <QLockFile>
 #include <memory>
 
@@ -23,6 +24,18 @@ public:
     Result<void> track(const QString& path);
     /** @brief 仅持有有效租约的宿主可访问当前工作区。 */
     bool active() const { return lease_ && lease_->isLocked(); }
+
+    /** @brief 一次登记扫描的只读影响范围。共享进程存在时只能变更当前工作区。 */
+    struct Scope {
+        std::unique_ptr<QLockFile> gate;
+        QMap<QString, QString> versions;
+        QSet<QString> elsewhere;
+        bool exclusive = true;
+        /** @brief 在目录实际提交前复核外部编辑和当前配置保存结果。 */
+        Result<void> verify(const loader::ConfigurationFileVersion& baseline) const;
+    };
+    /** @brief 持有进程登记门锁，核对已登记的配置及引用，禁用条目也保留。 */
+    Result<Scope> inspect(const loader::ConfigurationFileVersion& baseline) const;
 
     /** @brief 离线修改使用前后文件版本保护提交与恢复。 */
     struct OfflineEdit {
@@ -48,6 +61,10 @@ public:
     Result<Purge> plan(const extensions::Package& package, const loader::ParsedConfiguration& current,
                        const loader::ConfigurationFileVersion& currentBaseline) const;
 private:
+    using Visit = std::function<Result<void>(const QString&, const loader::ConfigurationFileSnapshot&,
+                                             const loader::ParsedConfiguration&, bool)>;
+    /** @brief 清理与组合审阅共用同一登记、租约和磁盘基线核验。 */
+    Result<Scope> scan(const loader::ConfigurationFileVersion& baseline, const Visit& visit) const;
     /** @brief 串行化工作区进程的加入、路径登记和清理。 */
     Result<std::unique_ptr<QLockFile>> lock() const;
     /** @brief 限长读取登记表并拒绝异常路径。 */

@@ -7,7 +7,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
-from runtime_release import declaration, digest, headers, inspect_sdk, review
+from runtime_release import declaration, digest, headers, inspect_sdk, verified_sources
 
 
 def role_metadata(host, path, expected, version):
@@ -45,9 +45,11 @@ def main():
     args = parser.parse_args()
     host = inspect_sdk(args.host, args.host_sha256)
     role = role_metadata(host, args.roles, args.role_sha256, args.role_version)
-    report = review(role, args.sources, args.commit)
+    inputs = verified_sources(host, args.sources, args.commit, {"runtime-logs": role["product"]})
     record = {"purpose": "private-upgrade-only", "hostSdk": host, "roleSdk": role,
-              "sources": report["sources"], "integrationSha256": report["integrationSha256"]}
+              "products": {row["role"]: (role if row["role"] == "runtime-logs" else host)["product"]
+                           for row in inputs["plugins"]},
+              "sources": inputs, "integrationSha256": digest(args.sources.with_name("integration.json"))}
     path = args.sources.with_name("private-sdk.json")
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print("private-upgrade-only", host["product"], role["product"], role["contract"], path)

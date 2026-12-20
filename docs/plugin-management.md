@@ -4,6 +4,10 @@
 
 [专项跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [逐项验收与实包记录](plugin-management-validation.md) · [路线图](roadmap.md)
 
+## 2.2.7 候选
+
+按 [ADR 0015](adr/0015-suite-management.md) 在宿主提交安装归属和确认范围。组合启停、移除保护与回滚使用真实服务图、配置修订、工作区登记和单项事务。候选验证期间正式版仍为 2.2.6。Windows 回执与发行记录在完成后补入。
+
 ## 当前交付
 
 [Loom 2.2.6](workbench-2.2.6-release.md) 的下载修复与标题栏尺寸调整已交付。[管理器 2.2.1 的重试范围和验证](plugin-management-validation.md#226-更新下载)包括平台安装器与插件包。组合管理、跨版本恢复状态修复和语言包改动单独跟踪。
