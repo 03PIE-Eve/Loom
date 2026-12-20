@@ -1,6 +1,6 @@
 # v83 完整概览与会话
 
-当前建议使用 [Loom 与 Ela 桌面 2.2.4](workbench-2.2.4-release.md) 和 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装、更新会话插件与实机手验](workbench-2.2.4-release.md#安装后手验)
+当前建议使用 [Loom 2.2.5 与 Ela 桌面 2.2.7](workbench-2.2.5-release.md) 和 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-225-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
 
 | 范围 | 对应实现 | 负责内容 |
 | --- | --- | --- |
@@ -135,7 +135,7 @@ Linux Qt 5.15.2、1200 × 840、100% 缩放，使用同一版会话控件与深�
 
 ## 复验记录
 
-以下保留原型适配分支的记录。正式版本主线的最新数据见 [2.2.4 发行验收](workbench-2.2.4-release.md)。
+以下保留原型适配分支的记录。2.2.4 版本的演示数据见 [2.2.4 发行验收](workbench-2.2.4-release.md)。
 
 - [Windows 桌面](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/50515424580) 213/213。首轮设置页发现新增底色遮住自定义壁纸，修正后原设置页断言和新增的壁纸切换、清除测试均通过。
 - [Windows 会话](https://github.com/03PIE-Eve/Loom-AI-UI/actions/runs/50515883324) 20/20。包含概览控件、模型查询、审批、文件、交付物与会话历史。两仓分别构建，Windows 端整机联装画面仍需复核。

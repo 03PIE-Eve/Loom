@@ -1,16 +1,18 @@
 # 插件管理专项
 
-2026-12-20 启动。覆盖单包生命周期、按应用整理的单页入口、组合操作与生效反馈。基线为 Loom 2.2.4、Workspace Extensions 2.2.0、Runtime Logs 2.2.0 和独立更新的 Ela 2.2.7。保持工作台契约 9。真实模型和长稳另行验收。
+2026-12-20 启动。覆盖单包生命周期、按应用整理的单页入口、组合操作与生效反馈。最初基线为 Loom 2.2.4、Workspace Extensions 2.2.0、Runtime Logs 2.2.0 和独立更新的 Ela 2.2.7。保持工作台契约 9。真实模型和长稳另行验收。
 
 [专项跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [逐项验收与实包记录](plugin-management-validation.md) · [路线图](roadmap.md)
 
 ## 当前交付
 
+[Loom 2.2.5](workbench-2.2.5-release.md) 已交付宿主的订阅重绑，另发 [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0)。下表还包括各专项分支的进度。跨版本恢复的缺包误报及重启预告修复仍在[管理器 #10](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/10)。桌面组合入口及中文包候选单独跟踪。
+
 | 范围 | 已在分支实现和验证 | 剩余边界 |
 | --- | --- | --- |
 | PM-01 至 PM-03 | Windows 正式包跨进程安装、升级、退回、保留设置、删除引用和清空本工作区设置。修复换版预告缺失、跨版本恢复误报缺包。动态库夹具覆盖共享使用与清理失败 | 未对用户的生产数据执行清理。跨工作区清理只在明确授权的单项操作中提供 |
 | PM-04 至 PM-05 | 首页保留原卡片，设置可切换应用图标和文件夹。首次联装后可选择整理新应用。未安装页内置 15 条登记 | 9 项可在线审阅。5 项多包服务使用本地导入。中文包 1.0.3 线上声明契约 7，候选 1.0.4 已改用契约 9，仍未发布 |
-| PM-06 | 整组逐项预览，允许仅选当前空闲可热换的独立成员。提交后读回版本、摘要和生效状态 | 共同切换的版本集和预装角色不走独立更新队列。当前 14 个原生可选发行包均未声明在线换代 |
+| PM-06 | 整组逐项预览，允许仅选当前空闲可热换的独立成员。提交后读回版本、摘要和生效状态 | 共同切换的版本集和预装角色不走独立更新队列。Materials 0.6.0 首次声明空闲换版。整组更新入口在桌面专项分支验证 |
 | PM-07 | 原生联装已验证复用与可选项。验证单独停用和移除主包不改变其他成员。整组启停和卸载在原型演练 | 组合写操作需要可信的安装归属与消费者快照。未授予文件夹级联删除权限 |
 | PM-08 | 核对固定提交、三角色恢复、Windows 普通用户全新安装、升级、损坏修复、受阻降级和备份回退 | 待 Windows 人工体验、真实数据迁移及组合归属完成后的补测。未合并、未发布 |
 
@@ -45,18 +47,19 @@
 
 ## 哪些插件可以热更新
 
-这里的热更新指保留同一个工作台进程，把已加载的 DLL 换为新版本，并确认后续调用落到新代。按[正式包快照](plugin-management-validation.md#现有可选包)检查，当前 14 个可选原生扩展中符合这一条件的有 **0 个**。
+这里的热更新指保留同一个工作台进程，把已加载的 DLL 换为新版本，并确认后续调用落到新代。按[发行核对](plugin-management-validation.md#225-发行复核)，14 个可选原生包中，只有 **Materials 0.6.0** 声明支持空闲换版。首次从驻留的 0.5.0 迁移仍需重开。截至 2026-12-20 尚无第二个支持该策略的 Materials 正式版。
 
 | 插件 | 版本策略 | 已加载旧 DLL 后更新 |
 | --- | --- | --- |
-| AI UI、Session、LLM、Compaction、Agent、Harness、Tool Files、Tool Materials、Capability Bridge | `restartOnly` | 镜像变更需要重开工作台。只停用实例可能仍保留旧 DLL |
+| [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) | `replaceWhenIdle` | 两代都符合下列条件时可单独换版。更新后重新获取工具说明和审批 |
+| AI UI、Session、LLM、Compaction、Agent、Harness、Tool Files、Capability Bridge | `restartOnly` | 镜像变更需要重开工作台。只停用实例可能仍保留旧 DLL |
 | 平台 Capability、Observability、Permission、Storage、Task | `recreate` | 支持在原代重建实例。切换到不同 DLL 仍需要重开工作台 |
 | Ela 桌面、运行日志、工作区扩展管理器 | 预装角色，另计 | 按启动选择和试用回执切换 |
 | 简体中文 | 语言资源，另计 | 未使用时可以更新。已选语言内容改变时重开工作台 |
 
 [宿主预览](../src/host/workspace/workspace_lifecycle.cpp)首先检查实际驻留的包。有旧代且镜像发生变化时，再按[换版条件](../contracts/workbench/package_compatibility.hpp)判断。普通业务或服务包需要旧代和新代都声明 `replaceWhenIdle`，版本递增，身份、来源、契约和状态交接兼容，两代均无配套声明。还要确认单项更新、安装摘要与旧代一致、宿主支持换代且实例已空闲。冲突必须重新审阅。
 
-[Materials 的 Core 对照](plugin-management-validation.md#试点候选-materials)已推进到[真实 DLL 验收](materials-hot-update.md)。正式 0.5.0 首次升级要重开工作台。修正后的宿主可在同一进程把 0.6.0 换到 0.6.1，并在新版激活失败时恢复服务。正式 Harness 的资料连接保留在原父节点下，旧引用和未完成的授权失效。该能力限于已验收的候选组合，尚未发布。普通启停、首次加载、同包重装不计作热更新成功。
+[Windows 主线验收](materials-hot-update.md)使用正式的 0.6.0 包和隔离测试版本。资料连接保留在原父节点下，提供方切换后，旧引用和未完成的授权失效。新代激活失败时恢复上一个可用版本。普通启停、首次加载、同包重装不计作热更新成功。
 
 ## 重启判定表
 

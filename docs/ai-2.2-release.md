@@ -2,6 +2,8 @@
 
 **2026-12-18 · 已正式发布。** 八个 AI 插件和一个可选能力桥分仓发布，均适配契约 9。工作台安装器和三个预装角色保持 [2.2.0](workbench-2.2-release.md)。LLM 相关测试继续暂缓。[2.1.0 的 A01–B06 实测](ai-p2-acceptance.md)只作历史对照。
 
+**2026-12-20 更新。** [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) 配合 [Loom 2.2.5](workbench-2.2.5-release.md) 支持空闲热更新。下表保留契约 9 首轮的 0.5.0 包和对应验收结论。当前版本见[安装指南](ai-plugin-installation.md)。
+
 ## 构建和运行依赖
 
 [Workbench SDK 2.2.0](runtime-release-review.md#正式-sdk-制品) 的 Qt 上下文 ABI 升至 2。只改包内契约号会留下旧 DLL 布局。各仓改用 PluginRuntime 1.0.0 和 AI Contracts 3.2.0 的精确版本，从安装树重新编译，去掉对 PluginRuntime 0.5.0 和工作台契约 8 的查找。保留既有插件身份、数据归属及服务边界，九个包均采用 `restartOnly`、`stateTransfer=false`。

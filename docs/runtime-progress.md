@@ -56,7 +56,7 @@
 | --- | --- | --- |
 | M2-07 | [搜索就绪](runtime-experiments.md#m2-07-工作区搜索就绪)覆盖降级、不可用、恢复、抖动、超时和跨绑定旧通知 | 保留独立信号与子实例方案，无需修改 Core |
 | M2-08 | [并行调用](runtime-experiments.md#m2-08-调用策略)覆盖两个兄弟的异步快照、隔离域、越权输入和父代关闭 | 只提供独立示例，等待生产调用方提出共同需求 |
-| M2-09 | [动态子树](runtime-experiments.md#m2-09-动态子树)分别验证 Core 状态迁移与 Windows 宿主重建 | 限于隔离夹具，Materials 正式包仍须重启 |
+| M2-09 | [动态子树](runtime-experiments.md#m2-09-动态子树)分别验证 Core 状态迁移与 Windows 宿主重建 | 子树迁移限于隔离夹具。Materials 0.5.0 仍须重启，[0.6.0 的空闲换版](materials-hot-update.md)通过根服务与订阅重绑另行验证 |
 
 本地从干净目录用 GCC Debug 预设构建。首次定向回归 M2-07 通过 9/9，M2-08 通过 11/11，M2-09 状态准入通过 14/14。三组有重叠。完整回归 511/511，新增的 `sdk.readiness_demo`、`sdk.call_policy_demo` 和 `p5.state_admission_subtree_recovery` 各连续通过 100 次。两项示例和 14 项状态准入另在 ASan、UBSan、LSan 下各连续通过 3 次。
 
