@@ -50,7 +50,7 @@ template<class T> typename Task<T>::Snapshot completed(const Task<T>& task)
 }
 
 /** @brief 比较目录、工作区引用和实际驻留来源。驻留记录不等于业务依赖已就绪。 */
-void run(Workbench& host, const QDir& samples, const QString& step, bool requireForecast)
+void run(Workbench& host, const QDir& samples, const QString& step, bool requireForecast, const QString& desktopVersion)
 {
     const auto work = samples.filePath(QCoreApplication::applicationName());
     CHECK(QDir().mkpath(work));
@@ -103,7 +103,7 @@ void run(Workbench& host, const QDir& samples, const QString& step, bool require
         completed(controls->apply(action, id, {}, item.packageHash));
     };
     const auto desktop = find("org.pluginruntime.desktop");
-    CHECK(desktop.builtin && desktop.current && desktop.version == "2.2.7");
+    CHECK(desktop.builtin && desktop.current && desktop.version == desktopVersion);
     const auto previous = QStringLiteral("0.14.2");
     const auto next = QStringLiteral("0.14.3");
     if (step == "install") {
@@ -215,7 +215,7 @@ int main(int argc, char** argv)
         app.setOrganizationName("LoomTest");
         QStandardPaths::setTestModeEnabled(true);
         const auto args = app.arguments();
-        CHECK(args.size() == 5 && (args[4] == "candidate" || args[4] == "published"));
+        CHECK(args.size() == 6 && !args[5].isEmpty() && (args[4] == "candidate" || args[4] == "published"));
         CHECK(QRegularExpression("^Single-[a-f0-9]{32}$").match(args[2]).hasMatch());
         app.setApplicationName(args[2]);
         app.setApplicationVersion(PLUGIN_RUNTIME_PRODUCT_VERSION);
@@ -223,7 +223,7 @@ int main(int argc, char** argv)
         CHECK(data.dirName() == args[2] && (args[3] != "install" || !data.exists()));
         applyBrand(app, QDir(app.applicationDirPath() + "/system/branding"), QDir(data.filePath("branding")));
         Workbench host;
-        run(host, QDir(args[1]), args[3], args[4] == "candidate");
+        run(host, QDir(args[1]), args[3], args[4] == "candidate", args[5]);
         completed(host.close());
         host.scheduler->close().value();
         CHECK(host.closePhase() == ClosePhase::Closed);

@@ -83,8 +83,12 @@ if ($ManagerCommit -or $DesktopCommit) {
             } finally { Pop-Location }
             $package = Join-Path $source "build/$preset/bin/system/packages/$($role.archive)"
             Copy-Item -LiteralPath $package -Destination (Join-Path $candidate $role.archive) -Force
+            # 校验源码声明、包内模块版本与运行中的桌面三者一致，禁止沿用正式角色的锁版本。
+            $project = Select-String -LiteralPath (Join-Path $source 'CMakeLists.txt') -Pattern '^project\(\w+ VERSION (\d+\.\d+\.\d+) '
+            if ($project.Count -ne 1) { throw "Missing unambiguous project version for $key." }
+            $role.version = $project.Matches[0].Groups[1].Value
             $role.sha256 = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
-            Write-Host "SINGLE candidate $key $commit $($role.sha256) SDK $version"
+            Write-Host "SINGLE candidate $key $($role.version) $commit $($role.sha256) SDK $version"
         }
     } finally {
         $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $oldSdk
@@ -114,10 +118,12 @@ try {
     cmake "-DBUNDLE_INPUT=$packages" "-DBUNDLE_DESTINATION=$runtime" "-DBUNDLE_LOCK=$lock" '-DBUNDLE_WORKBENCH_CONTRACT=9' -P cmake/StageDefaultPlugins.cmake
     $probe = Join-Path $runtime 'plugin_runtime_single_extension.exe'
     Copy-Item -LiteralPath build/ela-msvc-release/bin/plugin_runtime_single_extension.exe -Destination $probe
+    $desktop = @((Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json).bundles | Where-Object role -CEQ 'desktop')
+    if ($desktop.Count -ne 1 -or !$desktop[0].version) { throw 'Missing desktop version.' }
     $mode = if ($ManagerCommit) { 'candidate' } else { 'published' }
     foreach ($step in 'install','update','keep','forget','clear','language','translate','remove-language','empty') {
         Write-Host "SINGLE starting $step"
-        & $probe $samples $profileName $step $mode
+        & $probe $samples $profileName $step $mode $desktop[0].version
         if ($LASTEXITCODE -ne 0) { throw "Single package check failed at $step." }
     }
 } finally { Pop-Location }
