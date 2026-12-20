@@ -3,6 +3,8 @@
  */
 #include "brand.hpp"
 #include "workbench.hpp"
+#include "suite_service.hpp"
+#include "workspace_extension_contract.hpp"
 #include <plugin_runtime/ui/extensions.hpp>
 #include <QApplication>
 #include <QDir>
@@ -47,6 +49,79 @@ template<class T> typename Task<T>::Snapshot completed(const Task<T>& task)
     const auto value = settled(task);
     if (!value->hasValue()) throw std::runtime_error(value->error().phase + " " + value->error().message);
     return value;
+}
+
+/** @brief 同一对历史 DLL 分别作为来源未知的旧安装和本版新联装，逐进程区分写权限。 */
+void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, const QDir& samples, const QString& step)
+{
+    const QStringList ids{QStringLiteral("org.loom.test.entry"), QStringLiteral("org.loom.test.member")};
+    auto* suites = dynamic_cast<SuiteService*>(workbench.lifecycle());
+    CHECK(suites);
+    const auto read = [&](const QString& id) {
+        const auto current = controls.list().value();
+        for (const auto& item : current)
+            if (item.id == id) return item;
+        return ui::ExtensionItem{};
+    };
+    const auto enabled = [&](bool on) {
+        for (const auto& id : ids) {
+            const auto item = read(id);
+            CHECK(item.version == "1.0.0" && !item.missing && !item.pending && item.instances == 1);
+            CHECK(item.enablement == (on ? ui::ExtensionEnablement::Enabled : ui::ExtensionEnablement::Disabled));
+            const auto state = workbench.lifecycle()->inspect(id).value();
+            CHECK(on ? state.running == host::Running::Active : state.instances.empty());
+        }
+    };
+    const auto apply = [&](host::Action action) {
+        const SuiteRequest request{action, ids, ids};
+        const auto review = suites->reviewSuite(request).value();
+        CHECK(review.order.size() == 2 && !review.fingerprint.isEmpty());
+        const auto progress = std::make_shared<SuiteProgress>();
+        CHECK(!settled(suites->applySuite(request, review.fingerprint + "0", progress))->hasValue());
+        CHECK(progress->completed.isEmpty() && progress->current.isEmpty());
+        completed(suites->applySuite(request, review.fingerprint, progress));
+        CHECK(progress->current.isEmpty() && std::equal(review.order.cbegin(), review.order.cend(),
+              progress->completed.cbegin(), progress->completed.cend()));
+        CHECK(!settled(suites->applySuite(request, review.fingerprint, std::make_shared<SuiteProgress>()))->hasValue());
+        std::cout << "SUITE completed=" << progress->completed.join(",").toStdString() << '\n';
+    };
+    if (step == "migration") {
+        const SuiteRequest request{host::Action::Uninstall, ids, ids};
+        const auto review = suites->reviewSuite(request).value();
+        CHECK(review.members.size() == 2 && review.order.isEmpty() && review.fingerprint.isEmpty());
+        for (const auto& item : review.members) CHECK(item.reason == SuiteReason::Unknown && !item.selectable());
+        CHECK(!settled(suites->applySuite(request, "forged", std::make_shared<SuiteProgress>()))->hasValue());
+        for (const auto& id : ids) CHECK(read(id).version == "1.0.0");
+        CHECK(read(languageId).current && read(languageId).version == "1.0.0");
+        const auto next = completed(controls.preview(samples.filePath("language-next.pluginpkg")))->value();
+        completed(controls.installReviewed(next));
+        CHECK(read(languageId).version == "1.0.3" && read(languageId).pending);
+    } else if (step == "suite-install") {
+        for (const auto& id : ids) CHECK(read(id).id.isEmpty());
+        const auto entry = completed(controls.preview(samples.filePath("suite/entry.pluginpkg")))->value();
+        CHECK(entry.item.id == ids.first() && entry.companions.size() == 1);
+        const auto& member = entry.companions.front();
+        CHECK(member.item.id == ids.last() && !member.reuse && member.selected && !member.optional);
+        completed(controls.installReviewed(entry));
+        enabled(true);
+    } else if (step == "suite-disable") {
+        enabled(true);
+        apply(host::Action::Disable);
+        enabled(false);
+    } else if (step == "suite-remove") {
+        enabled(false);
+        apply(host::Action::Enable);
+        enabled(true);
+        apply(host::Action::Uninstall);
+        for (const auto& id : ids) CHECK(read(id).id.isEmpty());
+    } else {
+        CHECK(step == "suite-empty");
+        for (const auto& id : ids) {
+            CHECK(read(id).id.isEmpty());
+            const auto state = workbench.lifecycle()->inspect(id).value();
+            CHECK(state.configured == 0 && state.instances.empty() && state.installation == host::Installation::Absent);
+        }
+    }
 }
 
 /** @brief 比较目录、工作区引用和实际驻留来源。驻留记录不等于业务依赖已就绪。 */
@@ -104,6 +179,7 @@ void run(Workbench& host, const QDir& samples, const QString& step, bool require
     };
     const auto desktop = find("org.pluginruntime.desktop");
     CHECK(desktop.builtin && desktop.current && desktop.version == desktopVersion);
+    if (step == "migration" || step.startsWith("suite-")) return verifySuite(host, *controls, samples, step);
     const auto previous = QStringLiteral("0.14.2");
     const auto next = QStringLiteral("0.14.3");
     if (step == "install") {
@@ -220,7 +296,7 @@ int main(int argc, char** argv)
         app.setApplicationName(args[2]);
         app.setApplicationVersion(PLUGIN_RUNTIME_PRODUCT_VERSION);
         const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
-        CHECK(data.dirName() == args[2] && (args[3] != "install" || !data.exists()));
+        CHECK(data.dirName() == args[2] && ((args[3] != "install" && args[3] != "suite-install") || !data.exists()));
         applyBrand(app, QDir(app.applicationDirPath() + "/system/branding"), QDir(data.filePath("branding")));
         Workbench host;
         run(host, QDir(args[1]), args[3], args[4] == "candidate", args[5]);

@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-在隔离的 Windows 档案中跨进程核验单个正式扩展。仅下载固定发行包，不启动模型服务。
+在隔离的 Windows 档案中跨进程核验单包、组合与历史迁移。仅下载固定发行包，不启动模型服务。
 .DESCRIPTION
 先准备 ela-msvc-release 的 MSVC 和 Qt 环境。使用已编译 SDK 的构建树，在全新的目录内
 部署同一份工作台和预装角色。每一步均正常关闭宿主。失败保留诊断，未通过时返回错误。
@@ -125,5 +125,43 @@ try {
         Write-Host "SINGLE starting $step"
         & $probe $samples $profileName $step $mode $desktop[0].version
         if ($LASTEXITCODE -ne 0) { throw "Single package check failed at $step." }
+    }
+
+    # 使用已发布的同契约 SDK 写入历史档案和构建真实 DLL，避免由被测代码合成旧格式。
+    $archive = Join-Path $test 'previous.zip'
+    $previous = Join-Path $test 'previous'
+    $archiveName = 'Workbench-SDK-2.2.6-windows-x64.zip'
+    Invoke-WebRequest -Uri "https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.6/$archiveName" `
+        -OutFile $archive -MaximumRetryCount 2 -TimeoutSec 90
+    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine 'f983b6eb5d8d020c9bf3dcf1e322caf49283f0377a6a1ae2cfbe2833c00c903b') {
+        throw 'Previous Workbench SDK digest mismatch.'
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $previous)
+    $build = Join-Path $test 'migration'
+    cmake -S tests/platform_update/migration -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+        "-DCMAKE_PREFIX_PATH=$previous;$env:PLUGIN_RUNTIME_QT5152_ROOT"
+    cmake --build $build
+    $fixture = New-Item -ItemType Directory -Path (Join-Path $samples 'suite')
+    foreach ($name in 'entry','member') {
+        Copy-Item -LiteralPath (Join-Path $build "$name.pluginpkg") -Destination $fixture.FullName
+    }
+    $migration = 'Single-' + [guid]::NewGuid().ToString('N')
+    $seed = Join-Path $build 'previous_profile.exe'
+    foreach ($step in 'seed','migration','readback') {
+        if ($step -ceq 'migration') {
+            & $probe $samples $migration $step $mode $desktop[0].version
+        } else {
+            $originalPath = $env:Path
+            try {
+                $env:Path = "$previous/bin;$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$originalPath"
+                & $seed $samples $migration $step
+            } finally { $env:Path = $originalPath }
+        }
+        if ($LASTEXITCODE -ne 0) { throw "Previous-version migration failed at $step." }
+    }
+    $fresh = 'Single-' + [guid]::NewGuid().ToString('N')
+    foreach ($step in 'suite-install','suite-disable','suite-remove','suite-empty') {
+        & $probe $samples $fresh $step $mode $desktop[0].version
+        if ($LASTEXITCODE -ne 0) { throw "Suite check failed at $step." }
     }
 } finally { Pop-Location }
