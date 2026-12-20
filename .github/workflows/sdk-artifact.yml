@@ -7,6 +7,10 @@ on:
         description: Optional JSON map of exact runtime-logs, workspace-extensions and desktop commits for source integration
         required: false
         type: string
+      single-extension:
+        description: Check published single-plugin install, update, restart and uninstall in an isolated profile
+        type: boolean
+        default: false
       runtime-stress:
         description: Run the five-hour non-qualifying workbench test with the three pinned roles
         type: boolean
@@ -217,6 +221,16 @@ jobs:
           path: ${{ steps.archive.outputs.path }}
           if-no-files-found: error
           archive: false
+
+      - name: Check single packages across fresh Windows processes
+        if: github.event_name == 'workflow_dispatch' && inputs.single-extension && !inputs.runtime-stress
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module (Join-Path $env:SDK_VS_ROOT 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $env:SDK_VS_ROOT -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
+          .\tools\test-single-extension.ps1
 
       - name: Check out Loom-Runtime-Logs for source integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
