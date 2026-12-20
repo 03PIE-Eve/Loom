@@ -3,6 +3,7 @@
  */
 #include "brand.hpp"
 #include "workbench.hpp"
+#include "startup_result.hpp"
 #include "suite_service.hpp"
 #include "suite_ui.hpp"
 #include "workspace_extension_contract.hpp"
@@ -59,7 +60,7 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
     auto* suites = dynamic_cast<SuiteService*>(workbench.lifecycle());
     CHECK(suites);
     const auto read = [&](const QString& id) {
-        const auto current = controls.list().value();
+        const auto current = checked(controls.list());
         for (const auto& item : current)
             if (item.id == id) return item;
         return ui::ExtensionItem{};
@@ -69,13 +70,13 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
             const auto item = read(id);
             CHECK(item.version == "1.0.0" && !item.missing && !item.pending && item.instances == 1);
             CHECK(item.enablement == (on ? ui::ExtensionEnablement::Enabled : ui::ExtensionEnablement::Disabled));
-            const auto state = workbench.lifecycle()->inspect(id).value();
+            const auto state = checked(workbench.lifecycle()->inspect(id));
             CHECK(on ? state.running == host::Running::Active : state.instances.empty());
         }
     };
     const auto apply = [&](host::Action action) {
         const SuiteRequest request{action, ids, ids};
-        const auto review = suites->reviewSuite(request).value();
+        const auto review = checked(suites->reviewSuite(request));
         CHECK(review.order.size() == 2 && !review.fingerprint.isEmpty());
         const auto progress = std::make_shared<SuiteProgress>();
         CHECK(!settled(suites->applySuite(request, review.fingerprint + "0", progress))->hasValue());
@@ -90,13 +91,23 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
         CHECK(!settled(suites->applySuite(request, review.fingerprint, std::make_shared<SuiteProgress>()))->hasValue());
         std::cout << "SUITE path=" << (desktop ? "desktop" : "host") << " order=" << review.order.join(",").toStdString() << '\n';
     };
-    if (step == "migration") {
+    if (step == "migration" || step == "migration-config") {
         const SuiteRequest request{host::Action::Uninstall, ids, ids};
-        const auto review = suites->reviewSuite(request).value();
+        const auto review = checked(suites->reviewSuite(request));
         CHECK(review.members.size() == 2 && review.order.isEmpty() && review.fingerprint.isEmpty());
         for (const auto& item : review.members) CHECK(item.reason == SuiteReason::Unknown && !item.selectable());
         CHECK(!settled(suites->applySuite(request, "forged", std::make_shared<SuiteProgress>()))->hasValue());
-        for (const auto& id : ids) CHECK(read(id).version == "1.0.0");
+        for (const auto& id : ids) {
+            const auto item = read(id);
+            CHECK(item.version == "1.0.0" && !item.pending && !item.missing);
+            if (step == "migration-config") {
+                const bool on = id == ids.first();
+                CHECK(item.instances == 1 && item.enablement ==
+                    (on ? ui::ExtensionEnablement::Enabled : ui::ExtensionEnablement::Disabled));
+                const auto state = checked(workbench.lifecycle()->inspect(id));
+                CHECK(on ? state.running == host::Running::Active : state.instances.empty());
+            } else CHECK(item.instances == 0);
+        }
         CHECK(read(languageId).current && read(languageId).version == "1.0.0");
         const auto next = completed(controls.preview(samples.filePath("language-next.pluginpkg")))->value();
         completed(controls.installReviewed(next));
@@ -123,7 +134,7 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
         CHECK(step == "suite-empty");
         for (const auto& id : ids) {
             CHECK(read(id).id.isEmpty());
-            const auto state = workbench.lifecycle()->inspect(id).value();
+            const auto state = checked(workbench.lifecycle()->inspect(id));
             CHECK(state.configured == 0 && state.instances.empty() && state.installation == host::Installation::Absent);
         }
     }
@@ -137,15 +148,15 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
     CHECK(QDir().mkpath(work));
     completed(host.open(std::nullopt, work));
     CHECK(host.desktop() && !host.workspaceOpeningError());
-    host.showDesktop([] {}).value();
-    host.confirmDesktopStartup().value();
+    checked(host.showDesktop([] {}));
+    checked(host.confirmDesktopStartup());
     completed(host.applyInitial().settled);
-    host.confirmBundledStartup().value();
+    checked(host.confirmBundledStartup());
     const auto controls = host.extensionControls();
     CHECK(controls && controls->outputSources && controls->installReviewed);
     const auto find = [&](const QString& id) {
         ui::ExtensionItem item;
-        const auto all = controls->list().value();
+        const auto all = checked(controls->list());
         for (const auto& row : all) {
             if (id != row.id) continue;
             CHECK(item.id.isEmpty());
@@ -154,7 +165,7 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
         return item;
     };
     const auto resident = [&] {
-        const auto sources = controls->outputSources().value();
+        const auto sources = checked(controls->outputSources());
         for (const auto& source : sources)
             if (source.moduleId == moduleId.toStdString()) return QString::fromStdString(source.moduleVersion);
         return QString{};
@@ -185,7 +196,8 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
     };
     const auto desktop = find("org.pluginruntime.desktop");
     CHECK(desktop.builtin && desktop.current && desktop.version == desktopVersion);
-    if (step == "migration" || step.startsWith("suite-")) return verifySuite(host, *controls, samples, step, mode == "integrated");
+    if (step.startsWith("migration") || step.startsWith("suite-"))
+        return verifySuite(host, *controls, samples, step, mode == "integrated");
     const auto previous = QStringLiteral("0.14.2");
     const auto next = QStringLiteral("0.14.3");
     if (step == "install") {
@@ -281,7 +293,7 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
         CHECK(find(languageId).id.isEmpty());
     } else {
         CHECK(step == "empty");
-        const auto all = controls->list().value();
+        const auto all = checked(controls->list());
         CHECK(std::all_of(all.begin(), all.end(), [](const auto& row) { return row.builtin; }));
         CHECK(resident().isEmpty());
     }
@@ -307,10 +319,13 @@ int main(int argc, char** argv)
         Workbench host;
         run(host, QDir(args[1]), args[3], args[4], args[5]);
         completed(host.close());
-        host.scheduler->close().value();
+        checked(host.scheduler->close());
         CHECK(host.closePhase() == ClosePhase::Closed);
         std::cout << "SINGLE PASS " << args[3].toStdString() << std::endl;
         return EXIT_SUCCESS;
+    } catch (const StartupError& error) {
+        std::cerr << "SINGLE FAIL " << error.detail.phase << " " << error.what() << std::endl;
+        return EXIT_FAILURE;
     } catch (const std::exception& error) {
         std::cerr << "SINGLE FAIL " << error.what() << std::endl;
         return EXIT_FAILURE;

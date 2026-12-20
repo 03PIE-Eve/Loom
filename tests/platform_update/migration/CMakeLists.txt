@@ -9,7 +9,7 @@ endif()
 add_executable(previous_profile profile.cpp)
 target_compile_features(previous_profile PRIVATE cxx_std_17)
 target_compile_options(previous_profile PRIVATE /W4 /permissive- /utf-8)
-target_link_libraries(previous_profile PRIVATE WorkbenchHost::HostCatalog)
+target_link_libraries(previous_profile PRIVATE WorkbenchHost::HostCatalog WorkbenchHost::ConfigIoQt)
 
 # 两个真实 DLL 没有业务依赖，联装关系由归档中的来源与半开版本范围决定。
 foreach(member IN ITEMS entry member)

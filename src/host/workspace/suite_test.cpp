@@ -119,9 +119,13 @@ struct Fixture {
     std::shared_ptr<SuiteProgress> progress;
     QStringList started;
 
+    /** @brief 区分磁盘工作区、服务循环、新空工作区与尚未保存的配置。 */
+    enum class Initial { Saved, Cycle, Empty, Unsaved };
+
     /** @brief 配置独立的三层服务，支持构造循环与缺少提供者。 */
-    explicit Fixture(bool cycle = false)
+    explicit Fixture(Initial initial = Initial::Saved)
     {
+        const bool cycle = initial == Initial::Cycle;
         CHECK(dir.isValid());
         auto protection = std::make_unique<WorkspacePurgeRegistry>(root);
         checked(protection->enter());
@@ -145,12 +149,15 @@ struct Fixture {
         for (const auto& id : all)
             yaml += "  - {id: " + id + ", module: " + id + ", plugin: " + id + ".plugin, config: {}" +
                     (cycle ? ", disabled: true" : "") + "}\n";
-        const auto target = checked(parseConfiguration(yaml.toStdString()));
-        const auto disk = checked(commitParsedConfigurationFile(path, target, checked(readConfigurationFile(path)).version));
-        checked(host->open(target, {}, writer, disk.disk));
+        const auto target = checked(parseConfiguration(initial == Initial::Empty ? emptyWorkspaceYaml : yaml.toStdString()));
+        auto disk = checked(readConfigurationFile(path));
+        const bool savedWorkspace = initial == Initial::Saved || cycle;
+        if (savedWorkspace) disk = checked(commitParsedConfigurationFile(path, target, disk.version)).disk;
+        checked(host->open(target, {}, writer, disk));
         const auto accepted = checked(host->apply(target));
         pump();
         CHECK(accepted.settled.tryResult()->value().outcome == PlanOutcome::Applied);
+        if (!savedWorkspace) return;
         const auto saved = checked(host->save(accepted.revision));
         pump();
         CHECK(saved.tryResult()->hasValue());
@@ -376,10 +383,28 @@ void interrupted()
     CHECK(checked(f.host->inspect(source)).running == host::Running::Active);
 }
 
+/** @brief 旧目录首次搭配空工作区时可以查看保留原因，不能借此更改未保存的工作区。 */
+void firstOpen()
+{
+    const SuiteRequest remove{Action::Uninstall, all, all};
+    Fixture empty(Fixture::Initial::Empty);
+    empty.packages->ledger.records.clear();
+    CHECK(!checked(readConfigurationFile(empty.path)).version.exists);
+    const auto review = checked(empty.host->reviewSuite(remove));
+    CHECK(review.fingerprint.isEmpty() && review.order.isEmpty() && review.members.size() == all.size());
+    for (const auto& row : review.members) CHECK(row.reason == SuiteReason::Unknown && !row.selectable());
+    empty.wait(empty.host->applySuite(remove, "invalid", std::make_shared<SuiteProgress>()), false);
+    CHECK(!checked(readConfigurationFile(empty.path)).version.exists);
+    CHECK(empty.packages->installedPackages.size() == all.size());
+    Fixture unsaved(Fixture::Initial::Unsaved);
+    CHECK(!unsaved.host->reviewSuite(remove).hasValue());
+    CHECK(!checked(readConfigurationFile(unsaved.path)).version.exists);
+}
+
 /** @brief 强依赖闭环不能以任意顺序逐项启动。 */
 void cycle()
 {
-    Fixture f(true);
+    Fixture f(Fixture::Initial::Cycle);
     const auto review = checked(f.host->reviewSuite({Action::Enable, all, all}));
     CHECK(review.fingerprint.isEmpty() && review.order.isEmpty() && f.started.isEmpty());
 }
@@ -395,6 +420,8 @@ int main(int argc, char** argv)
         lifecycle();
         std::cout << "suite: retention\n";
         retention();
+        std::cout << "suite: firstOpen\n";
+        firstOpen();
         std::cout << "suite: shared\n";
         shared();
         std::cout << "suite: partialSharing\n";

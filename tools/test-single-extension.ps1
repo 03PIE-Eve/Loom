@@ -145,23 +145,28 @@ try {
     foreach ($name in 'entry','member') {
         Copy-Item -LiteralPath (Join-Path $build "$name.pluginpkg") -Destination $fixture.FullName
     }
-    $migration = 'Single-' + [guid]::NewGuid().ToString('N')
     $seed = Join-Path $build 'previous_profile.exe'
-    foreach ($step in 'seed','migration','readback') {
-        if ($step -ceq 'migration') {
-            & $probe $samples $migration $step $mode $desktop[0].version
-        } else {
-            $originalPath = $env:Path
-            try {
-                $env:Path = "$previous/bin;$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$originalPath"
-                & $seed $samples $migration $step
-            } finally { $env:Path = $originalPath }
+    foreach ($suffix in '', '-config') {
+        $migration = 'Single-' + [guid]::NewGuid().ToString('N')
+        foreach ($phase in 'seed','migration','readback') {
+            $step = "$phase$suffix"
+            Write-Host "SINGLE starting $step"
+            if ($phase -ceq 'migration') {
+                & $probe $samples $migration $step $mode $desktop[0].version
+            } else {
+                $originalPath = $env:Path
+                try {
+                    $env:Path = "$previous/bin;$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$originalPath"
+                    & $seed $samples $migration $step
+                } finally { $env:Path = $originalPath }
+            }
+            if ($LASTEXITCODE -ne 0) { throw "Previous-version migration failed at $step." }
         }
-        if ($LASTEXITCODE -ne 0) { throw "Previous-version migration failed at $step." }
     }
     # 两个角色同时指定时，通过真实菜单操作。每项记录实际确认界面与读回结果。
     $fresh = 'Single-' + [guid]::NewGuid().ToString('N')
     foreach ($step in 'suite-install','suite-disable','suite-remove','suite-empty') {
+        Write-Host "SINGLE starting $step"
         & $probe $samples $fresh $step $mode $desktop[0].version
         if ($LASTEXITCODE -ne 0) { throw "Suite check failed at $step." }
     }

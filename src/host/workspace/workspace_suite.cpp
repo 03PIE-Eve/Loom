@@ -232,10 +232,12 @@ public:
         if (!baseline || !snapshot.coordinator.desired || snapshot.coordinator.activeRevision ||
             snapshot.closing || snapshot.store.external || snapshot.store.writing) throw StartupError(stale());
 
-        // 回滚接受原目标时修订会递增。只有已保存内容与现目标完全相同时才可重试。
-        if (snapshot.store.dirty && (!baseline->version.exists ||
-            checked(loader::parseConfiguration(baseline->text)).normalizedYaml() !=
-                snapshot.coordinator.desired->source().normalizedYaml())) throw StartupError(stale());
+        // 首次启动和回滚都会递增修订。无文件时只接受默认空目标，不能把用户未保存的配置当作基线。
+        if (snapshot.store.dirty) {
+            const auto disk = checked(loader::parseConfiguration(
+                baseline->version.exists ? baseline->text : loader::emptyWorkspaceYaml));
+            if (disk.normalizedYaml() != snapshot.coordinator.desired->source().normalizedYaml()) throw StartupError(stale());
+        }
 
         Assessment plan;
         plan.scope = std::make_shared<WorkspacePurgeRegistry::Scope>(checked(host.protection_->inspect(baseline->version)));
