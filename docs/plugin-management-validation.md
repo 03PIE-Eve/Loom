@@ -4,19 +4,30 @@
 
 本次核对工作台契约 9。Windows 实包测试使用干净的临时档案。所有重启均指退出并重开工作台。未启动模型服务，未执行正式长稳，未操作用户的安装目录。
 
-## 2.2.7 候选复验
+## 2.2.7 主线验收
+
+[正式构建、逐项结果与安装器恢复](workbench-2.2.7-release.md) · [升级与回退](windows-installer.md#从-226-升级) · [手验路径](workbench-2.2.7-release.md#安装后手验)
+
+| 范围 | 已核对 | 证据边界 |
+| --- | --- | --- |
+| PM-01 至 PM-03 | 9 个单包进程。用正式 AI UI 0.14.2、0.14.3 和简体中文 1.0.0、1.0.3 核对加载、停用换版、撤回、保留配置后恢复、移除引用、清除当前工作区设置和语言切换 | Windows 真实包。重启预告按驻留状态核对。未调用模型 |
+| PM-04 至 PM-06 | 卡片和应用布局、嵌套成员搜索、拖放、联装整理、默认目录、更新逐项选择及重试。重新核对 15 项公开发行，10 项可在线审阅，另 5 项本地导入 | 真实管理器及桌面代码，模拟可控的更新状态。实际在线换代范围见 [Materials 试点](materials-hot-update.md) |
+| PM-07 | 检查入口、安装批次、用户接管、服务顺序、共享工作区、未保存编辑、停止、磁盘失败和恢复。双 DLL 在真实桌面菜单执行停用、启用、移除并重开核对 | 宿主用隔离目录和内核验证故障。Windows 组合用无业务副作用的测试模块，留存三组确认页及结果页 |
+| PM-08 | 两份 2.2.6 档案均由旧 SDK 建立和回读，覆盖首开空工作区及持久化的启用与停用实例、配置值、语言选择。新旧安装器走全新、升级、修复、回退、重装 | 随机档案和普通 Windows 临时用户。未使用个人数据，未做个人电脑手验、正式长稳或真实推理 |
+
+### 问题与复验
 
 - [宿主测试](../src/host/workspace/suite_test.cpp)覆盖三层服务的正反向顺序、循环、单独接管、外部消费者、旧回执、部分共享、写入失败、取消与中断。仅在临时目录运行。离线工作区单独登记中间服务时，保留其提供者和必需配套。只有不再被使用的可选项可以移除。
 - [管理器首轮](https://github.com/03PIE-Eve/Loom/actions/runs/50653430167)通过 7/8。`extensions.offline_catalog` 的异常翻译用例把本地安装回执算入模拟发行摘要，提前触发身份拒绝。已用 Qt 5.15.2 复现，排除本地字段后通过原有无效翻译检查。另断言损坏或缺少安装回执不会授权写入。
 - [首轮旧档案迁移](https://github.com/03PIE-Eve/Loom/actions/runs/50654985651)通过管理器、桌面和前 9 个单包阶段。首次打开旧安装目录和空工作区时，宿主将默认空目标当作未保存的用户修改，拒绝显示成员保留原因。`platform.host_suite` 本地复现后修复。没有配置文件时只接受与空目标完全一致的内容，未保存的自定义目标仍拒绝。探针保留错误阶段与原始消息。
 - [首次菜单实测](https://github.com/03PIE-Eve/Loom/actions/runs/50657300553)停用时未交付完整回执。[保留现场复验](https://github.com/03PIE-Eve/Loom/actions/runs/50659657750)显示 `suite.start` 阶段为 0/2，两个实例仍运行，修订仍为 1。宿主复核时把自己受理的任务误判为竞争操作。用 Qt 5.15.2 和实际管理器复现后，将工作台就绪检查与新操作互斥分开。增加执行中拒绝角色切换、两步之间拒绝插入单项、停止后重新开放的检查，保留过期确认和写入失败用例。
-- [迁移脚本](../tools/test-single-extension.ps1)使用固定 SHA-256 的 [2.2.6 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.6) 写入语言选择和双 DLL 旧档案。分别构造尚无配置文件的空工作区和带启停状态及自定义配置的工作区。新宿主应保留来源不明的成员。升级语言后用旧目录实现回读，再以独立档案验证相同 DLL 的新联装、停用、再启用、卸载和重开。该测试不访问用户的生产档案。
+- [迁移脚本](../tools/test-single-extension.ps1)使用固定 SHA-256 的 [2.2.6 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.6) 写入语言选择和双 DLL 旧档案。分别构造尚无配置文件的空工作区和带启停状态及自定义配置的工作区。新宿主保留来源不明的成员。升级语言后用旧目录实现回读，再以独立档案验证相同 DLL 的新联装、停用、再启用、卸载和重开。该测试不访问用户的生产档案。
 
 ## 2.2.6 更新下载
 
 [工作台 2.2.6](workbench-2.2.6-release.md) 将[管理器 #11](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/11) 和[桌面 #24](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/24)一并交付。Windows 原生传输试验在最后一个字节前暂停，触发 12002，随后传完所有声明字节并保持连接。客户端应在连接仍打开时完成校验。另测超时次数上限、取消、重定向限制、错误摘要和原文件保留。
 
-自动重试只覆盖安装器和插件文件下载。每次都重新取得发行地址的可信重定向，并重新计算摘要。只有通过校验的文件才可交接，安装和工作区变更不会自动重放。管理器 #10 的保留引用恢复场景仍单独跟踪。
+自动重试只覆盖安装器和插件文件下载。每次都重新取得发行地址的可信重定向，并重新计算摘要。只有通过校验的文件才可交接，安装和工作区变更不会自动重放。保留引用恢复问题在后续 2.2.7 解决。
 
 ## 2.2.5 发行复核
 
@@ -30,6 +41,8 @@
 - [管理器单变量对照](https://github.com/03PIE-Eve/Loom/actions/runs/50630506572)保持工作台与桌面不变，单独替换成 [#10](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/10) 的 `19365e9`。九个进程阶段全部通过，覆盖 UI 更新与卸载、中文包 1.0.0 和 1.0.3 的切换与清理。对照版未随 2.2.5 发布。
 
 ## Windows 正式包与候选对照
+
+以下为 2.2.4 期间的历史记录。最新结论见 [2.2.7 主线验收](#227-主线验收)。
 
 Loom 2.2.4、Ela 2.2.7、Runtime Logs 2.2.0，比较 Workspace Extensions 2.2.0 与候选管理器。使用同一组已核验的归档，分别创建独立档案。每一行均通过管理器和工作台读回，AI UI 的驻留版本另由输出源核对。
 
@@ -141,7 +154,7 @@ LLM 声明 UI 和 Session 必需、Compaction 可选。Agent 声明 Harness 必�
 - 上述两项仅验证 Core 及插件代码。随后用 [Materials #7](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/7) 和 [Loom #147](https://github.com/03PIE-Eve/Loom/pull/147) 验收真实 Windows DLL。原宿主因动态子树预检拒绝正式 Harness 场景。保留独立的订阅子实例后，影响范围由 15 个实例降至 3 个，直接组与 Harness 组均通过首次迁移、同进程换版及故障恢复、重开共 6 个阶段。
 - [MAT-01 至 MAT-06 回执与复现](materials-hot-update.md)单列候选版本、实际 DLL 摘要及安装与在用版本。0.6.0 发布后的统计见[本轮复核](#225-发行复核)。
 
-## 复验入口
+## 2.2.4 期间的复验输入
 
 单包与私有升级两组自动验证使用同一份宿主源码、管理器和桌面。Loom 提交为 `6d36d114d018d04bfbbd4fc0d8d14601255df29950a707a4caeffc8ce1e8f76b`。日志角色用于三角色演练。
 
@@ -151,7 +164,11 @@ LLM 声明 UI 和 Session 必需、Compaction 可选。Agent 声明 Harness 必�
 | `workspace-extensions` | `19365e99ff527f44bf1f0feec6cb1333d7337ed6` |
 | `desktop` | `e3ba758966c2d6f4feb9c56da4af4d53a74c2648` |
 
-1. Windows x64 使用 MSVC、Qt 5.15.2，先准备 `ela-msvc-release` 构建树与安装版 SDK。执行 [tools/test-single-extension.ps1](../tools/test-single-extension.ps1) 可按归档摘要验证发布版。脚本每轮创建新档案，依次执行 `install`、`update`、`keep`、`forget`、`clear`、`language`、`translate`、`remove-language`、`empty`。
-2. 在 [SDK 手动工作流](../.github/workflows/sdk-artifact.yml) 选择 `single-extension`。需要候选时提供 `manager-commit` 或 `desktop-commit` 的完整提交，角色以 `msvc-release` 或 `msvc-test-release` 构建并执行 CTest。保留默认的日志角色，不覆盖发布锁。检查 `SINGLE candidate`、`SINGLE preview`、`SINGLE inventory` 和 9 个 `SINGLE PASS`。停用长稳和模型联调输入。
-3. 私有演练另起一次工作流。选择 `source-upgrade`、`released-role-sdk`，用表中角色名和提交作为 `plugin-commits` 的 JSON 键值。保持 `single-extension` 与 `runtime-stress` 关闭，`ai-commits` 为空。核对 `source-integration-evidence` 归档摘要、三份角色提交、全新安装与升级回执，并复核回退后的三个文件摘要及测试用户数据。
-4. Windows 人工验收从首页的设置打开“应用图标与文件夹”。新建文件夹，移入两个插件，分别检查长按、右键、回车、搜索成员、关闭重开、移出和解散。核对每步前后的启用、实例数和安装记录。未安装页检查本地与在线入口。更新审阅默认不选，快捷选择不得勾选忙碌、待重启、需配套或未核验成员。当前清单没有符合条件的项时快捷按钮应禁用。
+## 复验入口
+
+使用[发行记录中的主线提交](workbench-2.2.7-release.md#主线与交付)，Windows x64、MSVC 与 Qt 5.15.2。公共 SDK 仍为 1.0.0，工作台契约 9。
+
+1. 在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 里选择 `single-extension`。同时指定 `manager-commit`、`desktop-commit`，其余可选演练关闭。主机、管理器和桌面须与发行记录对应。测试使用独立测试模式和随机档案。
+2. 核对[单包脚本](../tools/test-single-extension.ps1)的 19 个工作进程。先验证 `install`、`update`、`keep`、`forget`、`clear`、`language`、`translate`、`remove-language`、`empty`。再用旧版 SDK 分两轮执行创建、迁移和回读，共 6 个进程。最后是 `suite-install`、`suite-disable`、`suite-remove` 和 `suite-empty`。日志应有 15 个 `SINGLE PASS` 与 4 个 `MIGRATION PASS`。检查 `single-extension-evidence` 中的 3 份 XML 与 6 张 PNG。
+3. 私有演练另起一次工作流。选择 `source-upgrade`、`released-role-sdk`，使用发行记录的三份角色提交和 `runtime-logs`、`workspace-extensions`、`desktop` 这些键提供 `plugin-commits`。关闭 `single-extension` 与 `runtime-stress`，留空 `ai-commits`。核对 `source-integration-evidence` 中的 SDK、各角色提交和摘要、4 份测试报告以及全新安装、备份和恢复回执。
+4. 正式候选只采用重新下载的已发布角色包。重开时核对实际版本、配置、受保护文件及数据，不以安装动画进度推断。个人设备复核按[手验步骤](workbench-2.2.7-release.md#安装后手验)操作。

@@ -1,6 +1,6 @@
 # v83 完整概览与会话
 
-当前建议使用 [Loom 2.2.6 与 Ela 桌面 2.2.8](workbench-2.2.6-release.md) 和 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-226-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
+当前建议使用 [Loom 2.2.7 与 Ela 桌面 2.2.9](workbench-2.2.7-release.md) 和 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-227-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
 
 | 范围 | 对应实现 | 负责内容 |
 | --- | --- | --- |

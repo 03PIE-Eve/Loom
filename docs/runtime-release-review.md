@@ -2,16 +2,22 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.6 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #136 后的复测](runtime-progress.md#合并-136-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.7 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #136 后的复测](runtime-progress.md#合并-136-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
 | 使用契约 8 插件及服务 | Loom 2.1.0、Workbench SDK 2.1.0、PluginRuntime 0.5.0、契约 8 | 使用原有插件及服务。无需替换安装目录的 DLL。 |
-| 当前 Windows 工作台安装器 | Loom 2.2.6、Workbench SDK 2.2.6、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
+| 当前 Windows 工作台安装器 | Loom 2.2.7、Workbench SDK 2.2.7、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
 
 平台安装器、三个角色、通用服务和可选 AI 套件有独立发布流程。[通用服务 0.2.0](platform-0.2-release.md)已按契约 9 发布。[契约 9 的 AI 套件和能力桥](ai-2.2-release.md)已单独发布。原有 0.1.0 服务包与[契约 8 AI 组合](ai-p2-acceptance.md)配套 2.1.0。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
 
 ## 正式 SDK 制品
+
+### Workbench SDK 2.2.7
+
+[SDK ZIP](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.7/Workbench-SDK-2.2.7-windows-x64.zip) 共 9,309,150 字节，SHA-256 为 `867150bc44a06a3b73d004b44ab3474dff25ff08ec7acfe78d44e749b4024a3c`。与[工作台安装器](workbench-2.2.7-release.md)来自同一提交 [`385307e7`](https://github.com/03PIE-Eve/Loom/commit/385307e7ce26623a0a23015e124a70f3c2682a089869b105cf0a730162d10fa4)。PluginRuntime SDK 1.0.0，工作台契约 9。
+
+[发布构建](https://github.com/03PIE-Eve/Loom/actions/runs/50667910543)通过 73/73。复核 27 个导出目标、3 个 DLL 和 75 个公开头文件，`include/` 与 2.2.0 逐文件一致。新增的[组合能力](adr/0015-suite-management.md)属于工作台私有接口。[源码联装](https://github.com/03PIE-Eve/Loom/actions/runs/50667981122)使用 2.2.7 构建桌面和管理器，运行日志继续锁定 2.2.0，四组测试共通过 296 项。独立签核、正式长稳与真实推理继续跟踪。
 
 ### Workbench SDK 2.2.6
 
