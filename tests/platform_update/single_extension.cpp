@@ -50,7 +50,7 @@ template<class T> typename Task<T>::Snapshot completed(const Task<T>& task)
 }
 
 /** @brief 比较目录、工作区引用和实际驻留来源。驻留记录不等于业务依赖已就绪。 */
-void run(Workbench& host, const QDir& samples, const QString& step)
+void run(Workbench& host, const QDir& samples, const QString& step, bool requireForecast)
 {
     const auto work = samples.filePath(QCoreApplication::applicationName());
     CHECK(QDir().mkpath(work));
@@ -122,6 +122,13 @@ void run(Workbench& host, const QDir& samples, const QString& step)
         check(previous, previous, false);
         const auto incoming = review("ui-next");
         CHECK(incoming.installedVersion == previous && incoming.impactFingerprint.isEmpty());
+        if (requireForecast) {
+            CHECK(incoming.item.pending && !incoming.item.state.isEmpty());
+            auto stale = incoming;
+            stale.item.pending = false;
+            CHECK(!settled(controls->installReviewed(stale))->hasValue());
+            check(previous, previous, false);
+        }
         auto altered = incoming;
         altered.path = samples.filePath("bad.pluginpkg");
         CHECK(!settled(controls->installReviewed(altered))->hasValue());
@@ -162,7 +169,9 @@ void run(Workbench& host, const QDir& samples, const QString& step)
         act(languageId, Action::Enable);
     } else if (step == "translate") {
         CHECK(find(languageId).current && !find(languageId).pending);
-        install(review("language-next"));
+        const auto translation = review("language-next");
+        if (requireForecast) CHECK(translation.item.pending && !translation.item.state.isEmpty());
+        install(translation);
         CHECK(find(languageId).current && find(languageId).pending);
     } else if (step == "remove-language") {
         CHECK(find(languageId).current && !find(languageId).pending && find(languageId).version == "1.0.3");
@@ -186,14 +195,15 @@ int main(int argc, char** argv)
         app.setOrganizationName("LoomTest");
         QStandardPaths::setTestModeEnabled(true);
         const auto args = app.arguments();
-        CHECK(args.size() == 4 && QRegularExpression("^Single-[a-f0-9]{32}$").match(args[2]).hasMatch());
+        CHECK(args.size() == 5 && (args[4] == "candidate" || args[4] == "published"));
+        CHECK(QRegularExpression("^Single-[a-f0-9]{32}$").match(args[2]).hasMatch());
         app.setApplicationName(args[2]);
         app.setApplicationVersion(PLUGIN_RUNTIME_PRODUCT_VERSION);
         const QDir data(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation));
         CHECK(data.dirName() == args[2] && (args[3] != "install" || !data.exists()));
         applyBrand(app, QDir(app.applicationDirPath() + "/system/branding"), QDir(data.filePath("branding")));
         Workbench host;
-        run(host, QDir(args[1]), args[3]);
+        run(host, QDir(args[1]), args[3], args[4] == "candidate");
         completed(host.close());
         host.scheduler->close().value();
         CHECK(host.closePhase() == ClosePhase::Closed);

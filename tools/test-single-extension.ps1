@@ -5,11 +5,14 @@
 .DESCRIPTION
 先准备 ela-msvc-release 的 MSVC 和 Qt 环境。使用已编译 SDK 的构建树，在全新的目录内
 部署同一份工作台和预装角色。每一步均正常关闭宿主。失败保留诊断，未通过时返回错误。
+.PARAMETER ManagerCommit
+可选的扩展管理器完整提交号。预先检出到 build/peers/Loom-Workspace-Extensions。
+使用该角色声明的 SDK 编译，并在本轮独立目录内替代默认管理器，额外断言重启预告。
 .OUTPUTS
 打印每次启动的安装版本、驻留版本、缺包和下次生效状态。
 #>
 [CmdletBinding()]
-param()
+param([ValidatePattern('^(?:[0-9a-f]{40})?$')][string]$ManagerCommit = '')
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -24,6 +27,46 @@ $samples = (New-Item -ItemType Directory -Path (Join-Path $test 'samples')).Full
 @{ 'runtime-logs' = '2.2.0'; 'workspace-extensions' = '2.2.0'; desktop = '2.2.7' } |
     ConvertTo-Json | Set-Content -LiteralPath $versions -Encoding utf8
 $lock = & (Join-Path $root 'tools/prepare-default-plugins.ps1') -Versions $versions -OutputDirectory $packages -WorkbenchContract 9
+if ($ManagerCommit) {
+    # 正式包与候选包使用不同目录和清单，候选摘要只用于本次隔离测试。
+    $source = Join-Path $root 'build/peers/Loom-Workspace-Extensions'
+    if ((git -C $source rev-parse HEAD) -cne $ManagerCommit -or (git -C $source status --porcelain)) {
+        throw 'Expected a clean checkout at the exact workspace manager revision.'
+    }
+    $sdk = Join-Path $test 'sdk'
+    $archive = Join-Path $test 'sdk.zip'
+    $version = '2.2.0'
+    $url = "https://github.com/03PIE-Eve/Loom/releases/download/sdk-v$version/Workbench-SDK-$version-windows-x64.zip"
+    Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 2 -TimeoutSec 90
+    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine '59c174a202c4ec1e306b1c67969e3ac45f1f540639e7dd9b87a7a75d7e7bb57a') {
+        throw 'Unexpected Workbench SDK digest.'
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sdk)
+    $oldSdk = $env:PLUGIN_RUNTIME_WORKBENCH_SDK
+    Push-Location $source
+    try {
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $sdk
+        cmake --preset msvc-release "-DWorkbenchHost_DIR=$sdk/lib/cmake/WorkbenchHost" "-DPluginRuntime_DIR=$sdk/lib/cmake/PluginRuntime"
+        cmake --build --preset msvc-release
+        ctest --preset msvc-release --no-tests=error --output-on-failure
+    } finally {
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $oldSdk
+        Pop-Location
+    }
+    $candidate = Join-Path $test 'candidate'
+    Copy-Item -LiteralPath $packages -Destination $candidate -Recurse
+    $packages = $candidate
+    $lock = Join-Path $candidate 'release-lock.json'
+    $catalog = Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json
+    $roles = @($catalog.bundles | Where-Object { $_.role -ceq 'workspace-extensions' })
+    if ($roles.Count -ne 1) { throw 'Expected one workspace manager role.' }
+    $role = $roles[0]
+    $package = Join-Path $source "build/msvc-release/bin/system/packages/$($role.archive)"
+    Copy-Item -LiteralPath $package -Destination (Join-Path $candidate $role.archive) -Force
+    $role.sha256 = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
+    $catalog | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $lock -Encoding utf8
+    Write-Host "SINGLE candidate $ManagerCommit $($role.sha256) SDK $version"
+}
 $inputs = @(
     @('ui-old', 'Loom-AI-UI', '0.14.2', 'loom_ai_ui', '4c832af9e1d107742c953659659f07ad727f4a3aa89288955bb036604b931e36'),
     @('ui-next', 'Loom-AI-UI', '0.14.3', 'loom_ai_ui', '752d68b3a23aa6b492ec0d3919cd89f8bb5459c414713b4e3a9ac009eac1bbb1'),
@@ -46,9 +89,10 @@ try {
     cmake "-DBUNDLE_INPUT=$packages" "-DBUNDLE_DESTINATION=$runtime" "-DBUNDLE_LOCK=$lock" '-DBUNDLE_WORKBENCH_CONTRACT=9' -P cmake/StageDefaultPlugins.cmake
     $probe = Join-Path $runtime 'plugin_runtime_single_extension.exe'
     Copy-Item -LiteralPath build/ela-msvc-release/bin/plugin_runtime_single_extension.exe -Destination $probe
+    $mode = if ($ManagerCommit) { 'candidate' } else { 'published' }
     foreach ($step in 'install','update','keep','forget','clear','language','translate','remove-language','empty') {
         Write-Host "SINGLE starting $step"
-        & $probe $samples $profileName $step
+        & $probe $samples $profileName $step $mode
         if ($LASTEXITCODE -ne 0) { throw "Single package check failed at $step." }
     }
 } finally { Pop-Location }
