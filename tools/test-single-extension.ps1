@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-在隔离的 Windows 档案中跨进程核验单个正式扩展。仅下载固定发行包，不启动模型服务。
+在隔离的 Windows 档案中跨进程核验单包、组合与历史迁移。仅下载固定发行包，不启动模型服务。
 .DESCRIPTION
 先准备 ela-msvc-release 的 MSVC 和 Qt 环境。使用已编译 SDK 的构建树，在全新的目录内
 部署同一份工作台和预装角色。每一步均正常关闭宿主。失败保留诊断，未通过时返回错误。
@@ -30,7 +30,7 @@ $runtime = Join-Path $test 'runtime'
 $packages = Join-Path $test 'roles'
 $versions = Join-Path $test 'versions.json'
 $samples = (New-Item -ItemType Directory -Path (Join-Path $test 'samples')).FullName
-@{ 'runtime-logs' = '2.2.0'; 'workspace-extensions' = '2.2.0'; desktop = '2.2.7' } |
+@{ 'runtime-logs' = '2.2.0'; 'workspace-extensions' = '2.2.1'; desktop = '2.2.8' } |
     ConvertTo-Json | Set-Content -LiteralPath $versions -Encoding utf8
 $lock = & (Join-Path $root 'tools/prepare-default-plugins.ps1') -Versions $versions -OutputDirectory $packages -WorkbenchContract 9
 $pins = [ordered]@{ 'workspace-extensions' = $ManagerCommit; desktop = $DesktopCommit }
@@ -38,9 +38,11 @@ if ($ManagerCommit -or $DesktopCommit) {
     # 角色在声明的 SDK 上构建。正式清单保持只读，候选摘要仅属于本次隔离测试。
     $defaults = (Get-Content -Raw -LiteralPath (Join-Path $root 'app/plugin_workbench/bundles/default-plugins.json') |
         ConvertFrom-Json).plugins
-    $roleSdk = & (Join-Path $PSScriptRoot 'install-extension-sdk.ps1') -Directory $test
-    $sdk = $roleSdk.Path
-    $version = $roleSdk.Version
+    $sdk = (Resolve-Path -LiteralPath $env:PLUGIN_RUNTIME_WORKBENCH_SDK).Path
+    $metadata = Join-Path $sdk 'lib/cmake/PluginRuntime/WorkbenchHostReleaseContract.cmake'
+    $declaration = Select-String -LiteralPath $metadata -Pattern '^set\(WorkbenchHost_VERSION "([0-9.]+)"\)$'
+    if ($declaration.Count -ne 1) { throw 'The candidate must use the installed Workbench SDK.' }
+    $version = $declaration.Matches[0].Groups[1].Value
     $candidate = Join-Path $test 'candidate'
     Copy-Item -LiteralPath $packages -Destination $candidate -Recurse
     $packages = $candidate
@@ -81,8 +83,12 @@ if ($ManagerCommit -or $DesktopCommit) {
             } finally { Pop-Location }
             $package = Join-Path $source "build/$preset/bin/system/packages/$($role.archive)"
             Copy-Item -LiteralPath $package -Destination (Join-Path $candidate $role.archive) -Force
+            # 校验源码声明、包内模块版本与运行中的桌面三者一致，禁止沿用正式角色的锁版本。
+            $project = Select-String -LiteralPath (Join-Path $source 'CMakeLists.txt') -Pattern '^project\(\w+ VERSION (\d+\.\d+\.\d+) '
+            if ($project.Count -ne 1) { throw "Missing unambiguous project version for $key." }
+            $role.version = $project.Matches[0].Groups[1].Value
             $role.sha256 = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
-            Write-Host "SINGLE candidate $key $commit $($role.sha256) SDK $version"
+            Write-Host "SINGLE candidate $key $($role.version) $commit $($role.sha256) SDK $version"
         }
     } finally {
         $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $oldSdk
@@ -112,10 +118,59 @@ try {
     cmake "-DBUNDLE_INPUT=$packages" "-DBUNDLE_DESTINATION=$runtime" "-DBUNDLE_LOCK=$lock" '-DBUNDLE_WORKBENCH_CONTRACT=9' -P cmake/StageDefaultPlugins.cmake
     $probe = Join-Path $runtime 'plugin_runtime_single_extension.exe'
     Copy-Item -LiteralPath build/ela-msvc-release/bin/plugin_runtime_single_extension.exe -Destination $probe
-    $mode = if ($ManagerCommit) { 'candidate' } else { 'published' }
+    $desktop = @((Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json).bundles | Where-Object role -CEQ 'desktop')
+    if ($desktop.Count -ne 1 -or !$desktop[0].version) { throw 'Missing desktop version.' }
+    $mode = if ($ManagerCommit -and $DesktopCommit) { 'integrated' } elseif ($ManagerCommit) { 'candidate' } else { 'published' }
     foreach ($step in 'install','update','keep','forget','clear','language','translate','remove-language','empty') {
         Write-Host "SINGLE starting $step"
-        & $probe $samples $profileName $step $mode
+        & $probe $samples $profileName $step $mode $desktop[0].version
         if ($LASTEXITCODE -ne 0) { throw "Single package check failed at $step." }
+    }
+
+    # 使用已发布的同契约 SDK 写入历史档案和构建真实 DLL，避免由被测代码合成旧格式。
+    $archive = Join-Path $test 'previous.zip'
+    $previous = Join-Path $test 'previous'
+    $archiveName = 'Workbench-SDK-2.2.6-windows-x64.zip'
+    Invoke-WebRequest -Uri "https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.6/$archiveName" `
+        -OutFile $archive -MaximumRetryCount 2 -TimeoutSec 90
+    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ine 'f983b6eb5d8d020c9bf3dcf1e322caf49283f0377a6a1ae2cfbe2833c00c903b') {
+        throw 'Previous Workbench SDK digest mismatch.'
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($archive, $previous)
+    $build = Join-Path $test 'migration'
+    cmake -S tests/platform_update/migration -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release `
+        "-DCMAKE_PREFIX_PATH=$previous;$env:PLUGIN_RUNTIME_QT5152_ROOT"
+    cmake --build $build
+    $fixture = New-Item -ItemType Directory -Path (Join-Path $samples 'suite')
+    foreach ($name in 'entry','member') {
+        Copy-Item -LiteralPath (Join-Path $build "$name.pluginpkg") -Destination $fixture.FullName
+    }
+    $seed = Join-Path $build 'previous_profile.exe'
+    foreach ($suffix in '', '-config') {
+        $migration = 'Single-' + [guid]::NewGuid().ToString('N')
+        foreach ($phase in 'seed','migration','readback') {
+            $step = "$phase$suffix"
+            Write-Host "SINGLE starting $step"
+            if ($phase -ceq 'migration') {
+                & $probe $samples $migration $step $mode $desktop[0].version
+            } else {
+                $originalPath = $env:Path
+                try {
+                    $env:Path = "$previous/bin;$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$originalPath"
+                    & $seed $samples $migration $step
+                } finally { $env:Path = $originalPath }
+            }
+            if ($LASTEXITCODE -ne 0) { throw "Previous-version migration failed at $step." }
+        }
+    }
+    # 两个角色同时指定时，通过真实菜单操作。每项记录实际确认界面与读回结果。
+    $fresh = 'Single-' + [guid]::NewGuid().ToString('N')
+    foreach ($step in 'suite-install','suite-disable','suite-remove','suite-empty') {
+        Write-Host "SINGLE starting $step"
+        & $probe $samples $fresh $step $mode $desktop[0].version
+        if ($LASTEXITCODE -ne 0) { throw "Suite check failed at $step." }
+    }
+    if ($mode -ceq 'integrated' -and @(Get-ChildItem -Path "$samples/evidence/*.png" -File).Count -ne 6) {
+        throw 'Expected three pairs of review and completion captures.'
     }
 } finally { Pop-Location }

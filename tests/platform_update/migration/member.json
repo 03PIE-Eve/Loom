@@ -1,0 +1,7 @@
+{
+  "formatVersion": 2,
+  "kind": "business",
+  "name": "Suite Member",
+  "publisher": "Test",
+  "updateSource": { "repository": "https://github.com/example/member", "repositoryId": 102 }
+}

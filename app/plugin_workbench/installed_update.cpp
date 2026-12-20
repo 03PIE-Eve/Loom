@@ -207,7 +207,7 @@ WorkspacePolicy Workbench::workspacePolicy()
 {
     WorkspacePolicy policy;
     policy.diagnostics = diagnostics_;
-    policy.admit = [this] { return checkRoleChange(); };
+    policy.admit = [this] { return checkChangeReadiness(); };
     policy.replace = [this](const ReviewedPackage& review, const host::OperationPreview& preview) {
         return std::make_shared<InstalledUpdate>(kernel, scheduler, *workspace_, catalog_, review, diagnostics_)->start(preview);
     };

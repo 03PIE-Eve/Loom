@@ -127,7 +127,7 @@ try {
         'plugin_runtime_host_continuity_tests', 'plugin_runtime_host_lifecycle_tests',
         'plugin_runtime_package_companion_tests', 'plugin_runtime_mk_lifecycle', 'plugin_runtime_install_journal_tests',
         'plugin_runtime_desktop_selection_restart_tests', 'plugin_runtime_config_store_qt_tests',
-        'plugin_runtime_desktop_extension_tests', 'plugin_runtime_host_workspace_tests',
+        'plugin_runtime_desktop_extension_tests', 'plugin_runtime_host_workspace_tests', 'plugin_runtime_host_suite_tests',
         'workbench_uninstall_data_tests', 'plugin_runtime_platform_product_plugins_tests')
     Invoke-ReleaseCommand cmake @('--install', $build, '--config', 'Release', '--component', 'PluginRuntimeRuntime', '--prefix', $runtime)
     Invoke-ReleaseCommand cmake @("-DBUNDLE_INPUT=$assets", "-DBUNDLE_DESTINATION=$runtime",

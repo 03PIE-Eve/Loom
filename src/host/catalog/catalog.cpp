@@ -3,6 +3,7 @@
  */
 #include "package_p.hpp"
 #include "journal.hpp"
+#include <plugin_runtime/loader/qt_file.hpp>
 #include "desktop_text.hpp"
 #include <plugin_runtime/module/install.hpp>
 #include <QCryptographicHash>
@@ -30,6 +31,8 @@ const QString indexName = QStringLiteral("extensions.json");
 /** @brief 安装选择、发布指纹及已持久化的回收队列。 */
 struct Index {
     QMap<QString, Package> current;
+    QMap<QString, InstallOrigin> origins;
+    QString indexHash;
     // 同一模块版本的已发布内容不可变，卸载后继续保留指纹。
     QJsonObject releases;
     QSet<QString> retired;
@@ -197,6 +200,7 @@ Result<Index> load(const QDir& root)
         !json.value("releases").isObject()) return Output::failure(indexError(workspaceText("extensions.invalidExtensionCatalog")));
     Index index;
     index.releases = json.value("releases").toObject();
+    index.indexHash = detail::sha256(bytes);
     const std::pair<const char*, QSet<QString>*> queues[]{
         {"retired", &index.retired}, {"retiredLanguages", &index.retiredLocalizations}};
     for (const auto& entry : queues) {
@@ -221,6 +225,15 @@ Result<Index> load(const QDir& root)
             return Output::failure(indexError(workspaceText("extensions.inconsistentIdentityOrReleaseRecordInThe")));
         if (language) locales.insert(p.locale);
         else plugins.insert(p.pluginId);
+        const auto receipt = entry.toObject().value("installation").toObject();
+        const auto batch = receipt.value("batch").toString();
+        const auto owner = receipt.value("workspace").toString();
+        const auto source = receipt.value("root").toString();
+        // 旧目录或损坏的可选归属信息均不授予写权限，不妨碍用户启动和单项修复。
+        if (receipt.value("hash").toString() == p.packageHash &&
+            ((receipt.value("manual") == QJsonValue(true) && receipt.size() == 2) ||
+             (!QUuid(batch).isNull() && digest(owner) && !source.isEmpty() && receipt.size() == 4)))
+            index.origins.insert(p.moduleId, {p.packageHash, source, batch, owner});
         index.current.insert(p.moduleId, p);
     }
     const auto selected = index.current.constFind(json.value("selectedLanguage").toString());
@@ -238,6 +251,17 @@ Result<void> prepareSave(QSaveFile& output, const Index& index, QString* nextHas
         if (p.packageBytes > 0) record.insert("packageBytes", static_cast<double>(p.packageBytes));
         if (p.installedAt.isValid()) record.insert("installedAt", p.installedAt.toString(Qt::ISODateWithMs));
         if (p.downloadedFrom) record.insert("downloadedFrom", serialize(*p.downloadedFrom));
+        const auto receipt = index.origins.constFind(p.moduleId);
+        if (receipt != index.origins.cend()) {
+            QJsonObject origin{{"hash", receipt->packageHash}};
+            if (receipt->batch.isEmpty()) origin.insert("manual", true);
+            else {
+                origin.insert("batch", receipt->batch);
+                origin.insert("root", receipt->root);
+                origin.insert("workspace", receipt->workspace);
+            }
+            record.insert("installation", origin);
+        }
         records.append(record);
     }
     QJsonArray retired;
@@ -376,6 +400,45 @@ void retire(Index& index, const Package& package, const Package* replacement = n
     });
     if (!shared) index.retiredLocalizations.insert(hash);
 }
+}
+
+/** @brief 同一工作区按规范文件身份比较，不在安装索引保存本地目录名。 */
+static QString workspaceIdentity(const QString& file)
+{
+    if (!QDir::isAbsolutePath(file)) return {};
+    auto path = QDir::cleanPath(QFileInfo(file).absoluteFilePath());
+#ifdef Q_OS_WIN
+    path = path.toCaseFolded();
+#endif
+    return detail::sha256(path.toUtf8());
+}
+
+Result<InstallLedger> Catalog::origins() const
+{
+    auto loaded = load(QDir(root_));
+    if (!loaded.hasValue()) return Result<InstallLedger>::failure(loaded.error());
+    auto& index = loaded.value();
+    return Result<InstallLedger>::success({std::move(index.origins), workspaceIdentity(workspaceFile_), index.indexHash});
+}
+
+Result<void> Catalog::takeOwnership(const QString& moduleId, const QString& expectedHash)
+{
+    const QDir root(root_);
+    QLockFile lock(root.filePath("catalog.lock"));
+    lock.setStaleLockTime(0);
+    if (!lock.tryLock(writerWaitMs))
+        return Result<void>::failure(indexError(workspaceText("extensions.extensionCatalogIsBusy"), ErrorCode::ConfigIo));
+    auto ready = detail::writableIndex(root);
+    if (!ready.hasValue()) return Result<void>::failure(ready.error());
+    auto loaded = load(root);
+    if (!loaded.hasValue()) return Result<void>::failure(loaded.error());
+    auto& index = loaded.value();
+    const auto package = index.current.constFind(moduleId);
+    if (package == index.current.cend() || package->packageHash != expectedHash)
+        return Result<void>::failure(indexError(workspaceText("extensions.packageChangedSincePreview"), ErrorCode::ConfigConflict));
+    if (index.origins.value(moduleId).batch.isEmpty()) return Result<void>::success();
+    index.origins.insert(moduleId, {expectedHash, {}, {}, {}});
+    return save(root, index);
 }
 
 Catalog::Catalog(QString root) : root_(QDir::cleanPath(root)) {}
@@ -597,6 +660,42 @@ Result<Package> stagePackage(PendingIndex& batch, const ReviewedPackage& review,
     return Output::success(std::move(p));
 }
 
+/** @brief 只有同次新装且没有原配置的成员可以随套件管理。复用及升级维持原来的所有者。 */
+void recordOrigins(Index& index, const QMap<QString, Package>& previous, const QString& workspace,
+                   const QVector<Package>& packages)
+{
+    const auto& root = packages.first().moduleId;
+    const auto owner = workspaceIdentity(workspace);
+    QString batch;
+    QSet<QString> retained;
+    if (packages.size() > 1 && !previous.contains(root) && !owner.isEmpty()) {
+        const auto baseline = loader::readConfigurationFile(workspace);
+        if (baseline.hasValue()) {
+            if (!baseline.value().version.exists) batch = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            else {
+                const auto config = loader::parseConfiguration(baseline.value().text);
+                if (config.hasValue()) {
+                    for (const auto& entry : config.value().structure().entries())
+                        retained.insert(QString::fromStdString(entry.second.plugin));
+                    if (!retained.contains(packages.first().pluginId))
+                        batch = QUuid::createUuid().toString(QUuid::WithoutBraces);
+                }
+            }
+        }
+    }
+    for (const auto& package : packages) {
+        const auto id = package.moduleId;
+        if (previous.contains(id)) {
+            auto old = index.origins.find(id);
+            if (old != index.origins.end()) old->packageHash = package.packageHash;
+            continue;
+        }
+        InstallOrigin origin{package.packageHash, {}, {}, {}};
+        if (!batch.isEmpty() && !retained.contains(package.pluginId)) origin = {package.packageHash, root, batch, owner};
+        index.origins.insert(id, origin);
+    }
+}
+
 /** @brief 一次锁定并暂存全部配套包，发布操作和取消操作互斥。 */
 Result<PreparedInstall> prepareInstall(const QString& directory, const QString& workspace,
                                       const std::vector<ReviewedPackage>& selected, bool seed)
@@ -617,6 +716,7 @@ Result<PreparedInstall> prepareInstall(const QString& directory, const QString& 
     if (!loaded.hasValue()) return Output::failure(loaded.error());
     pending->index = std::move(loaded).value();
 
+    const auto previous = pending->index.current;
     PreparedInstall prepared;
     auto primary = stagePackage(*pending, selected.front(), seed);
     if (!primary.hasValue()) return Output::failure(primary.error());
@@ -642,6 +742,7 @@ Result<PreparedInstall> prepareInstall(const QString& directory, const QString& 
         prepared.packages.append(std::move(staged).value());
     }
     if (position != selected.size()) return conflict();
+    if (!seed) recordOrigins(pending->index, previous, workspace, prepared.packages);
     QString nextHash;
     const auto staged = prepareSave(pending->output, pending->index, &nextHash);
     if (!staged.hasValue()) return Output::failure(staged.error());
@@ -704,6 +805,7 @@ Result<void> Catalog::removeInstallation(const QString& moduleId, const QString&
     // 已映射的模块允许保留到宿主退出。
     if (index.selectedLanguage == moduleId) index.selectedLanguage.clear();
     retire(index, *current);
+    index.origins.remove(moduleId);
     index.current.erase(current);
     if (!deleteData) {
         const auto committed = save(root, index);

@@ -8,13 +8,16 @@
 三个插件仓库的父目录。仓库目录名与预装清单中的 GitHub 项目名一致。
 .PARAMETER ExpectedCommits
 键为角色、值为精确提交哈希的 JSON 对象。禁止使用分支或标签。
+.PARAMETER LogSdk
+私有升级演练中运行日志锁定的已核验 SDK。其余预装角色使用当前构建。
 .OUTPUTS
 输出独立的测试证据目录，内含各仓 JUnit 报告、实际提交、包摘要和平台联调结果。
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$PluginRoot,
-    [Parameter(Mandatory)][string]$ExpectedCommits
+    [Parameter(Mandatory)][string]$ExpectedCommits,
+    [string]$LogSdk
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,14 +73,18 @@ $evidence = [ordered]@{ platformCommit = $parent; workbenchContract = $contract;
 $originalPath = $env:Path
 Push-Location -LiteralPath $root
 try {
-    $env:Path = "$qt/bin;$sdk/bin;$originalPath"
     foreach ($plugin in $defaults) {
         $role = $plugin.role
+        $inputSdk = if ($LogSdk -and $role -ceq 'runtime-logs') {
+            (Resolve-Path -LiteralPath $LogSdk).Path
+        } else { $sdk }
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $inputSdk
+        $env:Path = "$qt/bin;$inputSdk/bin;$originalPath"
         $preset = if ($role -ceq 'desktop') { 'msvc-test-release' } else { 'msvc-release' }
         Push-Location -LiteralPath $checkout[$role]
         try {
-            Invoke-SourceCheck cmake @('--preset', $preset, "-DWorkbenchHost_DIR=$sdk/lib/cmake/WorkbenchHost",
-                "-DPluginRuntime_DIR=$sdk/lib/cmake/PluginRuntime")
+            Invoke-SourceCheck cmake @('--preset', $preset, "-DWorkbenchHost_DIR=$inputSdk/lib/cmake/WorkbenchHost",
+                "-DPluginRuntime_DIR=$inputSdk/lib/cmake/PluginRuntime")
             Invoke-SourceCheck cmake @('--build', '--preset', $preset)
             Invoke-SourceCheck ctest @('--preset', $preset, '--no-tests=error', '--output-on-failure',
                 '--output-junit', (Join-Path $result "$role.xml"))
@@ -87,6 +94,7 @@ try {
             $evidence.plugins += @{ role = $role; commit = $expected[$role]; sha256 = $checksum }
         } finally { Pop-Location }
     }
+    $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $sdk
     $evidence | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $result 'sources.json') -Encoding utf8
     $env:Path = "$qt/bin;$originalPath"
     Invoke-SourceCheck cmake @('--preset', 'ela-msvc-release', '-DPLUGIN_RUNTIME_INSTALL_SDK=ON',
@@ -104,6 +112,7 @@ try {
     $null = Get-PlatformRequiredTestResults $report $required
     Write-Output $result
 } finally {
+    $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $sdk
     $env:Path = $originalPath
     Pop-Location
 }

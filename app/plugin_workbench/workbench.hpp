@@ -82,6 +82,8 @@ private:
     /** @brief 管理器变更时撤销旧控制入口，通知已绑定桌面。 */
     void updateExtensions(ExtensionControlsHandle controls);
     Result<void> captureLogOwner();
+    /** @brief 变更和内部复核共用工作台就绪检查，角色切换须另行排除活动的工作区任务。 */
+    Result<void> checkChangeReadiness() const;
     /** @brief 桌面和日志通过相同的宿主操作门禁，关闭等待已进入的操作。 */
     Result<void> checkRoleChange() const;
     /** @brief 完成当前操作后再开始全局关闭的保存阶段。 */

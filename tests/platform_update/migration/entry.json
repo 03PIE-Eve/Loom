@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "kind": "business",
+  "name": "Suite Entry",
+  "publisher": "Test",
+  "updateSource": { "repository": "https://github.com/example/entry", "repositoryId": 101 },
+  "companions": [
+    {
+      "moduleId": "org.loom.test.member",
+      "repository": "https://github.com/example/member",
+      "repositoryId": 102,
+      "minVersion": "1.0.0",
+      "maxVersion": "2.0.0",
+      "optional": false
+    }
+  ]
+}

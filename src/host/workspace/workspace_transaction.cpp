@@ -42,8 +42,9 @@ class WorkspaceTransaction final {
 public:
     /** @brief 原目标用于恢复，下载和文件定位只在活动操作的闭包内存活。 */
     WorkspaceTransaction(HostWorkspace& workspace, const WorkspaceChange& change,
-                         std::shared_ptr<const loader::ValidatedCandidate> original)
-        : owner_(workspace), change_(change), original_(std::move(original)) {}
+                         std::shared_ptr<const loader::ValidatedCandidate> original,
+                         std::shared_ptr<HostWorkspace::SuiteGuard> guard)
+        : owner_(workspace), change_(change), original_(std::move(original)), guard_(std::move(guard)) {}
 
     /** @brief 仅在安全点后暂存归档或撤下定义；无工作区变更时同步提交。 */
     void begin(const host::OperationPreview& preview)
@@ -216,13 +217,20 @@ private:
         if (staged_) checked(staged_->commit());
         if (change_.action == Action::Uninstall && !change_.installedHash.isEmpty()) {
             std::function<Result<void>()> cleanup;
+            if (guard_) cleanup = guard_->verify;
             if (purge_) cleanup = [this] {
                 const auto offline = purge_->applyOffline();
                 if (!offline.hasValue()) return offline;
                 return owner_.policy_.deleteLocalData(*deleting_, purge_->configurations);
             };
             checked(owner_.catalog_->removeInstallation(change_.moduleId, change_.installedHash, cleanup));
+        } else if (guard_) {
+            checked(guard_->verify());
+        } else if (change_.action == Action::Enable) {
+            if (auto* ledger = dynamic_cast<extensions::InstallationOwnership*>(owner_.catalog_.get()))
+                checked(ledger->takeOwnership(change_.moduleId, change_.installedHash));
         }
+        if (guard_ && accepted_) guard_->revision = accepted_->revision;
         done_.resolve();
     }
 
@@ -265,6 +273,7 @@ private:
     HostWorkspace& owner_;
     const WorkspaceChange& change_;
     std::shared_ptr<const loader::ValidatedCandidate> original_;
+    std::shared_ptr<HostWorkspace::SuiteGuard> guard_;
     loader::ReconcileIntent intent_;
     std::optional<extensions::PreparedInstall> staged_;
     std::optional<loader::AcceptedTarget> accepted_;
@@ -277,7 +286,8 @@ private:
     Promise<void> done_;
 };
 
-Result<host::Execution> HostWorkspace::start(const WorkspaceChange& change, const host::OperationPreview& preview)
+Result<host::Execution> HostWorkspace::start(const WorkspaceChange& change, const host::OperationPreview& preview,
+                                             std::shared_ptr<SuiteGuard> guard)
 {
     using Output = Result<host::Execution>;
     if (preview.request.mode == host::ApplyMode::WhenIdle)
@@ -287,7 +297,7 @@ Result<host::Execution> HostWorkspace::start(const WorkspaceChange& change, cons
     const auto& coordinator = state.value().coordinator;
     if (!coordinator.desired || coordinator.desiredRevision != preview.before.revision)
         return Output::failure(conflict());
-    auto transaction = std::make_shared<WorkspaceTransaction>(*this, change, coordinator.desired);
+    auto transaction = std::make_shared<WorkspaceTransaction>(*this, change, coordinator.desired, std::move(guard));
     transaction->begin(preview);
     return Output::success({transaction->settled(), {}, [transaction] { transaction->poll(); }});
 }

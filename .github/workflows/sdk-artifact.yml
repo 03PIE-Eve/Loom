@@ -8,15 +8,15 @@ on:
         required: false
         type: string
       single-extension:
-        description: Check published single-plugin install, update, restart and uninstall in an isolated profile
+        description: Verify single packages, previous profiles and native suites. Supply both role commits to exercise the desktop menu.
         type: boolean
         default: false
       manager-commit:
-        description: Optional full Workspace Extensions revision for the single-package check with SDK 2.2.0
+        description: Optional full Workspace Extensions revision for the single-package check with this build of the Workbench SDK
         type: string
         required: false
       desktop-commit:
-        description: Optional full Ela revision for the single-package check with SDK 2.2.0
+        description: Optional full Ela revision for the single-package check with this build of the Workbench SDK
         type: string
         required: false
       runtime-stress:
@@ -28,7 +28,7 @@ on:
         type: boolean
         default: false
       released-role-sdk:
-        description: Private source upgrade only, build all three roles with the verified SDK 2.2.0
+        description: Private source upgrade only, use the pinned SDK 2.2.0 for Runtime Logs
         type: boolean
         default: false
       ai-commits:
@@ -96,6 +96,7 @@ jobs:
         shell: pwsh
         env:
           MANAGER_COMMIT: ${{ inputs.manager-commit }}
+          PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.archive.outputs.sdk }}
           DESKTOP_COMMIT: ${{ inputs.desktop-commit }}
           ISOLATED: ${{ inputs.single-extension && !inputs.runtime-stress && !inputs.plugin-commits && !inputs.ai-commits }}
         run: |
@@ -195,7 +196,7 @@ jobs:
             'sdk.composition_reverse', 'sdk.composition_contracts', 'sdk.composition_declarations'
             'sdk.registration', 'sdk.scoped_timer', 'p3.qt_resources_scoped_timer', 'p3.qt_connection_epochs'
             'w6.events_epoch', 'p3.config_file_parsed_removal', 'p4.qt_preflight_sdk', 'p4.qt_preflight_legacy_context', 'p4.qt_runtime_data_uninstall'
-            'platform.configuration_cleanup', 'platform.desktop_extensions', 'platform.host_workspace'
+            'platform.configuration_cleanup', 'platform.desktop_extensions', 'platform.host_workspace', 'platform.host_suite'
             'platform.install_journal', 'platform.offline_inspection', 'platform.update_handoff'
             'platform.release_asset_acquisition', 'platform.release_verification_report'
           )
@@ -282,11 +283,22 @@ jobs:
         env:
           DESKTOP_COMMIT: ${{ inputs.desktop-commit }}
           MANAGER_COMMIT: ${{ inputs.manager-commit }}
+          PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.archive.outputs.sdk }}
         run: |
           $ErrorActionPreference = 'Stop'
           Import-Module (Join-Path $env:SDK_VS_ROOT 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $env:SDK_VS_ROOT -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
           .\tools\test-single-extension.ps1 -ManagerCommit "$env:MANAGER_COMMIT" -DesktopCommit "$env:DESKTOP_COMMIT"
+
+      - name: Keep isolated package test reports and fixture dialogs
+        if: always() && inputs.single-extension && (inputs.manager-commit || inputs.desktop-commit)
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: single-extension-evidence
+          path: |
+            build/single-extension/*/*.xml
+            build/single-extension/*/samples/evidence/*.png
+          if-no-files-found: warn
 
       - name: Check out Loom-Runtime-Logs for source integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
@@ -332,13 +344,14 @@ jobs:
         shell: pwsh
         env:
           PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
-          PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.private_sdk.outputs.root || steps.archive.outputs.sdk }}
+          PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.archive.outputs.sdk }}
+          LOG_SDK: ${{ steps.private_sdk.outputs.root }}
         run: |
           $ErrorActionPreference = 'Stop'
           $vs = $env:SDK_VS_ROOT
           Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
-          .\tools\test-platform-sources.ps1 -PluginRoot build/peers -ExpectedCommits $env:PLUGIN_COMMITS
+          .\tools\test-platform-sources.ps1 -PluginRoot build/peers -ExpectedCommits $env:PLUGIN_COMMITS -LogSdk "$env:LOG_SDK"
 
       - name: Verify all four repository receipts
         id: receipts
@@ -346,10 +359,10 @@ jobs:
         shell: pwsh
         env:
           PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
-          ROLE_ARCHIVE: ${{ steps.private_sdk.outputs.archive || steps.archive.outputs.path }}
+          ROLE_ARCHIVE: ${{ steps.private_sdk.outputs.archive }}
         run: |
           $record = Get-Item build/source-integration/*/sources.json
-          python tests/host/check_integration.py --sources $record.FullName --capacity "$env:RUNNER_TEMP/sdk-capacity.xml" --sdk $env:ROLE_ARCHIVE --commit $env:GITHUB_SHA --plugins $env:PLUGIN_COMMITS
+          python tests/host/check_integration.py --sources $record.FullName --capacity "$env:RUNNER_TEMP/sdk-capacity.xml" --sdk "${{ steps.archive.outputs.path }}" --commit $env:GITHUB_SHA --plugins $env:PLUGIN_COMMITS
           if ($LASTEXITCODE) { throw 'Source integration receipts did not match the pinned inputs.' }
           $digest = "${{ steps.sdk_upload.outputs.artifact-digest }}" -replace '^sha256:', ''
           if ('${{ inputs.released-role-sdk }}' -eq 'true') {

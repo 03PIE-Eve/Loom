@@ -67,10 +67,13 @@ def check(args):
     result["sdkSha256"] = digest(args.sdk)
     result["junit"] = {}
     reports = {
-        "desktop": ["p3.workbench_history"],
-        "workspace-extensions": ["extensions.workspace_online"],
+        "desktop": ["p3.workbench_history", "p3.overview_appFolders", "p3.overview_folderReadback",
+                    "p3.workbench_extension_catalog", "p3.workbench_folder_updates",
+                    "p3.workbench_folder_lifecycle", "p3.workbench_folder_lifecycle_hidpi"],
+        "workspace-extensions": ["extensions.workspace_online", "extensions.linked_install",
+                                 "extensions.single_lifecycle", "extensions.offline_catalog"],
         "runtime-logs": ["logging.l5_retention"],
-        "platform": ["host.live_update", "platform.host_workspace", "platform.desktop_lifecycle"],
+        "platform": ["host.live_update", "platform.host_workspace", "platform.host_suite", "platform.desktop_lifecycle"],
         "capacity": ["mk_a.qt_capacity"],
     }
     for name, required in reports.items():

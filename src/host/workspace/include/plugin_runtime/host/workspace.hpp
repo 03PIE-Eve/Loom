@@ -3,6 +3,7 @@
  */
 #pragma once
 #include "workspace_extension_contract.hpp"
+#include "suite_service.hpp"
 #include "lifecycle.hpp"
 #include <plugin_runtime/host/workspace_purge.hpp>
 #include <plugin_runtime/loader/kernel_driver.hpp>
@@ -37,7 +38,7 @@ struct WorkspacePolicy {
 };
 
 /** @brief 宿主私有实现。工作区只打开一次，管理器只获得 WorkspaceAccess 弱引用。 */
-class HostWorkspace final : public WorkspaceAccess, public std::enable_shared_from_this<HostWorkspace> {
+class HostWorkspace final : public WorkspaceAccess, public SuiteService, public std::enable_shared_from_this<HostWorkspace> {
 public:
     using Load = std::function<Result<LoadedWorkspaceRuntime>(const extensions::Package&, extensions::ExtensionSource)>;
     using Log = std::function<void(std::string, ui::OutputLevel, ui::OutputDiagnostic)>;
@@ -71,8 +72,14 @@ public:
     Result<WorkspacePreview> preview(const WorkspaceChange& change) const override;
     /** @brief 宿主保留操作所需的审阅文件和执行器直到真实结算。 */
     Result<OperationId> submit(WorkspaceChange change, const QString& fingerprint) override;
+    /** @brief 使用安装回执、服务图和已登记配置审阅组合。 */
+    Result<SuiteReview> reviewSuite(const SuiteRequest& request) const override;
+    /** @brief 串行执行已核验的组合计划，每次只提交一个普通生命周期操作。 */
+    Task<void> applySuite(SuiteRequest request, QString fingerprint, std::shared_ptr<SuiteProgress> progress) override;
     /** @brief 仅在未关闭的宿主线程查询活动编号。 */
     std::optional<OperationId> current() const { return lifecycle_.current(); }
+    /** @brief 外部操作不得插入活动事务或组合步骤之间。内部复核仍走同一工作台就绪检查。 */
+    bool changing() const { return scheduler_->isCurrentThread() && (current() || !suite_.expired()); }
     /** @brief 管理器重挂后仍能查询同一回执。 */
     Result<host::OperationSnapshot> observe(OperationId id) const override { return lifecycle_.observe(id); }
     /** @brief 等待期间立即撤回，执行期由底层决定是否可撤回。 */
@@ -101,6 +108,13 @@ public:
     ui::Localization localization(const QString& moduleId) const;
 private:
     friend class WorkspaceTransaction;
+    friend class SuiteRun;
+    /** @brief 单项事务在保存后核对共享包归属，向队列交接确切的已提交修订。 */
+    struct SuiteGuard {
+        std::function<Result<void>()> verify;
+        ConfigRevision revision = 0;
+    };
+    std::weak_ptr<class SuiteRun> suite_;
     /** @brief 一次合并全目录或指定模块所需的内核与工作区快照。 */
     Result<WorkspaceInventory> collect(const QString& requested = {}) const;
     /** @brief 从工作区目标和已安装选择读取用于核验的快照，不混入当前操作的展示状态。 */
@@ -110,7 +124,8 @@ private:
     /** @brief 只在当前编号仍有效时继续推进。 */
     void schedule(OperationId id);
     /** @brief 取得安全点后执行一次变更，重读当前选择。 */
-    Result<host::Execution> start(const WorkspaceChange& change, const host::OperationPreview& plan);
+    Result<host::Execution> start(const WorkspaceChange& change, const host::OperationPreview& plan,
+                                  std::shared_ptr<SuiteGuard> guard = {});
     /** @brief 只在目标修订仍然相同时按实际配置动作关联内核实例和操作。 */
     void recordPlan(OperationId operation, ConfigRevision revision, const Result<loader::PlanReport>& result) const;
     /** @brief 按来源装载、构建定义、发布登记。初次装配和运行时安装共用此路径。 */

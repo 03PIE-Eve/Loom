@@ -140,10 +140,11 @@ Result<void> WorkspacePurgeRegistry::track(const QString& path)
     return remember(QString::fromStdString(disk.value().version.path));
 }
 
-Result<WorkspacePurgeRegistry::Purge> WorkspacePurgeRegistry::plan(const extensions::Package& package,
-    const loader::ParsedConfiguration& current, const loader::ConfigurationFileVersion& currentBaseline) const
+Result<WorkspacePurgeRegistry::Scope> WorkspacePurgeRegistry::scan(
+    const loader::ConfigurationFileVersion& currentBaseline, const Visit& visit) const
 {
-    using Output = Result<Purge>;
+    using Output = Result<Scope>;
+    Scope result;
     if (!lease_) return Output::failure(registryError("extensions.cannotTrackWorkspaceData"));
     auto gate = lock();
     if (!gate.hasValue()) return Output::failure(gate.error());
@@ -156,16 +157,13 @@ Result<WorkspacePurgeRegistry::Purge> WorkspacePurgeRegistry::plan(const extensi
         if (!other.tryLock(0)) {
             // 列举与探测之间，对方可能已退出并删除了租约。
             if (!QFileInfo::exists(path)) continue;
-            return Output::failure(registryError("extensions.closeOtherWorkbenchesToDeleteData"));
+            result.exclusive = false;
         }
     }
     auto known = paths();
     if (!known.hasValue()) return Output::failure(known.error());
-    Purge result;
     result.gate = std::move(gate).value();
-    auto currentAlias = collectReferences(current, package, result.configurations);
-    if (!currentAlias.hasValue()) return Output::failure(currentAlias.error());
-    result.currentAlias = std::move(currentAlias).value();
+    bool registered = false;
     loader::YamlLimits limits;
     limits.maximumInputBytes = loader::ConfigurationFileLimits{}.maximumBytes;
     for (const auto& path : known.value()) {
@@ -177,16 +175,69 @@ Result<WorkspacePurgeRegistry::Purge> WorkspacePurgeRegistry::plan(const extensi
         if (active && (disk.value().version.exists != currentBaseline.exists ||
                        disk.value().version.sha256 != currentBaseline.sha256))
             return Output::failure(registryError("extensions.workspaceChangesCouldNotBeSaved"));
+        if (active) registered = true;
+        else result.versions.insert(path, QString::fromStdString(disk.value().version.sha256));
         if (!disk.value().version.exists) continue;
         auto source = loader::parseConfiguration(disk.value().text, limits);
         if (!source.hasValue()) return Output::failure(source.error());
-        const auto alias = collectReferences(source.value(), package, result.configurations);
-        if (!alias.hasValue()) return Output::failure(alias.error());
-        if (active || alias.value().empty()) continue;
-        auto next = loader::removeConfigurationEntries(source.value(), package.pluginId.toStdString(), alias.value(), limits);
-        if (!next.hasValue()) return Output::failure(next.error());
-        result.offline.push_back({path, disk.value(), std::move(next).value(), {}});
+        if (!active) {
+            for (const auto& row : source.value().structure().entries()) {
+                result.otherPlugins.insert(QString::fromStdString(row.second.plugin));
+                result.otherModules.insert(QString::fromStdString(row.second.module));
+            }
+        }
+        if (visit) {
+            const auto visited = visit(path, disk.value(), source.value(), active);
+            if (!visited.hasValue()) return Output::failure(visited.error());
+        }
     }
+    if (!registered && !visit) return Output::failure(registryError("extensions.cannotTrackWorkspaceData"));
+    return Output::success(std::move(result));
+}
+
+Result<WorkspacePurgeRegistry::Scope> WorkspacePurgeRegistry::inspect(const loader::ConfigurationFileVersion& baseline) const
+{
+    return scan(baseline, {});
+}
+
+Result<void> WorkspacePurgeRegistry::Scope::verify(const loader::ConfigurationFileVersion& baseline) const
+{
+    if (!gate || !gate->isLocked()) return Result<void>::failure(registryError("extensions.cannotTrackWorkspaceData"));
+    auto files = versions;
+    files.insert(QString::fromStdString(baseline.path), QString::fromStdString(baseline.sha256));
+    for (auto it = files.cbegin(); it != files.cend(); ++it) {
+        const auto disk = loader::readConfigurationFile(it.key());
+        if (!disk.hasValue()) return Result<void>::failure(disk.error());
+        const auto& version = disk.value().version;
+        if (!samePath(it.key(), QString::fromStdString(version.path)) ||
+            it.value() != QString::fromStdString(version.sha256))
+            return Result<void>::failure(registryError("extensions.workspaceChangesCouldNotBeSaved"));
+    }
+    return Result<void>::success();
+}
+
+Result<WorkspacePurgeRegistry::Purge> WorkspacePurgeRegistry::plan(const extensions::Package& package,
+    const loader::ParsedConfiguration& current, const loader::ConfigurationFileVersion& currentBaseline) const
+{
+    using Output = Result<Purge>;
+    Purge result;
+    auto currentAlias = collectReferences(current, package, result.configurations);
+    if (!currentAlias.hasValue()) return Output::failure(currentAlias.error());
+    result.currentAlias = std::move(currentAlias).value();
+    auto scope = scan(currentBaseline, [&](const auto& path, const auto& disk, const auto& source, bool active) {
+        const auto alias = collectReferences(source, package, result.configurations);
+        if (!alias.hasValue()) return Result<void>::failure(alias.error());
+        if (active || alias.value().empty()) return Result<void>::success();
+        loader::YamlLimits limits;
+        limits.maximumInputBytes = loader::ConfigurationFileLimits{}.maximumBytes;
+        auto next = loader::removeConfigurationEntries(source, package.pluginId.toStdString(), alias.value(), limits);
+        if (!next.hasValue()) return Result<void>::failure(next.error());
+        result.offline.push_back({path, disk, std::move(next).value(), {}});
+        return Result<void>::success();
+    });
+    if (!scope.hasValue()) return Output::failure(scope.error());
+    if (!scope.value().exclusive) return Output::failure(registryError("extensions.closeOtherWorkbenchesToDeleteData"));
+    result.gate = std::move(scope.value().gate);
     result.configurations.removeDuplicates();
     return Output::success(std::move(result));
 }

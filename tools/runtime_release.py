@@ -121,8 +121,8 @@ def inspect_sdk(path, sha256):
                         for key in ("core", "qt", "ui")}}
 
 
-def review(sdk, sources, commit):
-    """复用四仓凭据，并独立核对插件包对宿主的版本声明。"""
+def verified_sources(sdk, sources, commit, role_products):
+    """按本次构建各角色实际锁定的工作台版本核对归档及联调凭据。"""
     if not re.fullmatch(r"[a-f0-9]{40}(?:[a-f0-9]{24})?", commit):
         raise ValueError("须提供完整的 Loom 提交号")
     inputs = integration(ROOT, sources, commit, sdk["contract"])
@@ -136,8 +136,15 @@ def review(sdk, sources, commit):
                 raise ValueError("插件描述文件缺失或重复")
             desc = json.loads(package.read("package.json"))
             if (desc["formatVersion"] != 2 or desc["repository"] != item["repository"]
-                    or desc["workbench"]["version"] != sdk["product"] or desc["workbench"]["contract"] != sdk["contract"]):
-                raise ValueError(f"{item['role']} 与本次同源构建不匹配")
+                    or desc["workbench"]["version"] != role_products.get(item["role"], sdk["product"])
+                    or desc["workbench"]["contract"] != sdk["contract"]):
+                raise ValueError(f"{item['role']} 与本次构建使用的 SDK 不匹配")
+    return inputs
+
+
+def review(sdk, sources, commit):
+    """同源发行核对始终要求所有角色与当前工作台版本完全一致。"""
+    inputs = verified_sources(sdk, sources, commit, {})
     missing = pending(PLAN.read_text(encoding="utf-8"))
     blockers = [item for item in missing if not item.startswith("M3-09 ")]
     if sdk["sdk"] != "1.0.0":
