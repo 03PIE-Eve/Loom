@@ -16,20 +16,22 @@ using detail::CoreReplacementAccess;
 const ServiceKey key{"test.subscription.value"};
 
 /** @brief 构造一个只发布版本号的提供者，失败候选在发布前拒绝激活。 */
-Runtime provider(int version)
+Runtime provider(int version, bool required = true)
 {
     return Runtime([version](Context context) {
         if (!version) return failedTask(makeError(ErrorCode::ActivationFailed, "candidate rejected"));
         const auto result = context.provide(key, std::make_shared<int>(version));
         return result.hasValue() ? completedTask() : failedTask(result.error());
-    }, {}, {ServiceOutput::of<int>(key)});
+    }, {}, {ServiceOutput::of<int>(key, required)});
 }
 
 /** @brief 父实例拥有连接与一条缺少依赖的旁支。只有连接的末端消费被替换的服务。 */
 struct Scene {
     std::shared_ptr<testing::FakeScheduler> scheduler = std::make_shared<testing::FakeScheduler>();
     std::shared_ptr<Kernel> kernel = std::make_shared<Kernel>(scheduler);
-    Runtime source = kernel->registerRuntime("source", provider(1)).value();
+    /** @brief 可选提供者用于核对不保证新代发布输出时的保守边界。 */
+    explicit Scene(bool required = true) : source(kernel->registerRuntime("source", provider(1, required)).value()) {}
+    Runtime source;
     Instance provided = kernel->mount(source).value();
     std::optional<Instance> leaf, sibling;
     std::optional<ServiceRef<int>> lease;
@@ -52,12 +54,15 @@ struct Scene {
     void drain() const { scheduler->runUntilIdle().value(); }
 
     /** @brief 初始化受控父树，保留根实例以便换代后复查。 */
-    Instance mount(const Runtime& subscription)
+    Instance mount(const Runtime& subscription, bool alsoBindParent = false)
     {
-        Runtime holder([this, subscription](Context parent) {
+        std::vector<ServiceRequirement> dependencies;
+        if (alsoBindParent) dependencies.push_back(ServiceRequirement::of<int>(key));
+        Runtime holder([this, subscription, alsoBindParent](Context parent) {
+            if (alsoBindParent) parent.consume<int>(key).value();
             leaf = parent.inject(subscription).value();
             return completedTask();
-        });
+        }, dependencies);
         auto runtime = kernel->registerPlugin("owner", [this, holder](Context parent) {
             ++owners;
             parent.inject(holder).value();
@@ -163,22 +168,52 @@ void exercise(bool recovery)
     CHECK(s.cleanups == 2);
 }
 
-/** @brief 有输出或登记过工厂的子节点必须留在完整重建范围内。 */
-void requireOwner(bool registered)
+/** @brief 需要完整重建的几类消费者和提供者。 */
+enum class Guard { Output, Registered, Stateful, Optional, Parent, Additional };
+
+/** @brief 仅有一个无状态、无输出的动态订阅者可以免于整树重建。 */
+void requireOwner(Guard guard)
 {
-    Scene s;
+    Scene s(guard != Guard::Optional);
     const ServiceKey other{"test.subscription.other"};
-    Runtime child([&](Context context) {
-        if (!registered) context.provide(other, std::make_shared<int>(2)).value();
+    const std::vector<ServiceRequirement> requirements{ServiceRequirement::of<int>(key)};
+    const auto activate = [&](Context context) {
+        if (guard == Guard::Output) context.provide(other, std::make_shared<int>(2)).value();
+        if (guard == Guard::Stateful)
+            context.state({[] { return Result<std::string>::success("{}"); },
+                           [](std::string_view) { return Result<void>::success(); }}).value();
         return s.bind(context);
-    }, {ServiceRequirement::of<int>(key)}, {ServiceOutput::of<int>(other, false)});
-    if (registered) {
-        child = s.kernel->registerPlugin("registered", [&](Context ctx) { return s.bind(ctx); },
-                                         {ServiceRequirement::of<int>(key)}).value();
+    };
+    Runtime child(activate, requirements);
+    if (guard == Guard::Output)
+        child = Runtime(activate, requirements, {ServiceOutput::of<int>(other)});
+    if (guard == Guard::Registered)
+        child = s.kernel->registerRuntime("registered", child).value();
+    if (guard == Guard::Stateful)
+        child = Runtime::stateful(activate, {{"subscription", 1}, [](const StateSnapshot& value) {
+            return Result<std::string>::success(value.json);
+        }}, requirements);
+    s.mount(child, guard == Guard::Parent);
+    if (guard == Guard::Additional) {
+        const auto extra = s.kernel->registerPlugin("extra", [other](Context context) {
+            context.provide(other, std::make_shared<int>(2)).value();
+            return completedTask();
+        }, {}, {ServiceOutput::of<int>(other)}).value();
+        s.kernel->mount(extra).value();
+        s.drain();
+        CHECK(s.preview().affected.size() == 2);
+        const auto context = s.leaf->whenActiveAfter().tryResult()->value();
+        auto stale = CoreReplacementAccess::reserve(*s.kernel, {s.source.id()}, {}, true).value();
+        context.consume<int>(other).value();
+        const auto frozen = stale.freeze();
+        CHECK(!frozen.hasValue() && frozen.error().code == ErrorCode::ConfigConflict);
+        stale.release().value();
     }
-    s.mount(child);
     const auto complete = s.kernel->replacementClosure({s.source.id()}).value().members;
     CHECK(complete.size() == 5 && s.preview().affected == complete);
+    auto scope = CoreReplacementAccess::reserve(*s.kernel, {s.source.id()}, {}, true).value();
+    CHECK(scope.inputs().value().size() == complete.size());
+    scope.release().value();
     s.close();
 }
 } // namespace
@@ -189,8 +224,9 @@ int main()
     try {
         exercise(false);
         exercise(true);
-        requireOwner(false);
-        requireOwner(true);
+        for (const auto guard : {Guard::Output, Guard::Registered, Guard::Stateful,
+                                 Guard::Optional, Guard::Parent, Guard::Additional})
+            requireOwner(guard);
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << std::endl;

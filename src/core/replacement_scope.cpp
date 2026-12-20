@@ -25,8 +25,7 @@ Task<CleanupReport> failedStop(ErrorInfo error)
 }
 bool sameSelection(const ReplacementSelection& a, const ReplacementSelection& b)
 {
-    if (a.subscriptions != b.subscriptions || a.closure.stopOrder != b.closure.stopOrder ||
-        a.closure.runtimes != b.closure.runtimes ||
+    if (a.closure.stopOrder != b.closure.stopOrder || a.closure.runtimes != b.closure.runtimes ||
         a.outputs.size() != b.outputs.size() || a.closure.members.size() != b.closure.members.size())
         return false;
     for (std::size_t i = 0; i != a.outputs.size(); ++i)
@@ -162,6 +161,12 @@ Result<ReplacementScope> KernelControl::reserveReplacement(const std::vector<Run
     control->kernel = shared_from_this();
     control->scheduler = scheduler_;
     control->selection = std::move(selected).value();
+    if (rebindSubscriptions) {
+        control->subscriptions = std::make_unique<ReplacementScopeControl::SubscriptionBarriers>();
+        for (const auto& member : control->selection.closure.members)
+            if (control->selection.keepsParent(member))
+                control->subscriptions->try_emplace(member.instance);
+    }
     // 所有可分配操作先在本地完成；发布四张索引及实例标记期间不调用外部代码。
     auto operations = registry->replacements;
     auto runtimes = registry->replacementRuntimes;
@@ -303,7 +308,7 @@ Result<void> ReplacementScopeControl::freeze()
             return inputs;
     }
     auto latest = kernel->selectReplacement(selection.closure.runtimes, false, selection.anchors,
-                                            selection.rebindSubscriptions);
+                                            subscriptions != nullptr);
     if (!latest.hasValue())
         return Result<void>::failure(latest.error());
     if (!sameSelection(selection, latest.value()))

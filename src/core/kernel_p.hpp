@@ -5,7 +5,6 @@
 #include <atomic>
 #include <plugin_runtime/kernel.hpp>
 #include <map>
-#include <set>
 
 namespace plugin_runtime::detail {
 struct ReplacementSelection {
@@ -14,9 +13,11 @@ struct ReplacementSelection {
     std::map<InstanceId, Instance> instances;
     std::vector<ReplacementInput> inputs;
     std::vector<InstanceId> anchors{};
-    /** @brief 仍受父实例管理的叶订阅者。占用并退役旧激活，不重建实例本身。 */
-    std::set<InstanceId> subscriptions{};
-    bool rebindSubscriptions = false;
+    /** @brief 只有独立订阅者会保留范围外的父节点。父树也受影响时统一重建。 */
+    bool keepsParent(const ReplacementMember& member) const
+    {
+        return member.parent.valid() && !instances.count(member.parent);
+    }
 };
 struct OwnedInstance {
     Instance instance;

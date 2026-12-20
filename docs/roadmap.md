@@ -12,7 +12,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 **2026-12-20 · [插件管理专项](plugin-management.md)**　[跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [验收记录](plugin-management-validation.md)。分支修复换版预告缺失与跨版本恢复误报缺包。桌面候选支持应用图标、联装后整理、15 项登记目录与按生效方式选择更新。Windows 私有演练已核对升级、修复和回退。下一步完善组合安装归属、共享使用保护与人工验收。契约 9，尚未合并或发布。
 
-**2026-12-20 · [Materials 空闲热更新试点](materials-hot-update.md)**　已完成根服务改造与[动态订阅重绑](adr/0014-idle-update-subscriptions.md)的内核验证。Windows DLL、Harness 消费者、旧引用和回退正在验收。正式 0.5.0 首次迁移仍需重开工作台。契约 9，未发布。
+**2026-12-20 · [Materials 空闲热更新试点](materials-hot-update.md)**　根实例提供服务，[独立订阅](adr/0014-idle-update-subscriptions.md)随换版重新激活。Windows 首轮通过 DLL、Harness、旧引用、审批撤回、回退和重开。正在复验内存修正。正式 0.5.0 首次迁移仍需重开工作台。契约 9，未发布。
 
 ## 全局进度
 
@@ -92,7 +92,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | P2-4 | 复用 P1 文档导出，验证三种调用方、取消与提交竞争、授权失效、故障对账和可选服务退出 |
 | P2-5 | 从正式 SDK 重建同批插件，完成 A01–B06、整组升级与在线安装。撤桥保留文档与直接问答 |
 
-八个插件和桥均声明 `restartOnly`，升级后重启生效。[动态子树重建与恢复](runtime-experiments.md#m2-09-动态子树)限于隔离试验，正式 Materials 未启用在线更新。真实推理遵循现有回环端点约束，模拟模型和真实模型分开留证。
+八个插件和桥均声明 `restartOnly`，升级后重启生效。[动态子树重建与恢复](runtime-experiments.md#m2-09-动态子树)限于隔离试验，正式 Materials 未启用在线更新。[0.6.0 试点](materials-hot-update.md)在独立候选中验证。真实推理遵循现有回环端点约束，模拟模型和真实模型分开留证。
 
 [契约 9 逐包记录](ai-2.2-release.md) · [契约 8 实测、PR 与摘要](ai-p2-acceptance.md) · [能力桥与回执](ai-platform-bridge.md) · [模型环境和十二组验收](ai-acceptance.md) · [配套安装](ai-plugin-installation.md)
 

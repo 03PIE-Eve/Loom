@@ -109,10 +109,10 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
             list.insert(list.end(), item.consumers.begin(), item.consumers.end());
         }
 
-    std::set<InstanceId> affected, subscriptions;
+    std::set<InstanceId> affected;
     // 只允许目标服务的独立动态订阅者保留原实例。显式配置或已登记工厂仍需重建。
     const auto canRebind = [&](const ReplacementMember& member) {
-        if (!rebindSubscriptions || !member.parent.valid() || member.state != InstanceState::Active ||
+        if (!rebindSubscriptions || member.state != InstanceState::Active ||
             std::find(anchors.begin(), anchors.end(), member.instance) != anchors.end() ||
             std::any_of(runtimes_.begin(), runtimes_.end(),
                         [&](const auto& entry) { return entry.second.id() == member.runtime; }))
@@ -137,9 +137,7 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
         queue.pop_front();
         const auto& node = owned.at(id).member;
         // 订阅者继续归原父实例管理，其他子实例不得脱离祖先单独重建。
-        if (canRebind(node)) {
-            subscriptions.insert(id);
-        } else if (node.parent.valid() && affected.insert(node.parent).second) {
+        if (node.parent.valid() && !canRebind(node) && affected.insert(node.parent).second) {
             if (!owned.count(node.parent))
                 return Output::failure(
                     failure(ErrorCode::ConfigConflict, "owning ancestor is not controlled", node.parent));
@@ -205,15 +203,10 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
     for (const auto id : affected)
         selection.instances.emplace(id, owned.at(id).instance);
     selection.anchors = anchors;
-    selection.rebindSubscriptions = rebindSubscriptions;
-    // 同一棵树可能因另一条依赖也在重建范围内，整树接管优先。
-    for (const auto id : subscriptions)
-        if (!affected.count(owned.at(id).member.parent))
-            selection.subscriptions.insert(id);
     if (captureInputs) {
         selection.inputs.reserve(selection.closure.members.size());
         for (const auto& member : selection.closure.members) {
-            if (selection.subscriptions.count(member.instance)) continue;
+            if (selection.keepsParent(member)) continue;
             auto input = owned.at(member.instance).instance.captureReplacementInput(member.parent);
             const auto definition = std::find_if(runtimes_.begin(), runtimes_.end(), [&](const auto& entry) {
                 return entry.second.id() == member.runtime;
