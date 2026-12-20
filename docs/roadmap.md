@@ -1,6 +1,6 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
-**2026-12-19 更新。** [Loom 2.2.4 与 Ela 桌面 2.2.4](workbench-2.2.4-release.md)已发布。运行日志和工作区扩展管理器沿用 2.2.0，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
+**2026-12-20 更新。** [Loom 2.2.4 与 Ela 桌面 2.2.4](workbench-2.2.4-release.md)已发布。运行日志和工作区扩展管理器沿用 2.2.0，使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[五项通用服务 0.2.0](platform-0.2-release.md)已迁移到契约 9 并独立发布。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
 **v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 并重启。图形上下文不可用时回退到 CPU。
 
@@ -10,7 +10,7 @@
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
-**2026-12-20 · [插件管理专项](plugin-management.md)**　[跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [验收记录](plugin-management-validation.md)。已复现并修正重启预告缺失，核对了 Windows 正式包升级、恢复与卸载。桌面候选支持应用图标、文件夹、15 项登记清单和独立更新选择。下一步核对组合归属、共享使用与跨工作区恢复。契约 9，尚未发布。
+**2026-12-20 · [插件管理专项](plugin-management.md)**　[跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [验收记录](plugin-management-validation.md)。分支修复换版预告缺失与跨版本恢复误报缺包。桌面候选支持应用图标、联装后整理、15 项登记目录与按生效方式选择更新。Windows 私有演练已核对升级、修复和回退。下一步完善组合安装归属、共享使用保护与人工验收。契约 9，尚未合并或发布。
 
 ## 全局进度
 
