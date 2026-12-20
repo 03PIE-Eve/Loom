@@ -29,7 +29,7 @@ public:
     struct Scope {
         std::unique_ptr<QLockFile> gate;
         QMap<QString, QString> versions;
-        QSet<QString> elsewhere;
+        QSet<QString> otherPlugins, otherModules;
         bool exclusive = true;
         /** @brief 在目录实际提交前复核外部编辑和当前配置保存结果。 */
         Result<void> verify(const loader::ConfigurationFileVersion& baseline) const;

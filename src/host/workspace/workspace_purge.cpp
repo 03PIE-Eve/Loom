@@ -180,9 +180,12 @@ Result<WorkspacePurgeRegistry::Scope> WorkspacePurgeRegistry::scan(
         if (!disk.value().version.exists) continue;
         auto source = loader::parseConfiguration(disk.value().text, limits);
         if (!source.hasValue()) return Output::failure(source.error());
-        if (!active)
-            for (const auto& row : source.value().structure().entries())
-                result.elsewhere.insert(QString::fromStdString(row.second.plugin));
+        if (!active) {
+            for (const auto& row : source.value().structure().entries()) {
+                result.otherPlugins.insert(QString::fromStdString(row.second.plugin));
+                result.otherModules.insert(QString::fromStdString(row.second.module));
+            }
+        }
         if (visit) {
             const auto visited = visit(path, disk.value(), source.value(), active);
             if (!visited.hasValue()) return Output::failure(visited.error());

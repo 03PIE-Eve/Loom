@@ -80,6 +80,30 @@ struct Relations {
     }
 };
 
+/** @brief 离线工作区可能只登记使用方。沿服务提供方向和强制配套传递保护，不能扩大卸载范围。 */
+QSet<QString> sharedPackages(const WorkspacePurgeRegistry::Scope& scope, const QMap<QString, Package>& packages,
+                             const Relations& graph)
+{
+    QMap<QString, QStringList> required;
+    for (const auto& [provider, users] : graph.consumers)
+        for (const auto& user : users) required[user].append(provider);
+    QStringList pending;
+    for (const auto& package : packages) {
+        if (!scope.exclusive || scope.otherPlugins.contains(package.pluginId) || scope.otherModules.contains(package.moduleId))
+            pending.append(package.moduleId);
+        for (const auto& link : package.companions)
+            if (!link.optional) required[package.moduleId].append(link.moduleId);
+    }
+    QSet<QString> retained;
+    while (!pending.isEmpty()) {
+        const auto id = pending.takeLast();
+        if (retained.contains(id)) continue;
+        retained.insert(id);
+        pending.append(required.value(id));
+    }
+    return retained;
+}
+
 /** @brief 保留同一确认中已成功移除的入口依据，仅用于验证当前队列后续配套。 */
 struct Receipt {
     Package package;
@@ -229,6 +253,7 @@ public:
         }
         const auto tree = checked(host.kernel_->snapshot(KernelView::Tree));
         auto graph = Relations(host.resident_, inventory, tree, checked(host.kernel_->services().dependencyGraph()));
+        const auto shared = action == Action::Uninstall ? sharedPackages(*plan.scope, packages, graph) : QSet<QString>{};
         auto& review = plan.review;
         for (const auto& id : request.members) {
             if (removed.contains(id)) continue;
@@ -256,8 +281,7 @@ public:
                 else if (action == Action::Enable && graph.missing.contains(id)) {
                     row.related = graph.missing.value(id);
                     row.reason = SuiteReason::Dependency;
-                } else if (action == Action::Uninstall &&
-                           (!plan.scope->exclusive || plan.scope->elsewhere.contains(package.pluginId))) {
+                } else if (shared.contains(id)) {
                     row.action = Action::Disable;
                     row.reason = SuiteReason::Shared;
                 }

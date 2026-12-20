@@ -292,6 +292,39 @@ void shared()
     for (const auto& id : all) CHECK(checked(f.host->inspect(id)).enablement == host::Enablement::Disabled);
 }
 
+/** @brief 外部只引用中间服务时应保留它的提供者与必需配套；没有被使用的可选项仍能单独移除。 */
+void partialSharing()
+{
+    for (const bool optional : {false, true}) {
+        Fixture f;
+        f.packages->installedPackages[source].companions.back().optional = optional;
+        const auto other = f.dir.filePath("partial.yaml");
+        const auto config = checked(parseConfiguration(
+            "formatVersion: 1\nmodules:\n  example.session: {manifest: module.json}\nplugins:\n"
+            "  - {id: elsewhere, module: example.session, plugin: example.session.plugin, config: {}, disabled: true}\n"));
+        const auto disk = checked(commitParsedConfigurationFile(other, config, checked(readConfigurationFile(other)).version));
+        {
+            WorkspacePurgeRegistry second(f.root);
+            checked(second.enter());
+            checked(second.remember(other));
+        }
+        const auto result = checked(f.host->reviewSuite({Action::Uninstall, all, all}));
+        CHECK(!result.fingerprint.isEmpty() && result.members.size() == 3);
+        for (const auto& row : result.members) {
+            if (row.moduleId == screen && optional) {
+                CHECK(row.action == Action::Uninstall && row.reason == SuiteReason::Ready);
+            } else CHECK(row.action == Action::Disable && row.reason == SuiteReason::Shared);
+        }
+        f.wait(f.run(Action::Uninstall));
+        CHECK(checked(readConfigurationFile(other)).text == disk.disk.text);
+        for (const auto& id : {source, client}) {
+            CHECK(f.packages->installedPackages.contains(id));
+            CHECK(checked(f.host->inspect(id)).enablement == host::Enablement::Disabled);
+        }
+        CHECK(f.packages->installedPackages.contains(screen) == !optional);
+    }
+}
+
 /** @brief 真实服务消费者不能因批量操作而失去服务。 */
 void outsideConsumer()
 {
@@ -364,6 +397,8 @@ int main(int argc, char** argv)
         retention();
         std::cout << "suite: shared\n";
         shared();
+        std::cout << "suite: partialSharing\n";
+        partialSharing();
         std::cout << "suite: outsideConsumer\n";
         outsideConsumer();
         std::cout << "suite: interrupted\n";

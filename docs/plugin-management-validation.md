@@ -4,6 +4,12 @@
 
 本次核对工作台契约 9。Windows 实包测试使用干净的临时档案。所有重启均指退出并重开工作台。未启动模型服务，未执行正式长稳，未操作用户的安装目录。
 
+## 2.2.7 候选复验
+
+- [宿主测试](../src/host/workspace/suite_test.cpp)覆盖三层服务的正反向顺序、循环、单独接管、外部消费者、旧回执、部分共享、写入失败、取消与中断。仅在临时目录运行。离线工作区单独登记中间服务时，保留其提供者和必需配套。只有不再被使用的可选项可以移除。
+- [管理器首轮](https://github.com/03PIE-Eve/Loom/actions/runs/50653430167)通过 7/8。`extensions.offline_catalog` 的异常翻译用例把本地安装回执算入模拟发行摘要，提前触发身份拒绝。已用 Qt 5.15.2 复现，排除本地字段后通过原有无效翻译检查。另断言损坏或缺少安装回执不会授权写入。
+- [迁移脚本](../tools/test-single-extension.ps1)使用固定 SHA-256 的 [2.2.6 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.6) 写入语言选择和双 DLL 旧档案。新宿主应保留来源不明的成员。升级语言后用旧目录实现回读，再以独立档案验证相同 DLL 的新联装、停用、再启用、卸载和重开。该测试不访问用户的生产档案。
+
 ## 2.2.6 更新下载
 
 [工作台 2.2.6](workbench-2.2.6-release.md) 将[管理器 #11](https://github.com/03PIE-Eve/Loom-Workspace-Extensions/pull/11) 和[桌面 #24](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/24)一并交付。Windows 原生传输试验在最后一个字节前暂停，触发 12002，随后传完所有声明字节并保持连接。客户端应在连接仍打开时完成校验。另测超时次数上限、取消、重定向限制、错误摘要和原文件保留。
