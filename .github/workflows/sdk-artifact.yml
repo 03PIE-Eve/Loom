@@ -15,6 +15,10 @@ on:
         description: Optional full Workspace Extensions revision for the single-package check with SDK 2.2.0
         type: string
         required: false
+      desktop-commit:
+        description: Optional full Ela revision for the single-package check with SDK 2.2.0
+        type: string
+        required: false
       runtime-stress:
         description: Run the five-hour non-qualifying workbench test with the three pinned roles
         type: boolean
@@ -78,6 +82,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Check the isolated single-package inputs
+        if: github.event_name == 'workflow_dispatch' && (inputs.single-extension || inputs.manager-commit || inputs.desktop-commit)
+        shell: pwsh
+        env:
+          MANAGER_COMMIT: ${{ inputs.manager-commit }}
+          DESKTOP_COMMIT: ${{ inputs.desktop-commit }}
+          ISOLATED: ${{ inputs.single-extension && !inputs.runtime-stress && !inputs.plugin-commits && !inputs.ai-commits }}
+        run: |
+          if ($env:ISOLATED -ne 'true') {
+            throw 'Use single-extension alone with optional manager and desktop commits.'
+          }
+          foreach ($commit in $env:MANAGER_COMMIT, $env:DESKTOP_COMMIT) {
+            if ($commit -and $commit -cnotmatch '\A[0-9a-f]{40}\z') { throw 'Expected a full lowercase commit hash.' }
+          }
 
       - name: Require an isolated three-role profile for the five-hour run
         if: inputs.runtime-stress && (!inputs.plugin-commits || inputs.source-upgrade || inputs.ai-commits)
@@ -235,17 +254,27 @@ jobs:
           path: build/peers/Loom-Workspace-Extensions
           persist-credentials: false
 
+      - name: Check out the optional single-package desktop candidate
+        if: github.event_name == 'workflow_dispatch' && inputs.single-extension && inputs.desktop-commit != '' && !inputs.runtime-stress
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: 03PIE-Eve/Loom-Desktop-Ela
+          ref: ${{ inputs.desktop-commit }}
+          path: build/peers/Loom-Desktop-Ela
+          persist-credentials: false
+
       - name: Check single packages across fresh Windows processes
         if: github.event_name == 'workflow_dispatch' && inputs.single-extension && !inputs.runtime-stress
         shell: pwsh
-        timeout-minutes: 20
+        timeout-minutes: 30
         env:
+          DESKTOP_COMMIT: ${{ inputs.desktop-commit }}
           MANAGER_COMMIT: ${{ inputs.manager-commit }}
         run: |
           $ErrorActionPreference = 'Stop'
           Import-Module (Join-Path $env:SDK_VS_ROOT 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $env:SDK_VS_ROOT -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
-          .\tools\test-single-extension.ps1 -ManagerCommit "$env:MANAGER_COMMIT"
+          .\tools\test-single-extension.ps1 -ManagerCommit "$env:MANAGER_COMMIT" -DesktopCommit "$env:DESKTOP_COMMIT"
 
       - name: Check out Loom-Runtime-Logs for source integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''

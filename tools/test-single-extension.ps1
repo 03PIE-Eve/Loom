@@ -8,11 +8,17 @@
 .PARAMETER ManagerCommit
 可选的扩展管理器完整提交号。预先检出到 build/peers/Loom-Workspace-Extensions。
 使用该角色声明的 SDK 编译，并在本轮独立目录内替代默认管理器，额外断言重启预告。
+.PARAMETER DesktopCommit
+可选的桌面完整提交号。预先检出到 build/peers/Loom-Desktop-Ela。使用同一份 SDK 构建、
+测试并替换隔离目录中的桌面，用于验证桌面和管理器同时安装的情况。
 .OUTPUTS
 打印每次启动的安装版本、驻留版本、缺包和下次生效状态。
 #>
 [CmdletBinding()]
-param([ValidatePattern('^(?:[0-9a-f]{40})?$')][string]$ManagerCommit = '')
+param(
+    [ValidatePattern('^(?:[0-9a-f]{40})?$')][string]$ManagerCommit = '',
+    [ValidatePattern('^(?:[0-9a-f]{40})?$')][string]$DesktopCommit = ''
+)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -27,12 +33,11 @@ $samples = (New-Item -ItemType Directory -Path (Join-Path $test 'samples')).Full
 @{ 'runtime-logs' = '2.2.0'; 'workspace-extensions' = '2.2.0'; desktop = '2.2.7' } |
     ConvertTo-Json | Set-Content -LiteralPath $versions -Encoding utf8
 $lock = & (Join-Path $root 'tools/prepare-default-plugins.ps1') -Versions $versions -OutputDirectory $packages -WorkbenchContract 9
-if ($ManagerCommit) {
-    # 正式包与候选包使用不同目录和清单，候选摘要只用于本次隔离测试。
-    $source = Join-Path $root 'build/peers/Loom-Workspace-Extensions'
-    if ((git -C $source rev-parse HEAD) -cne $ManagerCommit -or (git -C $source status --porcelain)) {
-        throw 'Expected a clean checkout at the exact workspace manager revision.'
-    }
+$pins = [ordered]@{ 'workspace-extensions' = $ManagerCommit; desktop = $DesktopCommit }
+if ($ManagerCommit -or $DesktopCommit) {
+    # 角色在声明的 SDK 上构建。正式清单保持只读，候选摘要仅属于本次隔离测试。
+    $defaults = (Get-Content -Raw -LiteralPath (Join-Path $root 'app/plugin_workbench/bundles/default-plugins.json') |
+        ConvertFrom-Json).plugins
     $sdk = Join-Path $test 'sdk'
     $archive = Join-Path $test 'sdk.zip'
     $version = '2.2.0'
@@ -42,30 +47,46 @@ if ($ManagerCommit) {
         throw 'Unexpected Workbench SDK digest.'
     }
     [IO.Compression.ZipFile]::ExtractToDirectory($archive, $sdk)
-    $oldSdk = $env:PLUGIN_RUNTIME_WORKBENCH_SDK
-    Push-Location $source
-    try {
-        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $sdk
-        cmake --preset msvc-release "-DWorkbenchHost_DIR=$sdk/lib/cmake/WorkbenchHost" "-DPluginRuntime_DIR=$sdk/lib/cmake/PluginRuntime"
-        cmake --build --preset msvc-release
-        ctest --preset msvc-release --no-tests=error --output-on-failure
-    } finally {
-        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $oldSdk
-        Pop-Location
-    }
     $candidate = Join-Path $test 'candidate'
     Copy-Item -LiteralPath $packages -Destination $candidate -Recurse
     $packages = $candidate
     $lock = Join-Path $candidate 'release-lock.json'
     $catalog = Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json
-    $roles = @($catalog.bundles | Where-Object { $_.role -ceq 'workspace-extensions' })
-    if ($roles.Count -ne 1) { throw 'Expected one workspace manager role.' }
-    $role = $roles[0]
-    $package = Join-Path $source "build/msvc-release/bin/system/packages/$($role.archive)"
-    Copy-Item -LiteralPath $package -Destination (Join-Path $candidate $role.archive) -Force
-    $role.sha256 = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
+    $oldSdk = $env:PLUGIN_RUNTIME_WORKBENCH_SDK
+    $originalPath = $env:Path
+    try {
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $sdk
+        $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$sdk/bin;$originalPath"
+        foreach ($key in $pins.Keys) {
+            $commit = $pins[$key]
+            if (!$commit) { continue }
+            $plugin = @($defaults | Where-Object { $_.role -ceq $key })
+            $roles = @($catalog.bundles | Where-Object { $_.role -ceq $key })
+            if ($roles.Count -ne 1 -or $plugin.Count -ne 1 -or $roles[0].archive -cne $plugin[0].archive) {
+                throw "Expected one matching role for $key."
+            }
+            $role = $roles[0]
+            $source = Join-Path $root "build/peers/$($plugin[0].repository.Split('/')[-1])"
+            if ((git -C $source rev-parse HEAD) -cne $commit -or (git -C $source status --porcelain)) {
+                throw "Expected a clean checkout of $key at $commit."
+            }
+            $preset = if ($key -ceq 'desktop') { 'msvc-test-release' } else { 'msvc-release' }
+            Push-Location -LiteralPath $source
+            try {
+                cmake --preset $preset "-DWorkbenchHost_DIR=$sdk/lib/cmake/WorkbenchHost" "-DPluginRuntime_DIR=$sdk/lib/cmake/PluginRuntime"
+                cmake --build --preset $preset
+                ctest --preset $preset --no-tests=error --output-on-failure --output-junit (Join-Path $test "$key.xml")
+            } finally { Pop-Location }
+            $package = Join-Path $source "build/$preset/bin/system/packages/$($role.archive)"
+            Copy-Item -LiteralPath $package -Destination (Join-Path $candidate $role.archive) -Force
+            $role.sha256 = (Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "SINGLE candidate $key $commit $($role.sha256) SDK $version"
+        }
+    } finally {
+        $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $oldSdk
+        $env:Path = $originalPath
+    }
     $catalog | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $lock -Encoding utf8
-    Write-Host "SINGLE candidate $ManagerCommit $($role.sha256) SDK $version"
 }
 $inputs = @(
     @('ui-old', 'Loom-AI-UI', '0.14.2', 'loom_ai_ui', '4c832af9e1d107742c953659659f07ad727f4a3aa89288955bb036604b931e36'),
