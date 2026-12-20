@@ -56,7 +56,7 @@
 
 [宿主预览](../src/host/workspace/workspace_lifecycle.cpp)首先检查实际驻留的包。有旧代且镜像发生变化时，再按[换版条件](../contracts/workbench/package_compatibility.hpp)判断。普通业务或服务包需要旧代和新代都声明 `replaceWhenIdle`，版本递增，身份、来源、契约和状态交接兼容，两代均无配套声明。还要确认单项更新、安装摘要与旧代一致、宿主支持换代且实例已空闲。冲突必须重新审阅。
 
-因此，如果从现有插件开始试点，首次升级到支持空闲换版的发行包仍应按旧代策略生效。在两个连续兼容版本之间测试同进程换版，记录进程、实际运行版本、状态交接和失败回退。普通启停、首次加载、同包重装不能计作热更新成功。[Materials 的 Core 对照](plugin-management-validation.md#试点候选-materials)为后续试点提供依据。
+因此，如果从现有插件开始试点，首次升级到支持空闲换版的发行包仍应按旧代策略生效。在两个连续兼容版本之间测试同进程换版，记录进程、实际运行版本、状态交接和失败回退。普通启停、首次加载、同包重装不能计作热更新成功。[Materials 的 Core 对照](plugin-management-validation.md#试点候选-materials)为[真实 DLL 试点](materials-hot-update.md)提供依据。
 
 ## 重启判定表
 
