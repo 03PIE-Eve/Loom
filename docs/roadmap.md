@@ -10,6 +10,8 @@
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
+**2026-12-21 · [三项插件热更新](idle-service-updates.md) 验收中。** Tool Files、Compaction 首轮 Windows 同进程换版和失败恢复通过。追加半安装场景与 Observability 的追踪连续性。保留契约 9。
+
 **2026-12-20 · [插件管理专项](plugin-management.md) 已交付。** [跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [逐项验收](plugin-management-validation.md)。PM-01 至 PM-03 修复跨版本恢复的缺包误报，按实际驻留版本预告重启。PM-04 至 PM-06 支持单页应用、文件夹、15 项目录和逐项更新。PM-07 根据安装归属和服务依赖逐项启停、卸载，保留共享包及用户数据。PM-08 通过 Windows 旧档案回读、桌面菜单、安装升级、修复和回退验证。个人设备的[手动体验](workbench-2.2.7-release.md#安装后手验)单列。
 
 **2026-12-20 · [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) 已发布。** [MAT-01 至 MAT-06](materials-hot-update.md)通过。Loom 2.2.5 支持资料工具在空闲时单包换版。若已加载 0.5.0，首次迁移仍需重开。Windows 主线以 0.6.0 正式包和隔离版本验证实际 DLL 换版、正式 Harness [订阅重绑](adr/0014-idle-update-subscriptions.md)、旧引用失效、审批撤回、失败回退和重开。GCC 与 MSVC 各通过 512 项，SDK 通过 72 项，安装候选通过 26 项。[发行记录和手验步骤](workbench-2.2.5-release.md)。

@@ -79,6 +79,8 @@ Result<void> ReplacementScopeControl::prepareCommit(ReplacementCommitMode mode)
     auto inputs = checkInputs(mode == ReplacementCommitMode::Recovery);
     if (!inputs.hasValue())
         return inputs;
+    if (!observersReady())
+        return Result<void>::failure(commitError(ErrorCode::ConfigConflict, "owned subscription changed", operation));
     auto imported = validateStatePlan();
     if (!imported.hasValue())
         return imported;
@@ -139,7 +141,8 @@ Result<void> ReplacementScopeControl::commitPrepared()
     if (std::this_thread::get_id() != ownerThread)
         return Result<void>::failure(
             commitError(ErrorCode::WrongThread, "prepared commit requires its owner", operation));
-    if (state != ReplacementScopeState::Prepared || cancelled || blocked.load() || !kernel || kernel->closing_)
+    if (state != ReplacementScopeState::Prepared || cancelled || blocked.load() || !kernel ||
+        kernel->closing_ || !observersReady())
         return Result<void>::failure(
             commitError(ErrorCode::ContextClosing, "prepared commit is no longer usable", operation));
     auto inputs = checkInputs(preparedMode == ReplacementCommitMode::Recovery);

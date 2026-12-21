@@ -7,12 +7,25 @@
 #include <map>
 
 namespace plugin_runtime::detail {
+/** @brief 仅在单一根可重建时记录其观察声明，不复制旧代工厂。 */
+struct OwnedSubscription {
+    RuntimeId owner;
+    RealmMap realms;
+    ServiceRequirement input;
+    InstanceId rebound{};
+};
+/** @brief 只在审阅空闲换版时创建，普通替换和故障保留路径不分配连接表。 */
+struct ReplacementSubscriptions {
+    std::map<InstanceId, Promise<CleanupReport>> barriers;
+    std::map<InstanceId, OwnedSubscription> observers;
+};
 struct ReplacementSelection {
     ReplacementClosure closure;
     std::vector<ServiceKey> outputs;
     std::map<InstanceId, Instance> instances;
     std::vector<ReplacementInput> inputs;
     std::vector<InstanceId> anchors{};
+    std::unique_ptr<ReplacementSubscriptions> subscriptions{};
     /** @brief 只有独立订阅者会保留范围外的父节点。父树也受影响时统一重建。 */
     bool keepsParent(const ReplacementMember& member) const
     {
@@ -54,8 +67,8 @@ struct KernelControl : std::enable_shared_from_this<KernelControl> {
     Result<void> admit(RuntimeId runtime, WorkloadId workload, std::size_t depth = 1) const;
     Result<Instance> findInstance(InstanceId id) const;
     Result<KernelOwnership> inspectOwnership() const;
-    /** @brief 仅对单一、真实、已声明的托管依赖返回提供者，无法证明时保留整树重建。 */
-    InstanceId subscriptionProvider(const Instance& instance) const;
+    /** @brief 验证动态叶节点的声明、实际租约和必需输出，拒绝任何额外捕获的服务。 */
+    bool subscriptionLeaf(const Instance& instance, const KernelOwnership& owned) const;
     Result<ReplacementClosure> replacementClosure(const std::vector<RuntimeId>& requested) const;
     Result<ReplacementSelection> selectReplacement(const std::vector<RuntimeId>& requested, bool captureInputs = false,
                                                    const std::vector<InstanceId>& anchors = {},

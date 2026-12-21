@@ -655,7 +655,7 @@ if(TARGET plugin_runtime_module_native)
     include("${CMAKE_CURRENT_SOURCE_DIR}/qt/module_install.cmake")
 endif()
 
-foreach(case IN ITEMS lifecycle diagnostics subscription)
+foreach(case IN ITEMS lifecycle diagnostics subscription linked_subscriptions)
     add_executable(plugin_runtime_host_${case}_tests host/${case}.cpp)
     target_link_libraries(plugin_runtime_host_${case}_tests PRIVATE PluginRuntime::HostLifecycle)
     plugin_runtime_target_defaults(plugin_runtime_host_${case}_tests)

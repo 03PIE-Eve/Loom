@@ -38,13 +38,12 @@ struct ReplacementScopeControl : std::enable_shared_from_this<ReplacementScopeCo
     Promise<void> released;
     std::optional<PublicationGroup> staging;
     std::map<InstanceId, Instance> staged;
+    Result<std::optional<InstanceId>> matchObserver(RuntimeId parent, const Runtime& child, const RealmMap& realms,
+                                                    bool plain) const;
     std::optional<ReplacementStatePlan> statePlan;
     std::set<RuntimeId> stagedRuntimes;
     std::set<RuntimeId> borrowedRuntimes;
     std::set<ServiceKey> stagedOutputs;
-    /** @brief 仅已审阅的更新持有订阅退役屏障，普通实例和低层替换无需保留此账目。 */
-    using SubscriptionBarriers = std::map<InstanceId, Promise<CleanupReport>>;
-    std::unique_ptr<SubscriptionBarriers> subscriptions;
     struct BindingRead {
         std::shared_ptr<BindingControl> binding;
         bool candidate = false, recovery = false;
@@ -75,6 +74,8 @@ struct ReplacementScopeControl : std::enable_shared_from_this<ReplacementScopeCo
     Result<void> sealPlan(const std::vector<ServiceKey>&, const CoreReplacementAccess::InputBindings&,
                           const CoreReplacementAccess::InputBindings&);
     Result<void> checkOutputs(const std::set<ServiceKey>&, const std::shared_ptr<PublicationControl>&) const;
+    /** @brief 审阅过的自有观察者须已重新登记，保持冻结并等待外部服务。 */
+    bool observersReady() const noexcept;
     Result<void> prepareCommit(ReplacementCommitMode mode);
     Result<void> commitPrepared();
     Result<PreparedReplacementView> inspectPrepared() const;

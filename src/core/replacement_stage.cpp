@@ -45,6 +45,8 @@ Result<void> ReplacementScopeControl::beginStage()
                 stageError(ErrorCode::ContextClosing, "stage invalidated while opening group", operation));
         }
         staging.emplace(std::move(group).value());
+        if (selection.subscriptions)
+            for (auto& entry : selection.subscriptions->observers) entry.second.rebound = {};
         statePlan.reset();
         staging->control_->replacement = shared_from_this();
         discarded = Promise<CleanupReport>();
@@ -154,6 +156,33 @@ Result<void> ReplacementScopeControl::claimStage(const std::shared_ptr<Publicati
     stagedRuntimes.swap(ownedRuntimes);
     stagedOutputs.swap(ownedOutputs);
     return Result<void>::success();
+}
+/** @brief 只匹配已审阅父代的同域同类型订阅，禁止复用旧闭包或在准备阶段发起业务。 */
+Result<std::optional<InstanceId>> ReplacementScopeControl::matchObserver(
+    RuntimeId parent, const Runtime& child, const RealmMap& realms, bool plain) const
+{
+    using Match = Result<std::optional<InstanceId>>;
+    bool reviewedParent = false;
+    for (const auto& entry : selection.subscriptions->observers) {
+        const auto& previous = entry.second;
+        const auto candidate = candidateDefinitions.find(previous.owner);
+        if (parent != previous.owner && (candidate == candidateDefinitions.end() || candidate->second.id() != parent))
+            continue;
+        reviewedParent = true;
+        if (!plain || !child.outputs().empty() || child.requirements().size() != 1 || child.stateSchema() ||
+            std::any_of(kernel->runtimes_.begin(), kernel->runtimes_.end(),
+                        [&](const auto& item) { return item.second.id() == child.id(); }))
+            break;
+        if (previous.rebound.valid() || previous.realms.overrides() != realms.overrides()) continue;
+        const auto& old = previous.input;
+        const auto& requested = child.requirements().front();
+        if (!(old.key < requested.key) && !(requested.key < old.key) && old.type == requested.type &&
+            old.minimumMinor == requested.minimumMinor && old.capabilities == requested.capabilities)
+            return Match::success(entry.first);
+    }
+    if (reviewedParent)
+        return Match::failure(stageError(ErrorCode::ConfigConflict, "unreviewed subscription", operation));
+    return Match::success(std::nullopt);
 }
 void ReplacementScopeControl::registerStage(const Instance& instance)
 {
