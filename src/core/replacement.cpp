@@ -124,19 +124,19 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
                                 [&](const auto& entry) { return entry.second.id() == runtime; }) &&
                    subscriptionLeaf(found->second.instance, owned);
         };
-        for (const auto& source : owned) {
-            if (!selected.count(source.second.member.runtime) || source.second.member.parent.valid()) continue;
-            for (const auto id : dependents[source.first]) {
+        for (const auto& rootEntry : owned) {
+            if (!selected.count(rootEntry.second.member.runtime) || rootEntry.second.member.parent.valid()) continue;
+            for (const auto id : dependents[rootEntry.first]) {
                 if (!leaf(id)) continue;
-                if (owned.at(id).member.parent == source.first) {
+                if (owned.at(id).member.parent == rootEntry.first) {
                     // 无法唯一定位原父实例时，仍需拥有者的完整重建协议。
                     const auto uniqueParent = std::count_if(owned.begin(), owned.end(), [&](const auto& item) {
-                        return item.second.member.runtime == source.second.member.runtime;
+                        return item.second.member.runtime == rootEntry.second.member.runtime;
                     }) == 1;
-                    auto input = owned.at(id).instance.captureReplacementInput(source.first);
+                    auto input = owned.at(id).instance.captureReplacementInput(rootEntry.first);
                     if (uniqueParent && input.outputs.empty() && input.dependencies.size() == 1 &&
                         input.config.empty() && input.additionalDependencies.empty() && input.revision == 1)
-                        observers.emplace(id, OwnedSubscription{source.second.member.runtime, std::move(input.realms),
+                        observers.emplace(id, OwnedSubscription{rootEntry.second.member.runtime, std::move(input.realms),
                                                                 std::move(input.dependencies.front())});
                     continue;
                 }

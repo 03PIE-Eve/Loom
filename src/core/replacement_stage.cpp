@@ -174,9 +174,9 @@ Result<std::optional<InstanceId>> ReplacementScopeControl::matchObserver(
             break;
         if (deferredObservers.count(entry.first) || previous.realms.overrides() != realms.overrides()) continue;
         const auto& old = previous.input;
-        const auto& next = child.requirements().front();
-        if (!(old.key < next.key) && !(next.key < old.key) && old.type == next.type &&
-            old.minimumMinor == next.minimumMinor && old.capabilities == next.capabilities)
+        const auto& requested = child.requirements().front();
+        if (!(old.key < requested.key) && !(requested.key < old.key) && old.type == requested.type &&
+            old.minimumMinor == requested.minimumMinor && old.capabilities == requested.capabilities)
             return Match::success(entry.first);
     }
     if (reviewedParent)
