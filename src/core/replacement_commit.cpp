@@ -79,12 +79,12 @@ Result<void> ReplacementScopeControl::prepareCommit(ReplacementCommitMode mode)
     auto inputs = checkInputs(mode == ReplacementCommitMode::Recovery);
     if (!inputs.hasValue())
         return inputs;
-    if (deferredObservers.size() != selection.observers.size())
-        return Result<void>::failure(commitError(ErrorCode::ConfigConflict, "owned subscription missing", operation));
-    for (const auto& child : deferredObservers) {
-        const auto found = staged.find(child.second);
-        if (found == staged.end() || found->second.snapshot().value().state != InstanceState::Pending)
-            return Result<void>::failure(commitError(ErrorCode::ConfigConflict, "owned subscription changed", operation));
+    if (selection.subscriptions) {
+        for (const auto& child : selection.subscriptions->observers) {
+            const auto found = staged.find(child.second.rebound);
+            if (found == staged.end() || found->second.snapshot().value().state != InstanceState::Pending)
+                return Result<void>::failure(commitError(ErrorCode::ConfigConflict, "owned subscription changed", operation));
+        }
     }
     auto imported = validateStatePlan();
     if (!imported.hasValue())

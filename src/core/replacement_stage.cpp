@@ -45,7 +45,8 @@ Result<void> ReplacementScopeControl::beginStage()
                 stageError(ErrorCode::ContextClosing, "stage invalidated while opening group", operation));
         }
         staging.emplace(std::move(group).value());
-        deferredObservers.clear();
+        if (selection.subscriptions)
+            for (auto& entry : selection.subscriptions->observers) entry.second.rebound = {};
         statePlan.reset();
         staging->control_->replacement = shared_from_this();
         discarded = Promise<CleanupReport>();
@@ -162,7 +163,7 @@ Result<std::optional<InstanceId>> ReplacementScopeControl::matchObserver(
 {
     using Match = Result<std::optional<InstanceId>>;
     bool reviewedParent = false;
-    for (const auto& entry : selection.observers) {
+    for (const auto& entry : selection.subscriptions->observers) {
         const auto& previous = entry.second;
         const auto candidate = candidateDefinitions.find(previous.owner);
         if (parent != previous.owner && (candidate == candidateDefinitions.end() || candidate->second.id() != parent))
@@ -172,7 +173,7 @@ Result<std::optional<InstanceId>> ReplacementScopeControl::matchObserver(
             std::any_of(kernel->runtimes_.begin(), kernel->runtimes_.end(),
                         [&](const auto& item) { return item.second.id() == child.id(); }))
             break;
-        if (deferredObservers.count(entry.first) || previous.realms.overrides() != realms.overrides()) continue;
+        if (previous.rebound.valid() || previous.realms.overrides() != realms.overrides()) continue;
         const auto& old = previous.input;
         const auto& requested = child.requirements().front();
         if (!(old.key < requested.key) && !(requested.key < old.key) && old.type == requested.type &&

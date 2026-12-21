@@ -38,17 +38,12 @@ struct ReplacementScopeControl : std::enable_shared_from_this<ReplacementScopeCo
     Promise<void> released;
     std::optional<PublicationGroup> staging;
     std::map<InstanceId, Instance> staged;
-    /** @brief 本阶段实际接回的观察者。候选和恢复分别匹配原声明。 */
-    std::map<InstanceId, InstanceId> deferredObservers;
     Result<std::optional<InstanceId>> matchObserver(RuntimeId parent, const Runtime& child, const RealmMap& realms,
                                                     bool plain) const;
     std::optional<ReplacementStatePlan> statePlan;
     std::set<RuntimeId> stagedRuntimes;
     std::set<RuntimeId> borrowedRuntimes;
     std::set<ServiceKey> stagedOutputs;
-    /** @brief 仅已审阅的更新持有订阅退役屏障，普通实例和低层替换无需保留此账目。 */
-    using SubscriptionBarriers = std::map<InstanceId, Promise<CleanupReport>>;
-    std::unique_ptr<SubscriptionBarriers> subscriptions;
     struct BindingRead {
         std::shared_ptr<BindingControl> binding;
         bool candidate = false, recovery = false;

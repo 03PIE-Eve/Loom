@@ -112,8 +112,9 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
     std::set<InstanceId> affected;
     // 连接只能跟随一个受审阅的根提供者。带输出的连接还须有可独立重绑的末端消费者。
     std::set<InstanceId> connections;
-    std::map<InstanceId, OwnedSubscription> observers;
+    std::unique_ptr<ReplacementSubscriptions> subscriptions;
     if (rebindSubscriptions) {
+        subscriptions = std::make_unique<ReplacementSubscriptions>();
         const auto leaf = [&](InstanceId id) {
             const auto found = owned.find(id);
             if (found == owned.end() || !found->second.member.parent.valid() ||
@@ -136,8 +137,9 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
                     auto input = owned.at(id).instance.captureReplacementInput(rootEntry.first);
                     if (uniqueParent && input.outputs.empty() && input.dependencies.size() == 1 &&
                         input.config.empty() && input.additionalDependencies.empty() && input.revision == 1)
-                        observers.emplace(id, OwnedSubscription{rootEntry.second.member.runtime, std::move(input.realms),
-                                                                std::move(input.dependencies.front())});
+                        subscriptions->observers.emplace(
+                            id, OwnedSubscription{rootEntry.second.member.runtime, std::move(input.realms),
+                                                  std::move(input.dependencies.front())});
                     continue;
                 }
                 if (!declarations.at(id)->outputs.empty()) {
@@ -234,11 +236,12 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
     for (const auto id : affected)
         selection.instances.emplace(id, owned.at(id).instance);
     selection.anchors = anchors;
-    selection.observers = std::move(observers);
+    selection.subscriptions = std::move(subscriptions);
     if (captureInputs) {
         selection.inputs.reserve(selection.closure.members.size());
         for (const auto& member : selection.closure.members) {
-            if (selection.keepsParent(member) || selection.observers.count(member.instance)) continue;
+            if (selection.keepsParent(member) ||
+                (selection.subscriptions && selection.subscriptions->observers.count(member.instance))) continue;
             auto input = owned.at(member.instance).instance.captureReplacementInput(member.parent);
             const auto definition = std::find_if(runtimes_.begin(), runtimes_.end(), [&](const auto& entry) {
                 return entry.second.id() == member.runtime;

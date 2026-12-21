@@ -391,9 +391,9 @@ struct InstanceControl : std::enable_shared_from_this<InstanceControl> {
     void finishSubscription(const CleanupReport& report)
     {
         const auto claim = replacement.lock();
-        if (!claim || !claim->subscriptions || claim->state != ReplacementScopeState::Stopping) return;
-        const auto pending = claim->subscriptions->find(id);
-        if (pending != claim->subscriptions->end()) pending->second.resolve(report);
+        if (!claim || !claim->selection.subscriptions || claim->state != ReplacementScopeState::Stopping) return;
+        const auto pending = claim->selection.subscriptions->barriers.find(id);
+        if (pending != claim->selection.subscriptions->barriers.end()) pending->second.resolve(report);
     }
 
     /** @brief 资源清理及租约调用均静止后，释放 committed 并收敛实例目标。 */
@@ -993,7 +993,7 @@ Result<Instance> Context::injectWithState(const Runtime& runtime, std::string co
     try {
         const auto scope = self->replacement.lock();
         std::optional<InstanceId> observer;
-        if (scope && !scope->selection.observers.empty() &&
+        if (scope && scope->selection.subscriptions && !scope->selection.subscriptions->observers.empty() &&
             detail::replacementViewAllowsStage(self->services ? self->services->publication_ : nullptr) &&
             std::holds_alternative<detail::InstanceControl::Root>(self->origin)) {
             const bool plain = !admission && !state && config.empty() && additionalDependencies.empty();
@@ -1008,7 +1008,7 @@ Result<Instance> Context::injectWithState(const Runtime& runtime, std::string co
                                             self->scheduler, registry, self);
         if (observer) {
             scope->registerStage(child);
-            scope->deferredObservers.emplace(*observer, child.control_->id);
+            scope->selection.subscriptions->observers.at(*observer).rebound = child.control_->id;
         }
         if (self->services) self->services->attachParent(child.control_->id, self->id);
         self->children.push_back(child.control_);
@@ -1643,9 +1643,9 @@ Task<CleanupReport> Instance::stopForReplacement(const std::shared_ptr<detail::R
 {
     if (!control_->scheduler->isCurrentThread() || control_->replacement.lock() != claim)
         return detail::queryFailure<CleanupReport>(ErrorCode::InvalidArgument, "foreign replacement stop");
-    if (!claim->subscriptions) return control_->stop();
-    const auto barrier = claim->subscriptions->find(control_->id);
-    if (barrier == claim->subscriptions->end()) return control_->stop();
+    if (!claim->selection.subscriptions) return control_->stop();
+    const auto barrier = claim->selection.subscriptions->barriers.find(control_->id);
+    if (barrier == claim->selection.subscriptions->barriers.end()) return control_->stop();
     // 缺少其他依赖的连接尚未取得资源。保留原先的等待，释放预约后才重新排队。
     if (control_->state == InstanceState::Pending && control_->dirty && !control_->stopping &&
         !control_->retiring && control_->committed.empty() && control_->outputs.empty()) {

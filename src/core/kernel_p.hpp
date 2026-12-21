@@ -12,6 +12,12 @@ struct OwnedSubscription {
     RuntimeId owner;
     RealmMap realms;
     ServiceRequirement input;
+    InstanceId rebound{};
+};
+/** @brief 只在审阅空闲换版时创建，普通替换和故障保留路径不分配连接表。 */
+struct ReplacementSubscriptions {
+    std::map<InstanceId, Promise<CleanupReport>> barriers;
+    std::map<InstanceId, OwnedSubscription> observers;
 };
 struct ReplacementSelection {
     ReplacementClosure closure;
@@ -19,8 +25,7 @@ struct ReplacementSelection {
     std::map<InstanceId, Instance> instances;
     std::vector<ReplacementInput> inputs;
     std::vector<InstanceId> anchors{};
-    /** @brief 目标根自己创建的无输出旁路，只记声明和真实父节点，不保留动态工厂。 */
-    std::map<InstanceId, OwnedSubscription> observers{};
+    std::unique_ptr<ReplacementSubscriptions> subscriptions{};
     /** @brief 只有独立订阅者会保留范围外的父节点。父树也受影响时统一重建。 */
     bool keepsParent(const ReplacementMember& member) const
     {
