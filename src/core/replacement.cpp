@@ -110,7 +110,7 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
         }
 
     std::set<InstanceId> affected;
-    // 连接只能跟随一个受审阅的根提供者。带输出的连接还须有可独立重绑的末端消费者。
+    // 连接只能跟随一个受审阅的根提供者。已发布输出的连接还须有可独立重绑的末端消费者。
     std::set<InstanceId> connections;
     std::unique_ptr<ReplacementSubscriptions> subscriptions;
     if (rebindSubscriptions) {
@@ -144,7 +144,9 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
                 }
                 if (!declarations.at(id)->outputs.empty()) {
                     const auto& sinks = dependents[id];
-                    if (sinks.empty() || !std::all_of(sinks.begin(), sinks.end(), [&](InstanceId sink) {
+                    // 尚未获得上游权限的连接没有活跃输出，即使还没有下游也可继续等待。
+                    if (sinks.empty() && owned.at(id).member.state != InstanceState::Pending) continue;
+                    if (!std::all_of(sinks.begin(), sinks.end(), [&](InstanceId sink) {
                             return leaf(sink) && declarations.at(sink)->outputs.empty();
                         }))
                         continue;

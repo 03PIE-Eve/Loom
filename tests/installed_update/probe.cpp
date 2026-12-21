@@ -269,8 +269,9 @@ void recovery(Workbench& bench, const host::OperationSnapshot& failed, const Act
 } // namespace
 
 /** @brief 所有步骤通过同一管理入口，只有迁移与持久化检查跨进程。 */
-void exercise(Workbench& bench, const QDir& samples, const QString& step, bool integrated)
+void exercise(Workbench& bench, const QDir& samples, const QString& step, const QString& mode, const QStringList& companions)
 {
+    const bool integrated = mode == "integrated";
     const auto work = samples.filePath(QCoreApplication::applicationName());
     CHECK(QDir().mkpath(work));
     completed(bench.open(std::nullopt, work));
@@ -278,9 +279,16 @@ void exercise(Workbench& bench, const QDir& samples, const QString& step, bool i
     bench.showDesktop([] {}).value();
     bench.confirmDesktopStartup().value();
     Scenario sample;
-    sample.prepare(*bench.kernel, integrated);
+    if (integrated) sample.prepare(*bench.kernel, true);
     completed(bench.applyInitial().settled);
     bench.confirmBundledStartup().value();
+    if (!integrated) {
+        if (step != "migrate") {
+            const auto before = bench.lifecycle()->inspect(moduleId).value();
+            std::cout << "UPDATE pendingBeforeSetup=" << (before.running == host::Running::Pending) << std::endl;
+        }
+        sample.prepare(*bench.kernel, false);
+    }
     const auto controls = bench.extensionControls();
     CHECK(controls && controls->outputSources && controls->preview && controls->installReviewed && bench.lifecycle());
     const auto archive = [&](const QString& name) { return samples.filePath(name + ".pluginpkg"); };
@@ -310,12 +318,42 @@ void exercise(Workbench& bench, const QDir& samples, const QString& step, bool i
     const auto kernel = bench.kernel;
     const auto session = bench.session;
     const auto pid = QCoreApplication::applicationPid();
-    if (step == "live" && integrated) {
-        for (const auto& name : companions) {
-            const auto consumer = review(bench, archive(name));
-            completed(controls->installReviewed(consumer));
-        }
+    std::map<QString, std::pair<GenerationId, InstanceId>> peers;
+    for (const auto& name : companions) {
+        CHECK(QRegularExpression("^[a-z]+$").match(name).hasMatch());
+        const auto file = archive(name);
+        if (step == "live") completed(controls->installReviewed(review(bench, file)));
+        const auto entry = extensions::Catalog::preview(file).value();
+        const auto id = entry.moduleId;
+        const auto state = bench.lifecycle()->inspect(id).value();
+        CHECK(state.installedHash == entry.packageHash.toStdString() && state.running == host::Running::Active);
+        CHECK(state.instances.size() == 1);
+        CHECK(peers.emplace(id, std::make_pair(state.generation, state.instances.front().instance)).second);
     }
+    std::map<InstanceId, InstanceId> standby;
+    const auto checkPeers = [&] {
+        for (const auto& peer : peers) {
+            const auto state = bench.lifecycle()->inspect(peer.first).value();
+            CHECK(state.running == host::Running::Active && state.instances.size() == 1);
+            CHECK(std::make_pair(state.generation, state.instances.front().instance) == peer.second);
+        }
+        if (mode != "waiting") return;
+        const auto graph = kernel->services().dependencyGraph().value();
+        const auto tree = kernel->snapshot(KernelView::Tree).value();
+        std::map<InstanceId, InstanceId> pending;
+        for (const auto& row : graph.instances) {
+            if (row.outputs.empty() || std::none_of(row.dependencies.begin(), row.dependencies.end(),
+                [&](const auto& key) { return key.name == primaryKey.name; })) continue;
+            const auto found = std::find_if(tree.instances.begin(), tree.instances.end(), [&](const auto& instance) {
+                return instance.instance == row.instance && instance.state == InstanceState::Pending;
+            });
+            CHECK(found != tree.instances.end() && row.parent.valid());
+            pending.emplace(row.instance, row.parent);
+        }
+        CHECK(!pending.empty() && (standby.empty() || standby == pending));
+        standby = std::move(pending);
+        std::cout << "UPDATE pendingConnections=" << standby.size() << std::endl;
+    };
     const auto client = subscribe(*kernel);
     sample.attach(*kernel, integrated);
     const auto expected = sample.ports(integrated);
@@ -323,12 +361,14 @@ void exercise(Workbench& bench, const QDir& samples, const QString& step, bool i
         const auto reopened = inspect(bench, b, b);
         inspectBindings(*kernel, reopened, expected, *client, 1);
         sample.verify(*kernel, "reopen", integrated);
+        checkPeers();
         return;
     }
     CHECK(step == "live");
     const auto previous = inspect(bench, a, a);
     const auto oldBinding = inspectBindings(*kernel, previous, expected, *client, 1);
     sample.verify(*kernel, "first", integrated);
+    checkPeers();
     const auto next = review(bench, archive("next"));
     CHECK(!next.item.pending && !next.waitingForIdle && next.installedHash == a.packageHash);
     CHECK(next.impactFingerprint.size() == 64 && next.affectedInstances.size() >= 2);
@@ -344,6 +384,7 @@ void exercise(Workbench& bench, const QDir& samples, const QString& step, bool i
     CHECK(!settled(controls->installReviewed(next))->hasValue());
     const auto newBinding = inspectBindings(*kernel, current, expected, *client, 2, oldBinding);
     sample.verify(*kernel, "next", integrated);
+    checkPeers();
     const auto downgrade = review(bench, archive("first"));
     CHECK(downgrade.impactFingerprint.isEmpty() && !downgrade.waitingForIdle && downgrade.installedHash == b.packageHash);
     const auto broken = package("failed", failedVersion);
@@ -361,6 +402,7 @@ void exercise(Workbench& bench, const QDir& samples, const QString& step, bool i
     recovery(bench, failed, current, restored);
     inspectBindings(*kernel, restored, expected, *client, 3, newBinding);
     sample.verify(*kernel, "restored", integrated);
+    checkPeers();
 }
 } // namespace pilot
 
@@ -374,7 +416,8 @@ int main(int argc, char** argv)
         app.setOrganizationName("LoomTest");
         QStandardPaths::setTestModeEnabled(true);
         const auto args = app.arguments();
-        CHECK(args.size() == 5 && (args[4] == "direct" || args[4] == "integrated"));
+        CHECK(args.size() >= 5 && (args[4] == "direct" || args[4] == "integrated" || args[4] == "waiting"));
+        CHECK((args.size() == 5) == (args[4] == "direct"));
         CHECK(QRegularExpression("^Swap-[a-f0-9]{32}$").match(args[2]).hasMatch());
         app.setApplicationName(args[2]);
         app.setApplicationVersion(PLUGIN_RUNTIME_PRODUCT_VERSION);
@@ -382,7 +425,7 @@ int main(int argc, char** argv)
         CHECK(data.dirName() == args[2] && (args[3] != "migrate" || !data.exists()));
         applyBrand(app, QDir(app.applicationDirPath() + "/system/branding"), QDir(data.filePath("branding")));
         Workbench bench;
-        exercise(bench, QDir(args[1]), args[3], args[4] == "integrated");
+        exercise(bench, QDir(args[1]), args[3], args[4], args.mid(5));
         completed(bench.close());
         bench.scheduler->close().value();
         CHECK(bench.closePhase() == ClosePhase::Closed);

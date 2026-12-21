@@ -201,12 +201,66 @@ void ownedObserver(bool available, bool failure)
     drain();
     CHECK(closed.tryResult()->value().quiescent && active == retired);
 }
+/** @brief 仅有工具转发方、没有授权和消费者时，不得要求整个父插件参与重建。 */
+void waitingRelay()
+{
+    auto scheduler = std::make_shared<testing::FakeScheduler>();
+    auto kernel = std::make_shared<Kernel>(scheduler);
+    const auto drain = [&] { scheduler->runUntilIdle().value(); };
+    const auto source = kernel->registerRuntime("source", producer(1)).value();
+    kernel->mount(source).value();
+    std::optional<Instance> relay;
+    int calls = 0;
+    const auto holder = kernel->registerPlugin("holder", [&](Context parent) {
+        relay = parent.inject(Runtime([&](Context context) {
+            ++calls;
+            const auto sum = read(context.consume<int>(data).value()) + read(context.consume<int>(grant).value());
+            context.provide(tool, std::make_shared<int>(sum)).value();
+            return completedTask();
+        }, {ServiceRequirement::of<int>(data), ServiceRequirement::of<int>(grant)},
+           {ServiceOutput::of<int>(tool)})).value();
+        return completedTask();
+    }).value();
+    const auto owner = kernel->mount(holder).value();
+    drain();
+    const auto parent = owner.snapshot().value();
+    const auto before = relay->snapshot().value();
+    CHECK(before.state == InstanceState::Pending && calls == 0);
+    auto scope = CoreReplacementAccess::reserve(*kernel, {source.id()}, {}, true).value();
+    CHECK(scope.snapshot().value().closure.members.size() == 2 && scope.inputs().value().size() == 1);
+    const auto next = producer(2);
+    scope.prepareDefinitions({{source.id(), next}}).value();
+    const auto stopped = scope.stop();
+    drain();
+    CHECK(stopped.tryResult()->value().quiescent);
+    const auto current = scope.stage(next).value();
+    drain();
+    CHECK(current.ready().tryResult()->hasValue());
+    scope.prepareCommit(ReplacementCommitMode::Candidate).value();
+    scope.commitPrepared().value();
+    scope.release().value();
+    drain();
+    CHECK(!calls && relay->snapshot().value().state == InstanceState::Pending);
+    const auto authority = kernel->registerPlugin("grant", [](Context context) {
+        context.provide(grant, std::make_shared<int>(10)).value();
+        return completedTask();
+    }, {}, {ServiceOutput::of<int>(grant)}).value();
+    kernel->mount(authority).value();
+    drain();
+    CHECK(calls == 1 && read(kernel->services().find<int>(tool).value()) == 12);
+    CHECK(relay->snapshot().value().instance == before.instance && owner.snapshot().value().epoch == parent.epoch);
+    const auto closed = kernel->close();
+    drain();
+    CHECK(closed.tryResult()->value().quiescent);
+}
+
 } // namespace
 
 /** @brief 同时覆盖已连接和未授权两种实际工作区。 */
 int main()
 {
     try {
+        waitingRelay();
         for (bool connected : {true, false})
             for (bool recovery : {false, true}) {
                 links(connected, recovery);

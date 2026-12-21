@@ -110,11 +110,14 @@ try {
 } finally { Pop-Location }
 
 $env:Path = "$runtime;$qt/bin;$compilerPath"
-foreach ($mode in 'direct','integrated') {
+$modes = [ordered]@{ direct = @(); integrated = @($case.Samples.Name | Where-Object { $_ -ne 'old' }) }
+if ($case.Waiting) { $modes.waiting = @($case.Waiting) }
+foreach ($mode in $modes.Keys) {
+    $peers = $modes[$mode]
     $profileName = 'Swap-' + [guid]::NewGuid().ToString('N')
     foreach ($step in 'migrate','live','reopen') {
         Write-Host "UPDATE starting $mode $step"
-        & $probe $samples $profileName $step $mode | Tee-Object -FilePath $record -Append
+        & $probe $samples $profileName $step $mode @peers | Tee-Object -FilePath $record -Append
         if ($LASTEXITCODE -ne 0) { throw "Failure at $mode $step" }
     }
 }
