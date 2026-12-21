@@ -2,6 +2,10 @@
 
 2026-12-20 · [插件管理专项](plugin-management.md) · [现有包和重启对照](plugin-management-validation.md) · [路线图](roadmap.md)
 
+## 在 Loom 2.2.8 上复验
+
+[Windows 回归](https://github.com/03PIE-Eve/Loom/actions/runs/50709097730)使用 Materials 0.6.0 正式包、管理器 2.2.2 和两个隔离后继版本。直接订阅与 Harness 联装各跑首次迁移、热更新及失败恢复、重开，6/6 通过，13 个反例均被拒绝。已加载 0.5.0 时，确认安装前即提示首次升级需重开。[十一插件联装](idle-service-updates.md#十一插件同一工作区)还检验了其他插件更新时 Materials 的根实例和代次不变。
+
 ## 在 Loom 2.2.7 上复验
 
 [Windows 验收](https://github.com/03PIE-Eve/Loom/actions/runs/50673453062) 使用 2.2.7 主线和正式预装包。管理器 2.2.2 在确认安装前即提示从已加载的 0.5.0 升级到 0.6.0 需要重开。使用 0.6.0 正式包和仅供测试的两个后续版本，分别验证直接读取和 Harness 订阅的同进程换版、等待空闲、取消、失败恢复和再次启动。六个阶段全部通过。[回执检查与复跑记录](workbench-2.2.7-release.md#热更新复验)

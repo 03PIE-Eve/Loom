@@ -6,7 +6,7 @@
 
 ## 当前交付
 
-[Loom 2.2.7](workbench-2.2.7-release.md) 随附工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。保留 [2.2.6 的下载重试和标题栏进度尺寸](workbench-2.2.6-release.md)以及 [Materials 0.6.0 的空闲换版能力](materials-hot-update.md)。
+[Loom 2.2.8](workbench-2.2.8-release.md) 随附工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。保留 [2.2.6 的下载重试和标题栏进度尺寸](workbench-2.2.6-release.md)以及 [Materials 0.6.0 的空闲换版能力](materials-hot-update.md)。
 
 第一次打开旧工作区时，原插件与启用意图保留。**整理文件夹不改变安装归属**。旧记录缺少可信联装凭据时，请从单个应用管理。管理器在提交前预告实际生效方式，同一进程保留设置卸载后再安装另一版本时，目标完整就不再误报缺包。
 
@@ -51,19 +51,22 @@
 
 ## 哪些插件可以热更新
 
-这里的热更新指保留同一个工作台进程，把已加载的 DLL 换为新版本，并确认后续调用落到新代。按[发行核对](plugin-management-validation.md#225-发行复核)，14 个可选原生包中，只有 **Materials 0.6.0** 声明支持空闲换版。首次从驻留的 0.5.0 迁移仍需重开。截至 2026-12-20 尚无第二个支持该策略的 Materials 正式版。
+这里的热更新指保留同一个工作台进程，把已加载的 DLL 换为新版本，并确认后续调用落到新代。[Loom 2.2.8](workbench-2.2.8-release.md) 上 14 个可选原生包中有 4 个支持这种换版。首次从已加载的旧版迁移仍须重开。下列四项各有一个已发布的支持版本，后续兼容版和故障版只在隔离档案中测试。
 
 | 插件 | 版本策略 | 已加载旧 DLL 后更新 |
 | --- | --- | --- |
 | [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) | `replaceWhenIdle` | 两代都符合下列条件时可单独换版。更新后重新获取工具说明和审批 |
-| AI UI、Session、LLM、Compaction、Agent、Harness、Tool Files、Capability Bridge | `restartOnly` | 镜像变更需要重开工作台。只停用实例可能仍保留旧 DLL |
-| 平台 Capability、Observability、Permission、Storage、Task | `recreate` | 支持在原代重建实例。切换到不同 DLL 仍需要重开工作台 |
+| [Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1) | `replaceWhenIdle` | 六个文件端口一起切换，面板和工具重新绑定，重新取得授权 |
+| [Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) | `replaceWhenIdle` | 要求网关已连接。先完成或取消在途请求。原文和摘要归会话所有 |
+| [Observability 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1) | `replaceWhenIdle` | 从本地包更新。保留最近 512 条阶段记录，重开进程后清空 |
+| AI UI、Session、LLM、Agent、Harness、Capability Bridge | `restartOnly` | 镜像变更需要重开工作台。只停用实例可能仍保留旧 DLL |
+| 平台 Capability、Permission、Storage、Task | `recreate` | 支持在原代重建实例。切换到不同 DLL 仍需要重开工作台 |
 | Ela 桌面、运行日志、工作区扩展管理器 | 预装角色，另计 | 按启动选择和试用回执切换 |
 | 简体中文 | 语言资源，另计 | 未使用时可以更新。已选语言内容改变时重开工作台 |
 
 [宿主预览](../src/host/workspace/workspace_lifecycle.cpp)首先检查实际驻留的包。有旧代且镜像发生变化时，再按[换版条件](../contracts/workbench/package_compatibility.hpp)判断。普通业务或服务包需要旧代和新代都声明 `replaceWhenIdle`，版本递增，身份、来源、契约和状态交接兼容，两代均无配套声明。还要确认单项更新、安装摘要与旧代一致、宿主支持换代且实例已空闲。冲突必须重新审阅。
 
-[Windows 主线验收](materials-hot-update.md)使用正式的 0.6.0 包和隔离测试版本。资料连接保留在原父节点下，提供方切换后，旧引用和未完成的授权失效。新代激活失败时恢复上一个可用版本。普通启停、首次加载、同包重装不计作热更新成功。
+[三项服务验收](idle-service-updates.md)和[Materials 复验](materials-hot-update.md)均使用正式构建与隔离测试版本。失败时恢复上一版，旧代引用保持失效。组合更新逐包审阅，同组成员可能分别显示立即生效、等待空闲或重开后生效。普通启停、首次加载和同包重装不计作热更新。
 
 ## 重启判定表
 
@@ -82,7 +85,7 @@
 
 ## 私有升级演练
 
-2.2.7 的三个预装角色都使用工作台契约 9。运行日志继续以固定的 2.2.0 SDK 构建，管理器与桌面使用对应的 2.2.7 SDK。按角色核对源提交、SDK 摘要、公开头、契约和工具链。演练记录只供验收。正式候选使用发布后重新下载的三个不可变角色归档。
+2.2.8 的三个预装角色都使用工作台契约 9。运行日志继续以固定的 2.2.0 SDK 构建，管理器与桌面使用与 2.2.7 工作台相同的 2.2.7 SDK。按角色核对源提交、SDK 摘要、公开头、契约和工具链。演练记录只供验收。正式候选使用发布后重新下载的三个不可变角色归档。
 
 手动选择 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 的 `source-upgrade` 和 `released-role-sdk`，填入三份完整提交。单包与迁移仅选 `single-extension` 并填入管理器与桌面提交。两组独立运行，不选择压力和模型输入。
 

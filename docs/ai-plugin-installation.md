@@ -2,7 +2,7 @@
 
 [八个 AI 插件](ai-architecture.md)和可选能力桥分仓发布，工作台安装器不含这些插件。工作台版本决定可装入的原生包。请按版本选择同一批次，勿混用契约 7、8、9 的包。AI Contracts 和 Platform Contracts 仅用于开发，无需导入。
 
-## 在工作台 2.2.7 安装
+## 在工作台 2.2.8 安装
 
 工作台安装器包含 Ela 桌面 2.2.9。已有会话环境时，先检查插件版本。若 UI 版本较旧，可在扩展管理器中更新 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 或导入 [`loom_ai_ui.pluginpkg`](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.3/loom_ai_ui.pluginpkg)。保留现有的 LLM 1.6.0 和 Session 0.14.0，结束当前回合后重启，核对 UI 的运行版本。首次安装请从 LLM 入口审阅配套的 UI 和 Session，版本见[配套依赖](#22-系列安装依赖)。
 
@@ -10,7 +10,7 @@
 
 ### Windows 重启后出现错误 126
 
-如果详情页已有包名和 SHA-256，随后提示 `LoadLibraryExW failed, Windows error 126`，Windows 在加载某个模块或其依赖时失败。先从托盘退出，备份原有工作区及配置，再安装完整的 [Loom 2.2.7](workbench-2.2.7-release.md)。自 2.2.4 起，工作台会在打开工作区之前装载共享 UI 运行库。已经安装的 AI UI 和 Session 可保留，不必先卸载或清除会话数据。
+如果详情页已有包名和 SHA-256，随后提示 `LoadLibraryExW failed, Windows error 126`，Windows 在加载某个模块或其依赖时失败。先从托盘退出，备份原有工作区及配置，再安装完整的 [Loom 2.2.8](workbench-2.2.8-release.md)。自 2.2.4 起，工作台会在打开工作区之前装载共享 UI 运行库。已经安装的 AI UI 和 Session 可保留，不必先卸载或清除会话数据。
 
 重启后核对实际运行的版本。包已缺失时，从 LLM 的安装预览核对配套项并重新安装。若仅想清除残留卡片，见[移除失效引用](extensions.md#移除失效引用)。若仍出现 126，请保留「查看日志」中的模块名、加载阶段和错误码。其他依赖缺失也可能返回相同错误。
 
@@ -29,10 +29,10 @@
 | 要用的功能 | 入口与版本 | 配套要求 |
 | --- | --- | --- |
 | 短问答 | LLM 1.6.0 | 必需 UI 和 Session，各为 `[0.14.0, 0.15.0)` |
-| 上下文压缩 | Compaction 0.6.0 | LLM 可选配套 `[0.6.0, 0.7.0)`，默认勾选，可取消 |
+| 上下文压缩 | [Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) | LLM 可选配套 `[0.6.0, 0.7.0)`，默认勾选，可取消 |
 | 任务编排 | Agent 0.26.0 | 必需 Harness `[0.18.0, 0.19.0)` |
-| 材料与文件 | [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0)、Files 0.10.0 | 分别选装。读取授权快照和浏览目录分开处理 |
-| 调用业务 | Capability Bridge 0.2.0 | 在问答和编排基础上，另装 [Platform 0.2.0](extensions.md#安装与工作区) 的 Permission、Capability 与业务插件。受管操作另需 Task。按[准入规则](ai-platform-bridge.md#如何使用)开放能力 |
+| 材料与文件 | [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0)、[Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1) | 分别选装。读取授权快照和浏览目录分开处理 |
+| 调用业务 | Capability Bridge 0.2.0 | 在问答和编排基础上，另装 [Platform 0.2.1 服务集](extensions.md#安装与工作区) 中的 Permission 0.2.0、Capability 0.2.0 与业务插件。受管操作另需 Task。按[准入规则](ai-platform-bridge.md#如何使用)开放能力 |
 
 ## 在工作台 2.1.0 安装
 
@@ -50,9 +50,9 @@
 
 **首次使用。** 启用 LLM、UI 和 Session 后，在[「开始」页](ai07-start-page-ui.md)点击插件抽屉中间的箭头，通过模型按钮设置本机服务地址和模型，即可直接提问。缺少任一基础服务时，抽屉保留动画，隐藏会话箭头。会话历史默认保存在应用本地数据目录的 `loom-ai-session/<工作区摘要>/history`，无需预先选择文件夹。未安装增强插件或桥尚未获得可用能力时，基础对话仍可用。
 
-**同一契约内更新。** 分别审阅 LLM 和 Agent 的配套，Files、Materials 和桥单独更新。除 Materials 0.6.0 外，其余七个 AI 插件与能力桥均声明 `restartOnly`。若正等待审批，先结束当前回合再停用工具。
+**同一契约内更新。** 单独审阅文件工具、资料工具和压缩策略。[Tool Files 与 Compaction](idle-service-updates.md) 首次从已加载的 0.10.0 与 0.6.0 升级时，请先完成当前操作并在安装后重开一次。后续兼容版本可在空闲时更新。压缩策略需连接网关，文件工具切换后请重新取得授权。UI、Session、LLM、Agent、Harness 和能力桥仍为 `restartOnly`。
 
-**资料工具换版。** 自工作台 2.2.5 起支持资料工具热更新。可先升级到 [Loom 2.2.7](windows-installer.md#从-226-升级)，再安装 [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/download/v0.6.0/loom_ai_tool_materials.pluginpkg)。已经加载 0.5.0 时需退出并重开工作台，管理器 2.2.0 和 2.2.1 可能到提交后才提示。在 0.6.0 已运行的基础上，后续满足[单包换版条件](materials-hot-update.md)的更新可在空闲时生效。更新或失败恢复后，重新取得工具说明并授权。不要复用旧快照或审批。
+**资料工具换版。** 自工作台 2.2.5 起支持资料工具热更新。可先升级到 [Loom 2.2.8](windows-installer.md#从-227-升级)，再安装 [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/download/v0.6.0/loom_ai_tool_materials.pluginpkg)。已经加载 0.5.0 时需退出并重开工作台，管理器 2.2.0 和 2.2.1 可能到提交后才提示。在 0.6.0 已运行的基础上，后续满足[单包换版条件](materials-hot-update.md)的更新可在空闲时生效。更新或失败恢复后，重新取得工具说明并授权。不要复用旧快照或审批。
 
 ## 配套选择
 

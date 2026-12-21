@@ -2,16 +2,20 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.7 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #136 后的复测](runtime-progress.md#合并-136-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.8 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按[合并 #136 后的复测](runtime-progress.md#合并-136-后的回归)更新清单后，M3-09 仍为 `hold`。尚缺 6 条前置断言与 M3-09 A，共 7 条，双签要求不变。下文的首次审查结果、失败样本和复测门槛均保留。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
 | 使用契约 8 插件及服务 | Loom 2.1.0、Workbench SDK 2.1.0、PluginRuntime 0.5.0、契约 8 | 使用原有插件及服务。无需替换安装目录的 DLL。 |
-| 当前 Windows 工作台安装器 | Loom 2.2.7、Workbench SDK 2.2.7、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
+| 当前 Windows 工作台安装器 | Loom 2.2.8、Workbench SDK 2.2.8、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
 
-平台安装器、三个角色、通用服务和可选 AI 套件有独立发布流程。[通用服务 0.2.0](platform-0.2-release.md)已按契约 9 发布。[契约 9 的 AI 套件和能力桥](ai-2.2-release.md)已单独发布。原有 0.1.0 服务包与[契约 8 AI 组合](ai-p2-acceptance.md)配套 2.1.0。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
+平台安装器、三个角色、通用服务和可选 AI 套件有独立发布流程。[通用服务集 0.2.1](idle-service-updates.md)已按契约 9 发布。[契约 9 的 AI 套件和能力桥](ai-2.2-release.md)已单独发布。原有 0.1.0 服务包与[契约 8 AI 组合](ai-p2-acceptance.md)配套 2.1.0。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
 
 ## 正式 SDK 制品
+
+### Workbench SDK 2.2.8
+
+[开发包](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8)和[工作台](workbench-2.2.8-release.md)使用同一主线提交。SDK 检查 73/73，核对 75 个公开及测试头文件、27 个导出目标和 3 个 DLL。发布后逐字节核对[正式附件](workbench-2.2.8-release.md#正式附件)。[三项插件换版](idle-service-updates.md)复用了现有端口和状态扩展，保留 SDK 1.0.0 与契约 9。此次验收未变更 1.0 计划中待补测和签核的项目。
 
 ### Workbench SDK 2.2.7
 
