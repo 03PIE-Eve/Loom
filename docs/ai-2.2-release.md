@@ -2,6 +2,8 @@
 
 **2026-12-18 · 已正式发布。** 八个 AI 插件和一个可选能力桥分仓发布，均适配契约 9。工作台安装器和三个预装角色保持 [2.2.0](workbench-2.2-release.md)。LLM 相关测试继续暂缓。[2.1.0 的 A01–B06 实测](ai-p2-acceptance.md)只作历史对照。
 
+**2026-12-21 更新。** [Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1) 和 [Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) 独立发布。首次从已加载的旧版本迁移须重开。相关[Windows 离线验收](idle-service-updates.md)覆盖同进程换版和恢复。下方首次迁移的表格与摘要保留。
+
 **2026-12-20 更新。** [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) 配合 [Loom 2.2.5](workbench-2.2.5-release.md) 支持空闲热更新。下表保留契约 9 首轮的 0.5.0 包和对应验收结论。当前版本见[安装指南](ai-plugin-installation.md)。
 
 ## 构建和运行依赖

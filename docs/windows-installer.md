@@ -1,10 +1,20 @@
 # Windows 安装包
 
-下载 [Loom 2.2.7 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.7/Loom-2.2.7-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.7/Loom-2.2.7-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
+下载 [Loom 2.2.8 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.8/Loom-2.2.8-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.8/Loom-2.2.8-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
 
 ```powershell
-Get-FileHash .\Loom-2.2.7-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Loom-2.2.8-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 从 2.2.7 升级
+
+1. 保存工作，备份工作区、`%LOCALAPPDATA%\PluginWorkbench-79f2e725`、插件数据和原插件包。保留 [2.2.7 安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.7)。
+2. 从托盘完全退出，核对 SHA-256，运行 2.2.8 安装器并选择原目录覆盖安装。若工作台更新提示 `12002`，也可用此方法。请保留现有插件与配置。
+3. 在 **帮助 → 关于 Loom** 确认 2.2.8。Ela 桌面 2.2.9、扩展管理器 2.2.2 和运行日志 2.2.0 维持原版。核对原工作区和插件实例。
+4. 按需[逐包安装](idle-service-updates.md)。Tool Files 和 Compaction 可以单独更新。Observability 使用本地包。旧版已加载时，完成这些安装后统一退出并重开一次，再核对运行版本。
+5. 预装包损坏时，退出后重跑 2.2.8 安装器。要回退则先另存新版数据，退出并卸载工作台，选择保留配置，再安装 2.2.7 并恢复对应的数据与原插件。直接覆盖降级会被阻止。
+
+[工作台发行验收](workbench-2.2.8-release.md) · [Windows 手验](workbench-2.2.8-release.md#安装后手验)
 
 ## 从 2.2.6 升级
 
@@ -18,7 +28,7 @@ Get-FileHash .\Loom-2.2.7-windows-x64-setup.exe -Algorithm SHA256
 
 ## 从 2.2.5 升级
 
-下文记录 2.2.5 到 2.2.6 的升级。当前版本见[从 2.2.6 升级](#从-226-升级)。
+下文记录 2.2.5 到 2.2.6 的升级。当前版本见[从 2.2.7 升级](#从-227-升级)。
 
 如果点击左上角 Logo 后，绳结接近填满，随后弹出 `Could not connect to GitHub. (12002)`，先在 **帮助 → 关于 Loom** 核对工作台版本。该提示来自下载请求。旧版更新器仍使用原有下载逻辑，可直接运行 [2.2.6 完整安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.6)。
 

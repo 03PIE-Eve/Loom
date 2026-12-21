@@ -1,8 +1,14 @@
 # 插件管理专项验收记录
 
-2026-12-20 · [实施方案](plugin-management.md) · [专项 #146](https://github.com/03PIE-Eve/Loom/issues/146)
+2026-12-21 更新 · [实施方案](plugin-management.md) · [专项 #146](https://github.com/03PIE-Eve/Loom/issues/146)
 
 本次核对工作台契约 9。Windows 实包测试使用干净的临时档案。所有重启均指退出并重开工作台。未启动模型服务，未执行正式长稳，未操作用户的安装目录。
+
+## 2.2.8 主线验收
+
+[三项可选服务](idle-service-updates.md)和[资料工具](materials-hot-update.md)完成同进程切换与失败恢复。[工作台回归](workbench-2.2.8-release.md)复核旧档案、原生单包、组合确认和安装器。下文的历史策略数量按各自的发行时间计算。
+
+使用 Ela 2.2.9 与管理器 2.2.2 源码重放 15 个登记项的公开发行响应。前后各有 10 项匹配在线描述和已验证的包，5 项仍从本地导入。与 2.2.7 发行后的清单相比，仅 Tool Files、Compaction 和 Observability 三个包的摘要改变。逐包检查 14 个原生 DLL、1 个语言包和 4 条配套声明。Compaction 0.6.1 仍位于 LLM 1.6.0 可选范围 `[0.6.0, 0.7.0)`。此项为离线目录回放，不调用真实模型。已登记的原生包中有 4 个可空闲换版、6 个要求重启、4 个仅支持原镜像重建。见[逐包策略](plugin-management.md#哪些插件可以热更新)。
 
 ## 2.2.7 主线验收
 
