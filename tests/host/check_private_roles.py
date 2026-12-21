@@ -32,27 +32,42 @@ def role_metadata(host, path, expected, version):
         return role
 
 
+def verify_roles(host, directory):
+    """从同一份角色锁独立验证归档。禁止角色遗漏、重复或退回使用宿主 SDK。"""
+    tools = Path(__file__).resolve().parents[2] / "tools"
+    pins = json.loads((tools / "extension-sdks.json").read_text(encoding="utf-8"))
+    defaults = tools.parent / "app/plugin_workbench/bundles/default-plugins.json"
+    expected = {item["role"] for item in json.loads(defaults.read_text(encoding="utf-8"))["plugins"]}
+    archives, products = {}, {}
+    for group, pin in pins.items():
+        path = directory / f"{group}-sdk.zip"
+        archives[group] = role_metadata(host, path, pin["sha256"], pin["version"])
+        for role in pin["roles"]:
+            if role in products:
+                raise ValueError("重复指定角色 SDK")
+            products[role] = archives[group]["product"]
+    if products.keys() != expected:
+        raise ValueError("角色 SDK 锁与预装清单不一致")
+    return archives, products
+
+
 def main():
     """复用归档、构建提交与四仓回执的严格核对，仅写独立的演练记录。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", type=Path, required=True)
     parser.add_argument("--host-sha256", required=True)
-    parser.add_argument("--roles", type=Path, required=True)
-    parser.add_argument("--role-sha256", required=True)
-    parser.add_argument("--role-version", required=True)
     parser.add_argument("--sources", type=Path, required=True)
     parser.add_argument("--commit", required=True)
     args = parser.parse_args()
     host = inspect_sdk(args.host, args.host_sha256)
-    role = role_metadata(host, args.roles, args.role_sha256, args.role_version)
-    inputs = verified_sources(host, args.sources, args.commit, {"runtime-logs": role["product"]})
-    record = {"purpose": "private-upgrade-only", "hostSdk": host, "roleSdk": role,
-              "products": {row["role"]: (role if row["role"] == "runtime-logs" else host)["product"]
-                           for row in inputs["plugins"]},
+    archives, products = verify_roles(host, args.sources.parent)
+    inputs = verified_sources(host, args.sources, args.commit, products)
+    record = {"purpose": "private-upgrade-only", "hostSdk": host, "roleSdks": archives,
+              "products": products,
               "sources": inputs, "integrationSha256": digest(args.sources.with_name("integration.json"))}
     path = args.sources.with_name("private-sdk.json")
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    print("private-upgrade-only", host["product"], role["product"], role["contract"], path)
+    print("private-upgrade-only", host["product"], products, host["contract"], path)
 
 
 if __name__ == "__main__":

@@ -3,13 +3,13 @@
 .SYNOPSIS
 从三个已固定提交的源码仓库构建预装包，使用本次安装的 SDK 执行工作台联调。
 本机需在匹配的 MSVC 环境中运行，并设置 PLUGIN_RUNTIME_WORKBENCH_SDK 和 PLUGIN_RUNTIME_QT5152_ROOT。
-不访问公开发行，不生成正式安装器验收报告。
+默认使用当前构建。指定私有演练时下载已发布的角色 SDK，均不生成正式安装器验收报告。
 .PARAMETER PluginRoot
 三个插件仓库的父目录。仓库目录名与预装清单中的 GitHub 项目名一致。
 .PARAMETER ExpectedCommits
 键为角色、值为精确提交哈希的 JSON 对象。禁止使用分支或标签。
-.PARAMETER LogSdk
-私有升级演练中运行日志锁定的已核验 SDK。其余预装角色使用当前构建。
+.PARAMETER ReleasedRoleSdk
+私有升级演练中按角色锁选择 SDK。宿主始终使用当前构建。
 .OUTPUTS
 输出独立的测试证据目录，内含各仓 JUnit 报告、实际提交、包摘要和平台联调结果。
 #>
@@ -17,7 +17,7 @@
 param(
     [Parameter(Mandatory)][string]$PluginRoot,
     [Parameter(Mandatory)][string]$ExpectedCommits,
-    [string]$LogSdk
+    [switch]$ReleasedRoleSdk
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,14 +70,20 @@ $result = Join-Path $root ('build/source-integration/' + [guid]::NewGuid().ToStr
 $runtime = Join-Path $result 'runtime'
 $assets = (New-Item -ItemType Directory -Path (Join-Path $result 'packages') -Force).FullName
 $evidence = [ordered]@{ platformCommit = $parent; workbenchContract = $contract; plugins = @() }
+$roleSdks = @{}
+if ($ReleasedRoleSdk) {
+    foreach ($group in 'service', 'desktop') {
+        $pinned = & (Join-Path $PSScriptRoot 'install-extension-sdk.ps1') -Directory $result -Group $group
+        foreach ($role in $pinned.Roles) { $roleSdks.Add($role, $pinned.Path) }
+    }
+    if (Compare-Object @($checkout.Keys) @($roleSdks.Keys) -CaseSensitive) { throw 'Role SDK lock mismatch.' }
+}
 $originalPath = $env:Path
 Push-Location -LiteralPath $root
 try {
     foreach ($plugin in $defaults) {
         $role = $plugin.role
-        $inputSdk = if ($LogSdk -and $role -ceq 'runtime-logs') {
-            (Resolve-Path -LiteralPath $LogSdk).Path
-        } else { $sdk }
+        $inputSdk = if ($ReleasedRoleSdk) { $roleSdks[$role] } else { $sdk }
         $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $inputSdk
         $env:Path = "$qt/bin;$inputSdk/bin;$originalPath"
         $preset = if ($role -ceq 'desktop') { 'msvc-test-release' } else { 'msvc-release' }
