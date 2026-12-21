@@ -1,5 +1,7 @@
 # Loom 总计划 · 通用微内核、可选 AI 与 Swarm Runtime
 
+[全局进度](#全局进度) · [后续专项与执行顺序](#后续专项) · [从新环境继续](#从新环境继续)
+
 **2026-12-21 更新。** [Loom 2.2.8](workbench-2.2.8-release.md) 已发布。安装器包含工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。[升级与回退](windows-installer.md#从-227-升级)。使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[服务集 0.2.1](idle-service-updates.md) 单独发布，只有追踪服务变更。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。LLM、长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 的独立研究原型可并行。
 
 **v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 并重启。图形上下文不可用时回退到 CPU。
@@ -10,7 +12,7 @@
 
 Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和恢复。P2 让 Agent 经用户批准调用既有业务能力。P3 将支持研究者在同一组业务和数据上替换群体算法，无需修改内核、宿主或桌面。
 
-**2026-12-21 · [三项插件热更新](idle-service-updates.md) 已发布。** [Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1)、[Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) 和 [Observability 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1) 支持由工作台逐项审阅的空闲换版。加上 Materials，14 个可选原生包中已有 4 个通过 Windows DLL 空闲换版验证。首次从已加载的旧版迁移仍须重开。下次兼容发布时复核两个正式版本之间的原地换版。其余 10 项的[当前策略](plugin-management.md#哪些插件可以热更新)分为仅重启和同镜像重建。详见[接入边界与 DSH 对照](adr/0016-idle-service-links.md)。
+**2026-12-21 · [三项插件热更新](idle-service-updates.md) 已发布。** [Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1)、[Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) 和 [Observability 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1) 支持由工作台逐项审阅的空闲换版。加上 Materials，14 个可选原生包中已有 4 个通过 Windows DLL 空闲换版验证。首次从已加载的旧版迁移仍须重开。下次兼容发布时复核两个正式版本之间的原地换版。其余 10 项的[当前策略](plugin-management.md#哪些插件可以热更新)分为仅重启和同镜像重建，按[逐包计划](plugin-update-plan.md)评估。详见[接入边界与 DSH 对照](adr/0016-idle-service-links.md)。
 
 **2026-12-20 · [插件管理专项](plugin-management.md) 已交付。** [跟踪 #146](https://github.com/03PIE-Eve/Loom/issues/146) · [逐项验收](plugin-management-validation.md)。PM-01 至 PM-03 修复跨版本恢复的缺包误报，按实际驻留版本预告重启。PM-04 至 PM-06 支持单页应用、文件夹、15 项目录和逐项更新。PM-07 根据安装归属和服务依赖逐项启停、卸载，保留共享包及用户数据。PM-08 通过 Windows 旧档案回读、桌面菜单、安装升级、修复和回退验证。个人设备的[手动体验](workbench-2.2.7-release.md#安装后手验)单列。
 
@@ -20,15 +22,32 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 | 阶段 | 交付物 | 当前状态 | 下一项验收 |
 | --- | --- | --- | --- |
-| [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.8 已发布](workbench-2.2.8-release.md) | [Windows 实机手验](workbench-2.2.8-release.md#安装后手验)，[正式长稳](runtime-soak.md)暂缓 |
-| [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务集 0.2.1 已发布，Observability 可单独换版，[五项服务均通过契约 9 验收](platform-0.2-release.md) | 跟踪 [P2 能力桥](ai-2.2-release.md)的接入、撤回和业务端点回执 |
-| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，UI 另发 0.14.3、Materials 另发 0.6.0，[Files 和 Compaction 支持空闲换版](idle-service-updates.md) | LLM 相关测试暂缓，环境具备后复验[模型与业务组合](ai-acceptance.md) |
-| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.8](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) 已发布，必做断言 47/54（87.0%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[七条未验断言](runtime-release-review.md#发布后补测与复核) |
-| [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先复现消息、状态和恢复，再做两种协作策略的对照实验 |
+| [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.8 已发布](workbench-2.2.8-release.md) | [Windows 实机手验](windows-manual-checks.md)与[长稳复跑](runtime-soak-plan.md) |
+| [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务集 0.2.1 已发布，Observability 可单独换版，[五项服务均通过契约 9 验收](platform-0.2-release.md) | 复验[能力桥接入、撤回和业务端点回执](ai-contract9-validation.md#从最小问答到业务回执) |
+| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，UI 另发 0.14.3、Materials 另发 0.6.0，[Files 和 Compaction 支持空闲换版](idle-service-updates.md) | 先[对齐联装入口](ai-contract9-validation.md#先对齐测试入口)，再复验[模型与业务组合](ai-acceptance.md) |
+| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.8](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) 已发布，必做断言 47/54（87.0%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[七条未验断言](runtime-signoff.md#七条断言的归属) |
+| [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 本地原型，尚未发布 | 先[复现消息、状态和恢复](swarm-implementation.md#首批复现)，再做两种协作策略的对照实验 |
 
 **交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独装在契约匹配的工作台上。P2 的能力桥同时依赖两边的契约。P3 可先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
 
 **贯穿四个阶段的用例是文档导出。** P0 验证插件退出和换版时草稿与导出不中断。P1 让菜单和脚本调用同一导出能力。P2 加入经用户授权的 Agent。P3 可复用该场景，对照不同成员协作策略下的完成率、耗时和资源消耗。
+
+## 后续专项
+
+以 [2.2.8 发行记录](workbench-2.2.8-release.md)为起点。先处理 **AI9-01**，把联装入口与本轮工作台对齐。五小时强化、正式长稳和人工复核尚未完成。以下按交付物拆分，专项编号不增加 Runtime 的必做任务数。
+
+| 专项 | 谁先做什么 | 如何结束 |
+| --- | --- | --- |
+| [AI9 · 契约 9 模型与业务联调](ai-contract9-validation.md) | LLM 与能力桥维护者先核对测试宿主、归档与配套版本，再从最小三包开始 | 核对 Session、UI 绑定以及 A01–A06、B01–B06 的实际调用和业务结果 |
+| [SOAK · Windows 资源与长稳](runtime-soak-plan.md) | 宿主和质量负责人可先定位内存趋势、重跑强化。正式计量等 M3-06 通过及独立设备就绪 | 同一进程预热 1 小时后连续计量 24 小时，业务账与资源曲线分别通过 |
+| [REV · 消费者复核与签核](runtime-signoff.md) | 三方维护者评审、独立开发者复现可先约定版本并行开展。最终双签排在 AI9 和 SOAK 之后 | 逐条复核七项缺口，记录签核或继续暂缓的依据 |
+| [WIN · Windows 实机体验](windows-manual-checks.md) | 桌面、扩展管理器和 AI UI 维护者用隔离档案复核升级、插件管理和开始页 | 核对安装与运行版本，交付冷启动、跨屏、显存及恢复记录 |
+| [HOT · 可选插件逐仓换版](plugin-update-plan.md) | 先按插件评估其余十个包。已支持的四个包在下个兼容正式版到来时分别复验 | 逐包给出可换版的证据，或保留原策略的理由及重启验证 |
+| [P3 · Swarm 研究原型](swarm-implementation.md) | 研究侧先定位原型，在无 Qt、无模型环境复现两个成员的往返消息 | 独立验证恢复和故障处理，再用固定输入比较两种策略 |
+
+前三项分别承接 2、2、3 条[未验断言](runtime-signoff.md#七条断言的归属)。后三项可并行，不计入这七条。遇到数据丢失、重复提交、越权或未解释的资源增长时按[原签核规则](plugin-runtime-1.0.md#part-17)处理。各专项的步骤用于安排执行，Runtime 完成数只按原断言计算。
+
+每个工作项在所属专项下关联责任仓、PR 或复验报告。记录批次、提交、制品摘要、环境、操作、预期与实际结果、失败或跳过原因、复核人及下一步。原始日志、个人路径、密钥与业务正文留在测试环境，仓库只保留脱敏结论和证据索引。修复后保留原失败记录，列明重跑范围。
 
 ## 架构边界
 
@@ -152,5 +171,5 @@ M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-E
 ## 从新环境继续
 
 1. 阅读[开发规范](../AGENTS.md)和[贡献指南](../CONTRIBUTING.md)，核对目标仓最新主线、已合并 PR、正式制品与仍待验收项。以实际发布和验收记录更新本页的阶段状态。
-2. 复现 P2 时先按[工作台版本](ai-plugin-installation.md)选择对应的版本和证据。进入 P3 前先核对 Swarm 原型的实际可用范围，按研究侧工作 01–03 复现消息、状态与恢复。
+2. 从[后续专项](#后续专项)选择工作项。复验当前 AI 套件从 [AI9-01](ai-contract9-validation.md#先对齐测试入口)开始。研究侧先按 [P3-01 至 P3-03](swarm-implementation.md#首批复现)检查原型、消息和恢复。
 3. 具体任务与证据在各专项维护。跨仓变更先说明职责、备选方案和要删除的旧路径，再按仓提交，分开核对生产代码、测试、构建和文档体量。审核通过并确认合入主线后清理对应分支。
