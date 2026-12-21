@@ -1,6 +1,7 @@
 /** @file linked_subscriptions.cpp
  * @brief 经同一生产入口验证双端口、带独立授权的转发服务和等待中的订阅。
  */
+#include "../../src/core/instance_ownership_p.hpp"
 #include "../../src/core/replacement_inspect_p.hpp"
 #include "lifecycle.hpp"
 #include <plugin_runtime/testing/fake_scheduler.hpp>
@@ -175,6 +176,10 @@ void ownedObserver(bool available, bool failure)
     const auto candidate = scope.stage(next).value();
     drain();
     CHECK(candidate.ready().tryResult()->hasValue() && active == retired);
+    using detail::InstanceOwnershipAccess;
+    const auto owner = std::make_shared<const detail::InstanceOwnerIdentity>();
+    CHECK(!InstanceOwnershipAccess::prepare(candidate, owner).hasValue());
+    auto selected = candidate;
     if (failure) {
         CHECK(!scope.prepareCommit(ReplacementCommitMode::Candidate).hasValue());
         const auto discarded = scope.discard();
@@ -182,10 +187,21 @@ void ownedObserver(bool available, bool failure)
         CHECK(discarded.tryResult()->value().quiescent);
         const auto restored = scope.stage(old).value();
         drain();
+        selected = restored;
         CHECK(restored.ready().tryResult()->hasValue() && active == retired);
     }
     scope.prepareCommit(failure ? ReplacementCommitMode::Recovery : ReplacementCommitMode::Candidate).value();
+    // 与配置驱动一样只接管已准备的根及其子树，不能把冻结的观察者当独立根接管。
+    std::vector<Instance> members{selected};
+    InstanceOwnershipAccess::expand(members);
+    CHECK(members.size() == 2 && members.back().snapshot().value().state == InstanceState::Pending);
+    CHECK(!InstanceOwnershipAccess::prepare(members.back(), owner).hasValue());
+    auto adoption = InstanceOwnershipAccess::prepare(selected, owner);
+    CHECK(adoption.hasValue() && adoption.value().ready());
     scope.commitPrepared().value();
+    adoption.value().publish();
+    for (const auto& member : members)
+        CHECK(InstanceOwnershipAccess::owner(member).value() == owner);
     drain();
     CHECK(active == retired && !before.withService([](int&) {}).hasValue());
     scope.release().value();

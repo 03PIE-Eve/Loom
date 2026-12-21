@@ -1830,6 +1830,20 @@ Result<bool> detail::InstanceOwnershipAccess::deliveryBlocked(const Instance& in
                                      (state.finalizers && state.finalizers->deliveryBlocked));
     return Result<bool>::success(state.deliveryBlocked || state.resources.deliveryBlocked);
 }
+bool detail::ReplacementScopeControl::observersReady() const noexcept
+{
+    if (!selection.subscriptions) return true;
+    for (const auto& child : selection.subscriptions->observers) {
+        const auto found = staged.find(child.second.rebound);
+        if (found == staged.end()) return false;
+        const auto& control = *found->second.control_;
+        if (control.replacement.lock().get() != this || control.state != InstanceState::Pending ||
+            control.quarantined() || control.stopping || control.retiring || !control.children.empty() ||
+            !control.committed.empty() || !control.outputs.empty())
+            return false;
+    }
+    return true;
+}
 Result<detail::PreparedInstanceOwnership>
 detail::InstanceOwnershipAccess::prepare(const Instance& instance, std::shared_ptr<const InstanceOwnerIdentity> owner)
 {
@@ -1847,7 +1861,17 @@ detail::InstanceOwnershipAccess::prepare(const Instance& instance, std::shared_p
         if (previous.value() && previous.value() != owner)
             return Output::failure(makeError(ErrorCode::ConfigConflict, "instance belongs to another host owner"));
         const auto claim = member.control_->replacement.lock();
-        if (!claim || claim->state != ReplacementScopeState::Prepared || !member.preparedForPublication())
+        // 观察者在提交后才可订阅。只能随同一预约下的已准备根接管，不能作为独立入口。
+        const auto deferred = [&] {
+            if (members.empty() || !claim->selection.subscriptions || claim != instance.control_->replacement.lock())
+                return false;
+            const auto& observers = claim->selection.subscriptions->observers;
+            return std::any_of(observers.begin(), observers.end(), [&](const auto& entry) {
+                return entry.second.rebound == member.control_->id;
+            }) && claim->observersReady();
+        };
+        if (!claim || claim->state != ReplacementScopeState::Prepared ||
+            (!member.preparedForPublication() && !deferred()))
             return Output::failure(
                 makeError(ErrorCode::ConfigConflict, "ownership adoption requires prepared candidate"));
         for (const auto& child : member.control_->children)

@@ -74,6 +74,8 @@ struct ReplacementScopeControl : std::enable_shared_from_this<ReplacementScopeCo
     Result<void> sealPlan(const std::vector<ServiceKey>&, const CoreReplacementAccess::InputBindings&,
                           const CoreReplacementAccess::InputBindings&);
     Result<void> checkOutputs(const std::set<ServiceKey>&, const std::shared_ptr<PublicationControl>&) const;
+    /** @brief 审阅过的自有观察者须已重新登记，保持冻结并等待外部服务。 */
+    bool observersReady() const noexcept;
     Result<void> prepareCommit(ReplacementCommitMode mode);
     Result<void> commitPrepared();
     Result<PreparedReplacementView> inspectPrepared() const;

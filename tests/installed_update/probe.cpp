@@ -121,10 +121,19 @@ Connections inspectBindings(Kernel& kernel, const Active& active, const std::vec
     until([&] {
         if (!client.current || client.connected < round) return false;
         const auto graph = kernel.services().dependencyGraph().value();
+        // 租约在激活回调返回前已可见。等待所有消费者提交，再核对实例、父节点与代次。
+        const auto tree = kernel.snapshot(KernelView::Tree).value();
+        const auto activeConsumer = [&](const auto& consumer) {
+            return std::any_of(tree.instances.begin(), tree.instances.end(), [&](const auto& entry) {
+                return entry.instance == consumer.instance && entry.state == InstanceState::Active &&
+                       entry.epoch == consumer.epoch;
+            });
+        };
         return std::all_of(expected.begin(), expected.end(), [&](const auto& port) {
             return std::any_of(graph.bindings.begin(), graph.bindings.end(), [&](const auto& row) {
                 return row.binding.key.name == port.key.name && row.binding.state == BindingState::Published &&
-                       row.consumers.size() >= port.minimum;
+                       row.consumers.size() >= port.minimum &&
+                       std::all_of(row.consumers.begin(), row.consumers.end(), activeConsumer);
             });
         });
     }, "missing published port or managed connection");

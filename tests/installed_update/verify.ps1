@@ -112,12 +112,16 @@ try {
 $env:Path = "$runtime;$qt/bin;$compilerPath"
 $modes = [ordered]@{ direct = @(); integrated = @($case.Samples.Name | Where-Object { $_ -ne 'old' }) }
 if ($case.Waiting) { $modes.waiting = @($case.Waiting) }
-foreach ($mode in $modes.Keys) {
-    $peers = $modes[$mode]
-    $profileName = 'Swap-' + [guid]::NewGuid().ToString('N')
-    foreach ($step in 'migrate','live','reopen') {
-        Write-Host "UPDATE starting $mode $step"
-        & $probe $samples $profileName $step $mode @peers | Tee-Object -FilePath $record -Append
-        if ($LASTEXITCODE -ne 0) { throw "Failure at $mode $step" }
+# 每轮都从独立档案开始，覆盖异步激活与失败恢复的不同投递顺序。
+foreach ($round in 1..3) {
+    $outputLog = if ($round -eq 1) { $record } else { "$evidence/repeat-$round.txt" }
+    foreach ($mode in $modes.Keys) {
+        $peers = $modes[$mode]
+        $profileName = 'Swap-' + [guid]::NewGuid().ToString('N')
+        foreach ($step in 'migrate','live','reopen') {
+            Write-Host "UPDATE round=$round starting $mode $step"
+            & $probe $samples $profileName $step $mode @peers | Tee-Object -FilePath $outputLog -Append
+            if ($LASTEXITCODE -ne 0) { throw "Failure at $mode $step" }
+        }
     }
 }
