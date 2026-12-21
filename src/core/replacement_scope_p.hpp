@@ -38,6 +38,10 @@ struct ReplacementScopeControl : std::enable_shared_from_this<ReplacementScopeCo
     Promise<void> released;
     std::optional<PublicationGroup> staging;
     std::map<InstanceId, Instance> staged;
+    /** @brief 本阶段实际接回的观察者。候选和恢复分别匹配原声明。 */
+    std::map<InstanceId, InstanceId> deferredObservers;
+    Result<std::optional<InstanceId>> matchObserver(RuntimeId parent, const Runtime& child, const RealmMap& realms,
+                                                    bool plain) const;
     std::optional<ReplacementStatePlan> statePlan;
     std::set<RuntimeId> stagedRuntimes;
     std::set<RuntimeId> borrowedRuntimes;

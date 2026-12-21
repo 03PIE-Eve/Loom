@@ -991,9 +991,25 @@ Result<Instance> Context::injectWithState(const Runtime& runtime, std::string co
             return Result<Instance>::failure(admitted.error());
     }
     try {
+        const auto scope = self->replacement.lock();
+        std::optional<InstanceId> observer;
+        if (scope && !scope->selection.observers.empty() &&
+            detail::replacementViewAllowsStage(self->services ? self->services->publication_ : nullptr) &&
+            std::holds_alternative<detail::InstanceControl::Root>(self->origin)) {
+            const bool plain = !admission && !state && config.empty() && additionalDependencies.empty();
+            auto match = scope->matchObserver(self->runtime, runtime, realms_, plain);
+            if (!match.hasValue()) return Result<Instance>::failure(match.error());
+            observer = match.value();
+        }
+        // 观察者使用普通注册表，受同一预约冻结，发布组提交并解除预约后才能取得外部服务。
+        const auto registry = observer ? scope->kernel->services_ : self->services;
         auto child = Instance::prepareMount({runtime, std::move(config), realms_, std::move(additionalDependencies),
                                              self->workload, self->hostOwner, std::move(state), std::move(admission)},
-                                            self->scheduler, self->services, self);
+                                            self->scheduler, registry, self);
+        if (observer) {
+            scope->registerStage(child);
+            scope->deferredObservers.emplace(*observer, child.control_->id);
+        }
         if (self->services) self->services->attachParent(child.control_->id, self->id);
         self->children.push_back(child.control_);
         child.startMount();
@@ -1630,6 +1646,12 @@ Task<CleanupReport> Instance::stopForReplacement(const std::shared_ptr<detail::R
     if (!claim->subscriptions) return control_->stop();
     const auto barrier = claim->subscriptions->find(control_->id);
     if (barrier == claim->subscriptions->end()) return control_->stop();
+    // 缺少其他依赖的连接尚未取得资源。保留原先的等待，释放预约后才重新排队。
+    if (control_->state == InstanceState::Pending && control_->dirty && !control_->stopping &&
+        !control_->retiring && control_->committed.empty() && control_->outputs.empty()) {
+        barrier->second.resolve(CleanupReport{true, {}});
+        return barrier->second.task();
+    }
     if (control_->stopping || control_->retiring || control_->dirty || control_->callbackActive ||
         control_->state != InstanceState::Active)
         return detail::queryFailure<CleanupReport>(ErrorCode::ContextClosing, "subscription changed before retirement");
@@ -1638,27 +1660,37 @@ Task<CleanupReport> Instance::stopForReplacement(const std::shared_ptr<detail::R
     return done;
 }
 
-InstanceId detail::KernelControl::subscriptionProvider(const Instance& instance) const
+bool detail::KernelControl::subscriptionLeaf(const Instance& instance, const KernelOwnership& owned) const
 {
     const auto& state = *instance.control_;
-    if (state.dependencies.size() != 1 || state.committed.size() != 1 || !state.declarations.empty() ||
-        !state.outputs.empty() || !state.children.empty() || state.stateContract || state.configBinding ||
-        state.stopping || state.dirty || state.retiring || state.callbackActive)
-        return {};
-    const auto& lease = state.committed.front();
-    const auto& required = state.dependencies.front();
-    if (!lease->managed || !lease->binding->managedProvider || lease->epoch != state.epoch ||
-        lease->binding->state != BindingState::Published ||
-        !matchesCommitted(lease, state.realms.resolve(required.key), required.type, services_->control_))
-        return {};
-    // 可选输出允许候选不再发布，不能将它当作承诺可重新取得的依赖。
-    const auto source = instances_.find(lease->binding->provider);
-    if (source == instances_.end()) return {};
-    const auto& root = *source->second.control_;
-    for (const auto& output : root.declarations)
-        if (output.required && matchesCommitted(lease, root.realms.resolve(output.key), output.type, services_->control_))
-            return root.id;
-    return {};
+    if (state.dependencies.empty() || !state.children.empty() || state.stateContract || state.configBinding ||
+        state.stopping || state.retiring || state.callbackActive || state.failed || state.retirementFailure ||
+        std::any_of(state.declarations.begin(), state.declarations.end(),
+                    [](const auto& output) { return !output.required; }))
+        return false;
+    if (state.state == InstanceState::Pending)
+        return state.dirty && state.committed.empty() && state.outputs.empty();
+    if (state.state != InstanceState::Active || state.dirty || state.dependencies.size() != state.committed.size() ||
+        state.declarations.size() != state.outputs.size())
+        return false;
+    // 激活前按已解析的声明顺序取租约。后续临时借用、可选输出和外部注册表都不能自动重放。
+    for (std::size_t index = 0; index != state.dependencies.size(); ++index) {
+        const auto& lease = state.committed[index];
+        const auto& required = state.dependencies[index];
+        if (!lease->managed || !lease->binding->managedProvider || lease->epoch != state.epoch ||
+            lease->binding->state != BindingState::Published ||
+            !matchesCommitted(lease, state.realms.resolve(required.key), required.type, services_->control_))
+            return false;
+        const auto source = owned.find(lease->binding->provider);
+        if (source == owned.end()) return false;
+        const auto& provider = *source->second.instance.control_;
+        const auto supplied = [&](const auto& output) {
+            return output.required &&
+                   matchesCommitted(lease, provider.realms.resolve(output.key), output.type, services_->control_);
+        };
+        if (std::none_of(provider.declarations.begin(), provider.declarations.end(), supplied)) return false;
+    }
+    return true;
 }
 
 Task<CleanupReport> Instance::stopForShutdown() const

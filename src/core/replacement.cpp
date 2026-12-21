@@ -110,17 +110,48 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
         }
 
     std::set<InstanceId> affected;
-    // 只允许目标服务的独立动态订阅者保留原实例。显式配置或已登记工厂仍需重建。
-    const auto canRebind = [&](const ReplacementMember& member) {
-        if (!rebindSubscriptions || member.state != InstanceState::Active ||
-            std::find(anchors.begin(), anchors.end(), member.instance) != anchors.end() ||
-            std::any_of(runtimes_.begin(), runtimes_.end(),
-                        [&](const auto& entry) { return entry.second.id() == member.runtime; }))
-            return false;
-        const auto provider = subscriptionProvider(owned.at(member.instance).instance);
-        const auto source = owned.find(provider);
-        return source != owned.end() && selected.count(source->second.member.runtime) != 0;
-    };
+    // 连接只能跟随一个受审阅的根提供者。带输出的连接还须有可独立重绑的末端消费者。
+    std::set<InstanceId> connections;
+    std::map<InstanceId, OwnedSubscription> observers;
+    if (rebindSubscriptions) {
+        const auto leaf = [&](InstanceId id) {
+            const auto found = owned.find(id);
+            if (found == owned.end() || !found->second.member.parent.valid() ||
+                std::find(anchors.begin(), anchors.end(), id) != anchors.end())
+                return false;
+            const auto runtime = found->second.member.runtime;
+            return std::none_of(runtimes_.begin(), runtimes_.end(),
+                                [&](const auto& entry) { return entry.second.id() == runtime; }) &&
+                   subscriptionLeaf(found->second.instance, owned);
+        };
+        for (const auto& source : owned) {
+            if (!selected.count(source.second.member.runtime) || source.second.member.parent.valid()) continue;
+            for (const auto id : dependents[source.first]) {
+                if (!leaf(id)) continue;
+                if (owned.at(id).member.parent == source.first) {
+                    // 无法唯一定位原父实例时，仍需拥有者的完整重建协议。
+                    const auto uniqueParent = std::count_if(owned.begin(), owned.end(), [&](const auto& item) {
+                        return item.second.member.runtime == source.second.member.runtime;
+                    }) == 1;
+                    auto input = owned.at(id).instance.captureReplacementInput(source.first);
+                    if (uniqueParent && input.outputs.empty() && input.dependencies.size() == 1 &&
+                        input.config.empty() && input.additionalDependencies.empty() && input.revision == 1)
+                        observers.emplace(id, OwnedSubscription{source.second.member.runtime, std::move(input.realms),
+                                                                std::move(input.dependencies.front())});
+                    continue;
+                }
+                if (!declarations.at(id)->outputs.empty()) {
+                    const auto& sinks = dependents[id];
+                    if (sinks.empty() || !std::all_of(sinks.begin(), sinks.end(), [&](InstanceId sink) {
+                            return leaf(sink) && declarations.at(sink)->outputs.empty();
+                        }))
+                        continue;
+                    connections.insert(sinks.begin(), sinks.end());
+                }
+                connections.insert(id);
+            }
+        }
+    }
     std::deque<InstanceId> queue;
     for (const auto id : anchors) {
         if (!id.valid() || !owned.count(id))
@@ -137,7 +168,7 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
         queue.pop_front();
         const auto& node = owned.at(id).member;
         // 订阅者继续归原父实例管理，其他子实例不得脱离祖先单独重建。
-        if (node.parent.valid() && !canRebind(node) && affected.insert(node.parent).second) {
+        if (node.parent.valid() && !connections.count(id) && affected.insert(node.parent).second) {
             if (!owned.count(node.parent))
                 return Output::failure(
                     failure(ErrorCode::ConfigConflict, "owning ancestor is not controlled", node.parent));
@@ -203,10 +234,11 @@ detail::KernelControl::selectReplacement(const std::vector<RuntimeId>& requested
     for (const auto id : affected)
         selection.instances.emplace(id, owned.at(id).instance);
     selection.anchors = anchors;
+    selection.observers = std::move(observers);
     if (captureInputs) {
         selection.inputs.reserve(selection.closure.members.size());
         for (const auto& member : selection.closure.members) {
-            if (selection.keepsParent(member)) continue;
+            if (selection.keepsParent(member) || selection.observers.count(member.instance)) continue;
             auto input = owned.at(member.instance).instance.captureReplacementInput(member.parent);
             const auto definition = std::find_if(runtimes_.begin(), runtimes_.end(), [&](const auto& entry) {
                 return entry.second.id() == member.runtime;

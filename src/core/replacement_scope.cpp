@@ -26,8 +26,10 @@ Task<CleanupReport> failedStop(ErrorInfo error)
 bool sameSelection(const ReplacementSelection& a, const ReplacementSelection& b)
 {
     if (a.closure.stopOrder != b.closure.stopOrder || a.closure.runtimes != b.closure.runtimes ||
-        a.outputs.size() != b.outputs.size() || a.closure.members.size() != b.closure.members.size())
+        a.observers.size() != b.observers.size() || a.outputs.size() != b.outputs.size() || a.closure.members.size() != b.closure.members.size())
         return false;
+    for (const auto& observer : a.observers)
+        if (!b.observers.count(observer.first)) return false;
     for (std::size_t i = 0; i != a.outputs.size(); ++i)
         if (a.outputs[i] < b.outputs[i] || b.outputs[i] < a.outputs[i])
             return false;
