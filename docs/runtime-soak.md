@@ -1,6 +1,6 @@
 # 同一工作台进程的长稳采集与复核
 
-[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。**本轮暂缓强化及正式长稳。** 冒烟、五小时强化和 Linux 压力测试均单独留证，正式计量仍为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
+[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。[本轮环境已就绪](runtime-soak-plan.md)，正式测试尚未开始。 冒烟、五小时强化和 Linux 压力测试均单独留证，正式计量仍为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
 
 [本轮分项记录](runtime-progress.md#m3-07-补充验证)包括 Windows 强化、发行版入口演练、源码联装和 Linux Core 压力测试。
 
@@ -101,7 +101,7 @@ python tools/runtime_soak.py C:/review/smoke-01 --smoke
 
 ### 同源候选的正式采集
 
-主线采集器也要求显式选择模式。正式采集暂缓，下列命令仅供后续使用。使用未占用的新证据目录。脚本不会修改原安装目录。采集器先复核安装器和预装包锁，再逐分钟复算制品摘要。持续运行时保留进程、桌面会话及输出目录。工作台日志停用不影响系统采样。
+主线采集器也要求显式选择模式。下列正式采集命令在 [SOAK-04](runtime-soak-plan.md#执行顺序) 确认 M3-06 通过后使用。使用未占用的新证据目录。脚本不会修改原安装目录。采集器先复核安装器和预装包锁，再逐分钟复算制品摘要。持续运行时保留进程、桌面会话及输出目录。工作台日志停用不影响系统采样。
 
 ```powershell
 ./tools/start-runtime-soak.ps1 -Runtime C:/review/installed -Probe $probe -Installer C:/review/candidate.exe -Verification C:/review/verification.json -Output C:/review/soak-01 -Collect
