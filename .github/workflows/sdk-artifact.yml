@@ -12,11 +12,11 @@ on:
         type: boolean
         default: false
       manager-commit:
-        description: Optional full Workspace Extensions revision for the single-package check with this build of the Workbench SDK
+        description: Optional full Workspace Extensions revision for the single-package check with the pinned desktop SDK
         type: string
         required: false
       desktop-commit:
-        description: Optional full Ela revision for the single-package check with this build of the Workbench SDK
+        description: Optional full Ela revision for the single-package check with the pinned desktop SDK
         type: string
         required: false
       runtime-stress:
@@ -28,7 +28,7 @@ on:
         type: boolean
         default: false
       released-role-sdk:
-        description: Private source upgrade only, use the pinned SDK 2.2.0 for Runtime Logs
+        description: Private source upgrade only, use the SDK locked for each role
         type: boolean
         default: false
       ai-commits:
@@ -52,6 +52,7 @@ on:
       - 'tools/install-release-msvc.ps1'
       - 'tools/platform-release-verification.ps1'
       - 'tools/test-platform-sources.ps1'
+      - 'tools/extension-sdks.json'
       - 'tools/install-extension-sdk.ps1'
       - 'tools/test-single-extension.ps1'
       - 'tools/test-platform-release-candidate.ps1'
@@ -73,6 +74,7 @@ on:
       - 'tools/install-release-msvc.ps1'
       - 'tools/platform-release-verification.ps1'
       - 'tools/test-platform-sources.ps1'
+      - 'tools/extension-sdks.json'
       - 'tools/install-extension-sdk.ps1'
       - 'tools/test-single-extension.ps1'
       - 'tools/test-platform-release-candidate.ps1'
@@ -327,17 +329,6 @@ jobs:
           path: build/peers/Loom-Desktop-Ela
           persist-credentials: false
 
-      - name: Prepare the pinned role SDK for the private upgrade
-        id: private_sdk
-        if: inputs.released-role-sdk && inputs.source-upgrade
-        shell: pwsh
-        run: |
-          $sdk = .\tools\install-extension-sdk.ps1 -Directory $env:RUNNER_TEMP
-          "root=$($sdk.Path)" >> $env:GITHUB_OUTPUT
-          "archive=$($sdk.Archive)" >> $env:GITHUB_OUTPUT
-          "version=$($sdk.Version)" >> $env:GITHUB_OUTPUT
-          "sha256=$($sdk.Sha256)" >> $env:GITHUB_OUTPUT
-
       - name: Build and test the three source plugins with the selected SDK
         id: integration
         if: github.event_name == 'workflow_dispatch' && inputs.plugin-commits != ''
@@ -345,13 +336,13 @@ jobs:
         env:
           PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
           PLUGIN_RUNTIME_WORKBENCH_SDK: ${{ steps.archive.outputs.sdk }}
-          LOG_SDK: ${{ steps.private_sdk.outputs.root }}
+          RELEASED_ROLE_SDK: ${{ inputs.released-role-sdk }}
         run: |
           $ErrorActionPreference = 'Stop'
           $vs = $env:SDK_VS_ROOT
           Import-Module (Join-Path $vs 'Common7/Tools/Microsoft.VisualStudio.DevShell.dll')
           Enter-VsDevShell -VsInstallPath $vs -Arch amd64 -HostArch amd64 -SkipAutomaticLocation -DevCmdArguments '-vcvars_ver=14.44.35207'
-          .\tools\test-platform-sources.ps1 -PluginRoot build/peers -ExpectedCommits $env:PLUGIN_COMMITS -LogSdk "$env:LOG_SDK"
+          .\tools\test-platform-sources.ps1 -PluginRoot build/peers -ExpectedCommits $env:PLUGIN_COMMITS -ReleasedRoleSdk:($env:RELEASED_ROLE_SDK -eq 'true')
 
       - name: Verify all four repository receipts
         id: receipts
@@ -359,7 +350,6 @@ jobs:
         shell: pwsh
         env:
           PLUGIN_COMMITS: ${{ inputs.plugin-commits }}
-          ROLE_ARCHIVE: ${{ steps.private_sdk.outputs.archive }}
         run: |
           $record = Get-Item build/source-integration/*/sources.json
           python tests/host/check_integration.py --sources $record.FullName --capacity "$env:RUNNER_TEMP/sdk-capacity.xml" --sdk "${{ steps.archive.outputs.path }}" --commit $env:GITHUB_SHA --plugins $env:PLUGIN_COMMITS
@@ -367,8 +357,7 @@ jobs:
           $digest = "${{ steps.sdk_upload.outputs.artifact-digest }}" -replace '^sha256:', ''
           if ('${{ inputs.released-role-sdk }}' -eq 'true') {
             python tests/host/check_private_roles.py --host "${{ steps.archive.outputs.path }}" --host-sha256 $digest `
-              --roles $env:ROLE_ARCHIVE --role-sha256 "${{ steps.private_sdk.outputs.sha256 }}" `
-              --role-version "${{ steps.private_sdk.outputs.version }}" --sources $record.FullName --commit $env:GITHUB_SHA
+              --sources $record.FullName --commit $env:GITHUB_SHA
           } else {
             python tools/runtime_release.py --sdk "${{ steps.archive.outputs.path }}" --sha256 $digest --sources $record.FullName --commit $env:GITHUB_SHA --output (Join-Path $record.DirectoryName 'review.json')
           }

@@ -38,11 +38,9 @@ if ($ManagerCommit -or $DesktopCommit) {
     # 角色在声明的 SDK 上构建。正式清单保持只读，候选摘要仅属于本次隔离测试。
     $defaults = (Get-Content -Raw -LiteralPath (Join-Path $root 'app/plugin_workbench/bundles/default-plugins.json') |
         ConvertFrom-Json).plugins
-    $sdk = (Resolve-Path -LiteralPath $env:PLUGIN_RUNTIME_WORKBENCH_SDK).Path
-    $metadata = Join-Path $sdk 'lib/cmake/PluginRuntime/WorkbenchHostReleaseContract.cmake'
-    $declaration = Select-String -LiteralPath $metadata -Pattern '^set\(WorkbenchHost_VERSION "([0-9.]+)"\)$'
-    if ($declaration.Count -ne 1) { throw 'The candidate must use the installed Workbench SDK.' }
-    $version = $declaration.Matches[0].Groups[1].Value
+    $inputSdk = & (Join-Path $PSScriptRoot 'install-extension-sdk.ps1') -Directory $test -Group desktop
+    $sdk = $inputSdk.Path
+    $version = $inputSdk.Version
     $candidate = Join-Path $test 'candidate'
     Copy-Item -LiteralPath $packages -Destination $candidate -Recurse
     $packages = $candidate
@@ -54,6 +52,7 @@ if ($ManagerCommit -or $DesktopCommit) {
         $env:PLUGIN_RUNTIME_WORKBENCH_SDK = $sdk
         $env:Path = "$env:PLUGIN_RUNTIME_QT5152_ROOT/bin;$sdk/bin;$originalPath"
         foreach ($key in $pins.Keys) {
+            if ($inputSdk.Roles -cnotcontains $key) { throw "Unexpected desktop SDK role $key." }
             $commit = $pins[$key]
             if (!$commit) { continue }
             $plugin = @($defaults | Where-Object { $_.role -ceq $key })

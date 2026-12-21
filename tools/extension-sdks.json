@@ -1,0 +1,12 @@
+{
+  "service": {
+    "roles": ["runtime-logs"],
+    "version": "2.2.0",
+    "sha256": "59c174a202c4ec1e306b1c67969e3ac45f1f540639e7dd9b87a7a75d7e7bb57a"
+  },
+  "desktop": {
+    "roles": ["workspace-extensions", "desktop"],
+    "version": "2.2.7",
+    "sha256": "867150bc44a06a3b73d004b44ab3474dff25ff08ec7acfe78d44e749b4024a3c"
+  }
+}
