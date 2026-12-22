@@ -2,11 +2,11 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 至 M3 全部 27 项必做任务，21 项的两条断言均已验证，累计通过 **47/54（87.0%）**。三项 M2 可选试验已随 [#131 合入主线](#合并-131-后的回归)，通过的 6 条断言单列。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)。[桌面 #14 与 Loom #136 合并后的主线回归](#合并-136-后的回归)未增加通过数，M3 保持 14/18。
+本轮跟踪 M0 至 M3 的 27 项必做任务。23 项的两条断言均已验证，累计通过 **49/54（90.7%）**。M0、M1、M2、M3 分别为 5/6、17/18、12/12、15/18。三项 M2 可选试验已随 [#131 合入主线](#合并-131-后的回归)，6 条断言单列。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)。
 
 开发基线为 Loom `6b358006`。M3 开发批次使用 Workbench 2.1.0、PluginRuntime SDK 0.5.0 和契约 8。SDK 交付批次切换为 Workbench 2.2.0、PluginRuntime SDK 1.0.0 和契约 9。两批 Native C ABI 均为 1.0。已发行的 2.1.0 ZIP 缺少新增接口。
 
-**本轮范围。** 完成无模型技术复验。跳过 M0-03 A 的三方维护者评审和 M1-09 A 的独立开发者本人复现，两条均未勾选。[LLM 相关验收](ai-acceptance.md)继续暂缓。七条未验断言及后续所需证据见[发布审查](runtime-release-review.md#发布后补测与复核)。
+**2026-12-21。** [2.2.8 实机联装](ai9-2.2.8-results.md)新增 M1-08 B 和 M3-06 B。M0-03 A、M1-09 A 的技术复验和人员结论分列。M3-07 A、B 见[长稳专项](runtime-soak-plan.md)，M3-09 A 见[发布审查](runtime-release-review.md#发布后补测与复核)。下文历史批次的计数和当时范围不变。
 
 [2.2.1 正式交付](workbench-2.2.1-release.md)使用公开的三个角色包，单独记录从 2.2.0 升级、修复和回退。下文同版本号的私有演练安装器仅保留作历史证据。必做断言仍为 47/54。
 
@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | M0-01 版本与范围 | 通过 | [矩阵](runtime-baseline.md#接口与消费者)覆盖版本、目标、调用仓、恢复顺序和 16 个关联仓。DLL 元数据错误走 `p4.qt_preflight_sdk`。同一 DLL 的工作台契约冲突走 [host.live_update](../tests/host/live/live_update.cpp)，在激活前核对拒绝原因、运行实例、激活轨迹、会话修订和磁盘文本。 |
 | M0-02 基线 | 通过 | [按组复核](runtime-baseline.md#契约-9-复验证据)源码、安装、SDK、四仓、资源与性能原表。保留首次联装失败和指南修正后全量复测。当前必测组均有实际用例，无必测跳过。 |
-| M0-03 试点 | B 通过，A 跳过人工评审 | [ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。`w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。[三个试点的技术复验](runtime-consumer-review.md#契约-9-试点复验)覆盖 Session 可选绑定、Platform 能力订阅和 Loader 受控配置。 |
+| M0-03 试点 | B 通过，A 待维护者评审 | [ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。`w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。[三个试点的技术复验](runtime-consumer-review.md#228-正式包与维护边界)覆盖 Session 可选绑定、Platform 能力订阅和 Loader 受控配置。 |
 | M1-01 测试夹具 | 通过 | [独立工程](runtime-fixture.md)复用真实内核，连续两次得到 Pending → Failed → Active → Pending → Active → Disposed。保留租约、阻塞清理、步骤超限、一次拒投均有反例。安装测试搬迁前缀、禁用 Qt 查找并运行外部工程。 |
 | M1-02 可选服务 | 通过 | [observeService](../sdk/include/plugin_runtime/composition.hpp) 在子实例内先登记撤销。用 `sdk.composition_observer` 核对两次附着、两次解绑、旧引用失效及父停止。`sdk.composition_incompatible` 核对类型、minor、能力不符和失败重试。 |
 | M1-03 多依赖组合 | 通过 | `whenServices` 使用同一子代的附加契约。[两个到达顺序](../tests/unit/composition.cpp) 均只在输入齐备时启动，替换会等待旧清理，父与兄弟代次稳定。`contracts`、`declarations` 场景核对已解析键合并、异型冲突、域隔离、环、预算和暂存输出。 |
@@ -30,8 +30,8 @@
 | M1-05 计时器 | 通过 | [ScopedTimer](runtime-timers.md) 的虚拟时间检查覆盖非内联、非正周期、无重叠、停止后十周期无调用。真实 Qt 覆盖排队后取消、时钟关闭和执行中停止。弱引用证明底层仍有唤醒时业务捕获已析构。 |
 | M1-06 监听清理 | 通过 | 复用 [EventBus 与 QtConnection](runtime-ownership.md#已有适配器)。`w6.events_once_filter`、`snapshot`、`epoch`、`async_edges` 等检查重入、域、分发中注销、代次、抛错和排空。Qt 检查队列、在途数与载荷归零。 |
 | M1-07 声明入口 | 通过 | [definePlugin](../sdk/include/plugin_runtime/composition.hpp) 产出 Runtime。`sdk.composition_declarations` 用同一个激活函数对照手写与类型化声明，检查依赖边、发布屏障、输出、停止和旧引用。GCC 严格编译分别单独包含 4 个新增头，普通 Core 的包含路径不能引入夹具。独立示例无需私有头。 |
-| M1-08 消费者 | 两仓已合并，待模型联装 | [Session](https://github.com/03PIE-Eve/Loom-AI-Session/pull/15) 22 处及 [UI](https://github.com/03PIE-Eve/Loom-AI-UI/pull/13) 17 处逐项核对。[契约 9 迁移](ai-2.2-release.md)已使用同版正式 SDK 构建两仓。早期开发批次的压缩反复切换、Agent 与 Harness 撤回后直接问答、草稿保留和视图重挂均已验证。桌面重挂、重试及强依赖撤下需 LLM 环境，暂缓 [A02–A05](ai-acceptance.md)。 |
-| M1-09 开发指南 | B 通过，A 跳过人工复现 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例)与 [CI 示例](../examples/runtime/composition_demo.cpp)一致。[原位配置教程](runtime-consumer-review.md#原位配置教程复验)已通过搬迁安装树及接口改名负例。[正式 SDK 外部工程](runtime-consumer-review.md#正式-sdk-外部工程复验)自动复验构建、装载、依赖撤回、恢复与退出。 |
+| M1-08 消费者 | 通过 | [Session](https://github.com/03PIE-Eve/Loom-AI-Session/pull/15) 22 处及 [UI](https://github.com/03PIE-Eve/Loom-AI-UI/pull/13) 17 处逐项核对。[契约 9 迁移](ai-2.2-release.md)已使用同版正式 SDK 构建两仓。早期开发批次的压缩反复切换、Agent 与 Harness 撤回后直接问答、草稿保留和视图重挂均已验证。[2.2.8 复验](ai9-2.2.8-results.md#可选绑定)核对显式重试、晚到、桌面重挂和强依赖撤回。 |
+| M1-09 开发指南 | B 通过，A 待独立复现 | [操作步骤](sdk-consumer.md#先运行不依赖-qt-的组合示例)与 [CI 示例](../examples/runtime/composition_demo.cpp)一致。[原位配置教程](runtime-consumer-review.md#原位配置教程复验)已通过搬迁安装树及接口改名负例。[正式 SDK 外部工程](runtime-consumer-review.md#外部复现材料)自动复验构建、装载、依赖撤回、恢复与退出。 |
 | M2-01 生命周期 | 通过 | [协议](runtime-diagnostics.md)与 `core.lifecycle_observation` 覆盖顺序、退订、抛错、重入停止、无监听、拒投、异线程丢弃、环覆盖和快照对账。队列已有任务时，换版释放前仍显示 Held，释放后只报告一次发布。清理失败见下行。 |
 | M2-02 宿主日志 | 通过 | [同一脚本](../tests/unit/kernel_driver.cpp)的 `p3.kernel_driver_cleanup_failure` 复现等待、恢复、换版失败、旧版恢复和隔离。记录与实时树对账。`host.diagnostics` 验证安装、失败回执、日志中断、丢失计数、重挂和脱敏。`platform.host_workspace`、`platform.desktop_lifecycle` 和 `host.live_update` 分别验证配置、离线日志与桌面重挂、失败换版与旧服务恢复。 |
 | M2-03 依赖解释 | 通过 | [图与样本](runtime-dependencies.md)展示父直接消费与子观察。`core.dependency_diagnostics` 对照已声明、附加、隔离域、跨注册表和代次，区分缺失、类型、最低版本、能力和环。查询前后租约、图和激活次数相同。 |
@@ -43,9 +43,9 @@
 | M3-03 性能 | 通过 | [13 档工作量与计时](runtime-performance.md#契约-9-主线比较)及依赖图与开关对照通过。同一运行器上三组默认工况均未触发双阈值。 |
 | M3-04 内存 | 通过 | [逐例复核](p1-memory.md#m3-04-资源曲线与逐例复核)核对 46 条预算和 3,480 组栈。更新、注入和停止各 10,000 轮，末轮静止。 |
 | M3-05 安装树 | 通过 | [独立构建](runtime-installation.md)覆盖搬迁后的 Core、Qt 及 C 模块。 |
-| M3-06 四仓 | A 通过，B 暂缓 | [四仓核验](runtime-integration.md)核对真实工作台的业务和角色回执。LLM 验收 B 暂缓。 |
-| M3-07 同进程长稳 | [环境已就绪](runtime-soak-plan.md)，A、B 均待验 | [首次强化](#windows-同进程强化)和[修复后五小时复验](#修复后的五小时强化)均触发私有内存趋势门槛。[后续分配栈复核](#重挂分配栈与中断样本)及[主线短测](#合并-136-后的回归)另计。正式 Windows 长稳仍为 0 分钟。 |
-| M3-08 升级与回退 | 通过 | [私有演练](runtime-recovery.md)后，使用[正式 2.2.0 候选及三个已发布角色](workbench-2.2-release.md)复验全新安装、从 2.1.0 升级、损坏修复与配套回退。 |
+| M3-06 四仓 | 通过 | [四仓核验](runtime-integration.md)对照角色与业务回执。[A01–A06、B01–B06](ai9-2.2.8-results.md)核对实际安装包、受控模型及本机真实推理，重开无重复提交。 |
+| M3-07 同进程长稳 | [2.2.8 复验](runtime-soak-plan.md)，A、B 均待验 | [首次强化](#windows-同进程强化)和[修复后五小时复验](#修复后的五小时强化)均触发私有内存趋势门槛。[后续分配栈复核](#重挂分配栈与中断样本)及[主线短测](#合并-136-后的回归)另计。正式 Windows 长稳仍为 0 分钟。 |
+| M3-08 升级与回退 | 通过 | [私有演练](runtime-recovery.md)后，使用[正式 2.2.0 候选及三个已发布角色](workbench-2.2-release.md)复验全新安装、从 2.1.0 升级、损坏修复与配套回退。[2.2.8 候选](workbench-2.2.8-release.md)的安装与升级回执另见 [WIN](windows-manual-checks.md)。 |
 | M3-09 发布审查 | B 通过，A 待签核 | [支持矩阵与补测项](runtime-release-review.md)列出负责人和复测范围。未满足其余 26 项及双签条件。 |
 
 ## M2 可选试验
@@ -193,7 +193,7 @@ Windows 的[独立探针](https://github.com/03PIE-Eve/Loom/blob/610e707f516e16d
 
 ### 发行版演练与工具回归
 
-- [一键入口](runtime-soak.md#已发布-220-的一键入口)默认只预检。[Windows 发行版演练 50290453292](https://github.com/03PIE-Eve/Loom/actions/runs/50290453292)使用正式安装器和新装回执。在单独的演练分支运行与 `b1e591bf` 相同的工具，从发行标签 `v2.2.0` 构建探针。缺失 Core DLL、改动 `system` 两种情况均在启动前拒绝。完整安装预检通过，PID 3016 下三次停启、三次导出、4 份快照和正常退出均已复核。9 份本地运行库的摘要前后一致。
+- [一键入口](runtime-soak.md#已发布-228-的一键入口)现面向 2.2.8，默认只预检。[Windows 发行版演练 50290453292](https://github.com/03PIE-Eve/Loom/actions/runs/50290453292)使用正式安装器和新装回执。在单独的演练分支运行与 `b1e591bf` 相同的工具，从发行标签 `v2.2.0` 构建探针。缺失 Core DLL、改动 `system` 两种情况均在启动前拒绝。完整安装预检通过，PID 3016 下三次停启、三次导出、4 份快照和正常退出均已复核。9 份本地运行库的摘要前后一致。
 - [新版入口复验 50347000865](https://github.com/03PIE-Eve/Loom/actions/runs/50347000865)使用与 `daf6a90d` 相同的脚本。再次用正式安装器演练通过，另在 Windows 用 `python -O` 复核原始五小时样本。拒绝原因、三项资源曲线、轮换分钟增量和时长均与 Linux 独立复算一致。复核作业通过表示工具正确拒绝了该组样本。
 - [工具分支联装 50290827191](https://github.com/03PIE-Eve/Loom/actions/runs/50290827191)使用 `b1e591bf`。SDK 72 项、容量 1 项、三种换版恢复各 100 次、日志 11 项、管理器 7 项、桌面 193 项、平台 27 项及三轮冒烟通过。私有安装包新装 6 步、托管升级 9 步均通过，回退后实载三个 DLL 与正式版一致。本轮未发行新包。
 - 下载后核对归档摘要、角色锁、安装器和恢复回执。冒烟不能通过正式档复核。PowerShell 在 SHA-1 和 SHA-256 两种临时仓库中均通过预检及拒绝用例。Python 通过 38 项离线测试，其中 8 项长稳测试在优化模式下再次通过。正式档的完整时间序列只用合成记录检查判定逻辑。

@@ -7,7 +7,7 @@
 部署同一份工作台和预装角色。每一步均正常关闭宿主。失败保留诊断，未通过时返回错误。
 .PARAMETER ManagerCommit
 可选的扩展管理器完整提交号。预先检出到 build/peers/Loom-Workspace-Extensions。
-使用该角色声明的 SDK 编译，并在本轮独立目录内替代默认管理器，额外断言重启预告。
+使用该角色声明的 SDK 编译，并在本轮独立目录内替代默认管理器。
 .PARAMETER DesktopCommit
 可选的桌面完整提交号。预先检出到 build/peers/Loom-Desktop-Ela。使用同一份 SDK 构建、
 测试并替换隔离目录中的桌面。完整验收后再重复偏好关闭、外部编辑和文件占用检查。
@@ -28,10 +28,8 @@ $profileName = 'Single-' + [guid]::NewGuid().ToString('N')
 $test = (New-Item -ItemType Directory -Path (Join-Path $root "build/single-extension/$profileName") -Force).FullName
 $runtime = Join-Path $test 'runtime'
 $packages = Join-Path $test 'roles'
-$versions = Join-Path $test 'versions.json'
+$versions = Join-Path $root 'tests/platform_update/default-versions.json'
 $samples = (New-Item -ItemType Directory -Path (Join-Path $test 'samples')).FullName
-@{ 'runtime-logs' = '2.2.0'; 'workspace-extensions' = '2.2.1'; desktop = '2.2.8' } |
-    ConvertTo-Json | Set-Content -LiteralPath $versions -Encoding utf8
 $lock = & (Join-Path $root 'tools/prepare-default-plugins.ps1') -Versions $versions -OutputDirectory $packages -WorkbenchContract 9
 $pins = [ordered]@{ 'workspace-extensions' = $ManagerCommit; desktop = $DesktopCommit }
 if ($ManagerCommit -or $DesktopCommit) {
@@ -96,8 +94,8 @@ if ($ManagerCommit -or $DesktopCommit) {
     $catalog | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $lock -Encoding utf8
 }
 $inputs = @(
-    @('ui-old', 'Loom-AI-UI', '0.14.2', 'loom_ai_ui', '4c832af9e1d107742c953659659f07ad727f4a3aa89288955bb036604b931e36'),
-    @('ui-next', 'Loom-AI-UI', '0.14.3', 'loom_ai_ui', '752d68b3a23aa6b492ec0d3919cd89f8bb5459c414713b4e3a9ac009eac1bbb1'),
+    @('ui-old', 'Loom-AI-UI', '0.14.3', 'loom_ai_ui', '752d68b3a23aa6b492ec0d3919cd89f8bb5459c414713b4e3a9ac009eac1bbb1'),
+    @('ui-next', 'Loom-AI-UI', '0.14.4', 'loom_ai_ui', '2324e5a581ba422e492ed267e38d92ca65578956116f8f2f3146984e827c3c1f'),
     @('language-old', 'Loom-Language-zh-CN', '1.0.0', 'community.pluginruntime.language.zh-cn-1.0.0', '968e158fc4c379bc316db736d30fd607577cf16b730b451a73880820661a2c2e'),
     @('language-next', 'Loom-Language-zh-CN', '1.0.3', 'community.pluginruntime.language.zh-cn-1.0.3', '3e17ae0c4ac76a31b51d92eab9a65345603accdef8683e3383d4176d801b6958')
 )
@@ -119,10 +117,9 @@ try {
     Copy-Item -LiteralPath build/ela-msvc-release/bin/plugin_runtime_single_extension.exe -Destination $probe
     $desktop = @((Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json).bundles | Where-Object role -CEQ 'desktop')
     if ($desktop.Count -ne 1 -or !$desktop[0].version) { throw 'Missing desktop version.' }
-    $mode = if ($ManagerCommit -and $DesktopCommit) { 'integrated' } elseif ($ManagerCommit) { 'candidate' } else { 'published' }
     foreach ($step in 'install','update','keep','forget','clear','language','translate','remove-language','empty') {
         Write-Host "SINGLE starting $step"
-        & $probe $samples $profileName $step $mode $desktop[0].version
+        & $probe $samples $profileName $step 'host' $desktop[0].version
         if ($LASTEXITCODE -ne 0) { throw "Single package check failed at $step." }
     }
 
@@ -151,7 +148,7 @@ try {
             $step = "$phase$suffix"
             Write-Host "SINGLE starting $step"
             if ($phase -ceq 'migration') {
-                & $probe $samples $migration $step $mode $desktop[0].version
+                & $probe $samples $migration $step 'host' $desktop[0].version
             } else {
                 $originalPath = $env:Path
                 try {
@@ -162,14 +159,16 @@ try {
             if ($LASTEXITCODE -ne 0) { throw "Previous-version migration failed at $step." }
         }
     }
-    # 两个角色同时指定时，通过真实菜单操作。每项记录实际确认界面与读回结果。
-    $fresh = 'Single-' + [guid]::NewGuid().ToString('N')
-    foreach ($step in 'suite-install','suite-disable','suite-remove','suite-empty') {
-        Write-Host "SINGLE starting $step"
-        & $probe $samples $fresh $step $mode $desktop[0].version
-        if ($LASTEXITCODE -ne 0) { throw "Suite check failed at $step." }
+    # 两条入口各用全新档案。宿主核对每步顺序，桌面核对实际菜单、确认界面与读回结果。
+    foreach ($route in 'host','desktop') {
+        $fresh = 'Single-' + [guid]::NewGuid().ToString('N')
+        foreach ($step in 'suite-install','suite-disable','suite-remove','suite-empty') {
+            Write-Host "SINGLE starting $route $step"
+            & $probe $samples $fresh $step $route $desktop[0].version
+            if ($LASTEXITCODE -ne 0) { throw "Suite check failed at $route $step." }
+        }
     }
-    if ($mode -ceq 'integrated' -and @(Get-ChildItem -Path "$samples/evidence/*.png" -File).Count -ne 6) {
+    if (@(Get-ChildItem -Path "$samples/evidence/*.png" -File).Count -ne 6) {
         throw 'Expected three pairs of review and completion captures.'
     }
 } finally { Pop-Location }

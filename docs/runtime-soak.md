@@ -1,6 +1,6 @@
 # 同一工作台进程的长稳采集与复核
 
-[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。[本轮环境已就绪](runtime-soak-plan.md)，正式测试尚未开始。 冒烟、五小时强化和 Linux 压力测试均单独留证，正式计量仍为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)各自留存一整轮记录。
+[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。[2.2.8 采集与异常跟踪](runtime-soak-plan.md)按阶段记录。冒烟、五小时强化、分组诊断和 Linux 压力测试均单独留证，正式计量为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)须分别留存一整轮记录。
 
 [本轮分项记录](runtime-progress.md#m3-07-补充验证)包括 Windows 强化、发行版入口演练、源码联装和 Linux Core 压力测试。
 
@@ -34,16 +34,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Five-hour review failed.' }
 
 本地复跑时用同源工作台运行树和探针调用下文的采集器，将 `-Smoke` 换为 `-Stress` 并指定全新输出目录。只有强化档使用这个参数。
 
-## 已发布 2.2.0 的一键入口
+## 已发布 2.2.8 的一键入口
 
-[一键脚本](../tools/invoke-runtime-soak.ps1)默认仅核对已安装的发行版及凭据。它不安装或卸载软件。使用 [2.2.0 的原始候选记录](workbench-2.2-release.md#制品与复核)，保留 `verification.json` 和同级的 `fresh-install/evidence/recovery.json`，按发布页核对各文件摘要。安装器须来自同一发行。当前仓库须能解析本地 `refs/tags/v2.2.0`，只下载源码 ZIP 无法复建同一提交。
+[一键脚本](../tools/invoke-runtime-soak.ps1)默认仅核对已安装的发行版及凭据。它不安装或卸载软件。使用 [2.2.8 的原始候选记录](workbench-2.2.8-release.md#正式附件)，保留 `verification.json` 和同级的 `fresh-install/evidence/recovery.json`，按发布页核对各文件摘要。安装器须来自同一发行。当前仓库须能解析本地 `refs/tags/v2.2.8`，只下载源码 ZIP 无法复建同一提交。
 
 在仓库根目录使用 64 位 PowerShell 7、Git 和 Python 3。先将示例路径换为本机路径。每次使用**尚不存在且位于安装目录之外**的结果目录，失败时也保留该目录。
 
 ```powershell
 $inputs = @{
     Runtime      = 'C:/review/installed'
-    Installer    = 'C:/review/Loom-2.2.0-windows-x64-setup.exe'
+    Installer    = 'C:/review/Loom-2.2.8-windows-x64-setup.exe'
     Verification = 'C:/review/candidate/verification.json'
 }
 ./tools/invoke-runtime-soak.ps1 @inputs -Output C:/review/check-01
@@ -51,24 +51,27 @@ $inputs = @{
 
 预检复用[候选规则](../tools/platform-release-verification.ps1)与[恢复回执](../tools/installer-recovery.ps1)。核对标签提交、契约 9、安装器、必测清单、角色锁、包内 DLL 和安装副本。新装回执绑定 `workbench.exe` 和整个 `system` 目录。另记录 9 份本地运行库的摘要，缺一即停。运行结束后再核对隔离副本。运行库前后相同只能说明本轮文件一致，其发行来源仍须由安装器及安装记录确认。
 
-演练及正式采集还需要交互式 Windows x64 桌面、MSVC 19.44.35222.0 的 x64 开发终端、CMake、Ninja 与 Qt 5.15.2。将环境变量 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 的 `msvc2019_64` 目录。入口从标签提交新建临时工作树，使用 `ela-msvc-release` 构建探针，调用该提交的原采集器，再用当前复核器验收。工作树自动清理，原安装目录保持不变。
+演练、强化及正式采集还需要交互式 Windows x64 桌面、MSVC 19.44.35222.0 的 x64 开发终端、CMake、Ninja 与 Qt 5.15.2。将环境变量 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 的 `msvc2019_64` 目录。入口从标签提交新建临时工作树，使用 `ela-msvc-release` 构建探针，调用该提交的原采集器，再用当前复核器验收。工作树自动清理，原安装目录保持不变。
 
 | 模式 | 执行与证据 |
 | --- | --- |
 | 省略模式 | 只预检，生成 `summary.json`，不启动探针。 |
 | `-Rehearse` | 只做三次轮换。保留 `build.log`、`collector.log`、`evidence/`、`review.json` 和 `summary.json`。正式计量为零。 |
-| `-Collect` | 仅供后续正式实测。使用独立 Windows x64 实机、普通测试账号，禁用睡眠和自动重启，预留 25 小时以上连续运行时间。本文记录的本轮测试未选用此模式。 |
+| `-Stress` | 预热 60 分钟，连续观察 240 分钟。正式计量为零。保留与演练相同的原始记录和报告。 |
+| `-Collect` | 仅供正式实测。确认 M3-06、当批预检、演练和强化已通过，使用独立 Windows x64 实机、普通测试账号，预留连续 25 小时以上。 |
 
 ```powershell
 ./tools/invoke-runtime-soak.ps1 @inputs -Output C:/review/trial-01 -Rehearse
 python tools/runtime_soak.py C:/review/trial-01/evidence --smoke
+./tools/invoke-runtime-soak.ps1 @inputs -Output C:/review/stress-01 -Stress
+python tools/runtime_soak.py C:/review/stress-01/evidence --stress
 ```
 
-正式补测时使用单独的新目录，将演练命令的 `-Rehearse` 改为 `-Collect`，离线复核时去掉 `--smoke`。两种模式互斥。执行前检查空闲磁盘空间及电源设置。启动后不要切换该桌面会话或更新制品。先检查进程退出码，再核对 `summary.json` 中的模式、阶段、状态、工具链、制品及复核器摘要。自动通过仅覆盖当次模式。发生中断或失败要保留日志和原始记录，排查后整轮重跑。日志中可能含有本机路径，归档时注意脱敏。
+正式补测时使用单独的新目录，只指定 `-Collect`，离线复核时不传模式选项。三个采集模式互斥。执行前检查空闲磁盘空间及电源设置。启动后不要切换该桌面会话或更新制品。先检查进程退出码，再核对 `summary.json` 中的模式、阶段、状态、工具链、制品及复核器摘要。自动通过仅覆盖当次模式。发生中断或失败要保留日志和原始记录，排查后整轮重跑。日志中可能含有本机路径，归档时注意脱敏。
 
 ## 同源候选的手动入口
 
-以下步骤用于构建提交与候选报告完全相同的工作树。补验已发布的 2.2.0 优先使用上方一键入口。
+以下步骤用于构建提交与候选报告完全相同的工作树。补验已发布的 2.2.8 优先使用上方一键入口。
 
 1. 在隔离 Windows x64 实机使用普通测试账号和交互式桌面，禁用睡眠、自动重启和计划升级。预留 25 小时以上连续运行时间和充足磁盘空间。使用 PowerShell 7、Python 3、Qt 5.15.2 和配套的 Release MSVC x64 环境。不要共享生产工作区。
 2. 完成 [M3-06 四仓联装](independent-host.md#验收入口)，锁定同一修订生成的安装器、`verification.json`、三个角色及安装目录。安装器验证须通过 `Assert-PlatformReleaseVerification`。人工核对候选来源、探针构建日志和实际安装目录，保留完整候选及构建提交。变更二进制、包、契约或机器后另开新目录。

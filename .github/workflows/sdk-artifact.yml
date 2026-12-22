@@ -293,7 +293,7 @@ jobs:
           .\tools\test-single-extension.ps1 -ManagerCommit "$env:MANAGER_COMMIT" -DesktopCommit "$env:DESKTOP_COMMIT"
 
       - name: Keep isolated package test reports and fixture dialogs
-        if: always() && inputs.single-extension && (inputs.manager-commit || inputs.desktop-commit)
+        if: always() && inputs.single-extension
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
           name: single-extension-evidence
