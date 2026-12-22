@@ -22,7 +22,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 | 阶段 | 交付物 | 当前状态 | 下一项验收 |
 | --- | --- | --- | --- |
-| [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.8 已发布](workbench-2.2.8-release.md) | [Windows 实机 5/6](windows-manual-checks.md)与[长稳复跑](runtime-soak-plan.md) |
+| [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.8 已发布](workbench-2.2.8-release.md) | [Windows 实机 5/6](windows-manual-checks.md)与[正式长稳](runtime-soak-plan.md#正式长稳) |
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务集 0.2.1 已发布，Observability 可单独换版，[五项服务均通过契约 9 验收](platform-0.2-release.md) | [能力桥及业务回执](ai9-2.2.8-results.md#b-线)已复验。跟踪 [Observability 下一次正式换版](plugin-update-plan.md#已支持的四包) |
 | [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，UI 另发 [0.14.4](ai9-2.2.8-results.md#ui-0144-增量复验)、Materials 另发 0.6.0，[Files 和 Compaction 支持空闲换版](idle-service-updates.md) | [2.2.8 十二组复验](ai9-2.2.8-results.md)通过，含本机问答、压缩、统计、导出、撤回和恢复 |
 | [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.8](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) 已发布，必做断言 49/54（90.7%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[剩余五条](runtime-signoff.md#七条断言的归属) |
@@ -34,12 +34,12 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## 后续专项
 
-本轮 **5 个专项，已完成 21/33，剩 12 项**。当前处理 SOAK-02 和 SOAK-03。五小时强化通过后，下一项为 SOAK-04 正式采集，随后是 SOAK-05 离线复核。人员复核和正式版本换版按各自条件推进。
+本轮 **5 个专项，已完成 23/33，剩 10 项**。SOAK-02、03 已通过。当前为 SOAK-04 正式采集，下一项为 SOAK-05 离线复核。人员复核、实体跨屏和正式版本换版按各自条件推进。
 
 | 专项 | 完成 | 已有结果 | 下一步 |
 | --- | ---: | --- | --- |
 | [AI9 · 模型与业务](ai-contract9-validation.md) | 5/5 | 2.2.8、九个正式 AI 包与本机 vLLM 的[十二组复验](ai9-2.2.8-results.md)通过，UI 0.14.4 另做增量复验 | 受验制品改变时重锁输入，复跑相关组合 |
-| [SOAK · Windows 长稳](runtime-soak-plan.md) | 1/5 | SOAK-01 已锁定输入和预检。首轮强化发现窗口与对象偏差，已做分组定位 | SOAK-02、03 复核隔离桌面的完整强化，SOAK-04、05 同一进程预热 1 小时后计量 24 小时，再核对业务与资源 |
+| [SOAK · Windows 长稳](runtime-soak-plan.md) | 3/5 | [隔离桌面强化](runtime-soak-plan.md#隔离桌面复跑)通过，301 份采样、30 份导出，私有内存首末窗口中位数差 5.01 MiB | SOAK-04 [正式采集](runtime-soak-plan.md#正式长稳)已开始，同一进程预热 1 小时后计量 24 小时，SOAK-05 核对业务、资源与退出 |
 | [REV · 消费者与签核](runtime-signoff.md) | 0/3 | [三项技术复验和外部示例](runtime-consumer-review.md#228-正式包与维护边界)通过，[私有四仓报告](runtime-release-review.md#workbench-sdk-228)已复算 | REV-01 三项维护职责的结论、REV-02 未参与实现者的独立复现、REV-03 前置任务齐备后双签 |
 | [WIN · Windows 体验](windows-manual-checks.md) | 5/6 | WIN-01 至 05 通过，含 23 个跨进程步骤、真实下载和默认图形渲染 | WIN-06 补 100%、150%、200% 实体跨屏、输入定位和资源释放 |
 | [HOT · 插件换版](plugin-update-plan.md) | 10/14 | HOT-05 至 14 逐仓核对，4 个原 DLL 重建、6 个重启生效。另有 4 个包通过隔离换版 | HOT-01 至 04 等待 Materials、Tool Files、Compaction 和 Observability 各自下一次兼容正式版 |
@@ -136,9 +136,9 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 [桌面 #14 和 Loom #136](runtime-progress.md#合并-136-后的回归)已依次合入主线，保持契约 9。桌面修复重复初始化、字体注册和重挂时的资源保留，Qt 守卫撤回自身退出订阅。主线已通过桌面 199 项、GCC 与 MSVC 各 511 项、三角色联装及隔离安装、升级和回退演练。
 
-[前一版五小时复验](runtime-progress.md#修复后的五小时强化)的私有内存首末小时中位数差为 2.71 MiB，四窗仍严格递增，未过资源门槛。[最后一轮修复](runtime-progress.md#重挂分配栈与中断样本)的目标分配栈在短测中已无净增长，强化复跑在第 25 分钟中断。[本轮 2.2.8 复跑](runtime-soak-plan.md#228-实机记录)沿用原门槛，强化时长单列。
+[前一版五小时复验](runtime-progress.md#修复后的五小时强化)的私有内存首末小时中位数差为 2.71 MiB，四窗仍严格递增，未过资源门槛。[最后一轮修复](runtime-progress.md#重挂分配栈与中断样本)的目标分配栈在短测中已无净增长，强化复跑在第 25 分钟中断。[本轮 2.2.8 复跑](runtime-soak-plan.md#隔离桌面复跑)按原门槛通过，强化时长单列。
 
-[2.2.8 一键入口](runtime-soak.md#已发布-228-的一键入口)已通过预检和三轮演练，独立副本中的错误 DLL 被拒绝。M3-07 A、B 均待验，当前正式计量 0 分钟。M3-09 为 `hold`，待前置条件满足后双签。
+[2.2.8 一键入口](runtime-soak.md#已发布-228-的一键入口)已通过预检和三轮演练，独立副本中的错误 DLL 被拒绝。[正式长稳](runtime-soak-plan.md#正式长稳)已于 2026-12-22 11:22 UTC 启动。M3-07 A、B 等待完整采集和离线复核。M3-09 为 `hold`，待前置条件满足后双签。
 
 | 阶段 | 交付和验收 |
 | --- | --- |
