@@ -4,9 +4,9 @@
 
 ## 在工作台 2.2.8 安装
 
-工作台安装器包含 Ela 桌面 2.2.9。已有会话环境时，先检查插件版本。若 UI 版本较旧，可在扩展管理器中更新 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 或导入 [`loom_ai_ui.pluginpkg`](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.3/loom_ai_ui.pluginpkg)。保留现有的 LLM 1.6.0 和 Session 0.14.0，结束当前回合后重启，核对 UI 的运行版本。首次安装请从 LLM 入口审阅配套的 UI 和 Session，版本见[配套依赖](#22-系列安装依赖)。
+工作台安装器包含 Ela 桌面 2.2.9。已有会话环境时，先检查插件版本。若 UI 版本较旧，可在扩展管理器中更新 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 或导入 [`loom_ai_ui.pluginpkg`](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.4/loom_ai_ui.pluginpkg)。保留现有的 LLM 1.6.0 和 Session 0.14.0，结束当前回合并另存未发送的内容后重启，核对 UI 的运行版本。首次安装请从 LLM 入口审阅配套的 UI 和 Session，版本见[配套依赖](#22-系列安装依赖)。
 
-[v83 概览与会话](start-page-v83-conversation.md)依赖桌面和 UI 配合。手验可用本地会话与多行草稿，真实模型测试继续暂缓。[包摘要与手验步骤](workbench-2.2.4-release.md#安装后手验)
+[v83 概览与会话](start-page-v83-conversation.md)由桌面和 UI 配合提供。0.14.4 在同一会话服务存活时，收起再展开或重挂桌面均保留输入的文字。切换历史库、停用 UI、Session 或 LLM，以及退出工作台都会结束这份内存草稿的使用期。重挂后请重新选择附件并核对审批。安装包 SHA-256 为 `2324e5a581ba422e492ed267e38d92ca65578956116f8f2f3146984e827c3c1f`。[Windows 复验](windows-manual-checks.md) · [本机 vLLM 联装](ai9-2.2.8-results.md)
 
 ### Windows 重启后出现错误 126
 

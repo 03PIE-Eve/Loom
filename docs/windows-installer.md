@@ -57,7 +57,7 @@ Get-FileHash .\Loom-2.2.8-windows-x64-setup.exe -Algorithm SHA256
 
 1. 从托盘选择 **Quit**，确认 Loom 已退出。在安装目录外备份工作区、用户目录 `%LOCALAPPDATA%\PluginWorkbench-79f2e725` 和插件另存的数据。保留[原安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.2)与原扩展包。
 2. 运行 2.2.4 安装器并选择原安装目录。核对工作台和 Ela 桌面为 2.2.4，日志和扩展管理器为 2.2.0。检查插件启用状态和草稿。工作台契约保持 9。
-3. 若要使用 v83 会话、抽屉和状态动效，请在扩展管理器中单独更新 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 并重启。首次安装请先核对[配套依赖](ai-plugin-installation.md#22-系列安装依赖)。[验收步骤](workbench-2.2.4-release.md#安装后手验)
+3. 若要使用 v83 会话、抽屉和状态动效，请在扩展管理器中单独更新 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 并重启。首次安装请先核对[配套依赖](ai-plugin-installation.md#22-系列安装依赖)。[验收步骤](windows-manual-checks.md#从安装到会话)
 4. 预装包损坏时，退出后重跑同一安装器。需要回退时，先另存新版数据，卸载时保留配置。用原安装器恢复工作台和桌面 2.2.2、另外两个角色 2.2.0，再恢复升级前的工作区、用户目录、扩展包和插件数据，重开工作区。[发行验收](workbench-2.2.4-release.md)
 
 ## 从 2.2.1 升级

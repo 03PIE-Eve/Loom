@@ -1,6 +1,8 @@
 # Loom 2.2.0 · AI 套件与能力桥的契约 9 验收
 
-**2026-12-18 · 已正式发布。** 八个 AI 插件和一个可选能力桥分仓发布，均适配契约 9。工作台安装器和三个预装角色保持 [2.2.0](workbench-2.2-release.md)。LLM 相关测试继续暂缓。[2.1.0 的 A01–B06 实测](ai-p2-acceptance.md)只作历史对照。
+**2026-12-18 · 已正式发布。** 八个 AI 插件和一个可选能力桥分仓发布，均适配契约 9。工作台安装器和三个预装角色保持 [2.2.0](workbench-2.2-release.md)。该批次未运行模型。[2.1.0 的 A01–B06 实测](ai-p2-acceptance.md)只作历史对照。
+
+**2026-12-22 更新。** [UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 修复同一会话重挂桌面时未发送文字丢失。已装用户保留 LLM 1.6.0 和 Session 0.14.0。参见[当前安装说明](ai-plugin-installation.md#在工作台-228-安装)和[2.2.8 的真实模型及业务复验](ai9-2.2.8-results.md)。
 
 **2026-12-21 更新。** [Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1) 和 [Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) 独立发布。首次从已加载的旧版本迁移须重开。相关[Windows 离线验收](idle-service-updates.md)覆盖同进程换版和恢复。下方首次迁移的表格与摘要保留。
 

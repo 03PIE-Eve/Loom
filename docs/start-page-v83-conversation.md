@@ -1,6 +1,6 @@
 # v83 完整概览与会话
 
-当前建议使用 [Loom 2.2.8 与 Ela 桌面 2.2.9](workbench-2.2.8-release.md) 和 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-228-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
+当前建议使用 [Loom 2.2.8 与 Ela 桌面 2.2.9](workbench-2.2.8-release.md) 和 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-228-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
 
 | 范围 | 对应实现 | 负责内容 |
 | --- | --- | --- |
@@ -48,7 +48,7 @@
 
 ### 首次打开会话和审批
 
-建议安装 [Loom AI UI 0.14.3](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.3) 并重启。已安装完整工作台 2.2.4 的用户仅需更新 UI 插件。[AI UI #17](https://github.com/03PIE-Eve/Loom-AI-UI/pull/17) 保留输入框的渐显与模糊，五个隐藏面板在首次使用时排版，输入提示和审批选项的固定文字由 Qt 分批测量。临时计时器随任务结束或视图卸载而释放，不读取草稿和会话内容。
+0.14.3 首次引入延后排版和分批测量。[AI UI #17](https://github.com/03PIE-Eve/Loom-AI-UI/pull/17) 保留输入框的渐显与模糊，五个隐藏面板在首次使用时排版，输入提示和审批选项的固定文字由 Qt 分批测量。临时计时器随任务结束或视图卸载而释放，不读取草稿和会话内容。
 
 [关闭录屏后](https://github.com/03PIE-Eve/Loom/actions/runs/50529899007)，0.14.2 首次展开仍有 106.85 毫秒的间隔。五个隐藏面板的尺寸事件合计约 85.78 毫秒。仅推迟排版后，首次点审批仍有长间隔。[分开测量字宽](https://github.com/03PIE-Eve/Loom/actions/runs/50533766130)发现首次查询输入提示和审批文字分别用了 18.45 和 38.43 毫秒。
 
@@ -96,6 +96,8 @@ Linux Qt 5.15.2、1200 × 840、100% 缩放，使用同一版会话控件与深�
 在 Linux 的 Qt 离屏及 XCB/GLX 环境中，LeakSanitizer 在退出时报告了字体库、Qt 平台插件或 Mesa 的分配。只显示一个标签的 Qt 对照程序也出现这些报告。另用 XCB/EGL 运行，在 Qt 应用析构后显式清理 Fontconfig，再检查退出状态。100%、150%、200% 三组各 15 项通过，未报告地址错误、泄漏或未定义行为。未改变工作台的全局清理行为。
 
 ## 联装和交互复核
+
+当前的 [AI UI #18](https://github.com/03PIE-Eve/Loom-AI-UI/pull/18) 在 UI 插件内部按一次会话服务绑定保存内存草稿。桌面重建只替换视图。按工作区与会话分别恢复文字，未受理的发送等待原回执，旧控件的点击失效。历史库或服务换代后清空。附件、审批均需重新确认。参见[Windows 实机记录](windows-manual-checks.md)和[跨仓联装](https://github.com/03PIE-Eve/Loom-AI-LLM/pull/67)。
 
 开发阶段使用隔离的测试工作区和两个 PR 的对应构建，沿用 Workbench SDK 2.2.0、AI Contracts 3.2.0。工作台正式安装器不附带 AI 插件。复验使用本地会话、模型、目录和审批替身，保留原生 Qt 控件及真实提交、取消和回执路径。文中开发分支数据仅用于画面对照，正式安装请使用上方链接中的主线发行包。
 

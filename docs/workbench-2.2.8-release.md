@@ -31,7 +31,7 @@
 
 - [单包和组合管理](https://github.com/03PIE-Eve/Loom/actions/runs/50710708932) 共 19 次 Windows 进程验证，包括安装、更新、禁用旧版、卸载、重装、清理失效引用、语言切换、历史资料迁移和组合管理。管理器 8/8，桌面 249/249，四项设置测试各重复十次，保留六张确认与完成截图。
 - [私有源码联装](https://github.com/03PIE-Eve/Loom/actions/runs/50710699429) 四仓 296/296。日志使用 SDK 2.2.0，管理器和桌面使用 SDK 2.2.7，宿主使用 SDK 2.2.8。同轮安装、升级恢复和短冒烟通过。演练使用的工作台 2.2.9 仅供隔离验证。
-- [Materials 复验](materials-hot-update.md#在-loom-228-上复验)与[三个插件的独立及混装验证](idle-service-updates.md#主线验收)均通过。正式长稳、真实 LLM 和用户设备手验另列。
+- [Materials 复验](materials-hot-update.md#在-loom-228-上复验)与[三个插件的独立及混装验证](idle-service-updates.md#主线验收)均通过。[本机 vLLM 和业务联装](ai9-2.2.8-results.md)已完成。[正式长稳](runtime-soak-plan.md)和[设备体验](windows-manual-checks.md)分别跟踪。
 
 ## 正式附件
 

@@ -2,7 +2,7 @@
 
 <#
 .SYNOPSIS
-默认只核对已安装的 Loom 2.2.0 和发行凭据。显式选定演练或正式采集才构建、启动探针。
+默认只核对已安装的 Loom 2.2.8 和发行凭据。显式选定演练、强化或正式采集才构建、启动探针。
 .PARAMETER Runtime
 本机隔离安装根目录，须含 workbench.exe 和完整 system 目录。
 .PARAMETER Installer
@@ -13,6 +13,8 @@
 安装目录以外的新目录。保存 summary.json、构建日志、原始 evidence 和主线复核报告。
 .PARAMETER Rehearse
 只执行三轮冒烟，核对发行版探针、采集和主线复核流程。
+.PARAMETER Stress
+预热 1 小时后执行 4 小时资源趋势复验，正式计量为零。
 .PARAMETER Collect
 在隔离实机用普通测试账号预热 1 小时、连续计量 24 小时。不可与 Rehearse 共用。
 .OUTPUTS
@@ -25,6 +27,7 @@ param(
     [Parameter(Mandatory)][string]$Verification,
     [Parameter(Mandatory)][string]$Output,
     [Parameter(ParameterSetName='Rehearse')][switch]$Rehearse,
+    [Parameter(ParameterSetName='Stress')][switch]$Stress,
     [Parameter(ParameterSetName='Collect')][switch]$Collect
 )
 
@@ -43,10 +46,10 @@ if ((Test-Path -LiteralPath $destination) -or
 }
 $null = New-Item -ItemType Directory -Path $destination
 $summaryPath = Join-Path $destination 'summary.json'
-$mode = if ($Collect) { 'formal' } elseif ($Rehearse) { 'smoke' } else { 'preflight' }
+$mode = if ($Collect) { 'formal' } elseif ($Stress) { 'stress' } elseif ($Rehearse) { 'smoke' } else { 'preflight' }
 $summary = [ordered]@{
     mode = $mode; stage = 'preflight'; status = 'running'; startedUtc = [DateTimeOffset]::UtcNow
-    tag = 'v2.2.0'; contract = '9'; powershell = $PSVersionTable.PSVersion.ToString()
+    tag = 'v2.2.8'; contract = '9'; powershell = $PSVersionTable.PSVersion.ToString()
 }
 try {
     $summary.commit = Invoke-ReleaseCommand git @('-C', $root, 'rev-parse', '--verify', "refs/tags/$($summary.tag)^{commit}")
@@ -82,7 +85,7 @@ try {
         $summary.libraries[$library] = Get-RecoveryDigest $path
     }
     $summary.files = $files
-    if ($Collect -or $Rehearse) {
+    if ($mode -ne 'preflight') {
         $summary.stage = 'build'
         if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64' -or
             ![Environment]::Is64BitProcess -or ![Environment]::UserInteractive -or (Get-Process -Id $PID).SessionId -eq 0) {
@@ -113,8 +116,12 @@ try {
             $options = @{ Runtime = $runtimePath; Probe = $probe; Output = $evidence }
             $review = @("$PSScriptRoot/runtime_soak.py", $evidence, '--report', "$destination/review.json")
             if ($Collect) {
+                $options.Collect = $true
                 $options.Installer = $Installer
                 $options.Verification = $Verification
+            } elseif ($Stress) {
+                $options.Stress = $true
+                $review += '--stress'
             } else {
                 $options.Smoke = $true
                 $review += '--smoke'

@@ -43,7 +43,7 @@ try {
     Invoke-ReleaseCommand git @('init', '-q', $repo)
     Invoke-ReleaseCommand git @('-C', $repo, '-c', 'user.name=fixture', '-c', 'user.email=test@example.invalid',
         'commit', '-q', '--no-gpg-sign', '--allow-empty', '-m', 'fixture')
-    Invoke-ReleaseCommand git @('-C', $repo, 'tag', 'v2.2.0')
+    Invoke-ReleaseCommand git @('-C', $repo, 'tag', 'v2.2.8')
     $commit = Invoke-ReleaseCommand git @('-C', $repo, 'rev-parse', 'HEAD')
     $entry = "$repo/tools/invoke-runtime-soak.ps1"
     $runtime = "$tmp/installed"
@@ -78,9 +78,9 @@ try {
     }
     $fresh | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recovery
     $report = @{
-        formatVersion = 3; tag = 'v2.2.0'; commit = $commit; workbenchContract = '9'
+        formatVersion = 3; tag = 'v2.2.8'; commit = $commit; workbenchContract = '9'
         installer = @{ sha256 = $fresh.installerSha256; size = (Get-Item -LiteralPath $params.Installer).Length }
-        installationMode = 'managed-upgrade'; previousInstaller = @{ tag='v2.1.0'; size=1; sha256='3'*64 }
+        installationMode = 'managed-upgrade'; previousInstaller = @{ tag='v2.2.7'; size=1; sha256='3'*64 }
         installerSmoke = 'passed'; logQuerySha256 = '4'*64; pluginLock = @{ formatVersion = 2; bundles = $bundles }
         recovery = @{ fresh = Get-RecoveryDigest $recovery; upgrade = '5'*64 }
         tests = @($platformReleaseRequiredTests | ForEach-Object { @{ name = $_; status = 'passed' } })
@@ -92,6 +92,17 @@ try {
         $summary.files.workbench -cne $fresh.candidate.host -or $summary.files.($item.moduleId) -cne (Get-RecoveryDigest $dll) -or
         (Test-Path -LiteralPath "$tmp/success/evidence")) { throw 'Unexpected preflight result.' }
     Assert-SoakRejected 'success' 'new output directory'
+    $report.tag = 'v2.2.0'
+    $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $params.Verification
+    Assert-SoakRejected 'old-tag' 'verification report does not identify'
+    $report.tag = 'v2.2.8'
+    $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $params.Verification
+    try {
+        $null = & $entry @params -Output "$tmp/mixed" -Stress -Collect
+        throw 'Stress and formal modes must be exclusive.'
+    } catch [System.Management.Automation.ParameterBindingException] {
+        if (Test-Path "$tmp/mixed") { throw }
+    }
     $null = & $entry @params -Output "$tmp/disabled" -Collect:$false
     if ((Get-Content -Raw "$tmp/disabled/summary.json" | ConvertFrom-Json).mode -cne 'preflight') {
         throw 'Disabled collection must only preflight.'

@@ -92,9 +92,7 @@ Get-ChildItem "$samples/*.pluginpkg" | Sort-Object Name | ForEach-Object {
     (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
 } | Set-Content "$evidence/SHA256SUMS" -Encoding utf8
 
-$versions = "$test/versions.json"
-@{ 'runtime-logs' = '2.2.0'; 'workspace-extensions' = '2.2.2'; desktop = '2.2.9' } |
-    ConvertTo-Json | Set-Content $versions -Encoding utf8
+$versions = "$loom/tests/platform_update/default-versions.json"
 $lock = & "$loom/tools/prepare-default-plugins.ps1" -Versions $versions -OutputDirectory $packages -WorkbenchContract 9
 Copy-Item $lock "$evidence/roles.json"
 $env:Path = "$qt/bin;$compilerPath"

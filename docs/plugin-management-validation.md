@@ -172,9 +172,9 @@ LLM 声明 UI 和 Session 必需、Compaction 可选。Agent 声明 Harness 必�
 
 ## 复验入口
 
-使用[发行记录中的主线提交](workbench-2.2.7-release.md#主线与交付)，Windows x64、MSVC 与 Qt 5.15.2。公共 SDK 仍为 1.0.0，工作台契约 9。
+在 Windows x64 使用 MSVC 与 Qt 5.15.2。公共 SDK 为 1.0.0，工作台契约 9。历史 2.2.7 的 19 进程结果对应[当时的主线](workbench-2.2.7-release.md#主线与交付)。当前脚本与原地换版测试共用[预装角色版本](../tests/platform_update/default-versions.json)，对应 [2.2.8 发行记录](workbench-2.2.8-release.md)。
 
-1. 在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 里选择 `single-extension`。同时指定 `manager-commit`、`desktop-commit`，其余可选演练关闭。主机、管理器和桌面须与发行记录对应。测试使用独立测试模式和随机档案。
-2. 核对[单包脚本](../tools/test-single-extension.ps1)的 19 个工作进程。先验证 `install`、`update`、`keep`、`forget`、`clear`、`language`、`translate`、`remove-language`、`empty`。再用旧版 SDK 分两轮执行创建、迁移和回读，共 6 个进程。最后是 `suite-install`、`suite-disable`、`suite-remove` 和 `suite-empty`。日志应有 15 个 `SINGLE PASS` 与 4 个 `MIGRATION PASS`。检查 `single-extension-evidence` 中的 3 份 XML 与 6 张 PNG。
+1. 在 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 里单选 `single-extension`。默认用已发布角色，也可以用 `manager-commit`、`desktop-commit` 指定要替换的源码提交。两种情况都核对重启预告、过期确认和实际桌面菜单。
+2. 核对[单包脚本](../tools/test-single-extension.ps1)的 23 个工作进程。单包与语言共 9 个，旧版 SDK 分两轮创建、迁移和回读共 6 个。再从宿主和桌面各用一份新档案运行 `suite-install`、`suite-disable`、`suite-remove` 和 `suite-empty`。日志应有 19 个 `SINGLE PASS` 与 4 个 `MIGRATION PASS`。检查 `single-extension-evidence` 中的 6 张 PNG。指定源码提交时另有相应的测试 XML。
 3. 私有演练另起一次工作流。选择 `source-upgrade`、`released-role-sdk`，使用发行记录的三份角色提交和 `runtime-logs`、`workspace-extensions`、`desktop` 这些键提供 `plugin-commits`。关闭 `single-extension` 与 `runtime-stress`，留空 `ai-commits`。核对 `source-integration-evidence` 中的 SDK、各角色提交和摘要、4 份测试报告以及全新安装、备份和恢复回执。
 4. 正式候选只采用重新下载的已发布角色包。重开时核对实际版本、配置、受保护文件及数据，不以安装动画进度推断。个人设备复核按[手验步骤](workbench-2.2.7-release.md#安装后手验)操作。

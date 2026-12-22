@@ -160,9 +160,8 @@ void verifySuite(Workbench& workbench, const ui::ExtensionControls& controls, co
 }
 
 /** @brief 比较目录、工作区引用和实际驻留来源。驻留记录不等于业务依赖已就绪。 */
-void run(Workbench& host, const QDir& samples, const QString& step, const QString& mode, const QString& desktopVersion)
+void run(Workbench& host, const QDir& samples, const QString& step, bool desktopMenu, const QString& desktopVersion)
 {
-    const bool requireForecast = mode != "published";
     const auto work = samples.filePath(QCoreApplication::applicationName());
     CHECK(QDir().mkpath(work));
     completed(host.open(std::nullopt, work));
@@ -216,9 +215,9 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
     const auto desktop = find("org.pluginruntime.desktop");
     CHECK(desktop.builtin && desktop.current && desktop.version == desktopVersion);
     if (step.startsWith("migration") || step.startsWith("suite-"))
-        return verifySuite(host, *controls, samples, step, mode == "integrated");
-    const auto previous = QStringLiteral("0.14.2");
-    const auto next = QStringLiteral("0.14.3");
+        return verifySuite(host, *controls, samples, step, desktopMenu);
+    const auto previous = QStringLiteral("0.14.3");
+    const auto next = QStringLiteral("0.14.4");
     if (step == "install") {
         CHECK(find(moduleId).id.isEmpty() && resident().isEmpty());
         const auto old = review("ui-old");
@@ -232,7 +231,7 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
         check(previous, previous, false);
         std::cout << "SINGLE scenario=update-disabled-resident\n";
         const auto disabledNext = review("ui-next");
-        CHECK(disabledNext.impactFingerprint.isEmpty() && (!requireForecast || disabledNext.item.pending));
+        CHECK(disabledNext.impactFingerprint.isEmpty() && disabledNext.item.pending);
         install(disabledNext);
         check(next, previous, true);
         CHECK(find(moduleId).enablement == ui::ExtensionEnablement::Disabled);
@@ -247,13 +246,11 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
         check(previous, previous, false);
         const auto incoming = review("ui-next");
         CHECK(incoming.installedVersion == previous && incoming.impactFingerprint.isEmpty());
-        if (requireForecast) {
-            CHECK(incoming.item.pending && !incoming.item.state.isEmpty());
-            auto stale = incoming;
-            stale.item.pending = false;
-            CHECK(!settled(controls->installReviewed(stale))->hasValue());
-            check(previous, previous, false);
-        }
+        CHECK(incoming.item.pending && !incoming.item.state.isEmpty());
+        auto stale = incoming;
+        stale.item.pending = false;
+        CHECK(!settled(controls->installReviewed(stale))->hasValue());
+        check(previous, previous, false);
         auto altered = incoming;
         altered.path = samples.filePath("bad.pluginpkg");
         CHECK(!settled(controls->installReviewed(altered))->hasValue());
@@ -270,7 +267,7 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
         CHECK(resident() == previous);
         const auto restored = review("ui-next");
         CHECK(restored.installedHash.isEmpty() && restored.impactFingerprint.isEmpty());
-        if (requireForecast) CHECK(restored.item.pending);
+        CHECK(restored.item.pending);
         install(restored);
         check(next, previous, true);
     } else if (step == "keep") {
@@ -303,7 +300,7 @@ void run(Workbench& host, const QDir& samples, const QString& step, const QStrin
     } else if (step == "translate") {
         CHECK(find(languageId).current && !find(languageId).pending);
         const auto translation = review("language-next");
-        if (requireForecast) CHECK(translation.item.pending && !translation.item.state.isEmpty());
+        CHECK(translation.item.pending && !translation.item.state.isEmpty());
         install(translation);
         CHECK(find(languageId).current && find(languageId).pending);
     } else if (step == "remove-language") {
@@ -328,7 +325,7 @@ int main(int argc, char** argv)
         app.setOrganizationName("LoomTest");
         QStandardPaths::setTestModeEnabled(true);
         const auto args = app.arguments();
-        CHECK(args.size() == 6 && !args[5].isEmpty() && (args[4] == "candidate" || args[4] == "published" || args[4] == "integrated"));
+        CHECK(args.size() == 6 && !args[5].isEmpty() && (args[4] == "host" || args[4] == "desktop"));
         CHECK(QRegularExpression("^Single-[a-f0-9]{32}$").match(args[2]).hasMatch());
         app.setApplicationName(args[2]);
         app.setApplicationVersion(PLUGIN_RUNTIME_PRODUCT_VERSION);
@@ -336,7 +333,7 @@ int main(int argc, char** argv)
         CHECK(data.dirName() == args[2] && ((args[3] != "install" && args[3] != "suite-install") || !data.exists()));
         applyBrand(app, QDir(app.applicationDirPath() + "/system/branding"), QDir(data.filePath("branding")));
         Workbench host;
-        run(host, QDir(args[1]), args[3], args[4], args[5]);
+        run(host, QDir(args[1]), args[3], args[4] == "desktop", args[5]);
         completed(host.close());
         checked(host.scheduler->close());
         CHECK(host.closePhase() == ClosePhase::Closed);

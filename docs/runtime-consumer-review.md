@@ -1,6 +1,6 @@
 # 插件消费者技术复核
 
-最新记录见[契约 9 试点复验](#契约-9-试点复验)和[正式 SDK 外部工程复验](#正式-sdk-外部工程复验)。本轮跳过三方维护者评审和独立开发者本人复现。M0-03 A、M1-09 A 均保留未勾选。
+本轮以 [2.2.8 正式包与维护边界](#228-正式包与维护边界)为准。自动回归记录可供维护者和独立消费者核对，人员结论见 [REV 清单](runtime-signoff.md#三项人员复核)。
 
 早期复核使用 Loom `c2cb378` 的独立源码快照，按 [M0-03 与 M1-09 的验收条件](plugin-runtime-1.0.md#part-3)核对 [ADR-0011](adr/0011-sdk-composition.md)、调用仓、公开头文件和安装树测试。Session 只读源码，未运行 AI 集成。
 
@@ -148,3 +148,28 @@ Get-Content "$out/result.json"
 首次 Release 构建成功。编辑器示例保留草稿，追踪示例保留记录 9–12。外部程序确认实际装载程序旁的 Core DLL，SHA-256 为 `1ed46fb9eadc1b244af827386706f22005d3cd730e79878f71a867534d9604fa`。仅有错误主版本时保持 Pending。正确依赖到达后读到 32°F，撤回时输出消失，恢复后同一实例从第 1 代进入第 2 代，读到 68°F。旧引用两次均被拒绝。退出时静止、零错误，夹具关闭成功。
 
 `consumer-evidence` 中的 `run.log` 和 `result.json` 记录 11 步。前 10 步退出 0，最后故意改用静态 CRT，CMake 退出 1 并明确要求 `MultiThreadedDLL`。本轮覆盖进程内挂载和共享 Core 装载。M1-09 A 所需的独立开发者本人复现仍未执行。
+
+## 2.2.8 正式包与维护边界
+
+2026-12-21 至 22 日，Windows x64，MSVC 19.44.35222.0，工具集 14.44.35207。工作台契约 9。核对 [Session 0.14.0](https://github.com/03PIE-Eve/Loom-AI-Session/tree/a6e3bb37d6a3ceec74f516366f4b4e3b772ff9fa)、[Platform 主线](https://github.com/03PIE-Eve/Loom-Platform/tree/4a04b19cf6fe32e787e091beecb289c01a553373)和 [Loader](runtime-configuration.md)。宿主回归通过 14/14，含 1 项登记、6 项组合与 7 项 Loader。原始 `rev-verify.xml` 的 SHA-256 为 `dac8e51129cfab3f21dc0a673a05ed71c0f0dbfce2e3ce06bd076710f7526588`。
+
+| 维护职责 | 本批复核范围 | 建议与限制 |
+| --- | --- | --- |
+| Session | 结合[可选绑定](ai9-2.2.8-results.md#可选绑定)和 `sdk.composition_incompatible`。普通缺席恢复后只绑定一次，类型错误已失败时仅替换服务无法恢复 | 子实例观察两种压缩能力，撤回不取消主问答。纠正错型后显式重试或重建。单项重试要保留子实例句柄 |
+| Platform | [能力桥业务回执](ai9-2.2.8-results.md)与[换代验证](plugin-update-plan.md#同一镜像重建)。调用方、订阅者和发布者各自撤回，检查重放、旧授权及迟到响应 | 由订阅者持有监听，发布者按修订撤路由，调用者退出撤授权。旧令牌不得影响新登记 |
+| Loader | `p3.loader_*` 核对加载、结构和动作。另用正式示例验证 512 → 4 → 8 保留 9–12。磁盘冲突以[配置专项](runtime-configuration.md#确认磁盘冲突)的外部修改反例为准 | 默认更新换代，双方均声明支持时才能原位调整。确认覆盖前重新核对展示过的磁盘快照 |
+
+### 外部复现材料
+
+从[公开外部工程](https://github.com/03PIE-Eve/Loom/tree/ee5e3d2313ef424203dadc34c8ee28273fa60b6a389dbb8285be1507ff7b6c5e/tests/sdk/standalone-review)取三个文件。按本批版本与摘要更新验收脚本，使用上方同一复现命令，将输入文件替换为[正式 2.2.8 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8)。不依赖 Qt。两个示例和外部应用均从独立目录生成，记录各自实际加载的 Core。另将材料打包，展开到含空格的新目录，移除进程内原有 SDK、Qt 和仓库查找路径后重复一遍。
+
+| 输入或回执 | SHA-256 |
+| --- | --- |
+| `Workbench-SDK-2.2.8-windows-x64.zip` | `00c5b8ee5ade81ae495ad42e70cf98dfb32547324bab1571eed00e6eb542d9fe` |
+| `accept.ps1` | `f9aa9b5351549c93c88b307b1ea77dc309bb094e48cc2f0bafdaf7e38b2e5ebe` |
+| `plugin_runtime_core.dll` | `67ff38020917589e36a68803696f4738a26e59a1defec6986fb95ae726da889e` |
+| 首次 `result.json` | `3067d53156024dc635131777a04e80861cd8ece63adeb88e343e7be04816129c` |
+| 复验包 `Loom-REV-02-SDK-2.2.8.zip` | `31e3a7f835a47ac7fa59b5427148968f52ae5ac3a5a884fbfd2c3fe868ee4fea` |
+| 解压重跑 `result.json` | `b241da5ff64474bda9bcc66b3ccc06834ef882d9c7e1f4506649d9b9e024acfc` |
+
+两次 11 步结果一致。导出器撤回和恢复保留草稿。错误主版本时等待，正确依赖到达后第 1 代读到 32°F。撤回后再次等待，恢复后同一实例第 2 代读到 68°F。旧引用在等待和恢复后均被拒绝，退出静止、零错误。最后一项静态 CRT 配置按预期退出 1，其余十项均为 0。复验包附空白回执，保留独立开发者本人填写的首轮命令、工具版本、失败与修正、结论和日期。
