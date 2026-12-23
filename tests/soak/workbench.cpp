@@ -157,7 +157,7 @@ void exercise(Workbench& host, const QDir& workspace, bool smoke, bool stress)
         }
     }).value();
     const int last = smoke ? 3 : (stress ? 300 : 1500);
-    const int period = smoke ? 1000 : 60000;
+    const int period = smoke ? 3000 : 60000;
     const int every = smoke ? 1 : 10;
     QElapsedTimer clock;
     clock.start();
@@ -173,7 +173,8 @@ void exercise(Workbench& host, const QDir& workspace, bool smoke, bool stress)
         if (round) cycle(host, work, round, workspace);
         else if (tick) work.edit();
         const auto sequence = host.writeOutput("soak minute " + std::to_string(tick)).value();
-        pump(stress ? 2000 : 200);
+        // 等待桌面刷新实例灯及短时动画结束，三档均在相同的业务静止点取样。
+        pump(2000);
         auto row = snapshot(host, *cursor);
         row.insert("tick", tick);
         row.insert("smoke", smoke);
