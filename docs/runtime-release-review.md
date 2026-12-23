@@ -2,7 +2,7 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.8 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。按 [2.2.8 联装复验](ai9-2.2.8-results.md)更新后，M3-09 为 `hold`。尚缺 4 条前置断言与 M3-09 A，共 5 条，双签要求不变。以下首次审查结果、失败样本和复测门槛均保留。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.8 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。[2.2.8 联装复验](ai9-2.2.8-results.md)和[维护者评审](runtime-consumer-review.md#维护者复核结论)均已通过。M3-09 仍为 `hold`。按[发布后补测与复核](#发布后补测与复核)完成独立复现和同批长稳后，再由平台与独立消费者双签。保留首次审查结果、失败样本和复测门槛。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
