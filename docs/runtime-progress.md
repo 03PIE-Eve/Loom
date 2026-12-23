@@ -2,9 +2,11 @@
 
 [路线图](roadmap.md#pluginruntime-10) · [完整计划与验收断言](plugin-runtime-1.0.md#part-3) · [组合设计 ADR-0011](adr/0011-sdk-composition.md) · [固定输入和证据格式](runtime-baseline.md)
 
-本轮跟踪 M0 至 M3 的 27 项必做任务。23 项的两条断言均已验证，累计通过 **49/54（90.7%）**。M0、M1、M2、M3 分别为 5/6、17/18、12/12、15/18。三项 M2 可选试验已随 [#131 合入主线](#合并-131-后的回归)，6 条断言单列。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)。
+本轮跟踪 M0 至 M3 的 27 项必做任务。24 项的两条断言均已验证，累计通过 **50/54（92.6%）**。M0、M1、M2、M3 分别为 6/6、17/18、12/12、15/18。三项 M2 可选试验已随 [#131 合入主线](#合并-131-后的回归)，6 条断言单列。[PluginRuntime SDK 1.0.0 已发布](runtime-release-review.md#正式-sdk-制品)。
 
 开发基线为 Loom `6b358006`。M3 开发批次使用 Workbench 2.1.0、PluginRuntime SDK 0.5.0 和契约 8。SDK 交付批次切换为 Workbench 2.2.0、PluginRuntime SDK 1.0.0 和契约 9。两批 Native C ABI 均为 1.0。已发行的 2.1.0 ZIP 缺少新增接口。
+
+**2026-12-23**　[M0-03 A 维护者复核](runtime-consumer-review.md#维护者复核结论)通过。剩余四条为 M1-09 A、M3-07 A 和 B、M3-09 A。
 
 **2026-12-21。** [2.2.8 实机联装](ai9-2.2.8-results.md)新增 M1-08 B 和 M3-06 B。M0-03 A、M1-09 A 的技术复验和人员结论分列。M3-07 A、B 见[长稳专项](runtime-soak-plan.md)，M3-09 A 见[发布审查](runtime-release-review.md#发布后补测与复核)。下文历史批次的计数和当时范围不变。
 
@@ -22,7 +24,7 @@
 | --- | --- | --- |
 | M0-01 版本与范围 | 通过 | [矩阵](runtime-baseline.md#接口与消费者)覆盖版本、目标、调用仓、恢复顺序和 16 个关联仓。DLL 元数据错误走 `p4.qt_preflight_sdk`。同一 DLL 的工作台契约冲突走 [host.live_update](../tests/host/live/live_update.cpp)，在激活前核对拒绝原因、运行实例、激活轨迹、会话修订和磁盘文本。 |
 | M0-02 基线 | 通过 | [按组复核](runtime-baseline.md#契约-9-复验证据)源码、安装、SDK、四仓、资源与性能原表。保留首次联装失败和指南修正后全量复测。当前必测组均有实际用例，无必测跳过。 |
-| M0-03 试点 | B 通过，A 待维护者评审 | [ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。`w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。[三个试点的技术复验](runtime-consumer-review.md#228-正式包与维护边界)覆盖 Session 可选绑定、Platform 能力订阅和 Loader 受控配置。 |
+| M0-03 试点 | A、B 通过 | [ADR](adr/0011-sdk-composition.md)记录子代、租约、拒投和停止边界。`w5.children_optional`、`w5.children_ordered`、`w5.children_update_realms` 对照既有语义。[三个试点的技术复验](runtime-consumer-review.md#228-正式包与维护边界)覆盖 Session 可选绑定、Platform 能力订阅和 Loader 受控配置。[维护者接受三项边界](runtime-consumer-review.md#维护者复核结论)。 |
 | M1-01 测试夹具 | 通过 | [独立工程](runtime-fixture.md)复用真实内核，连续两次得到 Pending → Failed → Active → Pending → Active → Disposed。保留租约、阻塞清理、步骤超限、一次拒投均有反例。安装测试搬迁前缀、禁用 Qt 查找并运行外部工程。 |
 | M1-02 可选服务 | 通过 | [observeService](../sdk/include/plugin_runtime/composition.hpp) 在子实例内先登记撤销。用 `sdk.composition_observer` 核对两次附着、两次解绑、旧引用失效及父停止。`sdk.composition_incompatible` 核对类型、minor、能力不符和失败重试。 |
 | M1-03 多依赖组合 | 通过 | `whenServices` 使用同一子代的附加契约。[两个到达顺序](../tests/unit/composition.cpp) 均只在输入齐备时启动，替换会等待旧清理，父与兄弟代次稳定。`contracts`、`declarations` 场景核对已解析键合并、异型冲突、域隔离、环、预算和暂存输出。 |
