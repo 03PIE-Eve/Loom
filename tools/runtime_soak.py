@@ -136,12 +136,12 @@ class ResourceFailure(ValueError):
         self.report = {"violations": violations, "resources": resources}
 
 
-def growth(rows, stress=False):
-    """正式档每两小时一个窗口，强化档每小时一个窗口。拒绝各窗口中位数持续增长。"""
+def growth(rows, stress=False, *, unstable=()):
+    """把同角色静止点偏差和完整计量期的增长合并报告。强化档每小时一窗，正式档每两小时一窗。"""
     window = 60 if stress else 120
     require(len(rows) == (STRESS if stress else MEASURE), "计量时长不足")
     result = {}
-    violations = []
+    violations = list(unstable)
     for metric in METRICS:
         values = [median(row[metric] for row in rows[i:i + window]) for i in range(0, len(rows), window)]
         limit = {"privateBytes": max(values[0] * 0.10, 32 * 1024 * 1024), "handles": 10, "threads": 2}[metric]
@@ -188,6 +188,7 @@ def verify(root, smoke=False, *, stress=False):
     clocks = []
     used = set()
     exports = set()
+    unstable = []
     for tick, row in enumerate(rows + [end]):
         host = row["host"]
         require(row["files"] == files and host["smoke"] is smoke and host.get("stress", False) is stress,
@@ -228,10 +229,13 @@ def verify(root, smoke=False, *, stress=False):
             exports.add(name)
             require(digest(root / "workspace" / name) == draft, f"导出内容错误 {cycle}")
             if not smoke and tick > WARMUP:
-                reference = rows[40 + (cycle - 1) % 3 * 10]["host"]
+                slot = (cycle - 1) % len(ROTATION)
+                reference = rows[40 + slot * 10]["host"]
                 for key in STABLE:
-                    require(host[key] == reference[key],
-                            f"静止点与预热清单不符 {cycle} {key} {reference[key]} -> {host[key]}")
+                    if host[key] != reference[key]:
+                        # 静止点偏差不影响原始记录的可读性，继续核对后续导出、时钟与退出。
+                        unstable.append(f"静止点与预热清单不符 {cycle} {key} {reference[key]} -> {host[key]}"
+                                        f"（{ROTATION[slot]}，第 {tick} 分钟）")
     require({p.name for p in (root / "workspace").glob("export-*")} == exports, "存在未入账的导出")
     if not smoke:
         for start, begin, finish in zip(clocks[0], clocks[WARMUP], clocks[-1]):
@@ -251,7 +255,7 @@ def verify(root, smoke=False, *, stress=False):
                                    zip(("utc", "monitor", "host"), clocks[WARMUP], clocks[-1])}
         result["privateBytesByMinute"] = private_deltas(rows[WARMUP:])
         try:
-            result["resources"] = growth(rows[WARMUP + 1:], stress)
+            result["resources"] = growth(rows[WARMUP + 1:], stress, unstable=unstable)
         except ResourceFailure as error:
             error.report = {**result, **error.report, "status": "failed", "measuredMinutes": 0, "measuredExports": 0}
             raise

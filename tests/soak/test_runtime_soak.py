@@ -211,6 +211,49 @@ class SoakReview(unittest.TestCase):
                 self.assertEqual(json.loads(passed.stdout), json.loads(report.read_bytes()))
                 self.assertEqual(json.loads(passed.stdout)["status"], "passed")
 
+    def test_unstable_checkpoints(self):
+        """静止点与趋势同时失败时保留全部证据。无效的业务账本仍须优先拒绝。"""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            run, rows, end = fixture(root)
+            rows[200]["host"]["objects"] -= 1
+            rows[1010]["host"]["objects"] += 1
+            for row in rows[-120:]:
+                row["handles"] += 16
+                row["threads"] += 7
+            write(root, run, rows, end)
+            path = root / "report.json"
+            cmd = [sys.executable, "-O", soak.__file__, str(root), "--report", str(path)]
+            self.assertEqual(subprocess.run(cmd, capture_output=True).returncode, 1)
+            report = json.loads(path.read_bytes())
+            self.assertEqual(report["status"], "failed")
+            self.assertEqual((report["measuredMinutes"], report["measuredExports"]), (0, 0))
+            self.assertEqual(report["samplesSha256"], end["samplesSha256"])
+            self.assertEqual(report["violations"], [
+                "静止点与预热清单不符 20 objects 20 -> 19（runtime-logs，第 200 分钟）",
+                "静止点与预热清单不符 101 objects 20 -> 21（runtime-logs，第 1010 分钟）",
+                "handles 增量超限", "threads 增量超限"])
+            self.assertEqual(report["resources"]["threads"]["medians"], [8] * 11 + [15])
+            self.assertEqual(report["resources"]["handles"]["delta"], 16)
+            (root / "workspace/export-150.txt").write_bytes(b"wrong draft")
+            with self.assertRaisesRegex(ValueError, "导出内容错误 150"):
+                soak.verify(root)
+
+    def test_stress_single_checkpoint(self):
+        """单个静止点偏差也拒绝强化档，即使四个资源窗口相同。"""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            run, rows, end = fixture(root, stress=True)
+            rows[90]["host"]["leases"] += 1
+            write(root, run, rows, end)
+            with self.assertRaises(soak.ResourceFailure) as error:
+                soak.verify(root, stress=True)
+            report = error.exception.report
+            self.assertEqual(report["violations"], [
+                "静止点与预热清单不符 9 leases 8 -> 9（workspace-extensions，第 90 分钟）"])
+            self.assertEqual(report["resources"]["handles"]["medians"], [30] * 4)
+            self.assertEqual((report["measuredMinutes"], report["measuredExports"]), (0, 0))
+
     def test_identity(self):
         """重新计算文件摘要也不能把别的契约、错型版本或错位的启动时刻改成有效输入。"""
         with tempfile.TemporaryDirectory() as folder:
