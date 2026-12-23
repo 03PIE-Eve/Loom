@@ -2,7 +2,7 @@
 
 [全局进度](#全局进度) · [后续专项与执行顺序](#后续专项) · [从新环境继续](#从新环境继续)
 
-**2026-12-22 更新。** [Loom 2.2.8](workbench-2.2.8-release.md) 已发布。安装器包含工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。[升级与回退](windows-installer.md#从-227-升级)。使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[服务集 0.2.1](idle-service-updates.md) 单独发布，只有追踪服务变更。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。[本机模型与业务联装](ai9-2.2.8-results.md)通过。长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 研究暂缓。
+**2026-12-23 更新。** [Loom 2.2.8](workbench-2.2.8-release.md) 已发布。安装器包含工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。[升级与回退](windows-installer.md#从-227-升级)。使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[服务集 0.2.1](idle-service-updates.md) 单独发布，只有追踪服务变更。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。[本机模型与业务联装](ai9-2.2.8-results.md)通过。长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 研究暂缓。
 
 **v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 并重启。[同一会话重挂时保留草稿](ai9-2.2.8-results.md#ui-0144-增量复验)。图形上下文不可用时回退到 CPU。
 
@@ -25,7 +25,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.8 已发布](workbench-2.2.8-release.md) | [Windows 实机 5/6](windows-manual-checks.md)与[正式长稳](runtime-soak-plan.md#正式长稳) |
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务集 0.2.1 已发布，Observability 可单独换版，[五项服务均通过契约 9 验收](platform-0.2-release.md) | [能力桥及业务回执](ai9-2.2.8-results.md#b-线)已复验。跟踪 [Observability 下一次正式换版](plugin-update-plan.md#已支持的四包) |
 | [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，UI 另发 [0.14.4](ai9-2.2.8-results.md#ui-0144-增量复验)、Materials 另发 0.6.0，[Files 和 Compaction 支持空闲换版](idle-service-updates.md) | [2.2.8 十二组复验](ai9-2.2.8-results.md)通过，含本机问答、压缩、统计、导出、撤回和恢复 |
-| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.8](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) 已发布，必做断言 49/54（90.7%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[剩余五条](runtime-signoff.md#七条断言的归属) |
+| [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.8](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) 已发布，必做断言 50/54（92.6%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[剩余四条](runtime-signoff.md#七条断言的归属) |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 研究暂缓，原型未发布 | 保留[研究计划](swarm-implementation.md)，本轮不排期 |
 
 **交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独装在契约匹配的工作台上。P2 的能力桥同时依赖两边的契约。P3 恢复研究后可先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
@@ -34,19 +34,19 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## 后续专项
 
-本轮 **5 个专项，已完成 23/33，剩 10 项**。SOAK-02、03 已通过。当前为 SOAK-04 正式采集，下一项为 SOAK-05 离线复核。人员复核、实体跨屏和正式版本换版按各自条件推进。
+本轮 **5 个专项，已完成 24/33，剩 9 项**。SOAK-02、SOAK-03 和 REV-01 已通过。当前为 SOAK-04 正式采集，下一项为 SOAK-05 离线复核。人员复核、实体跨屏和正式版本换版按各自条件推进。
 
 | 专项 | 完成 | 已有结果 | 下一步 |
 | --- | ---: | --- | --- |
 | [AI9 · 模型与业务](ai-contract9-validation.md) | 5/5 | 2.2.8、九个正式 AI 包与本机 vLLM 的[十二组复验](ai9-2.2.8-results.md)通过，UI 0.14.4 另做增量复验 | 受验制品改变时重锁输入，复跑相关组合 |
 | [SOAK · Windows 长稳](runtime-soak-plan.md) | 3/5 | [隔离桌面强化](runtime-soak-plan.md#隔离桌面复跑)通过，301 份采样、30 份导出，私有内存首末窗口中位数差 5.01 MiB | SOAK-04 [正式采集](runtime-soak-plan.md#正式长稳)已开始，同一进程预热 1 小时后计量 24 小时，SOAK-05 核对业务、资源与退出 |
-| [REV · 消费者与签核](runtime-signoff.md) | 0/3 | [三项技术复验和外部示例](runtime-consumer-review.md#228-正式包与维护边界)通过，[私有四仓报告](runtime-release-review.md#workbench-sdk-228)已复算 | REV-01 三项维护职责的结论、REV-02 未参与实现者的独立复现、REV-03 前置任务齐备后双签 |
+| [REV · 消费者与签核](runtime-signoff.md) | 1/3 | REV-01 [三项维护职责复核](runtime-consumer-review.md#维护者复核结论)通过，[外部工程](runtime-consumer-review.md#外部复现材料)两次自动运行通过，[私有四仓报告](runtime-release-review.md#workbench-sdk-228)已复算 | REV-02 未参与实现者独立复现，REV-03 其余 26 项必做任务通过后双签 |
 | [WIN · Windows 体验](windows-manual-checks.md) | 5/6 | WIN-01 至 05 通过，含 23 个跨进程步骤、真实下载和默认图形渲染 | WIN-06 补 100%、150%、200% 实体跨屏、输入定位和资源释放 |
 | [HOT · 插件换版](plugin-update-plan.md) | 10/14 | HOT-05 至 14 逐仓核对，4 个原 DLL 重建、6 个重启生效。另有 4 个包通过隔离换版 | HOT-01 至 04 等待 Materials、Tool Files、Compaction 和 Observability 各自下一次兼容正式版 |
 
 **暂缓专项**　[Swarm 研究](swarm-implementation.md)保留 10 个工作项，均不计入本轮 33 项。
 
-[原七条断言](runtime-signoff.md#七条断言的归属)中 AI9 两条已通过，SOAK 两条、REV 三条待验。WIN 和 HOT 单列。遇到数据丢失、重复提交、越权或未解释的资源增长时按[原签核规则](plugin-runtime-1.0.md#part-17)处理。各专项的步骤用于安排执行，Runtime 完成数只按原断言计算。
+[原七条断言](runtime-signoff.md#七条断言的归属)中 AI9 两条和 REV-01 已通过，SOAK 两条、REV 两条待验。WIN 和 HOT 单列。遇到数据丢失、重复提交、越权或未解释的资源增长时按[原签核规则](plugin-runtime-1.0.md#part-17)处理。各专项的步骤用于安排执行，Runtime 完成数只按原断言计算。
 
 每个工作项在所属专项下关联责任仓、PR 或复验报告。记录批次、提交、制品摘要、环境、操作、预期与实际结果、失败或跳过原因、复核人及下一步。原始日志、个人路径、密钥与业务正文留在测试环境，仓库只保留脱敏结论和证据索引。修复后保留原失败记录，列明重跑范围。
 
@@ -132,7 +132,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 [M3-01 与 M3-02](runtime-reliability.md)增加两档种子重放、5 组确定性闸门和 11 个跨进程中断窗口。[可靠性复验](runtime-progress.md#m3-复验)核对了 100 个种子各 1,000 步、11 个进程窗口各 100 轮、Windows 原生模块恢复和四仓联装。[#132](runtime-progress.md#合并-132-后的回归) 已合入主线，长稳工具会核对三个角色的归档和安装 DLL。
 
-27 项必做任务中，23 项的两条断言均通过。M1-08 B 和 M3-06 B 已完成。还需 M0-03 A 的维护者判断、M1-09 A 的独立复现、M3-07 两条长稳断言及 M3-09 A 的最终签核。[Linux Core 压力测试](runtime-progress.md#linux-core-压力测试)单列。
+27 项必做任务中，24 项的两条断言均通过。M0-03 A、M1-08 B 和 M3-06 B 已完成。还需 M1-09 A 的独立复现、M3-07 两条长稳断言及 M3-09 A 的最终签核。[Linux Core 压力测试](runtime-progress.md#linux-core-压力测试)单列。
 
 [桌面 #14 和 Loom #136](runtime-progress.md#合并-136-后的回归)已依次合入主线，保持契约 9。桌面修复重复初始化、字体注册和重挂时的资源保留，Qt 守卫撤回自身退出订阅。主线已通过桌面 199 项、GCC 与 MSVC 各 511 项、三角色联装及隔离安装、升级和回退演练。
 
@@ -142,7 +142,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 | 阶段 | 交付和验收 |
 | --- | --- |
-| M0 · 3 项 | 锁定支持范围，完成[分组基线与性能采样](runtime-baseline.md#契约-9-复验证据)。[三个试点](runtime-consumer-review.md#契约-9-试点复验)已做技术复验，待维护者判断 |
+| M0 · 3 项 | 锁定支持范围，完成[分组基线与性能采样](runtime-baseline.md#契约-9-复验证据)。[三个试点](runtime-consumer-review.md#契约-9-试点复验)已通过技术复验和[维护者复核](runtime-consumer-review.md#维护者复核结论) |
 | M1 · 9 项 | 测试夹具、服务组合、计时与监听、声明入口、两仓迁移及外部示例。[正式 SDK 外部工程](runtime-consumer-review.md#正式-sdk-外部工程复验)已在 Windows 自动复验，待独立开发者复现 |
 | M2 · 6 项 | 6 项必做任务的 12 条技术断言已验证。[3 项可选试验](plugin-runtime-1.0.md#part-9)的 6 条断言均在限定范围内通过，不计入必做进度 |
 | M3 · 9 项 | [调度量](runtime-performance.md)与[资源保留](p1-memory.md#m3-04-资源曲线与逐例复核)已验证。[独立安装](runtime-installation.md)、[无模型四仓联装](runtime-integration.md)和[正式候选升级与回退](workbench-2.2.8-release.md)已通过。[同机计时](runtime-performance.md#契约-9-主线比较)通过。[模型与业务组合](ai9-2.2.8-results.md)已对账。尚待[预热 1 小时后连续计量 24 小时](runtime-soak.md)和最终签核。按[发布审查](runtime-release-review.md)追踪补测和签核 |
