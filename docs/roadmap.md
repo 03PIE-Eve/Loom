@@ -34,12 +34,12 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## 后续专项
 
-本轮 **5 个专项，已完成 24/33，剩 9 项**。SOAK-02、SOAK-03 和 REV-01 已通过。SOAK-04、05 已完成一轮采集与复核，资源未通过。当前定位异常，下一步按原门槛整轮复测。人员复核、实体跨屏和正式版本换版按各自条件推进。
+本轮 **5 个专项，已完成 24/33，剩 9 项**。SOAK-02、SOAK-03 和 REV-01 已通过。SOAK-04、05 的首轮 25 小时复核未通过。[17 小时对照](runtime-soak-plan.md#角色在线期间的分钟对照)确认了实例灯更新时机，资源增量仍需复验。人员复核、实体跨屏和正式版本换版按各自条件推进。
 
 | 专项 | 完成 | 已有结果 | 下一步 |
 | --- | ---: | --- | --- |
 | [AI9 · 模型与业务](ai-contract9-validation.md) | 5/5 | 2.2.8、九个正式 AI 包与本机 vLLM 的[十二组复验](ai9-2.2.8-results.md)通过，UI 0.14.4 另做增量复验 | 受验制品改变时重锁输入，复跑相关组合 |
-| [SOAK · Windows 长稳](runtime-soak-plan.md) | 3/5 | [隔离桌面强化](runtime-soak-plan.md#隔离桌面复跑)通过，301 份采样、30 份导出，私有内存首末窗口中位数差 5.01 MiB | [首轮正式采集与复核](runtime-soak-plan.md#正式长稳)发现两次对象数偏差，句柄和线程分别增加 16、7。定位后整轮复测 |
+| [SOAK · Windows 长稳](runtime-soak-plan.md) | 3/5 | [隔离桌面强化](runtime-soak-plan.md#隔离桌面复跑)通过，301 份采样、30 份导出，私有内存首末窗口中位数差 5.01 MiB | [首轮正式采集与复核](runtime-soak-plan.md#正式长稳)发现两次对象数偏差，句柄和线程分别增加 16、7。按[复测条件](runtime-soak-plan.md#复测条件)锁定同源候选，整轮复测 |
 | [REV · 消费者与签核](runtime-signoff.md) | 1/3 | REV-01 [三项维护职责复核](runtime-consumer-review.md#维护者复核结论)通过，[外部工程](runtime-consumer-review.md#外部复现材料)两次自动运行通过，[私有四仓报告](runtime-release-review.md#workbench-sdk-228)已复算 | REV-02 未参与实现者独立复现，REV-03 其余 26 项必做任务通过后双签 |
 | [WIN · Windows 体验](windows-manual-checks.md) | 5/6 | WIN-01 至 05 通过，含 23 个跨进程步骤、真实下载和默认图形渲染 | WIN-06 补 100%、150%、200% 实体跨屏、输入定位和资源释放 |
 | [HOT · 插件换版](plugin-update-plan.md) | 10/14 | HOT-05 至 14 逐仓核对，4 个原 DLL 重建、6 个重启生效。另有 4 个包通过隔离换版 | HOT-01 至 04 等待 Materials、Tool Files、Compaction 和 Observability 各自下一次兼容正式版 |
