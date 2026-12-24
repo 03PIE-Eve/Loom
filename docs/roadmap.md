@@ -2,7 +2,7 @@
 
 [全局进度](#全局进度) · [后续专项与执行顺序](#后续专项) · [从新环境继续](#从新环境继续)
 
-**2026-12-23 更新。** [Loom 2.2.8](workbench-2.2.8-release.md) 已发布。安装器包含工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。[升级与回退](windows-installer.md#从-227-升级)。使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[服务集 0.2.1](idle-service-updates.md) 单独发布，只有追踪服务变更。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。[本机模型与业务联装](ai9-2.2.8-results.md)通过。长稳与独立复核等[补测项](runtime-release-review.md#发布后补测与复核)继续跟踪。[P3 Swarm](#p3-swarm-科研基础设施) 研究暂缓。
+**2026-12-24 更新。** [Loom 2.2.8](workbench-2.2.8-release.md) 已发布。安装器包含工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。[升级与回退](windows-installer.md#从-227-升级)。使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[服务集 0.2.1](idle-service-updates.md) 单独发布，只有追踪服务变更。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。[本机模型与业务联装](ai9-2.2.8-results.md)通过。正式长稳仍需整轮复测，独立复现和双签见[补测项](runtime-release-review.md#发布后补测与复核)。[P3 Swarm](#p3-swarm-科研基础设施) 研究暂缓。
 
 **v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 并重启。[同一会话重挂时保留草稿](ai9-2.2.8-results.md#ui-0144-增量复验)。图形上下文不可用时回退到 CPU。
 
