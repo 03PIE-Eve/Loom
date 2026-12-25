@@ -8,7 +8,9 @@
 
 工作台与 SDK 使用[同一份源码](https://github.com/03PIE-Eve/Loom/commit/17b8f71cbc2bcefa56b8896d6c3ffeb5dfbc8a56d72ab03d7b49f9571d6d28f8)。本次交付让验收工具能够针对包含采样修正的发行版重建探针。应用与内核的运行逻辑延续 [2.2.8](workbench-2.2.8-release.md)，预装 Ela 桌面 2.2.9、工作区扩展管理器 2.2.2、运行日志 2.2.0。现有契约 9 插件可保留。
 
-[采样修正 #162](https://github.com/03PIE-Eve/Loom/pull/162) 将三种模式的观察时点统一到操作后 2 秒。[发行入口 #165](https://github.com/03PIE-Eve/Loom/pull/165) 从明确指定的标签取得源码提交、契约和默认角色清单，核对同批安装器和新装回执。采集与复核保留全部资源门槛。上一版[正式长稳失败](runtime-soak-plan.md#正式长稳)留档，[本轮验收](runtime-soak-plan.md#229-实机记录)另计。
+[采样修正 #162](https://github.com/03PIE-Eve/Loom/pull/162) 将三种模式的观察时点统一到操作后 2 秒。[发行入口 #165](https://github.com/03PIE-Eve/Loom/pull/165) 从明确指定的标签取得源码提交、契约和默认角色清单，核对同批安装器和新装回执。采集与复核保留全部资源门槛。上一版[正式长稳失败](runtime-soak-plan.md#正式长稳)留档。
+
+**长稳验收未完成。** [2.2.9 五小时强化](runtime-soak-plan.md#229-强化结果)期间，30 次导出和角色重挂均通过核对，私有内存中位数从 139.15 MiB 增至 142.76 MiB。四个小时窗口连续上升，触发复测条件。原因仍待定位，本版尚无 25 小时正式长稳通过记录。
 
 ## 安装后手验
 
