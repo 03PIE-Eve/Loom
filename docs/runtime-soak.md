@@ -36,20 +36,23 @@ if ($LASTEXITCODE -ne 0) { throw 'Five-hour review failed.' }
 
 本地复跑时用同源工作台运行树和探针调用下文的采集器，将 `-Smoke` 换为 `-Stress` 并指定全新输出目录。只有强化档使用这个参数。
 
-## 已发布 2.2.8 的一键入口
+## 正式发行版的一键入口
 
-[一键脚本](../tools/invoke-runtime-soak.ps1)默认仅核对已安装的发行版及凭据。它不安装或卸载软件。使用 [2.2.8 的原始候选记录](workbench-2.2.8-release.md#正式附件)，保留 `verification.json` 和同级的 `fresh-install/evidence/recovery.json`，按发布页核对各文件摘要。安装器须来自同一发行。当前仓库须能解析本地 `refs/tags/v2.2.8`，只下载源码 ZIP 无法复建同一提交。
+[一键脚本](../tools/invoke-runtime-soak.ps1)默认只预检，不安装或卸载软件。先核对官方发行标签、提交与下载摘要，再通过 `-Tag` 指定该标签。仓库须有对应的本地标签和 Git 对象。安装器、`verification.json` 和同级的 `fresh-install/evidence/recovery.json` 须来自该次候选。脚本检查指定标签的源码版本、契约及三个角色，验收报告不能自行指定要执行的提交。
 
 在仓库根目录使用 64 位 PowerShell 7、Git 和 Python 3。先将示例路径换为本机路径。每次使用**尚不存在且位于安装目录之外**的结果目录，失败时也保留该目录。
 
 ```powershell
 $inputs = @{
+    Tag          = 'v2.2.9'
     Runtime      = 'C:/review/installed'
-    Installer    = 'C:/review/Loom-2.2.8-windows-x64-setup.exe'
+    Installer    = 'C:/review/Loom-2.2.9-windows-x64-setup.exe'
     Verification = 'C:/review/candidate/verification.json'
 }
 ./tools/invoke-runtime-soak.ps1 @inputs -Output C:/review/check-01
 ```
+
+示例中的版本须替换为实际受验版本。例如复核 [2.2.8 的原始候选记录](workbench-2.2.8-release.md#正式附件)时使用 `-Tag v2.2.8` 及其安装器。该版正式探针使用 200 毫秒采样时点。2.2.9 统一为 2 秒。两批样本不得拼接。
 
 预检复用[候选规则](../tools/platform-release-verification.ps1)与[恢复回执](../tools/installer-recovery.ps1)。核对标签提交、契约 9、安装器、必测清单、角色锁、包内 DLL 和安装副本。新装回执绑定 `workbench.exe` 和整个 `system` 目录。另记录 9 份本地运行库的摘要，缺一即停。运行结束后再核对隔离副本。运行库前后相同只能说明本轮文件一致，其发行来源仍须由安装器及安装记录确认。
 
@@ -73,7 +76,7 @@ python tools/runtime_soak.py C:/review/stress-01/evidence --stress
 
 ## 同源候选的手动入口
 
-以下步骤用于构建提交与候选报告完全相同的工作树。补验已发布的 2.2.8 优先使用上方一键入口。
+以下步骤用于构建提交与候选报告完全相同的工作树。已正式发布的版本优先使用上方一键入口。
 
 1. 在隔离 Windows x64 实机使用普通测试账号和交互式桌面，禁用睡眠、自动重启和计划升级。预留 25 小时以上连续运行时间和充足磁盘空间。使用 PowerShell 7、Python 3、Qt 5.15.2 和配套的 Release MSVC x64 环境。不要共享生产工作区。
 2. 完成 [M3-06 四仓联装](independent-host.md#验收入口)，锁定同一修订生成的安装器、`verification.json`、三个角色及安装目录。安装器验证须通过 `Assert-PlatformReleaseVerification`。人工核对候选来源、探针构建日志和实际安装目录，保留完整候选及构建提交。变更二进制、包、契约或机器后另开新目录。

@@ -41,16 +41,21 @@ $null = New-Item -ItemType Directory -Path $tmp
 try {
     $repo = "$tmp/source"
     Invoke-ReleaseCommand git @('init', '-q', $repo)
+    $null = New-Item -ItemType Directory -Path "$repo/app/plugin_workbench"
+    Copy-Item -LiteralPath "$root/app/plugin_workbench/bundles" -Destination "$repo/app/plugin_workbench" -Recurse
+    Set-Content -LiteralPath "$repo/CMakeLists.txt" -Value @(
+        'project(PluginRuntime VERSION 2.2.9 LANGUAGES C CXX)', 'set(PLUGIN_RUNTIME_BUNDLE_CONTRACT 9)')
+    Invoke-ReleaseCommand git @('-C', $repo, 'add', 'CMakeLists.txt', 'app/plugin_workbench/bundles/default-plugins.json')
     Invoke-ReleaseCommand git @('-C', $repo, '-c', 'user.name=fixture', '-c', 'user.email=test@example.invalid',
-        'commit', '-q', '--no-gpg-sign', '--allow-empty', '-m', 'fixture')
-    Invoke-ReleaseCommand git @('-C', $repo, 'tag', 'v2.2.8')
+        'commit', '-q', '--no-gpg-sign', '-m', 'fixture')
+    Invoke-ReleaseCommand git @('-C', $repo, 'tag', 'v2.2.9')
+    Invoke-ReleaseCommand git @('-C', $repo, 'tag', 'v2.2.10')
     $commit = Invoke-ReleaseCommand git @('-C', $repo, 'rev-parse', 'HEAD')
     $entry = "$repo/tools/invoke-runtime-soak.ps1"
     $runtime = "$tmp/installed"
     $recovery = "$tmp/fresh-install/evidence/recovery.json"
-    $params = @{ Runtime = $runtime; Installer = "$tmp/installer.exe"; Verification = "$tmp/verification.json" }
-    $null = New-Item -ItemType Directory -Path "$repo/tools","$repo/app/plugin_workbench","$runtime/system/packages",(Split-Path $recovery)
-    Copy-Item -LiteralPath "$root/app/plugin_workbench/bundles" -Destination "$repo/app/plugin_workbench" -Recurse
+    $params = @{ Tag = 'v2.2.9'; Runtime = $runtime; Installer = "$tmp/installer.exe"; Verification = "$tmp/verification.json" }
+    $null = New-Item -ItemType Directory -Path "$repo/tools","$runtime/system/packages",(Split-Path $recovery)
     foreach ($name in 'invoke-runtime-soak.ps1','installer-recovery.ps1','platform-release-verification.ps1',
                       'private-upgrade-installer.ps1','runtime_soak.py','runtime_baseline.py') {
         Copy-Item -LiteralPath "$root/tools/$name" -Destination "$repo/tools"
@@ -78,9 +83,9 @@ try {
     }
     $fresh | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $recovery
     $report = @{
-        formatVersion = 3; tag = 'v2.2.8'; commit = $commit; workbenchContract = '9'
+        formatVersion = 3; tag = $params.Tag; commit = $commit; workbenchContract = '9'
         installer = @{ sha256 = $fresh.installerSha256; size = (Get-Item -LiteralPath $params.Installer).Length }
-        installationMode = 'managed-upgrade'; previousInstaller = @{ tag='v2.2.7'; size=1; sha256='3'*64 }
+        installationMode = 'managed-upgrade'; previousInstaller = @{ tag='v2.2.8'; size=1; sha256='3'*64 }
         installerSmoke = 'passed'; logQuerySha256 = '4'*64; pluginLock = @{ formatVersion = 2; bundles = $bundles }
         recovery = @{ fresh = Get-RecoveryDigest $recovery; upgrade = '5'*64 }
         tests = @($platformReleaseRequiredTests | ForEach-Object { @{ name = $_; status = 'passed' } })
@@ -88,14 +93,23 @@ try {
     $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $params.Verification
     $null = & $entry @params -Output "$tmp/success"
     $summary = Get-Content -Raw -LiteralPath "$tmp/success/summary.json" | ConvertFrom-Json
-    if ($summary.mode -cne 'preflight' -or $summary.status -cne 'passed' -or $summary.commit -cne $commit -or
+    if ($summary.tag -cne $params.Tag -or $summary.mode -cne 'preflight' -or $summary.status -cne 'passed' -or $summary.commit -cne $commit -or
         $summary.files.workbench -cne $fresh.candidate.host -or $summary.files.($item.moduleId) -cne (Get-RecoveryDigest $dll) -or
         (Test-Path -LiteralPath "$tmp/success/evidence")) { throw 'Unexpected preflight result.' }
     Assert-SoakRejected 'success' 'new output directory'
-    $report.tag = 'v2.2.0'
+    $params.Tag = 'v2.2.9^{}'
+    Assert-SoakRejected 'ref-expression' 'stable workbench release tag'
+    $params.Tag = 'v2.2.10'
+    Assert-SoakRejected 'mismatched-tag' 'source version or contract mismatch'
+    $params.Tag = 'v2.2.9'
+    $report.commit = '0' * $commit.Length
+    $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $params.Verification
+    Assert-SoakRejected 'wrong-commit' 'verification report does not identify'
+    $report.commit = $commit
+    $report.tag = 'v2.2.8'
     $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $params.Verification
     Assert-SoakRejected 'old-tag' 'verification report does not identify'
-    $report.tag = 'v2.2.8'
+    $report.tag = $params.Tag
     $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $params.Verification
     try {
         $null = & $entry @params -Output "$tmp/mixed" -Stress -Collect
