@@ -1,6 +1,6 @@
 # 同一工作台进程的长稳采集与复核
 
-[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。[2.2.8 采集与异常跟踪](runtime-soak-plan.md)按阶段记录。冒烟、五小时强化、分组诊断和 Linux 压力测试均单独留证，正式计量为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)须分别留存一整轮记录。
+[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。[2.2.9 实机复测](runtime-soak-plan.md#229-实机记录)与 [2.2.8 采集和诊断](runtime-soak-plan.md#228-实机记录)分批记录。冒烟、五小时强化、分组诊断和 Linux 压力测试均单独留证，正式计量为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)须分别留存一整轮记录。
 
 [本轮分项记录](runtime-progress.md#m3-07-补充验证)包括 Windows 强化、发行版入口演练、源码联装和 Linux Core 压力测试。
 

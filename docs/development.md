@@ -93,11 +93,11 @@ Loom 的正式发行清单以 `application/vnd.plugin-runtime.platform-release+j
 
 ### 发布候选验收与草稿交接
 
-[2.2.8](workbench-2.2.8-release.md) 和 [2.2.7](workbench-2.2.7-release.md) 的桌面与管理器使用 [Workbench SDK 2.2.7](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.7)。运行日志继续使用 2.2.0 版工具包。私有升级演练勾选 `source-upgrade` 与 `released-role-sdk`，按[复验入口](plugin-management-validation.md#复验入口)固定三仓提交。
+[2.2.9](workbench-2.2.9-release.md)、[2.2.8](workbench-2.2.8-release.md) 和 [2.2.7](workbench-2.2.7-release.md) 的桌面与管理器使用 [Workbench SDK 2.2.7](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.7)。运行日志继续使用 2.2.0 版工具包。选择这三仓提交做源码联装时，一并勾选 `source-upgrade` 与 `released-role-sdk`，按[复验入口](plugin-management-validation.md#复验入口)固定三仓提交。
 
 [2.2.6](workbench-2.2.6-release.md)、[2.2.5](workbench-2.2.5-release.md)、[2.2.4](workbench-2.2.4-release.md)、[2.2.2](workbench-2.2.2-release.md) 和[2.2.1](workbench-2.2.1-release.md)选用的预装角色包均由 Workbench SDK 2.2.0 构建。复现这些角色或 AI Contracts 3.2.0 时，按对应仓库要求使用 [2.2.0 开发包](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。安装时的契约检查和编译时的精确版本约束分别生效。
 
-发布前用精确的三仓提交手动运行 `Workbench SDK artifact`。这条路径额外构建真实 Qt 镜像，检查同镜像 1,000 次启停和 64 个驻留槽的边界。装配测试在同一宿主、会话和后台实例上连续完成 100 轮日志交接、管理器退出与桌面恢复。反复启动 100 个独立进程无法验证跨轮次的资源释放。
+正式开发包单独运行工作流，留空插件提交。发布工作台前，在同一提交另用三仓的精确版本运行 `Workbench SDK artifact`。仅当三个工程都能用当前工作台 SDK 编译时，才直接传入提交而不选上述两个演练选项。该联装路径额外构建真实 Qt 镜像，检查同镜像 1,000 次启停和 64 个驻留槽的边界。装配测试在同一宿主、会话和后台实例上连续完成 100 轮日志交接、管理器退出与桌面恢复。反复启动 100 个独立进程无法验证跨轮次的资源释放。
 
 本机能创建草稿但无法上传二进制附件时，可以在发布仓的 `main` 手动调用 `Stage release assets`。先按上面的发布规程校验候选并创建指向完整提交的草稿，再输入对应的 Actions 制品 ID 和草稿 ID。交接只接受当前主线手动构建成功的 SDK、插件包或已验证安装候选。校验制品摘要后仅补传缺失的正式附件，已有内容不一致时停止。GitHub 上传接口要求声明附件字节数。交接直接发送已核验的字节，避免从标准输入分块转发时丢失长度。
 

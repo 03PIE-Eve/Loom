@@ -179,3 +179,23 @@ Get-Content "$out/result.json"
 | 解压重跑 `result.json` | `b241da5ff64474bda9bcc66b3ccc06834ef882d9c7e1f4506649d9b9e024acfc` |
 
 两次 11 步结果一致。导出器撤回和恢复保留草稿。错误主版本时等待，正确依赖到达后第 1 代读到 32°F。撤回后再次等待，恢复后同一实例第 2 代读到 68°F。旧引用在等待和恢复后均被拒绝，退出静止、零错误。最后一项静态 CRT 配置按预期退出 1，其余十项均为 0。复验包附空白回执，保留独立开发者本人填写的首轮命令、工具版本、失败与修正、结论和日期。
+
+## 2.2.9 外部复现材料
+
+本批继续使用[公开工程](https://github.com/03PIE-Eve/Loom/tree/ee5e3d2313ef424203dadc34c8ee28273fa60b6a389dbb8285be1507ff7b6c5e/tests/sdk/standalone-review)。`CMakeLists.txt` 与 `dependency.cpp` 沿用[上次复验](#外部复现材料)，`accept.ps1` 只更新 SDK 版本及 ZIP 摘要。按[消费指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)准备 MSVC x64 开发环境，将[正式 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.9)与 `review` 目录放在一起。运行前先检查脚本并核对下表摘要。保留首次结果，复跑使用新目录。
+
+```powershell
+$out = Join-Path $PWD ("evidence-" + [guid]::NewGuid().ToString('N'))
+pwsh -NoProfile -File .\review\accept.ps1 -SdkZip .\Workbench-SDK-2.2.9-windows-x64.zip -Evidence $out
+```
+
+| 输入或回执 | SHA-256 |
+| --- | --- |
+| `Workbench-SDK-2.2.9-windows-x64.zip` | `e6710d2489b3aa57c523342195f720251e15d08c99993898368847f607126ac5` |
+| `accept.ps1` | `7069528d70f1cbc65c56772d0e96cf60fca68d239e6b4a24232aaa501d720fc4` |
+| `plugin_runtime_core.dll` | `e3b9c44832ce2bbb25fe4b63f8bf7e29a831b4eb2e89a909763a9100463b9cbb` |
+| 本机复验包 `Loom-REV-02-SDK-2.2.9.zip` | `c40331b870ad8a013645462ac3a7be4d1b58de10e6acc127e1b2d08044f1e8c4` |
+| 首轮 `result.json` | `81b8e8554141c06dbff7d7e21c1980dc2aa2a155aa96c3255f0e115b08571ad7` |
+| 解压重跑 `result.json` | `90087c10e693f91ce60a026bfa6a07eb3e76cd619f053068d259e58b6b981fdf` |
+
+两个独立目录各执行 11 步。前十项退出 0，末项按预期拒绝静态 CRT。两个示例和外部工程使用同一份 Core。撤回与恢复保留草稿，失效输出被拒绝，退出错误为零。另复跑就绪与调用策略示例，分别验证重复通知不派发任务和七种无效选项均在激活前被拒绝。两次技术检查由同一环境完成。[REV-02](runtime-signoff.md#三项人员复核) 仍须未参与实现的开发者独立复现，记录本人首轮操作和结论。

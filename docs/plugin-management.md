@@ -6,7 +6,7 @@
 
 ## 当前交付
 
-[Loom 2.2.8](workbench-2.2.8-release.md) 随附工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。保留 [2.2.6 的下载重试和标题栏进度尺寸](workbench-2.2.6-release.md)以及 [Materials 0.6.0 的空闲换版能力](materials-hot-update.md)。
+[Loom 2.2.9](workbench-2.2.9-release.md) 随附工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。保留 [2.2.6 的下载重试和标题栏进度尺寸](workbench-2.2.6-release.md)以及 [Materials 0.6.0 的空闲换版能力](materials-hot-update.md)。
 
 第一次打开旧工作区时，原插件与启用意图保留。**整理文件夹不改变安装归属**。旧记录缺少可信联装凭据时，请从单个应用管理。管理器在提交前预告实际生效方式，同一进程保留设置卸载后再安装另一版本时，目标完整就不再误报缺包。
 
@@ -85,7 +85,7 @@
 
 ## 私有升级演练
 
-2.2.8 的三个预装角色都使用工作台契约 9。运行日志继续以固定的 2.2.0 SDK 构建，管理器与桌面使用与 2.2.7 工作台相同的 2.2.7 SDK。按角色核对源提交、SDK 摘要、公开头、契约和工具链。演练记录只供验收。正式候选使用发布后重新下载的三个不可变角色归档。
+2.2.9 的三个预装角色都使用工作台契约 9。运行日志继续以固定的 2.2.0 SDK 构建，管理器与桌面使用与 2.2.7 工作台相同的 2.2.7 SDK。按角色核对源提交、SDK 摘要、公开头、契约和工具链。演练记录只供验收。正式候选使用发布后重新下载的三个不可变角色归档。
 
 手动选择 [Workbench SDK artifact](../.github/workflows/sdk-artifact.yml) 的 `source-upgrade` 和 `released-role-sdk`，填入三份完整提交。单包与迁移仅选 `single-extension` 并填入管理器与桌面提交。两组独立运行，不选择压力和模型输入。
 
