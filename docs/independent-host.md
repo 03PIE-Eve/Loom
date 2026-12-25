@@ -13,7 +13,7 @@
 | Workbench | Qt 事件循环、角色装配、退出屏障、换版提交顺序 | 托盘、最小诊断窗口及角色控制。关闭桌面保留会话 |
 | 独立插件 | 桌面视图、扩展发现与审阅、日志归档、业务数据与任务 | 绑定当前代的服务与回执。原来的入口在实例退役后失效 |
 
-Loom 2.2.8 与三个配套角色使用 [PluginRuntime SDK 1.0.0](sdk-consumer.md) 和工作台契约 9。工作台提供 WorkbenchHost 2.2.8，管理器和桌面使用 Workbench SDK 2.2.7 构建，运行日志沿用 2.2.0 版工具包。WorkbenchHost 是随产品配套的私有装配接口。原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
+Loom 2.2.9 与三个配套角色使用 [PluginRuntime SDK 1.0.0](sdk-consumer.md) 和工作台契约 9。工作台提供 WorkbenchHost 2.2.9，管理器和桌面使用 Workbench SDK 2.2.7 构建，运行日志沿用 2.2.0 版工具包。WorkbenchHost 是随产品配套的私有装配接口。原生包须使用匹配的共享 Core、动态 CRT、Qt 5.15.2 及 MSVC x64 工具链重建。语言资源沿用独立格式。宿主控制入口保持在可信装配层，普通插件没有目录写入权或直接装载候选的接口。
 
 宿主在目录恢复前取得工作区保护，直到会话与内核关闭才释放。扩展管理器停止或重挂期间，其他进程仍不能将本工作区当作离线配置清理。默认桌面首次启动需通过安装完整性和可见性检查。成功启动后可将桌面、日志和管理器全部停用，从托盘或无托盘恢复窗口重新装配。
 
@@ -89,6 +89,10 @@ foreach ($plugin in $plugins) {
 4. 卸载增强包后提交导出。核对导出文件、最新草稿、文档实例 ID 和 epoch。第二个进程复核文档、B 和已移除的增强包。
 
 下载四仓联调的 source-integration-evidence，先核对 sources.json 中的四仓提交，再查看 platform.xml 里的 host.live_update。platform.install_journal 单独模拟进程中断。platform.desktop_lifecycle 在同一宿主上检查 100 轮桌面、管理器和日志退出与重挂。
+
+## 2.2.9 发行验收
+
+[Loom 2.2.9](workbench-2.2.9-release.md) 与开发包来自同一提交，保留三个预装角色。Windows 安装器通过 27 项必测，包括从 2.2.8 升级、损坏修复和回退。[实机长稳](runtime-soak-plan.md#229-实机记录)按新批次独立记录。
 
 ## 2.2.8 发行验收
 

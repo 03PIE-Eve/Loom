@@ -8,7 +8,7 @@
 
 下一次有兼容正式版本时，由各自维护仓分别执行。直接订阅和真实消费者都要验证。无后继发行时保持待验，沿用[三服务主线证据](idle-service-updates.md#主线验收)和[资料工具复验](materials-hot-update.md#在-loom-228-上复验)，无需为此单独发版。
 
-2026-12-22 09:07 UTC 从四仓正式发行入口核对版本。[Materials](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/latest)、[Tool Files](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/latest)、[Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/latest) 和 [Platform](https://github.com/03PIE-Eve/Loom-Platform/releases/latest) 仍是下列基线。Platform 的发行未锁定为不可变，复验 Observability 需重新核对 `loom_platform_observability.pluginpkg` 的 SHA-256 `cae37df5a24159cc2d763c78a871ecafb5207f67f2e98f8471cd3cd019222446`。
+2026-12-25 从四仓正式发行入口核对版本。[Materials](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/latest)、[Tool Files](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/latest)、[Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/latest) 和 [Platform](https://github.com/03PIE-Eve/Loom-Platform/releases/latest) 仍是下列基线。Platform 的发行未锁定为不可变，本次已重新下载核对，复验时仍须确认 `loom_platform_observability.pluginpkg` 的 SHA-256 `cae37df5a24159cc2d763c78a871ecafb5207f67f2e98f8471cd3cd019222446`。
 
 - [ ] **HOT-01　Materials 0.6.0。** 对照直接订阅和 Harness。新一轮重新取工具说明和授权，旧审批失效。撤回工具后不能凭旧快照读资料。
 - [ ] **HOT-02　Tool Files 0.10.1。** 等待文件调用与面板清理结束，核对六个端口一起切换。面板、工具和下游重新绑定，重新授权后读取样例，旧句柄与旧引用不可用。

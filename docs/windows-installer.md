@@ -1,10 +1,18 @@
 # Windows 安装包
 
-下载 [Loom 2.2.8 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.8/Loom-2.2.8-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.8/Loom-2.2.8-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
+下载 [Loom 2.2.9 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.9/Loom-2.2.9-windows-x64-setup.exe)和 [SHA-256 校验文件](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.9/Loom-2.2.9-windows-x64-setup.exe.sha256)。本版安装器未做 Authenticode 签名。在下载目录打开 PowerShell，运行以下命令，确认结果与校验文件一致后再安装。
 
 ```powershell
-Get-FileHash .\Loom-2.2.8-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Loom-2.2.9-windows-x64-setup.exe -Algorithm SHA256
 ```
+
+## 从 2.2.8 升级
+
+1. 备份工作区、设置和插件数据，保留 [2.2.8 安装器](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.8)。从托盘完全退出 Loom。
+2. 核对下载文件的 SHA-256，运行 2.2.9 安装器，选择原安装目录。检查 **帮助 → 关于 Loom** 中的版本，重开工作区并核对扩展及数据。桌面 2.2.9、扩展管理器 2.2.2 和运行日志 2.2.0 沿用原包。
+3. 修复预装包时重跑 2.2.9 安装器。若要回退，另存新增数据，选择保留配置卸载，再安装 2.2.8 并恢复配套备份。安装器会阻止直接覆盖降级。
+
+[2.2.9 安装、升级和回退验收](workbench-2.2.9-release.md#同批验证) · [安装后手验](workbench-2.2.9-release.md#安装后手验)
 
 ## 从 2.2.7 升级
 

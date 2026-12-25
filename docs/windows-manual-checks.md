@@ -1,6 +1,6 @@
 # WIN · Windows 实机体验专项
 
-[专项顺序](roadmap.md#后续专项) · [发行手验](workbench-2.2.8-release.md#安装后手验) · [交互清单](start-page-v83-conversation.md#联装和交互复核) · [图形门槛](start-page-v83-rendering.md#流畅度与剩余验收)
+[专项顺序](roadmap.md#后续专项) · [发行手验](workbench-2.2.9-release.md#安装后手验) · [交互清单](start-page-v83-conversation.md#联装和交互复核) · [图形门槛](start-page-v83-rendering.md#流畅度与剩余验收)
 
 **2026-12-22 已完成 5/6。** 安装与管理、会话交互、真实下载与默认渲染通过。WIN-06 仍缺少实体跨屏记录。安装器测试采用发行作业的独立 Windows 临时普通账户，本机测试使用随机档案和合成数据。输入由 Qt 事件驱动。各项的范围、失败样本与限制见[复验记录](#228-复验记录)。
 
