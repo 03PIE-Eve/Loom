@@ -2,7 +2,9 @@
 
 <#
 .SYNOPSIS
-默认只核对已安装的 Loom 2.2.8 和发行凭据。显式选定演练、强化或正式采集才构建、启动探针。
+默认只核对指定发行标签的安装副本与验收凭据。显式选定演练、强化或正式采集才构建并启动探针。
+.PARAMETER Tag
+已核实的工作台正式发行标签，如 v2.2.9。须与本地标签提交、源码版本及验收报告一致。
 .PARAMETER Runtime
 本机隔离安装根目录，须含 workbench.exe 和完整 system 目录。
 .PARAMETER Installer
@@ -22,6 +24,7 @@
 #>
 [CmdletBinding(DefaultParameterSetName='Preflight', PositionalBinding=$false)]
 param(
+    [Parameter(Mandatory)][ValidateLength(6, 65)][string]$Tag,
     [Parameter(Mandatory)][string]$Runtime,
     [Parameter(Mandatory)][string]$Installer,
     [Parameter(Mandatory)][string]$Verification,
@@ -49,13 +52,24 @@ $summaryPath = Join-Path $destination 'summary.json'
 $mode = if ($Collect) { 'formal' } elseif ($Stress) { 'stress' } elseif ($Rehearse) { 'smoke' } else { 'preflight' }
 $summary = [ordered]@{
     mode = $mode; stage = 'preflight'; status = 'running'; startedUtc = [DateTimeOffset]::UtcNow
-    tag = 'v2.2.8'; contract = '9'; powershell = $PSVersionTable.PSVersion.ToString()
+    tag = $Tag; contract = '9'; powershell = $PSVersionTable.PSVersion.ToString()
 }
 try {
+    # 只用显式选定的发行标签解析受验提交，报告中的字符串不能选择要执行的源码。
+    if ($Tag -cnotmatch "\Av$platformVersionPattern\z") { throw 'Expected a stable workbench release tag.' }
     $summary.commit = Invoke-ReleaseCommand git @('-C', $root, 'rev-parse', '--verify', "refs/tags/$($summary.tag)^{commit}")
+    $source = Invoke-ReleaseCommand git @('-C', $root, 'show', "$($summary.commit):CMakeLists.txt")
+    $version = @($source | Select-String -CaseSensitive '^project\(PluginRuntime VERSION ([0-9.]+) ')
+    $contract = @($source | Select-String -CaseSensitive '^set\(PLUGIN_RUNTIME_BUNDLE_CONTRACT ([0-9]+)\)$')
+    if ($version.Count -ne 1 -or $version[0].Matches[0].Groups[1].Value -cne $Tag.Substring(1) -or
+        $contract.Count -ne 1 -or $contract[0].Matches[0].Groups[1].Value -cne $summary.contract) {
+        throw 'Release source version or contract mismatch.'
+    }
     $summary.reviewer = Get-RecoveryDigest "$PSScriptRoot/runtime_soak.py"
     $summary.python = Invoke-ReleaseCommand python @('--version')
-    $defaults = (Get-Content -LiteralPath "$root/app/plugin_workbench/bundles/default-plugins.json" -Raw | ConvertFrom-Json).plugins
+    $defaults = ((Invoke-ReleaseCommand git @('-C', $root, 'show',
+        "$($summary.commit):app/plugin_workbench/bundles/default-plugins.json")) -join [Environment]::NewLine |
+        ConvertFrom-Json).plugins
     $files = [ordered]@{ installer = Get-RecoveryDigest $Installer; verification = Get-RecoveryDigest $Verification }
     $null = Assert-PlatformReleaseVerification $Verification $summary.tag $summary.commit $summary.contract `
         (Get-Item -LiteralPath $Installer).Length $files.installer $defaults
@@ -126,7 +140,7 @@ try {
                 $options.Smoke = $true
                 $review += '--smoke'
             }
-            # 发行采集器在写完退出回执后还会做一次旧版复核。保留其失败，同时生成完整诊断。
+            # 采集器完成退出确认后会自行复核。保留其失败，并用当前工具生成完整诊断。
             $collectorError = $null
             try {
                 & "$checkout/tools/start-runtime-soak.ps1" @options | Out-File -LiteralPath "$destination/collector.log"
