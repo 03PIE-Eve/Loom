@@ -2,7 +2,7 @@
 
 [全局进度](#全局进度) · [后续专项与执行顺序](#后续专项) · [从新环境继续](#从新环境继续)
 
-**2026-12-26 更新。** [Loom 2.2.9](workbench-2.2.9-release.md) 已发布。安装器包含工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。[升级与回退](windows-installer.md#从-228-升级)。使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[服务集 0.2.1](idle-service-updates.md) 单独发布，只有追踪服务变更。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。[2.2.8 本机模型与业务联装](ai9-2.2.8-results.md)通过。[2.2.9 两轮五小时强化](runtime-soak-plan.md#229-第二轮强化)均未通过，正在定位内存变化，独立复现和双签见[补测项](runtime-release-review.md#发布后补测与复核)。[P3 Swarm](#p3-swarm-科研基础设施) 研究暂缓。
+**2026-12-26 更新。** [Loom 2.2.9](workbench-2.2.9-release.md) 已发布。安装器包含工作区扩展管理器 2.2.2、Ela 桌面 2.2.9 和运行日志 2.2.0。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 单独安装。[升级与回退](windows-installer.md#从-228-升级)。使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[服务集 0.2.1](idle-service-updates.md) 单独发布，只有追踪服务变更。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。[2.2.8 本机模型与业务联装](ai9-2.2.8-results.md)通过。[2.2.9 两轮五小时强化](runtime-soak-plan.md#229-第二轮强化)均未通过。[同源对照](runtime-soak-plan.md#229-分钟间隔堆对照)已复核，2.2.10 将在工作台和探针共同[申请分段堆](adr/0017-workbench-heap.md)。独立复现和双签见[补测项](runtime-release-review.md#发布后补测与复核)。[P3 Swarm](#p3-swarm-科研基础设施) 研究暂缓。
 
 **v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 并重启。[同一会话重挂时保留草稿](ai9-2.2.8-results.md#ui-0144-增量复验)。图形上下文不可用时回退到 CPU。
 
@@ -34,12 +34,12 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## 后续专项
 
-本轮 **5 个专项，已完成 22/33，剩 11 项**。2.2.8 的 [SOAK-02、03](runtime-soak-plan.md#隔离桌面复跑) 曾通过，总数为 24/33。2.2.9 的[首轮](runtime-soak-plan.md#229-强化结果)和[第二轮强化](runtime-soak-plan.md#229-第二轮强化)均出现四窗私有内存中位数连续上升，两项重新打开。[逐角色退出](runtime-soak-plan.md#229-逐角色退出)和[五组分钟对照](runtime-soak-plan.md#229-第二批分钟对照)已复核。诊断发现部分增长可以回收，仍需定位并验证修正。人员复核、实体跨屏和正式版本换版按各自条件推进。
+本轮 **5 个专项，已完成 22/33，剩 11 项**。2.2.8 的 [SOAK-02、03](runtime-soak-plan.md#隔离桌面复跑) 曾通过，总数为 24/33。2.2.9 的[首轮](runtime-soak-plan.md#229-强化结果)和[第二轮强化](runtime-soak-plan.md#229-第二轮强化)均出现四窗私有内存中位数连续上升，两项重新打开。[逐角色退出](runtime-soak-plan.md#229-逐角色退出)和[五组分钟对照](runtime-soak-plan.md#229-第二批分钟对照)已复核。[原间隔堆对照](runtime-soak-plan.md#229-分钟间隔堆对照)中，默认组复现增长，分段堆组通过诊断。等 2.2.10 同源发行包完成强化后再判定。人员复核、实体跨屏和正式版本换版按各自条件推进。
 
 | 专项 | 完成 | 已有结果 | 下一步 |
 | --- | ---: | --- | --- |
 | [AI9 · 模型与业务](ai-contract9-validation.md) | 5/5 | 2.2.8、九个正式 AI 包与本机 vLLM 的[十二组复验](ai9-2.2.8-results.md)通过，UI 0.14.4 另做增量复验 | 受验制品改变时重锁输入，复跑相关组合 |
-| [SOAK · Windows 长稳](runtime-soak-plan.md) | 1/5 | 2.2.9 两轮强化各 301 份记录、30 份导出和退出相符。私有内存首末窗分别净增 3.61 和 4.73 MiB，均触发趋势判据 | 定位内存增长，修正后重跑预检、演练和五小时强化，再另启 25 小时正式采集与复核 |
+| [SOAK · Windows 长稳](runtime-soak-plan.md) | 1/5 | 2.2.9 两轮强化各 301 份记录、30 份导出和退出相符。私有内存首末窗分别净增 3.61 和 4.73 MiB，均触发趋势判据 | 2.2.10 以相同的[进程堆策略](adr/0017-workbench-heap.md)重跑预检、演练和五小时强化，再另启 25 小时正式采集与复核 |
 | [REV · 消费者与签核](runtime-signoff.md) | 1/3 | REV-01 [三项维护职责复核](runtime-consumer-review.md#维护者复核结论)通过，[外部工程](runtime-consumer-review.md#229-外部复现材料)两次自动运行通过，[私有四仓报告](runtime-release-review.md#workbench-sdk-229)已复算 | REV-02 未参与实现者独立复现，REV-03 其余 26 项必做任务通过后双签 |
 | [WIN · Windows 体验](windows-manual-checks.md) | 5/6 | WIN-01 至 05 通过，含 23 个跨进程步骤、真实下载和默认图形渲染 | WIN-06 补 100%、150%、200% 实体跨屏、输入定位和资源释放 |
 | [HOT · 插件换版](plugin-update-plan.md) | 10/14 | HOT-05 至 14 逐仓核对，4 个原 DLL 重建、6 个重启生效。另有 4 个包通过隔离换版 | HOT-01 至 04 等待 Materials、Tool Files、Compaction 和 Observability 各自下一次兼容正式版 |
