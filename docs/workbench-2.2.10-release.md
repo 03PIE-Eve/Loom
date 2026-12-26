@@ -2,7 +2,7 @@
 
 2026-12-26 · Windows x64 · 工作台契约 9 · PluginRuntime SDK 1.0.0 · [总计划](roadmap.md) · [升级与回退](windows-installer.md#从-229-升级)
 
-[完整安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe) · [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe.sha256) · [开发包](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.10/Workbench-SDK-2.2.10-windows-x64.zip) · [简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4)
+[完整安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe) · [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe.sha256) · [开发包](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.10/Workbench-SDK-2.2.10-windows-x64.zip) · [简体中文配套版本](#独立桌面与语言包)
 
 ## 这次升级的范围
 
@@ -63,6 +63,32 @@
 2. `platform.export-late` 首轮未在抽屉看到 50% 进度。两版 UI 各用两种临时目录单独复测，四次都通过。整组复跑确认 Session 和抽屉均收到 50%，导出只提交一次。初次失败原因未定，保留原始失败记录和原断言。
 
 本地复核包 `Loom-2.2.10-UI-0.14.5-review.zip` 的 SHA-256 为 `dbee965f1e769772e2dee47673c87884e255b1f3ec3b89bc73b11aa792aac28c`。含源码测试、首轮和复跑报告、两次升级、八份单项对照、历史库创建观测及校验脚本。
+
+## 独立桌面与语言包
+
+**先核对正在运行的桌面。** 工作台 2.2.10 安装器内置 Ela 2.2.9。此后独立发布的 [Ela 2.2.10](https://github.com/03PIE-Eve/Loom-Desktop-Ela/releases/tag/v2.2.10) 和 [简体中文 1.0.5](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.5) 保持工作台契约 9。工作台原安装器和 SDK 的内容均未变化。
+
+| 实际桌面 | 建议的简体中文包 | 桌面英文消息与匹配译文 | 使用另一版语言包时 |
+| --- | --- | ---: | --- |
+| 内置 Ela 2.2.9 | [简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) | 813/813 | 1.0.5 缺少原布局开关 `extensions.appLayout` |
+| 独立 Ela 2.2.10 | [简体中文 1.0.5](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.5) | 820/820 | 1.0.4 缺少 8 条排列、文件夹和导入等提示 |
+
+匹配组合逐项核对消息键、非空译文及格式参数。缺词时回退到默认消息。语言设置在重开工作台时生效。[显示语言](desktop-settings.md#语言扩展) · [应用排列与文件夹](plugin-management.md#用户入口)
+
+| 发行 | 构建与交接 | 公开插件包 SHA-256 |
+| --- | --- | --- |
+| [Ela 2.2.10](https://github.com/03PIE-Eve/Loom-Desktop-Ela/releases/tag/v2.2.10) | [构建](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/51932193663) · [交接](https://github.com/03PIE-Eve/Loom-Desktop-Ela/actions/runs/51933416313) | `a32cf3eb3301c951a0fa0aa7d5a7e0a260db3b4b458653781e39d3858715ae4e` |
+| [简体中文 1.0.5](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.5) | [构建](https://github.com/03PIE-Eve/Loom-Language-zh-CN/actions/runs/51932223143) · [交接](https://github.com/03PIE-Eve/Loom-Language-zh-CN/actions/runs/51933384627) | `1e3599161e3338abe19081fcb35e6716d6380507102423dcafc311df115ae3ae` |
+
+在隔离测试宿主中直接装配公开安装器的运行库、Ela 2.2.10、简体中文 1.0.5 的桌面词典与 UI 0.14.5。使用回环模拟模型，常规与最小组合、文件绑定、资料、导出、取消导出各执行一次，迟到结果执行三次。共 7 个场景、9 次运行全部通过。四次进程抽样核对了三个运行库、桌面和会话 UI 的模块摘要。未覆盖桌面在线升级流程、逐字语义和实体跨屏。
+
+本地补充包 `Loom-2.2.10-companions-review.zip` 的 SHA-256 为 `85cce34918d3ebce439b37bcedc2af03cca6cef4b78471899bc0c20001e1a2a5`。含发行回执、消息与参数对照、运行日志和下述历史库诊断。
+
+### Windows 历史路径诊断
+
+对照 [Session 0.14.0](https://github.com/03PIE-Eve/Loom-AI-Session/blob/a6e3bb37d6a3ceec74f516366f4b4e3b772ff9fa/src/history/history_store.cpp#L1009-L1024) 的建库参数和 [SDK 文件清理接口](../sdk/include/plugin_runtime/module/qt_local_data_files.hpp)，用 40 组独立临时样本复核上述失败。普通路径下，数据库路径长 252、253、259 个字符时，首次写事务返回 SQLite 14，文件大小为零。260、264、280、320 个字符的样本在打开时就失败。
+
+实验中只为 SQLite 加上 Windows 扩展路径前缀，写入恢复，但 260 个字符及以上的样本中，原 SDK 没有取得清理所需的文件句柄。后续修复须一起验证首次写入、重开、占用保护、归属检查以及受管和自选目录的清理。保留已有历史与配置，勿删除数据库尝试修复。此次诊断没有改变产品行为。
 
 ## 正式附件
 

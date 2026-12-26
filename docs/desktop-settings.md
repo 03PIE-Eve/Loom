@@ -16,7 +16,9 @@
 
 ## 语言扩展
 
-在首页的 **未安装** 里找到 [简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4)，或用添加按钮导入下载的 `.pluginpkg`。确认来源和版本后安装。已安装旧版本时可进入详情更新。选择简体中文后从托盘退出，重开工作台，检查首页设置及“管理组合”里的提示。
+先在扩展详情查看 **Ela 桌面的运行版本**。Loom 2.2.10 安装器内置 Ela 2.2.9，建议配 [简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4)。已单独更新到 [Ela 2.2.10](https://github.com/03PIE-Eve/Loom-Desktop-Ela/releases/tag/v2.2.10) 时建议配 [简体中文 1.0.5](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.5)。[版本对照](workbench-2.2.10-release.md#独立桌面与语言包)列出了两种组合的译文覆盖情况。
+
+在首页 **未安装** 中选择语言包。若在线提供的版本与所需版本不同，可从上方对应发行页下载 `.pluginpkg`，在工作台中导入并核对来源与版本。启用简体中文后从托盘退出，再开工作台，检查首页设置和“管理组合”里的提示。
 
 语言包通过用户扩展目录安装。显示语言在下一次工作台启动时加载。缺少扩展、扩展无法读取或缺少译文时使用所属组件的默认消息。 [Ela 桌面](https://github.com/03PIE-Eve/Loom-Desktop-Ela)
 
