@@ -1,6 +1,6 @@
 # 「开始」页与会话抽屉
 
-[v83 概览与会话](start-page-v83-conversation.md)推荐使用 [Loom 2.2.8](workbench-2.2.8-release.md) 和单独分发的 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4)。已加载旧版 UI 时，更新后退出并重开。不同窗口按可用空间调整比例，沿用本页的挂载和撤销规则。
+[v83 概览与会话](start-page-v83-conversation.md)推荐使用 [Loom 2.2.10](workbench-2.2.10-release.md) 和单独分发的 [Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5)。已加载旧版 UI 时，更新后退出并重开。[侧栏和消息列](start-page-v83-conversation.md#会话列与侧栏)按可用空间调整位置和宽度，沿用本页的挂载和撤销规则。
 
 [Ela 桌面](https://github.com/03PIE-Eve/Loom-Desktop-Ela) 拥有「开始」页、品牌动画、插件列表和视图容器。[UI 插件](https://github.com/03PIE-Eve/Loom-AI-UI) 通过 `ui.startPage/v1` 发布会话视图。LLM 只提供模型能力。原独立 AI 页签已移除。
 
