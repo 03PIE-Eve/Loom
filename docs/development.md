@@ -93,7 +93,7 @@ Loom 的正式发行清单以 `application/vnd.plugin-runtime.platform-release+j
 
 ### 发布候选验收与草稿交接
 
-[2.2.9](workbench-2.2.9-release.md)、[2.2.8](workbench-2.2.8-release.md) 和 [2.2.7](workbench-2.2.7-release.md) 的桌面与管理器使用 [Workbench SDK 2.2.7](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.7)。运行日志继续使用 2.2.0 版工具包。选择这三仓提交做源码联装时，一并勾选 `source-upgrade` 与 `released-role-sdk`，按[复验入口](plugin-management-validation.md#复验入口)固定三仓提交。
+[2.2.10](workbench-2.2.10-release.md)、[2.2.9](workbench-2.2.9-release.md)、[2.2.8](workbench-2.2.8-release.md) 和 [2.2.7](workbench-2.2.7-release.md) 的桌面与管理器使用 [Workbench SDK 2.2.7](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.7)。运行日志继续使用 2.2.0 版工具包。选择这三仓提交做源码联装时，一并勾选 `source-upgrade` 与 `released-role-sdk`，按[复验入口](plugin-management-validation.md#复验入口)固定三仓提交。
 
 [2.2.6](workbench-2.2.6-release.md)、[2.2.5](workbench-2.2.5-release.md)、[2.2.4](workbench-2.2.4-release.md)、[2.2.2](workbench-2.2.2-release.md) 和[2.2.1](workbench-2.2.1-release.md)选用的预装角色包均由 Workbench SDK 2.2.0 构建。复现这些角色或 AI Contracts 3.2.0 时，按对应仓库要求使用 [2.2.0 开发包](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。安装时的契约检查和编译时的精确版本约束分别生效。
 

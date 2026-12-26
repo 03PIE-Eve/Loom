@@ -2,7 +2,7 @@
 
 [专项顺序](roadmap.md#后续专项) · [原始断言](plugin-runtime-1.0.md) · [复核清单](runtime-release-review.md#发布后补测与复核) · [进度记录](runtime-progress.md)
 
-**2026-12-25 已通过 50/54 条必做断言，24/27 项必做任务的 A、B 均已通过。** 从 47/54 起，[AI9 两条断言](ai9-2.2.8-results.md)和 [REV-01](runtime-consumer-review.md#维护者复核结论)已通过。SOAK 两条和 REV 两条待验。SDK 已发布，M3-09 仍为 `hold`。下表保留原七条的证据归属。
+**2026-12-26 已通过 50/54 条必做断言，24/27 项必做任务的 A、B 均已通过。** 从 47/54 起，[AI9 两条断言](ai9-2.2.8-results.md)和 [REV-01](runtime-consumer-review.md#维护者复核结论)已通过。SOAK 两条和 REV 两条待验。SDK 已发布，M3-09 仍为 `hold`。下表保留原七条的证据归属。
 
 ## 七条断言的归属
 
@@ -19,8 +19,8 @@
 ## 三项人员复核
 
 - [x] **REV-01　复核三个试点。** 2026-12-23，`03pie` 代表三项维护职责，接受 [Session、Platform 与 Loader 的行为和限制](runtime-consumer-review.md#维护者复核结论)。该结论仅用于 M0-03 A。
-- [ ] **REV-02　干净环境复现。** 交给未参与实现的开发者同批正式 SDK、摘要、[公开教程](sdk-consumer.md#先运行不依赖-qt-的组合示例)和[随包示例](../examples/runtime/)。不提供平台私有源码路径或开发机缓存。保留首次尝试的命令、工具版本、退出码和问题，再记录更正与独立复跑。已备齐[外部复现材料](runtime-consumer-review.md#229-外部复现材料)，两次自动运行均通过。
-- [ ] **REV-03　核验候选并双签。** [2.2.9 发行对账](runtime-release-review.md#229-发行与联装对账)已核对 19 条发行和 41 份附件。按[原签核条件](plugin-runtime-1.0.md#part-17)和[归档审查](runtime-release-review.md#归档审查)复算清单，逐项比对候选锁、包摘要、SDK 支持面、安装、升级、修复和回退记录。确认已完成的 M3-09 B 对本批仍有效。先核对[发布后补测与复核](runtime-release-review.md#发布后补测与复核)中的 M1-09 A 和 M3-07 A、B，再复查全部 26 项前置任务。平台与独立消费者各自留下可追溯结论。
+- [ ] **REV-02　干净环境复现。** 交给未参与实现的开发者同批正式 SDK、摘要、[公开教程](sdk-consumer.md#先运行不依赖-qt-的组合示例)和[随包示例](../examples/runtime/)。不提供平台私有源码路径或开发机缓存。保留首次尝试的命令、工具版本、退出码和问题，再记录更正与独立复跑。已备齐[外部复现材料](runtime-consumer-review.md#2210-外部复现材料)，两次自动运行均通过。
+- [ ] **REV-03　核验候选并双签。** [2.2.10 发行对账](runtime-release-review.md#2210-发行与联装对账)已核对 19 条发行和 41 份附件。按[原签核条件](plugin-runtime-1.0.md#part-17)和[归档审查](runtime-release-review.md#归档审查)复算清单，逐项比对候选锁、包摘要、SDK 支持面、安装、升级、修复和回退记录。确认已完成的 M3-09 B 对本批仍有效。先核对[发布后补测与复核](runtime-release-review.md#发布后补测与复核)中的 M1-09 A 和 M3-07 A、B，再复查全部 26 项前置任务。平台与独立消费者各自留下可追溯结论。
 
 ## 记录与退回
 

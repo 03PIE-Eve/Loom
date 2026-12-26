@@ -2,16 +2,22 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.9 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。随后，[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。[2.2.8 联装复验](ai9-2.2.8-results.md)和[维护者评审](runtime-consumer-review.md#维护者复核结论)均已通过。M3-09 仍为 `hold`。按[发布后补测与复核](#发布后补测与复核)完成独立复现和同批长稳后，再由平台与独立消费者双签。保留首次审查结果、失败样本和复测门槛。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.10 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。[2.2.8 联装复验](ai9-2.2.8-results.md)和[维护者评审](runtime-consumer-review.md#维护者复核结论)均已通过。M3-09 仍为 `hold`。按[发布后补测与复核](#发布后补测与复核)完成独立复现和同批长稳后，再由平台与独立消费者双签。保留首次审查结果、失败样本和复测门槛。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
 | 使用契约 8 插件及服务 | Loom 2.1.0、Workbench SDK 2.1.0、PluginRuntime 0.5.0、契约 8 | 使用原有插件及服务。无需替换安装目录的 DLL。 |
-| 当前 Windows 工作台安装器 | Loom 2.2.8、Workbench SDK 2.2.8、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
+| 当前 Windows 工作台安装器 | Loom 2.2.10、Workbench SDK 2.2.10、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
 
-平台安装器、三个角色、通用服务和可选 AI 套件有独立发布流程。[通用服务集 0.2.1](idle-service-updates.md)已按契约 9 发布。[契约 9 的 AI 套件和能力桥](ai-2.2-release.md)已单独发布。原有 0.1.0 服务包与[契约 8 AI 组合](ai-p2-acceptance.md)配套 2.1.0。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
+平台安装器、三个角色、通用服务和可选 AI 套件有独立发布流程。[通用服务集 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2)已按契约 9 发布。[契约 9 的 AI 套件和能力桥](ai-2.2-release.md)已单独发布。原有 0.1.0 服务包与[契约 8 AI 组合](ai-p2-acceptance.md)配套 2.1.0。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
 
 ## 正式 SDK 制品
+
+### Workbench SDK 2.2.10
+
+[公开 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.10)与[正式工作台](workbench-2.2.10-release.md)对应同一提交。PluginRuntime SDK 1.0.0，工作台契约 9，Native C ABI 1.0。[SDK 检查](https://github.com/03PIE-Eve/Loom/actions/runs/51912423953) 73/73。对比 2.2.9，`include` 下 76 个文件逐字节一致，包括 75 个头文件。另核对 27 个导出目标、3 个 DLL 和随包指南的本版下载入口。
+
+[四仓联装](https://github.com/03PIE-Eve/Loom/actions/runs/51912374032)使用[角色 SDK 锁](../tools/extension-sdks.json)，五份 JUnit 与两份联装报告均复核通过。公开 SDK 和联装 SDK 分别构建，各 178 个文件，其中 155 个相同，差异为 20 个库文件及 3 个 DLL。对照 2.2.9 公开 SDK 与上述两批 2.2.10 文件，Core、Qt、UI 的 15,634、2,816、821 个导出名与序号一致。该检查限于导出表，不替代安装、运行和插件回归。各批独立记录二进制摘要。
 
 ### Workbench SDK 2.2.9
 
@@ -122,6 +128,13 @@ python3 tools/runtime_release.py --sdk "$ZIP" --sha256 "$SHA256" --commit "$LOOM
 
 ## 发布后补测与复核
 
+### 2.2.10 发行与联装对账
+
+2026-12-26 复核 19 条发行、41 份附件，含[本版工作台和 SDK](workbench-2.2.10-release.md#正式附件)、[上一版回退包](workbench-2.2.9-release.md#正式附件)、三个预装角色、八个 AI 插件和能力桥、五个通用服务、语言包及两份契约。17 条发行已锁定为不可变。对 [Platform 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2) 和 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0) 另核对附件摘要。
+
+- 核对 13 份插件清单、8 条校验和、两版工作台发行清单、17 份原生包及其 DLL。14 个可选原生包的[换版分类](plugin-update-plan.md#2210-四包回归)维持 4 个空闲换版、4 个原 DLL 重建、6 个重启。更新源选中 `v2.2.10`，安装器字节数和 SHA-256 与公开下载相同。
+- 归档输入 SHA-256 为 `963bfb3e40ab25e7a01580e0b7b7ec8540e3199d662a151f3236c24f27d2eabd`，复核记录为 `b951620a12e6e11cf4a2661e9b8ec0b0b9a6ea239cea3b8a16a2dc4ebc252f93`。[离线联装](workbench-2.2.10-release.md#离线业务联装)对照 SDK 和安装器各 32 项。短演练见[实机记录](runtime-soak-plan.md#2210-实机记录)，[本机真实模型](ai9-2.2.8-results.md)仍按实际批次计。
+
 ### 2.2.9 发行与联装对账
 
 2026-12-25 复核 19 条发行、41 份附件，包含本批[工作台和 SDK](workbench-2.2.9-release.md#正式附件)、上一正式安装器 2.2.8、三个预装角色、八个 AI 插件和能力桥、五个通用服务、语言包及两份契约发行。17 条发行已锁定为不可变。复用不可变归档时，重新查询发行身份、附件名称、大小及摘要，并重新计算本地文件摘要。重新下载[平台服务 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1)及[平台契约 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0)的附件核对。
@@ -151,9 +164,9 @@ python3 tools/runtime_release.py --sdk "$ZIP" --sha256 "$SHA256" --commit "$LOOM
 
 | 任务 | 责任人 | 下一次签核前所需证据 |
 | --- | --- | --- |
-| M1-09 A | 未参与实现的开发者 | [正式 SDK 外部工程](runtime-consumer-review.md#229-外部复现材料)在 Windows 自动运行通过，仍需开发者从干净安装树按教程复现并记录过程。 |
-| M3-07 A、B | 质量和宿主负责人 | 独立 Windows x64 设备，使用最终候选和三角色[连续计量](runtime-soak.md)。[修复后的五小时复验](runtime-progress.md#修复后的五小时强化)仍触发四个私有内存中位数连续递增的门槛。[后续修复](runtime-progress.md#重挂分配栈与中断样本)当时仅完成短测和部分采样。[2.2.8 强化](runtime-soak-plan.md#隔离桌面复跑)通过，[正式采集](runtime-soak-plan.md#正式长稳)首轮因静止点与资源超限未通过，[2.2.9 两轮强化](runtime-soak-plan.md#229-第二轮强化)均因四窗私有内存中位数递增未通过。预检、演练与强化均不计入正式时长。完整预热后满 24 小时，1,440 份分钟样本、144 轮停启与唯一导出。替换制品或重启须从头复测。旧版 2.1.0 补验独立进行。 |
-| M3-09 A | 发布负责人、平台及独立消费者复核人 | 逐项核对其余 26 项、严重缺陷、跳过项与最终安装器。[正式候选验收记录](workbench-2.2.9-release.md)已包含配套角色、安装、升级、修复与回退。仍须核验完整长稳和独立复核。复核两份签名、不可变制品及实际回退路径。 |
+| M1-09 A | 未参与实现的开发者 | [正式 SDK 外部工程](runtime-consumer-review.md#2210-外部复现材料)在 Windows 自动运行通过，仍需开发者从干净安装树按教程复现并记录过程。 |
+| M3-07 A、B | 质量和宿主负责人 | 独立 Windows x64 设备，使用最终候选和三角色[连续计量](runtime-soak.md)。[修复后的五小时复验](runtime-progress.md#修复后的五小时强化)仍触发四个私有内存中位数连续递增的门槛。[后续修复](runtime-progress.md#重挂分配栈与中断样本)当时仅完成短测和部分采样。[2.2.8 强化](runtime-soak-plan.md#隔离桌面复跑)通过，[正式采集](runtime-soak-plan.md#正式长稳)首轮因静止点与资源超限未通过，[2.2.9 两轮强化](runtime-soak-plan.md#229-第二轮强化)均因四窗私有内存中位数递增未通过。[2.2.10](runtime-soak-plan.md#2210-实机记录)预检和演练通过。强化与正式采集暂缓。预检、演练与强化均不计入正式时长。完整预热后满 24 小时，1,440 份分钟样本、144 轮停启与唯一导出。替换制品或重启须从头复测。旧版 2.1.0 补验独立进行。 |
+| M3-09 A | 发布负责人、平台及独立消费者复核人 | 逐项核对其余 26 项、严重缺陷、跳过项与最终安装器。[正式候选验收记录](workbench-2.2.10-release.md)已包含配套角色、安装、升级、修复与回退。仍须核验完整长稳和独立复核。复核两份签名、不可变制品及实际回退路径。 |
 
 任何必测项失败均保留失败报告、修复提交和复测范围。对于同一输入有多次运行的情况，保留各次结果。源码联装的成功不能取代最终安装候选验证。
 

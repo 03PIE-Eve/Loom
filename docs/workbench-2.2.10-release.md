@@ -1,0 +1,63 @@
+# Loom 2.2.10 发行与验收
+
+2026-12-26 · Windows x64 · 工作台契约 9 · PluginRuntime SDK 1.0.0 · [总计划](roadmap.md) · [升级与回退](windows-installer.md#从-229-升级)
+
+[完整安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe) · [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe.sha256) · [开发包](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.10/Workbench-SDK-2.2.10-windows-x64.zip) · [简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4)
+
+## 这次升级的范围
+
+[工作台和 SDK](https://github.com/03PIE-Eve/Loom/commit/d3bc0758848efe561b7b940d1b16e1e3208f1c1df780207a9d7db99067fe4b4e)来自同一提交。工作台与长稳探针通过同一份[应用清单](../app/plugin_workbench/workbench.manifest)申请 Windows 分段堆，影响同一进程内加载的插件。两个程序均以调用者权限运行，检查工具和更新器保持原设置。详见[分配方式与代价](adr/0017-workbench-heap.md)。
+
+安装器沿用 Ela 桌面 2.2.9、工作区扩展管理器 2.2.2 和运行日志 2.2.0。对比 [2.2.9](workbench-2.2.9-release.md) 的安装副本，`system` 目录仅更新 `startup/CHANGELOG.md`，其余 22 个文件逐一相同。已安装的契约 9 插件可保留。开发包里的[消费指南](sdk-consumer.md)已指向同版下载。
+
+**长稳结论仍待复测。** [2.2.9 两轮强化](runtime-soak-plan.md#229-第二轮强化)均未通过。分段堆在[等间隔诊断](runtime-soak-plan.md#229-分钟间隔堆对照)中通过趋势检查。[本次公开包](runtime-soak-plan.md#2210-实机记录)完成了实机预检和短演练。五小时强化与正式采集按[本轮排期](roadmap.md#后续专项)暂缓，正式计量为零。
+
+## 安装后手验
+
+1. 安装器未做 Authenticode 签名。先核对下方摘要，保存未发送内容，备份工作区、设置和插件数据，保留上一版安装器。从托盘完全退出 Loom 后覆盖安装。
+2. 在 **帮助 → 关于 Loom** 确认工作台版本为 2.2.10，检查原工作区的扩展、启用状态和配置。AI 功能和语言包单独安装。
+3. 修复预装包可重跑同版安装器。如需回退，另存升级后新增的数据，保留配置卸载，再安装 2.2.9 并恢复对应备份。直接覆盖降级会被阻止。
+
+## 同批验证
+
+| 验收 | 结果 |
+| --- | --- |
+| [主线](https://github.com/03PIE-Eve/Loom/actions/runs/51911652522) | GCC 与 MSVC 各 513/513，独立消费 1/1。内存检查 467 项正常结束，46 个故障注入场景与预期一致 |
+| [SDK](https://github.com/03PIE-Eve/Loom/actions/runs/51912423953) | 73/73。复核 75 个头文件、27 个导出目标和 3 个 DLL。对比 2.2.9 的 DLL 导出名与序号，详见 [SDK 复核](runtime-release-review.md#workbench-sdk-2210) |
+| [三角色源码联装](https://github.com/03PIE-Eve/Loom/actions/runs/51912374032) | 桌面 251、管理器 8、日志 11、宿主 28，合计 298/298。Qt 容量 1/1 单列。启动故障、取消恢复及恢复失败各验证 100 次 |
+| [正式安装器候选](https://github.com/03PIE-Eve/Loom/actions/runs/51916665302) | 一次性 Windows 普通账户下 27/27。全新安装流程 6/6，2.2.9 托管升级流程 9/9。覆盖保留数据、拒绝损坏包、修复重开、卸载及回退 |
+| [Linux 回放](https://github.com/03PIE-Eve/Loom/actions/runs/51912273867) 与 Windows 候选 | 两端输入相同，每端 100 组 × 1,000 步，各跑两次，同平台两次轨迹摘要相符 |
+| [已发布插件换版](plugin-update-plan.md#2210-四包回归) | 本机使用公开安装包的运行库与三个预装角色，单包复测 81 个进程，11 插件联装复测 24 种顺序、72 个进程 |
+
+源码联装按[角色 SDK 锁](../tools/extension-sdks.json)分别构建。升级演练中的 2.2.11 仅作测试。正式工作台的安装和恢复记录来自上表的候选作业。实机演练和热更新测试均使用隔离目录，未覆盖日常安装。
+
+## 离线业务联装
+
+用同一批 14 个可选原生包和三个预装角色，分别在公开 SDK 和正式安装器的运行库上执行[开始页与 AI 用例](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/17569e775a038b018004bbd045340bb76483f74c/tests/integration)和[能力桥用例](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge/tree/6fb9994f611a5d8067e43091bcfc7910a4f570b7/tests/installed)。各用例按需安装子集。两组运行相同的 32 个用例，模型由本机测试服务模拟。[真实 vLLM 结果](ai9-2.2.8-results.md)仍归入 2.2.8。
+
+| 运行库来源 | 开始页与 AI | 能力桥 | 跳过 |
+| --- | ---: | ---: | ---: |
+| Workbench SDK 2.2.10 | 17/17 | 15/15 | 0 |
+| Loom 2.2.10 安装器 | 17/17 | 15/15 | 0 |
+
+仅在隔离测试工程中固定工作台 2.2.10、开发包摘要和对应运行库。沿用 AI Contracts 3.2.0 头文件，未修改插件仓或正式附件。两组分别抽查两个测试进程实际加载的三个 Runtime DLL 与三个 Qt DLL，路径和摘要均与各组输入相符。
+
+覆盖基础问答、缺少压缩时启动、会话检索、任务恢复、授权与撤销、导出及异常退出后的回执处理。卸载用例在临时用户目录验证普通卸载保留 UI 偏好，完全卸载后 UI 和 Session 恢复默认值，托管和指定目录里的测试历史、Agent 检查点与任务记录、Harness 数据均清除。Files 移除当前工作区实例并保留源文件。锁定 UI 文件触发清理失败时，两份工作区配置均已恢复。整个平台的卸载见上表安装器作业。
+
+- SDK 组首次向卸载用例提供全部 14 个可选包，入口拒绝了多余输入。改用指定的 6 个包后通过。
+- 安装器组的隔离子进程未继承测试用的 Qt 插件路径，两次达到 24 秒超时。仅在测试程序旁提供 Qt 5.15.2 的 `qoffscreen.dll`，单项用时 10.26 秒，全组中用时 10.75 秒。未更改超时上限和断言。
+
+本地复核包 `Loom-2.2.10-integration-review.zip` 的 SHA-256 为 `5f60426ab90b31f881ecea60e4196432df22f0e133642716ab62896c98892fb4`，含初测、复测、进程模块记录、原始报告摘要和校验脚本。
+
+## 正式附件
+
+[SDK 交接](https://github.com/03PIE-Eve/Loom/actions/runs/51916281637)和[安装器交接](https://github.com/03PIE-Eve/Loom/actions/runs/51918427914)均复核来源提交与附件。两个 GitHub Release 发布后均已锁定为不可变。逐一重新下载并检查文件内容，更新源选中 `v2.2.10`，大小与摘要相符。
+
+| 文件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| [`Workbench-SDK-2.2.10-windows-x64.zip`](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.10/Workbench-SDK-2.2.10-windows-x64.zip) | 9,333,575 | `fbdb08df47fb11d9cbb581f83d4351af21eff8e1a0637b4b4e0c1c1edb1fde4a` |
+| [`Loom-2.2.10-windows-x64-setup.exe`](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe) | 14,866,405 | `4b301dc94a3dbd11af54d40000405a66ea7872516a91b7ee12f6b957ffc5c80b` |
+| [`Loom-2.2.10-windows-x64-setup.exe.sha256`](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe.sha256) | 101 | `7ff20fb6708cb781379b10ab4a5705cd4cc7fbf1372cec6e9343d4d92432e8a9` |
+| [`platform-release.json`](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/platform-release.json) | 272 | `7083d2d4cffdfea5aa36f38375956bb3ba4a093144c2d0aa8ab6a6d11c599dd1` |
+
+[本批归档对账](runtime-release-review.md#2210-发行与联装对账) · [外部复现材料](runtime-consumer-review.md#2210-外部复现材料) · [签核状态](runtime-signoff.md)
