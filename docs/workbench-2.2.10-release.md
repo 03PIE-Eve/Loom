@@ -33,7 +33,7 @@
 
 ## 离线业务联装
 
-用同一批 14 个可选原生包和三个预装角色，分别在公开 SDK 和正式安装器的运行库上执行[开始页与 AI 用例](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/17569e775a038b018004bbd045340bb76483f74c/tests/integration)和[能力桥用例](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge/tree/6fb9994f611a5d8067e43091bcfc7910a4f570b7/tests/installed)。各用例按需安装子集。两组运行相同的 32 个用例，模型由本机测试服务模拟。[真实 vLLM 结果](ai9-2.2.8-results.md)仍归入 2.2.8。
+用同一批 14 个可选原生包（含 UI 0.14.4）和三个预装角色，分别在公开 SDK 和正式安装器的运行库上执行[开始页与 AI 用例](https://github.com/03PIE-Eve/Loom-AI-LLM/tree/17569e775a038b018004bbd045340bb76483f74c/tests/integration)和[能力桥用例](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge/tree/6fb9994f611a5d8067e43091bcfc7910a4f570b7/tests/installed)。各用例按需安装子集。两组运行相同的 32 个用例，模型由本机测试服务模拟。[真实 vLLM 结果](ai9-2.2.8-results.md)仍归入 2.2.8。
 
 | 运行库来源 | 开始页与 AI | 能力桥 | 跳过 |
 | --- | ---: | ---: | ---: |
@@ -48,6 +48,21 @@
 - 安装器组的隔离子进程未继承测试用的 Qt 插件路径，两次达到 24 秒超时。仅在测试程序旁提供 Qt 5.15.2 的 `qoffscreen.dll`，单项用时 10.26 秒，全组中用时 10.75 秒。未更改超时上限和断言。
 
 本地复核包 `Loom-2.2.10-integration-review.zip` 的 SHA-256 为 `5f60426ab90b31f881ecea60e4196432df22f0e133642716ab62896c98892fb4`，含初测、复测、进程模块记录、原始报告摘要和校验脚本。
+
+## UI 0.14.5 增量复验
+
+[UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5) 通过 [构建](https://github.com/03PIE-Eve/Loom-AI-UI/actions/runs/51920707407)和[交接](https://github.com/03PIE-Eve/Loom-AI-UI/actions/runs/51921691432)后独立发布。标签对应 [UI #19](https://github.com/03PIE-Eve/Loom-AI-UI/pull/19)。[侧栏与会话列](start-page-v83-conversation.md#会话列与侧栏)随可用空间对齐。[安装与校验](ai-plugin-installation.md#在工作台-2210-安装)使用公开插件包。该包构建时使用 SDK 2.2.8，工作台契约为 9。
+
+- **源码测试。** 在上述 2.2.10 SDK 环境按 UI 仓的 `msvc-release` 预设另行编译，20/20 通过。含会话列边界、滚动条、桌面重挂与历史搜索。使用 Qt 离屏驱动，未折算成实体跨屏验收。
+- **正式包联装。** 固定 2.2.10 安装器的运行库，上批 17 个原生包只替换 UI。复核公开包中 DLL 的 SHA-256 为 `8b921bedb5fd7ce48be062a41a3e46e0602d471cb6fc84ea96112d08cc6b5df9`。本机模拟模型，首轮同时跑两组，通过 16/17 和 14/15。短目录下依次整组复跑，开始页与 AI 17/17、能力桥 15/15，均无跳过。
+- **重启升级。** 在两个临时工作区分别用两个进程验证 0.14.4 到 0.14.5。重启前旧版运行、新版待生效，重启后仅 UI 切到新版。详见 [HOT-09](plugin-update-plan.md#已加载后重启)。
+
+### 首轮异常与复测边界
+
+1. `start.diagnostics` 在深层临时用户目录中未出现会话入口。固定 Session 0.14.0，对照 UI 0.14.4 和 0.14.5，两版均在长目录下失败，在短目录下通过。另用 0.14.5 检查默认历史库，路径长 242 个字符的样本中两个工作区可独立写入和重开，253 个字符时留下空文件，两个不同的 264 字符样本均只创建目录。长度包含文件名。本机样本不代表通用上限。长路径故障仍待处理。
+2. `platform.export-late` 首轮未在抽屉看到 50% 进度。两版 UI 各用两种临时目录单独复测，四次都通过。整组复跑确认 Session 和抽屉均收到 50%，导出只提交一次。初次失败原因未定，保留原始失败记录和原断言。
+
+本地复核包 `Loom-2.2.10-UI-0.14.5-review.zip` 的 SHA-256 为 `dbee965f1e769772e2dee47673c87884e255b1f3ec3b89bc73b11aa792aac28c`。含源码测试、首轮和复跑报告、两次升级、八份单项对照、历史库创建观测及校验脚本。
 
 ## 正式附件
 

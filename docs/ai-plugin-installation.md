@@ -4,7 +4,11 @@
 
 ## 在工作台 2.2.10 安装
 
-[工作台 2.2.10](workbench-2.2.10-release.md) 保留三个预装角色及工作台契约 9。首次从 LLM 查看配套，按[安装步骤](#在工作台-228-安装)确认会话入口。已启用的契约 9 套件可以保留。[本批归档对账](runtime-release-review.md#2210-发行与联装对账)、[离线联装](workbench-2.2.10-release.md#离线业务联装)与[四包回归](plugin-update-plan.md#2210-四包回归)使用 2.2.10。真实模型历史结果见[2.2.8 本机模型验证](ai9-2.2.8-results.md)。
+[工作台 2.2.10](workbench-2.2.10-release.md) 保留三个预装角色及契约 9。首次使用时在扩展管理器添加 [LLM](https://github.com/03PIE-Eve/Loom-AI-LLM)，审阅并安装 UI 和 Session。压缩可取消。启用后在「开始」页展开会话。[安装来源与配置](#选择安装来源) · [配套版本](#22-系列安装依赖)
+
+已装用户可保留 LLM 1.6.0 和 Session 0.14.0，单独更新 [Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5)，也可导入 [`loom_ai_ui.pluginpkg`](https://github.com/03PIE-Eve/Loom-AI-UI/releases/download/v0.14.5/loom_ai_ui.pluginpkg)。插件包 SHA-256 为 `04c9118d8f2aa6f0c485b9ff2be7a76f66bc599d82be6bc7c3b33ef5ef03ec3d`。若旧 UI 已加载，请先结束当前回合并另存未发送内容，更新后从托盘退出并重开，确认 UI 运行版本为 0.14.5。桌面重挂可以保留同一会话的文字草稿，退出工作台会清空内存草稿。
+
+[归档对账](runtime-release-review.md#2210-发行与联装对账)和[四包回归](plugin-update-plan.md#2210-四包回归)保留原批次。[UI 0.14.5 增量复验](workbench-2.2.10-release.md#ui-0145-增量复验)另列。真实模型记录见[2.2.8 本机验证](ai9-2.2.8-results.md)。
 
 ## 在工作台 2.2.9 安装
 

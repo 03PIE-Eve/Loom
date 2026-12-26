@@ -1,12 +1,18 @@
 # v83 完整概览与会话
 
-当前建议使用 [Loom 2.2.10 与 Ela 桌面 2.2.9](workbench-2.2.10-release.md) 和 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-229-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
+当前建议使用 [Loom 2.2.10 与 Ela 桌面 2.2.9](workbench-2.2.10-release.md) 和 [Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5)。以 [Loom 概览动效原型](https://loom-overview-motion.lemonyjade6.chatgpt.site/) 为设计依据，按可用空间和视觉比例验收。工作台契约保持 9。[安装与插件更新](ai-plugin-installation.md#在工作台-2210-安装) · [2.2.4 的动效手验步骤](workbench-2.2.4-release.md#安装后手验)
 
 | 范围 | 对应实现 | 负责内容 |
 | --- | --- | --- |
 | 工作台原型 | [概览](../site/wl-story-workbench-index.html)、[交互](../site/wl-preview-workbench.js)、[动效](../site/wl-preview-assets-overview-liquid.js)、[绳结](../site/wl-preview-assets-idle-knot.js) | 参考画面、状态切换、时钟和材质 |
 | 桌面 | [Loom-Desktop-Ela #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) | 抽屉、扩展卡片、画面布局、流体时钟、GL 和 CPU、背景合成及系统外观设置 |
-| 会话 | [Loom-AI-UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16)、[#17](https://github.com/03PIE-Eve/Loom-AI-UI/pull/17) | 阅读列、侧栏、输入区、浮层、消息与审批、文件、交付物和用量 |
+| 会话 | [Loom-AI-UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16)、[#17](https://github.com/03PIE-Eve/Loom-AI-UI/pull/17)、[#19](https://github.com/03PIE-Eve/Loom-AI-UI/pull/19) | 阅读列、侧栏、输入区、浮层、消息与审批、文件、交付物和用量 |
+
+## 会话列与侧栏
+
+UI 0.14.5 中，消息正文和输入框使用相同的左右边界，最大宽度为 590 个逻辑像素。左侧有足够留白时，打开会话侧栏不会移动输入框。留白不足时，整列先向右移，右边距用尽后再一起收窄。长对话的滚动条放在正文右侧，出现和消失时正文宽度保持不变。
+
+[布局用例](https://github.com/03PIE-Eve/Loom-AI-UI/blob/a5dc39c4673d9c0f39913e9910c7fe4f6a9bc134/tests/conversation.cpp#L483-L550)覆盖短消息、长对话、展开与收起侧栏、临界宽度两侧及 330 到 1,142 个逻辑像素的窗口。安装与重启见[增量记录](workbench-2.2.10-release.md#ui-0145-增量复验)。
 
 ## 相对 2.2.2 的界面变化
 

@@ -160,6 +160,8 @@ LLM 和 Agent 声明了[安装配套](ai-plugin-installation.md#配套选择)，
 
 [Bridge #4](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge/pull/4) 的[联装入口](https://github.com/03PIE-Eve/Loom-AI-Capability-Bridge/tree/6fb9994f/tests/installed)接收 `-RestartPackages`。先核对正式输入，再按包独立升级。六种配置在原进程中均看到旧版仍在用、新版已选、需要重启，重复确认旧审阅受阻。冷开后只有目标包切到新版，待重启状态消失。下一列箭头右侧均为本地隔离包。业务路径单独用 [AI9](ai9-2.2.8-results.md) 及各仓回归验证。
 
+**正式包增量。** [UI 0.14.4 → 0.14.5](workbench-2.2.10-release.md#ui-0145-增量复验) 在两个独立工作区各跑一次。安装后选中 0.14.5，原进程仍运行 0.14.4，重开后运行 0.14.5，待重启标记清除。其余五个消费者的版本和包摘要保持不变。HOT-09 仍需重启，分类和专项总数不变。
+
 | 工作项与版本 | 实测和重启理由 | 可以重新评估的条件 |
 | --- | --- | --- |
 | HOT-09 UI 0.14.3 → 0.14.4 | [实机复验](windows-manual-checks.md)发现同会话重挂桌面丢失未发文字。[UI #18](https://github.com/03PIE-Eve/Loom-AI-UI/pull/18)修复。视图释放时旧控件、定时器和排队点击失效。文字随会话绑定存活，审批与附件不交接 | 在已装 UI DLL 卸载前，能证明所有 Qt 回调、弹窗和跨模块对象已释放，能安全转交或明确放弃未发内容 |

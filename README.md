@@ -10,7 +10,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 开始页右侧设置可打开 **应用图标与文件夹**。在文件夹里单独更新一个插件，或在 **管理组合** 中查看新联装成员的启停顺序与卸载范围。旧安装、手动安装、共享依赖都有保留提示。[插件管理指南](docs/plugin-management.md#用户入口)
 
-开始页采用 [v83 概览与会话](docs/start-page-v83-conversation.md)。[Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 在同一会话服务在线时保留桌面重挂前的文字草稿。升级已加载的 UI 插件需重启工作台，退出前请自行保存未发送内容。[安装与复验](docs/ai-plugin-installation.md#在工作台-2210-安装)
+开始页采用 [v83 概览与会话](docs/start-page-v83-conversation.md)。[Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5) 让消息与输入框对齐，展开侧栏时优先使用左侧留白。同一会话服务在线时，重挂桌面可保留文字草稿。升级已加载的 UI 插件需重启工作台，退出前请自行保存未发送内容。[安装与复验](docs/ai-plugin-installation.md#在工作台-2210-安装)
 
 ## 安装与使用
 

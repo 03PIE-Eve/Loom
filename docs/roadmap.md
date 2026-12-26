@@ -6,7 +6,7 @@
 
 **HOT-01 至 04 已完成。** Materials 0.6.1、Tool Files 0.10.2、Compaction 0.6.2 和 Observability 0.2.2 已分别发布。[工作台 2.2.9](plugin-update-plan.md#229-两代正式包复验) 和 [2.2.10](plugin-update-plan.md#2210-四包回归) 各完成 81 个单包进程和 24 种联装顺序的复验。
 
-**v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 并重启。[同一会话重挂时保留草稿](ai9-2.2.8-results.md#ui-0144-增量复验)。图形上下文不可用时回退到 CPU。
+**v83 开始页已发布。** [概览与会话](start-page-v83-conversation.md)由 [Ela 桌面 #18](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/18)、[#19](https://github.com/03PIE-Eve/Loom-Desktop-Ela/pull/19) 和 [AI UI #16](https://github.com/03PIE-Eve/Loom-AI-UI/pull/16) 配合实现。工作台安装器包含新版桌面，会话插件独立发布，建议安装 [Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5)。更新已加载的 UI 后重启。[侧栏与会话列对齐](start-page-v83-conversation.md#会话列与侧栏)。[同一会话重挂时保留草稿](ai9-2.2.8-results.md#ui-0144-增量复验)。图形上下文不可用时回退到 CPU。
 
 **Windows 扩展与动效。** 2.2.3 工作台安装器止于候选。2.2.4 修复[冷启动错误 126](development.md#工作区扩展的冷启动复验)和首次打开会话的主题错位，支持[单独清除失效引用](extensions.md#移除失效引用)。[生长与安装动画](start-page-v83-conversation.md#双绳标记与重绘间隔)分别跟随会话工作状态和工作台更新进度。CPU 与 GL 按实际时间绘制亮部。[AI UI #17](https://github.com/03PIE-Eve/Loom-AI-UI/pull/17) 缓解[首次打开会话与审批面板的停顿](start-page-v83-conversation.md#首次打开会话和审批)。已有 2.2.4 的用户只需更新 UI 插件并重启。
 
@@ -26,7 +26,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | --- | --- | --- | --- |
 | [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.10 已发布](workbench-2.2.10-release.md) | 先做[独立复现](runtime-consumer-review.md#2210-外部复现材料)。[实体跨屏](windows-manual-checks.md)与[正式长稳](runtime-soak-plan.md#2210-实机记录)暂缓 |
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务集 0.2.2 已发布，Observability 可单独换版，[五项服务均通过契约 9 验收](platform-0.2-release.md) | [能力桥及业务回执](ai9-2.2.8-results.md#b-线)已复验。[追踪换版和状态恢复](plugin-update-plan.md#2210-四包回归)已通过 |
-| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，UI 另发 [0.14.4](ai9-2.2.8-results.md#ui-0144-增量复验)、[Materials、Files 和 Compaction 完成空闲换版](plugin-update-plan.md#2210-四包回归) | [2.2.8 十二组复验](ai9-2.2.8-results.md)通过，含本机问答、压缩、统计、导出、撤回和恢复 |
+| [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，[UI 0.14.5](workbench-2.2.10-release.md#ui-0145-增量复验) 已发布，[Materials、Files 和 Compaction 完成空闲换版](plugin-update-plan.md#2210-四包回归) | [2.2.8 十二组复验](ai9-2.2.8-results.md)通过，含本机问答、压缩、统计、导出、撤回和恢复 |
 | [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.10](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.10) 已发布，必做断言 50/54（92.6%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[剩余四条](runtime-signoff.md#七条断言的归属) |
 | [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 研究暂缓，原型未发布 | 保留[研究计划](swarm-implementation.md)，本轮不排期 |
 
@@ -46,7 +46,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 | 专项 | 完成 | 已有结果 | 下一步 |
 | --- | ---: | --- | --- |
-| [AI9 · 模型与业务](ai-contract9-validation.md) | 5/5 | 2.2.8、九个正式 AI 包与本机 vLLM 的[十二组复验](ai9-2.2.8-results.md)通过，UI 0.14.4 另做增量复验。2.2.10 的[离线联装](workbench-2.2.10-release.md#离线业务联装)单列 | 受验制品改变时重锁输入，复跑相关组合 |
+| [AI9 · 模型与业务](ai-contract9-validation.md) | 5/5 | 2.2.8、九个正式 AI 包与本机 vLLM 的[十二组复验](ai9-2.2.8-results.md)通过，2.2.10 的[离线联装](workbench-2.2.10-release.md#离线业务联装)与 [UI 0.14.5 增量复验](workbench-2.2.10-release.md#ui-0145-增量复验)单列 | 受验制品改变时重锁输入，复跑相关组合 |
 | [SOAK · Windows 长稳](runtime-soak-plan.md) | 1/5 | 2.2.9 两轮强化各 301 份记录、30 份导出和退出相符。私有内存首末窗分别净增 3.61 和 4.73 MiB，均触发趋势判据 | [2.2.10 预检和演练](runtime-soak-plan.md#2210-实机记录)通过。SOAK-02 至 05 暂缓。恢复时用 2.2.10 同源制品按[相同堆策略](adr/0017-workbench-heap.md)重跑预检、演练和五小时强化，通过后另启 1 小时预热和 24 小时计量 |
 | [REV · 消费者与签核](runtime-signoff.md) | 1/3 | REV-01 [三项维护职责复核](runtime-consumer-review.md#维护者复核结论)通过，[SDK 2.2.10 交接包](runtime-consumer-review.md#2210-外部复现材料)在两个本机目录通过复验，[私有四仓报告](runtime-release-review.md#workbench-sdk-2210)已复算 | REV-02 未参与实现者独立复现，REV-03 其余 26 项必做任务通过后双签 |
 | [WIN · Windows 体验](windows-manual-checks.md) | 5/6 | WIN-01 至 05 通过，[2.2.9 单屏复验](windows-manual-checks.md#229-单屏复验)和[2.2.10 采集工具复验](windows-manual-checks.md#2210-采集工具复验)另行记录 | WIN-06 暂缓。恢复时补 100%、150%、200% 实体跨屏、输入定位和资源释放 |
