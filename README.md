@@ -6,7 +6,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 [Loom 2.2.9](docs/independent-host.md) 可独立运行。安装器包含工作台 2.2.9、Ela 桌面 2.2.9、运行日志 2.2.0 和工作区扩展管理器 2.2.2。工作台契约保持 9。若旧版更新在绳结接近填满时提示 `12002`，请按[手动升级步骤](docs/windows-installer.md#从-228-升级)下载安装器。
 
-可单独安装 [Materials 0.6.0](docs/materials-hot-update.md)、[Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1)、[Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) 和 [Observability 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1)。已加载旧版时，首次升级请退出并重开一次。之后由工作台逐包判断能否在空闲时[原地更新](docs/idle-service-updates.md)。
+可单独安装 [Materials 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.1)、[Tool Files 0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2)、[Compaction 0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) 和 [Observability 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2)。四项均已在 Loom 2.2.9 [用连续两代正式包验证空闲换版](docs/plugin-update-plan.md#229-两代正式包复验)。从已加载的更早版本首次迁移时，按管理器提示退出并重开一次。
 
 开始页右侧设置可打开 **应用图标与文件夹**。在文件夹里单独更新一个插件，或在 **管理组合** 中查看新联装成员的启停顺序与卸载范围。旧安装、手动安装、共享依赖都有保留提示。[插件管理指南](docs/plugin-management.md#用户入口)
 
@@ -14,7 +14,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 ## 安装与使用
 
-**升级前请确认扩展兼容性。** 契约 9 下可按需安装[通用服务集 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1)。[八个 AI 插件及可选能力桥](docs/ai-2.2-release.md)已发布契约 9 版本，[本机模型与业务复验](docs/ai9-2.2.8-results.md)在 2.2.8 上完成。若仍依赖契约 8 的原生包，请保留 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)。[升级与回退指南](docs/windows-installer.md#从-228-升级)
+**升级前请确认扩展兼容性。** 契约 9 下可按需安装[通用服务集 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2)。[八个 AI 插件及可选能力桥](docs/ai-2.2-release.md)已发布契约 9 版本，[本机模型与业务复验](docs/ai9-2.2.8-results.md)在 2.2.8 上完成。若仍依赖契约 8 的原生包，请保留 [Loom 2.1.0](https://github.com/03PIE-Eve/Loom/releases/tag/v2.1.0)。[升级与回退指南](docs/windows-installer.md#从-228-升级)
 
 1. 下载 [Loom 2.2.9 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.9/Loom-2.2.9-windows-x64-setup.exe)，核对 [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.9/Loom-2.2.9-windows-x64-setup.exe.sha256)。[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.9)
 2. 运行安装器，在开始菜单打开 **Loom**。首次启动会创建一个空工作区。也可指定目录，重开工作台时按该目录的配置恢复插件实例。
@@ -38,7 +38,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 | 想了解的内容 | 阅读入口 |
 | --- | --- |
 | 哪些插件可以热更新，发行版验证了什么 | [三项插件热更新](docs/idle-service-updates.md) · [资料工具热更新](docs/materials-hot-update.md) · [2.2.9 发行验收](docs/workbench-2.2.9-release.md) · [宿主能力和验收](docs/independent-host.md) · [MK 专项进度](docs/mk-implementation.md) |
-| 如何选择和验证五项通用服务 | [版本与安装顺序](docs/extensions.md#安装与工作区) · [0.2.1 变更](docs/idle-service-updates.md) · [0.2.0 逐项验收](docs/platform-0.2-release.md) |
+| 如何选择和验证五项通用服务 | [版本与安装顺序](docs/extensions.md#安装与工作区) · [0.2.2 换版](docs/plugin-update-plan.md#229-两代正式包复验) · [0.2.0 逐项验收](docs/platform-0.2-release.md) |
 | 谁负责开始页、会话、模型调用和工具授权 | [八个 AI 插件的边界](docs/ai-architecture.md) · [开始页交互](docs/ai07-start-page-ui.md) |
 | 如何选择 AI 插件，验收了哪些组合 | [契约 9 逐包记录](docs/ai-2.2-release.md) · [契约 8 实测与制品](docs/ai-p2-acceptance.md) · [能力桥设计](docs/ai-platform-bridge.md) · [模型与组合验收](docs/ai-acceptance.md) · [配套安装](docs/ai-plugin-installation.md) |
 

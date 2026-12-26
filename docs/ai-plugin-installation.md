@@ -33,10 +33,10 @@
 | 要用的功能 | 入口与版本 | 配套要求 |
 | --- | --- | --- |
 | 短问答 | LLM 1.6.0 | 必需 UI 和 Session，各为 `[0.14.0, 0.15.0)` |
-| 上下文压缩 | [Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) | LLM 可选配套 `[0.6.0, 0.7.0)`，默认勾选，可取消 |
+| 上下文压缩 | [Compaction 0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) | LLM 可选配套 `[0.6.0, 0.7.0)`，默认勾选，可取消 |
 | 任务编排 | Agent 0.26.0 | 必需 Harness `[0.18.0, 0.19.0)` |
-| 材料与文件 | [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0)、[Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1) | 分别选装。读取授权快照和浏览目录分开处理 |
-| 调用业务 | Capability Bridge 0.2.0 | 在问答和编排基础上，另装 [Platform 0.2.1 服务集](extensions.md#安装与工作区) 中的 Permission 0.2.0、Capability 0.2.0 与业务插件。受管操作另需 Task。按[准入规则](ai-platform-bridge.md#如何使用)开放能力 |
+| 材料与文件 | [Materials 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.1)、[Tool Files 0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2) | 分别选装。读取授权快照和浏览目录分开处理 |
+| 调用业务 | Capability Bridge 0.2.0 | 在问答和编排基础上，另装 [Platform 0.2.2 服务集](extensions.md#安装与工作区) 中的 Permission 0.2.0、Capability 0.2.0 与业务插件。受管操作另需 Task。按[准入规则](ai-platform-bridge.md#如何使用)开放能力 |
 
 ## 在工作台 2.1.0 安装
 
@@ -54,9 +54,9 @@
 
 **首次使用。** 启用 LLM、UI 和 Session 后，在[「开始」页](ai07-start-page-ui.md)点击插件抽屉中间的箭头，通过模型按钮设置本机服务地址和模型，即可直接提问。缺少任一基础服务时，抽屉保留动画，隐藏会话箭头。会话历史默认保存在应用本地数据目录的 `loom-ai-session/<工作区摘要>/history`，无需预先选择文件夹。未安装增强插件或桥尚未获得可用能力时，基础对话仍可用。
 
-**同一契约内更新。** 单独审阅文件工具、资料工具和压缩策略。[Tool Files 与 Compaction](idle-service-updates.md) 首次从已加载的 0.10.0 与 0.6.0 升级时，请先完成当前操作并在安装后重开一次。后续兼容版本可在空闲时更新。压缩策略需连接网关，文件工具切换后请重新取得授权。UI、Session、LLM、Agent、Harness 和能力桥仍为 `restartOnly`。
+**同一契约内更新。** [Tool Files 0.10.1 → 0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2) 和 [Compaction 0.6.1 → 0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) 可逐包审阅并在空闲时生效。先完成或取消当前调用。压缩策略需连接网关，文件工具换版后请重新打开面板并授权。若已加载 Tool Files 0.10.0 或 Compaction 0.6.0，首次升级后请退出并重开一次。UI、Session、LLM、Agent、Harness 和能力桥仍为 `restartOnly`。见[两代正式包换版记录](plugin-update-plan.md#229-两代正式包复验)。
 
-**资料工具换版。** 自工作台 2.2.5 起支持资料工具热更新。可先升级到 [Loom 2.2.9](windows-installer.md#从-228-升级)，再安装 [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/download/v0.6.0/loom_ai_tool_materials.pluginpkg)。已经加载 0.5.0 时需退出并重开工作台，管理器 2.2.0 和 2.2.1 可能到提交后才提示。在 0.6.0 已运行的基础上，后续满足[单包换版条件](materials-hot-update.md)的更新可在空闲时生效。更新或失败恢复后，重新取得工具说明并授权。不要复用旧快照或审批。
+**资料工具换版。** 自工作台 2.2.5 起支持资料工具热更新。可先升级到 [Loom 2.2.9](windows-installer.md#从-228-升级)，再安装 [Materials 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/download/v0.6.1/loom_ai_tool_materials.pluginpkg)。已经加载 0.5.0 时需退出并重开工作台，管理器 2.2.0 和 2.2.1 可能到提交后才提示。已加载 0.6.0 时，可在满足[单包换版条件](materials-hot-update.md)后空闲切换到 0.6.1。更新或失败恢复后，重新取得工具说明并授权。不要复用旧快照或审批。
 
 ## 配套选择
 

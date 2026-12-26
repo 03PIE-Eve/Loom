@@ -2,18 +2,80 @@
 
 [专项顺序](roadmap.md#后续专项) · [生效规则](plugin-management.md#哪些插件可以热更新) · [接入条件](sdk-consumer.md#空闲换版的接入条件) · [连接与所有权](adr/0016-idle-service-links.md)
 
-**2.2.8 基线。** 14 个可选原生包中，4 个已通过真实 DLL 与隔离后继版本的换版测试，另有 4 个只能用原 DLL 重建实例，6 个更换已加载镜像要重启。[逐包评估](#逐包复验记录)已完成 10 项，HOT-01 至 04 等待各自下一次兼容发行。桌面、扩展管理器、日志三个预装角色和语言资源沿用[重启判定表](plugin-management.md#重启判定表)，不计入分母。
+**2.2.9 复验完成 14/14。** 14 个可选原生包中，4 个通过[两代正式包复验](#229-两代正式包复验)，4 个只能用原 DLL 重建实例，6 个换掉已加载的 DLL 后要重开工作台。桌面、扩展管理器、日志三个预装角色和语言资源沿用[重启判定表](plugin-management.md#重启判定表)，不计入分母。
 
 ## 已支持的四包
 
-下一次有兼容正式版本时，由各自维护仓分别执行。直接订阅和真实消费者都要验证。无后继发行时保持待验，沿用[三服务主线证据](idle-service-updates.md#主线验收)和[资料工具复验](materials-hot-update.md#在-loom-228-上复验)，无需为此单独发版。
+当前已验证的版本和生效条件如下。每次后续发行仍按[每包复验与退出](#每包复验与退出)逐仓判断。
 
-2026-12-25 从四仓正式发行入口核对版本。[Materials](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/latest)、[Tool Files](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/latest)、[Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/latest) 和 [Platform](https://github.com/03PIE-Eve/Loom-Platform/releases/latest) 仍是下列基线。Platform 的发行未锁定为不可变，本次已重新下载核对，复验时仍须确认 `loom_platform_observability.pluginpkg` 的 SHA-256 `cae37df5a24159cc2d763c78a871ecafb5207f67f2e98f8471cd3cd019222446`。
+从已加载的 Materials 0.5.0、Tool Files 0.10.0、Compaction 0.6.0 或 Observability 0.2.0 首次升级时，按管理器提示退出并重开。下列起点已支持空闲换版。
 
-- [ ] **HOT-01　Materials 0.6.0。** 对照直接订阅和 Harness。新一轮重新取工具说明和授权，旧审批失效。撤回工具后不能凭旧快照读资料。
-- [ ] **HOT-02　Tool Files 0.10.1。** 等待文件调用与面板清理结束，核对六个端口一起切换。面板、工具和下游重新绑定，重新授权后读取样例，旧句柄与旧引用不可用。
-- [ ] **HOT-03　Compaction 0.6.1。** 在网关连接时完成或取消压缩，再换版并重做摘要。验证等待网关、取消、恢复和会话原文，禁止把旧请求结果应用到新输入。
-- [ ] **HOT-04　Observability 0.2.1。** 从本地文件导入，分别测试有无能力目录。核对换版保留最近 512 条阶段记录的顺序和上限，重开进程后历史清空。
+- [x] **HOT-01　Materials 0.6.0 → 0.6.1。** 直接读取和 Harness 联装均通过。未完成读取先结束，旧票据、迟到审批与重放均被拒绝，取新说明和授权后可再次读取。
+- [x] **HOT-02　Tool Files 0.10.1 → 0.10.2。** 直接、完整联装和等待授权三组均通过。六个端口一起切换，旧面板销毁，旧工具引用失效。Session 拒绝过期摘要，重新授权后本轮内容只交付一次。
+- [x] **HOT-03　Compaction 0.6.1 → 0.6.2。** 直接与 Session 联装均通过。网关等待、计量、取消和迟到应答符合预期。换版和恢复后旧预览失效，重新生成摘要，冷开后原始问答与摘要一致。
+- [x] **HOT-04　Observability 0.2.1 → 0.2.2。** 从本地包导入，独立和联装均通过。联装时生成 513 条阶段记录，换版及两类恢复后逐项保留最近 512 条的顺序和内容，冷开后历史清空。
+
+### 2.2.9 两代正式包复验
+
+2026-12-26，在 Windows x64、Qt 5.15.2、MSVC 19.44、工作台契约 9 下复验。各插件由 03pie 提交，03PIE-Eve 账号对指定提交做自动化技术复核，合并后由 03pie 从主线构建并发布。[工作台 #171](https://github.com/03PIE-Eve/Loom/pull/171) 让探针直接加载待发文件。发布后从未登录的公开下载入口取回 12 个新版附件和四个上一版插件包，逐个核对来源、字节数、包和 DLL 的 SHA-256。下表只统计发布后单包复验。
+
+| 插件 | 正式版本 | 变更与制包作业 | 新包字节 | 新包 SHA-256 | 通过进程 |
+| --- | --- | --- | ---: | --- | ---: |
+| Materials | [0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) → [0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.1) | [#10](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/pull/10) · [主线 151725f0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/actions/runs/51901041983) | 24,478 | `ada53da1ae4cccab07b7639fed977f77c0a724572048cf85b55a5cc63a322e07` | 18/18 |
+| Tool Files | [0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1) → [0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2) | [#9](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/pull/9) · [主线 d18c5935](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/actions/runs/51901060021) | 978,280 | `8dd84a3c2642746a4c073d53e05ed5a6c0919e1b8f1571e27fe399e61b0c673f` | 27/27 |
+| Compaction | [0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) → [0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) | [#7](https://github.com/03PIE-Eve/Loom-AI-Compaction/pull/7) · [主线 10e3e2ca](https://github.com/03PIE-Eve/Loom-AI-Compaction/actions/runs/51901077742) | 51,695 | `34cee2f5900b40a567c050b8e205379e25efabd929bdb14064f4dc4604c3771f` | 18/18 |
+| Observability | [0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1) → [0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2) | [#9](https://github.com/03PIE-Eve/Loom-Platform/pull/9) · [主线 e4bd432a](https://github.com/03PIE-Eve/Loom-Platform/actions/runs/51901547515) | 29,016 | `7d7a6d1955bcb0040e1bac4e253c27c22a4f8f3b3c95186bc93c936ffdfbc124` | 18/18 |
+
+| 插件 | 上一正式包 SHA-256 | 新包实际加载 DLL 的 SHA-256 |
+| --- | --- | --- |
+| Materials | `b41b9ac03fadd9cb77ff1de7a1c1e4c53d54641358144a738ce4093d4ac65053` | `e3440e305a8ca1d988a03c5781418cc091c119150335a4b6d00a1c18cd56f000` |
+| Tool Files | `0c92d8011bf61575c39b4857adc23ea10c02cf988aac1a621cac67ce546917e0` | `e8fdcddd007aaeb85a2ec9ef522457d89ff7baaa9a1d1b723390b82f488d08ab` |
+| Compaction | `0e00043a91a988291c725dd205ffbda4fdfe1e92cbddc7c0f578a2abc8c4a8ca` | `3a3a38c0115baa73e89a4b3c96bda1e2469ce8da8b144bec2b86a22896e9287f` |
+| Observability | `cae37df5a24159cc2d763c78a871ecafb5207f67f2e98f8471cd3cd019222446` | `1f8b688cde551e6d4a1081eb94c888b0701256795e8d577e82354ebeb1672f2e` |
+
+三项 AI 发行均为不可变版本。Platform 仍可修改。先核对 [0.2.2 的 SHA256SUMS](https://github.com/03PIE-Eve/Loom-Platform/releases/download/v0.2.2/SHA256SUMS)，其摘要为 `5070b2411bb771e5959c29ec8e2f76d6c5fadad4ab2aabb64a212673cbfc3fd9`。另四个文件来自 0.2.0，和 0.2.1 的副本逐字节一致。
+
+| 原件 | SHA-256 |
+| --- | --- |
+| `loom_platform_permission.pluginpkg` | `146145d18fbd459ea6980da9f8ed665229ab471d730fa66d684a22936f87d184` |
+| `loom_platform_capability.pluginpkg` | `25b4bc9c3f1dffda139e15b4cbc3d5d9b1acb6181e83a18ae6ba84c9db74ea4d` |
+| `loom_platform_task.pluginpkg` | `33a2e81b537bdfe39b3732659c6669e80359726d1a19b6a69db7d8398d9428fe` |
+| `loom_platform_storage.pluginpkg` | `71df0c7bc9c78339655a43e822259b09a34b8dd0ad21acd8927b9a2e838d89fa` |
+
+**单包复验。** 使用 [SDK 2.2.9](workbench-2.2.9-release.md#正式附件) 内的 Core、Qt、UI 运行库，配合正式发布的三个预装角色。四个插件均使用 SDK 2.2.0 构建。每份独立档案先运行不支持空闲换版的早期包，安装上一正式版后确认按提示重开。再在同一进程内从上一正式版换到本次发布版，最后冷开回读。共九种配置，各三轮，共 27 份档案、81 个进程。各轮均核对等待、取消、重新审阅和旧引用失效。27 次激活失败和 6 次状态导入失败后均恢复新发布的可用 DLL，并使用新实例。故障包仅用于隔离演练。
+
+**同一工作区。** 基于[上次的联合探针](https://github.com/03PIE-Eve/Loom/actions/runs/50714002819)和本次四仓测试，使用 [2.2.9 发行源码](https://github.com/03PIE-Eve/Loom/commit/17b8f71cbc2bcefa56b8896d6c3ffeb5dfbc8a56d72ab03d7b49f9571d6d28f8) 构建本机联合测试。四个目标和 Session 0.14.0、Harness 0.18.0、UI 0.14.4、其余四项平台服务共 11 个插件。每种顺序使用独立档案。24 种顺序、72 个进程全部通过，96 次换版、96 次激活失败恢复、24 次导入失败恢复。每次换版确认另外十个插件的根实例和代次不变，冷开后重查全部插件。模型请求由确定性的进程内网关应答。
+
+**发布前联装。** 在独立测试目录把测试工程的工作台输入锁定到 2.2.9，使用 14 个可选插件和三个预装角色。AI 启动、资料、文件绑定和恢复等通过 11/11，能力桥审批、取消、导出和中断恢复等通过 15/15。未修改上游版本约束，未调用真实模型。四个候选包与随后下载的正式包逐字节相同。这 26 项另计。
+
+**首轮与复跑。** 初次联合预检发现本机构建和正式 SDK 的运行库摘要不同，改用核对过的 SDK 原件。首次联跑中，Materials 故障夹具返回 `materials fixture activation rejected`，旧探针只匹配通用错误文本。只为该夹具精确匹配原始消息，仍检查错误码、实例和回退结果。发布前使用候选附件、发布后重新下载正式附件，分别跑完全部顺序。更早的隔离预检单列在下一节。
+
+**复核入口。** 各仓主线作业保留输入清单、三轮日志和构建信息。按[共用验收入口](idle-service-updates.md#共用验收入口)取对应提交与上表发行附件，禁止用本地重编件替换正式包。下表列出本机复核索引和清单的 SHA-256。原始日志和档案保留在测试环境。此项独立于 REV-02、长稳和跨屏验收。
+
+| 本机复核索引 | SHA-256 |
+| --- | --- |
+| 单包 81 进程 `hot-published.json` | `1f6b7d8768f29e16f54764ef8aa43bcfbc3f8fe09b040bffb0604adea8150b30` |
+| 同工作区 72 进程 `hot-mixed-published.json` | `f090711a68339d06200e90b99f981c5263dc47769a4f6c65c201204ae0afc7be` |
+| 联合输入清单 `SHA256SUMS` | `00e5c53a8ce6933ef6aea3307c6f5a20703fae71d3a7a8619f4fc1e3552e8580` |
+| 发行与主线记录 `hot-releases.json` | `d47f842bbed47cf39bb1fae2c751d5cfb75fccd76c2d5df7a10b9b609d52e1eb` |
+| 发布前 AI 联装 `ai-candidate.xml` | `89e6d1fb90899d67fa7477844041fa71f637e5f95c4f613bb8b3c171fb714fe4` |
+| 发布前能力桥联装 `installed.xml` | `8ce4a4cb25055f6164f5508ee1dd26a351f7911a4b5ccee0313a8f7a18ed45a5` |
+
+### 2.2.9 隔离换版复验
+
+2026-12-26 发布前的隔离预检。下表列出当时的正式版和本地试件，按摘要与后续同号正式包区分。用工作台主线 `9511dcd` 本机构建的 2.2.9、契约 9 和正式桌面 2.2.9、管理器 2.2.2、日志 2.2.0 组装隔离目录。重新下载并核对正式包与同伴包，Observability 的摘要与上次相同。用服务 SDK 2.2.0、MSVC 19.44、Qt 5.15.2 构建正常后继包与激活故障包。两种后继包只用于本机测试。
+
+| 对象 | 旧版 → 预检时正式版 | 正常后继 / 故障样本 | 每种配置三轮 | 通过进程 |
+| --- | --- | --- | --- | ---: |
+| Materials | 0.5.0 → 0.6.0 | 0.6.1 / 0.6.2 | 直接、Harness | 18/18 |
+| Tool Files | 0.10.0 → 0.10.1 | 0.10.2 / 0.10.3 | 直接、联装 UI 0.14.3、等待授权 | 27/27 |
+| Compaction | 0.6.0 → 0.6.1 | 0.6.2 / 0.6.3 | 直接、Session | 18/18 |
+| Observability | 0.2.0 → 0.2.1 | 0.2.2 / 0.2.3 | 直接、带权限和能力目录及任务 | 18/18 |
+| Tool Files 增量 | 0.10.0 → 0.10.1 | 0.10.2 / 0.10.3 | 联装时改用 UI 0.14.4 | 9/9 |
+
+每份档案依次经过迁移、运行中换版、重开三个进程。30 份档案均核对旧版迁移提示、取消等待后原服务可用、同进程换版、故障回退及重开后的实际 DLL 摘要。复核 30 次激活失败后，恢复实例均已更新，加载的仍是上一可用版本。角色锁 `release-lock.json` 的 SHA-256 是 `98896a30d272bfc375a72af9195f4e6b3ab385fe7948973ab57d1b0c8d766f87`，90 步回执 `results.jsonl` 的 SHA-256 是 `4d465b1a52619fcd1b6f82aca540916e8d8c1a220bdc6f8cc5bc0334da918c64`。
+
+这 90 个进程仅用于发布前的隔离预检，未重复计入[正式包结果](#229-两代正式包复验)。
 
 ## 其余十包逐个决策
 
@@ -64,7 +126,7 @@ LLM 和 Agent 声明了[安装配套](ai-plugin-installation.md#配套选择)，
 | [Compaction](https://github.com/03PIE-Eve/Loom-AI-Compaction/actions/runs/50748140171) | 0.6.0 → 0.6.1 | 直接、Session，18/18 | `b9985662458de5880d1aad8bcfaea86cf2c68d9010379ca83283375423c7b7cf` |
 | [Observability](https://github.com/03PIE-Eve/Loom-Platform/actions/runs/50748185261) | 0.2.0 → 0.2.1 | 直接、带目录，18/18 | `d9d410e8a2ab742c09439a0bff704c49e3f9813e4dc018535e5e6515cf381d6e` |
 
-迁移前的已发布旧包尚不支持空闲换版。当前包与隔离后继包通过后，仍须等待各自真正的后继发行才能验两代正式包。四仓已隔离 MSVC 测试变体的导入库和导出文件，避免并发构建相互覆盖。
+迁移前的已发布旧包尚不支持空闲换版。当时只验证隔离后继包，后续已在[2.2.9 上补验正式包](#229-两代正式包复验)。四仓已隔离 MSVC 测试变体的导入库和导出文件，避免并发构建相互覆盖。
 
 ### 同一镜像重建
 

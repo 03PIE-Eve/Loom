@@ -1,12 +1,14 @@
 # Tool Files、Compaction 与 Observability 空闲换版
 
+**2026-12-26 · Loom 2.2.9。** [Tool Files 0.10.1 → 0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2)、[Compaction 0.6.1 → 0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) 和 [Observability 0.2.1 → 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2) 已通过空闲换版。追踪服务需导入本地包，其他四项平台服务仍用 0.2.0 原件。见[两代正式包换版记录](plugin-update-plan.md#229-两代正式包复验)。下文保留 2.2.8 首次迁移的输入和结果。
+
 2026-12-21 · [Loom 2.2.8](workbench-2.2.8-release.md) · 工作台契约 9 · PluginRuntime SDK 1.0.0 · [路线图](roadmap.md) · [接入条件与 DSH 对照](adr/0016-idle-service-links.md)
 
 ## 安装与预期
 
 先升级工作台，按需选择下表中的包并[核对摘要](#正式插件附件)。**如果工作台已加载表中的旧版，可将所需插件逐个装完，再从托盘退出并重开一次。** 重开前，已安装版本可能高于运行版本。未加载旧 DLL 时按安装预览操作。
 
-表中的旧版指当前进程加载的插件。工作台 2.2.7 是安装器升级测试的起点。宿主[按两个包的声明判断](../contracts/workbench/package_compatibility.hpp)，没有对表中版本号写特例。`restartOnly` 需要重开，`recreate` 只能用原 DLL 重建实例。本次三个正式包都声明 `replaceWhenIdle`，下次兼容更新才可以在空闲时原地换版。
+表中的旧版指当前进程加载的插件。工作台 2.2.7 是安装器升级测试的起点。宿主[按两个包的声明判断](../contracts/workbench/package_compatibility.hpp)，没有对表中版本号写特例。`restartOnly` 需要重开，`recreate` 只能用原 DLL 重建实例。当时三个正式包首次声明 `replaceWhenIdle`，为后续空闲换版提供起点。
 
 | 单独下载 | 已加载的旧版与策略 | 后续允许切换的条件 |
 | --- | --- | --- |
@@ -53,7 +55,7 @@ Tool Files 和 Compaction 可通过管理器检查更新。Observability 点 **�
 | P → F → C | 4516 | 6 → 87 → 89 | 5 → 92 → 94 | 7 → 78 → 81 |
 | C → F → P | 6880 | 6 → 84 → 86 | 5 → 77 → 79 | 7 → 90 → 93 |
 
-六种顺序共完成 18 次换版和 18 次故障恢复。每个目标在首次检查、取消等待、换版成功和故障恢复后都核对其余十个根实例和代次，重开档案后再查一次。三个目标依次独立换版，其余插件的根实例和代次保持不变。正式包的载入字节与公开附件一致，后继兼容版本和故障版本均为隔离样本。两个正式版本之间的原地换版要等下一次兼容发布才能复核。复验作业的 `mixed-evidence` 包含锁定的输入、探针源码、摘要和各阶段记录，不含后继包或用户资料。真实 LLM 和正式长稳继续暂缓。
+六种顺序共完成 18 次换版和 18 次故障恢复。每个目标在首次检查、取消等待、换版成功和故障恢复后都核对其余十个根实例和代次，重开档案后再查一次。三个目标依次独立换版，其余插件的根实例和代次保持不变。正式包的载入字节与公开附件一致，后继兼容版本和故障版本均为隔离样本。两代正式版本之间的换版另见[2.2.9 记录](plugin-update-plan.md#229-两代正式包复验)。复验作业的 `mixed-evidence` 包含锁定的输入、探针源码、摘要和各阶段记录，不含后继包或用户资料。真实 LLM 和正式长稳继续暂缓。
 
 ## 正式插件附件
 

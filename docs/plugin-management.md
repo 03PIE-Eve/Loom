@@ -51,14 +51,14 @@
 
 ## 哪些插件可以热更新
 
-这里的热更新指保留同一个工作台进程，把已加载的 DLL 换为新版本，并确认后续调用落到新代。[Loom 2.2.8](workbench-2.2.8-release.md) 上 14 个可选原生包中有 4 个支持这种换版。首次从已加载的旧版迁移仍须重开。下列四项各有一个已发布的支持版本，后续兼容版和故障版只在隔离档案中测试。
+这里的热更新指保留同一个工作台进程，把已加载的 DLL 换为新版本，并确认后续调用落到新代。Loom 2.2.9 的 14 个可选原生包中有 4 个通过了[两代正式包验证](plugin-update-plan.md#229-两代正式包复验)。下表列出实测的起点和终点。从不支持空闲换版的已加载版本首次迁移时仍须重开。
 
 | 插件 | 版本策略 | 已加载旧 DLL 后更新 |
 | --- | --- | --- |
-| [Materials 0.6.0](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.0) | `replaceWhenIdle` | 两代都符合下列条件时可单独换版。更新后重新获取工具说明和审批 |
-| [Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1) | `replaceWhenIdle` | 六个文件端口一起切换，面板和工具重新绑定，重新取得授权 |
-| [Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) | `replaceWhenIdle` | 要求网关已连接。先完成或取消在途请求。原文和摘要归会话所有 |
-| [Observability 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1) | `replaceWhenIdle` | 从本地包更新。保留最近 512 条阶段记录，重开进程后清空 |
+| [Materials 0.6.0 → 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.1) | `replaceWhenIdle` | 两代都符合下列条件时可单独换版。更新后重新获取工具说明和审批 |
+| [Tool Files 0.10.1 → 0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2) | `replaceWhenIdle` | 六个文件端口一起切换，面板和工具重新绑定，重新取得授权 |
+| [Compaction 0.6.1 → 0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) | `replaceWhenIdle` | 要求网关已连接。先完成或取消在途请求。原文和摘要归会话所有 |
+| [Observability 0.2.1 → 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2) | `replaceWhenIdle` | 从本地包更新。保留最近 512 条阶段记录，重开进程后清空 |
 | AI UI、Session、LLM、Agent、Harness、Capability Bridge | `restartOnly` | 镜像变更需要重开工作台。只停用实例可能仍保留旧 DLL |
 | 平台 Capability、Permission、Storage、Task | `recreate` | 支持在原代重建实例。切换到不同 DLL 仍需要重开工作台 |
 | Ela 桌面、运行日志、工作区扩展管理器 | 预装角色，另计 | 按启动选择和试用回执切换 |
@@ -66,7 +66,7 @@
 
 [宿主预览](../src/host/workspace/workspace_lifecycle.cpp)首先检查实际驻留的包。有旧代且镜像发生变化时，再按[换版条件](../contracts/workbench/package_compatibility.hpp)判断。普通业务或服务包需要旧代和新代都声明 `replaceWhenIdle`，版本递增，身份、来源、契约和状态交接兼容，两代均无配套声明。还要确认单项更新、安装摘要与旧代一致、宿主支持换代且实例已空闲。冲突必须重新审阅。
 
-[三项服务验收](idle-service-updates.md)和[Materials 复验](materials-hot-update.md)均使用正式构建与隔离测试版本。失败时恢复上一版，旧代引用保持失效。组合更新逐包审阅，同组成员可能分别显示立即生效、等待空闲或重开后生效。普通启停、首次加载和同包重装不计作热更新。
+四项均从正式发行页取回新旧两代文件，另用隔离测试包注入故障。失败时恢复上一版，旧代引用保持失效。组合更新逐包审阅，同组成员可能分别显示立即生效、等待空闲或重开后生效。普通启停、首次加载和同包重装不计作热更新。
 
 ## 重启判定表
 
