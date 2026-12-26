@@ -1,6 +1,6 @@
 # 同一工作台进程的长稳采集与复核
 
-[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。[2.2.9 实机复测](runtime-soak-plan.md#229-实机记录)与 [2.2.8 采集和诊断](runtime-soak-plan.md#228-实机记录)分批记录。冒烟、五小时强化、分组诊断和 Linux 压力测试均单独留证，正式计量为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)须分别留存一整轮记录。
+[PluginRuntime 1.0 M3-07](plugin-runtime-1.0.md#part-12) 要求同一批候选、同一 Windows x64 进程预热 1 小时，再连续计量 24 小时。[2.2.10 预检与演练](runtime-soak-plan.md#2210-实机记录)、[2.2.9 实机复测](runtime-soak-plan.md#229-实机记录)与 [2.2.8 采集和诊断](runtime-soak-plan.md#228-实机记录)分批记录。冒烟、五小时强化、分组诊断和 Linux 压力测试均单独留证，正式计量为零。历史 [2.1.0 补验](mk-implementation.md#210-发布后补验) 和 [2.2.0 正式候选](workbench-2.2-release.md)须分别留存一整轮记录。
 
 [本轮分项记录](runtime-progress.md#m3-07-补充验证)包括 Windows 强化、发行版入口演练、源码联装和 Linux Core 压力测试。
 
@@ -46,15 +46,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Five-hour review failed.' }
 
 ```powershell
 $inputs = @{
-    Tag          = 'v2.2.9'
+    Tag          = 'v2.2.10'
     Runtime      = 'C:/review/installed'
-    Installer    = 'C:/review/Loom-2.2.9-windows-x64-setup.exe'
+    Installer    = 'C:/review/Loom-2.2.10-windows-x64-setup.exe'
     Verification = 'C:/review/candidate/verification.json'
 }
 ./tools/invoke-runtime-soak.ps1 @inputs -Output C:/review/check-01
 ```
 
-示例中的版本须替换为实际受验版本。例如复核 [2.2.8 的原始候选记录](workbench-2.2.8-release.md#正式附件)时使用 `-Tag v2.2.8` 及其安装器。该版正式探针使用 200 毫秒采样时点。2.2.9 统一为 2 秒。两批样本不得拼接。
+示例中的版本须替换为实际受验版本。例如复核 [2.2.8 的原始候选记录](workbench-2.2.8-release.md#正式附件)时使用 `-Tag v2.2.8` 及其安装器。该版正式探针使用 200 毫秒采样时点。2.2.9 起统一为 2 秒。2.2.10 的应用和探针均声明使用[分段堆](adr/0017-workbench-heap.md)。各批样本不得拼接。
 
 预检复用[候选规则](../tools/platform-release-verification.ps1)与[恢复回执](../tools/installer-recovery.ps1)。核对标签提交、契约 9、安装器、必测清单、角色锁、包内 DLL 和安装副本。新装回执绑定 `workbench.exe` 和整个 `system` 目录。另记录 9 份本地运行库的摘要，缺一即停。运行结束后再核对隔离副本。运行库前后相同只能说明本轮文件一致，其发行来源仍须由安装器及安装记录确认。
 

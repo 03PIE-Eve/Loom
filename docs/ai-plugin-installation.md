@@ -2,6 +2,10 @@
 
 [八个 AI 插件](ai-architecture.md)和可选能力桥分仓发布，工作台安装器不含这些插件。工作台版本决定可装入的原生包。请按版本选择同一批次，勿混用契约 7、8、9 的包。AI Contracts 和 Platform Contracts 仅用于开发，无需导入。
 
+## 在工作台 2.2.10 安装
+
+[工作台 2.2.10](workbench-2.2.10-release.md) 保留三个预装角色及工作台契约 9。首次从 LLM 查看配套，按[安装步骤](#在工作台-228-安装)确认会话入口。已启用的契约 9 套件可以保留。[本批归档对账](runtime-release-review.md#2210-发行与联装对账)、[离线联装](workbench-2.2.10-release.md#离线业务联装)与[四包回归](plugin-update-plan.md#2210-四包回归)使用 2.2.10。真实模型历史结果见[2.2.8 本机模型验证](ai9-2.2.8-results.md)。
+
 ## 在工作台 2.2.9 安装
 
 [工作台 2.2.9](workbench-2.2.9-release.md) 保持契约 9，三个预装角色与 2.2.8 相同。已安装且启用的契约 9 套件可以保留。首次安装从 LLM 查看配套，按[下方步骤](#在工作台-228-安装)核对插件版本和会话入口。[本批归档对账](runtime-release-review.md#229-发行与联装对账)与 [2.2.8 本机模型验证](ai9-2.2.8-results.md)分别留证。
@@ -14,7 +18,7 @@
 
 ### Windows 重启后出现错误 126
 
-如果详情页已有包名和 SHA-256，随后提示 `LoadLibraryExW failed, Windows error 126`，Windows 在加载某个模块或其依赖时失败。先从托盘退出，备份原有工作区及配置，再安装完整的 [Loom 2.2.9](workbench-2.2.9-release.md)。自 2.2.4 起，工作台会在打开工作区之前装载共享 UI 运行库。已经安装的 AI UI 和 Session 可保留，不必先卸载或清除会话数据。
+如果详情页已有包名和 SHA-256，随后提示 `LoadLibraryExW failed, Windows error 126`，Windows 在加载某个模块或其依赖时失败。先从托盘退出，备份原有工作区及配置，再安装完整的 [Loom 2.2.10](workbench-2.2.10-release.md)。自 2.2.4 起，工作台会在打开工作区之前装载共享 UI 运行库。已经安装的 AI UI 和 Session 可保留，不必先卸载或清除会话数据。
 
 重启后核对实际运行的版本。包已缺失时，从 LLM 的安装预览核对配套项并重新安装。若仅想清除残留卡片，见[移除失效引用](extensions.md#移除失效引用)。若仍出现 126，请保留「查看日志」中的模块名、加载阶段和错误码。其他依赖缺失也可能返回相同错误。
 
@@ -56,7 +60,7 @@
 
 **同一契约内更新。** [Tool Files 0.10.1 → 0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2) 和 [Compaction 0.6.1 → 0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) 可逐包审阅并在空闲时生效。先完成或取消当前调用。压缩策略需连接网关，文件工具换版后请重新打开面板并授权。若已加载 Tool Files 0.10.0 或 Compaction 0.6.0，首次升级后请退出并重开一次。UI、Session、LLM、Agent、Harness 和能力桥仍为 `restartOnly`。见[两代正式包换版记录](plugin-update-plan.md#229-两代正式包复验)。
 
-**资料工具换版。** 自工作台 2.2.5 起支持资料工具热更新。可先升级到 [Loom 2.2.9](windows-installer.md#从-228-升级)，再安装 [Materials 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/download/v0.6.1/loom_ai_tool_materials.pluginpkg)。已经加载 0.5.0 时需退出并重开工作台，管理器 2.2.0 和 2.2.1 可能到提交后才提示。已加载 0.6.0 时，可在满足[单包换版条件](materials-hot-update.md)后空闲切换到 0.6.1。更新或失败恢复后，重新取得工具说明并授权。不要复用旧快照或审批。
+**资料工具换版。** 自工作台 2.2.5 起支持资料工具热更新。可先升级到 [Loom 2.2.10](windows-installer.md#从-229-升级)，再安装 [Materials 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/download/v0.6.1/loom_ai_tool_materials.pluginpkg)。已经加载 0.5.0 时需退出并重开工作台，管理器 2.2.0 和 2.2.1 可能到提交后才提示。已加载 0.6.0 时，可在满足[单包换版条件](materials-hot-update.md)后空闲切换到 0.6.1。更新或失败恢复后，重新取得工具说明并授权。不要复用旧快照或审批。
 
 ## 配套选择
 

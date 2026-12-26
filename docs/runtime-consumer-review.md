@@ -215,3 +215,31 @@ pwsh -NoProfile -File .\review\accept.ps1 -SdkZip .\Workbench-SDK-2.2.9-windows-
 另用错误摘要验证脚本在解压前停止，未执行构建步骤。再次指定同一非空证据目录会被拒绝，首轮日志及结果摘要不变。
 
 两次运行共用同一台开发机。REV-02 保持待验。未参与实现的开发者仍需提供首轮操作、工具版本、退出状态、遇到的问题、每次更正及本人结论。
+
+## 2.2.10 外部复现材料
+
+2026-12-26，使用[同一外部工程](https://github.com/03PIE-Eve/Loom/tree/ee5e3d2313ef424203dadc34c8ee28273fa60b6a389dbb8285be1507ff7b6c5e/tests/sdk/standalone-review)和[正式 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.10)。交接包内保留 SDK 原始 ZIP、示例、脚本、逐文件摘要与空白回执。相对[上一批](#229-外部复现材料)，外部工程只更新 `accept.ps1` 中的 SDK 版本和摘要。开发包中的[消费指南](sdk-consumer.md#先运行不依赖-qt-的组合示例)已指向 2.2.10。
+
+仅使用公开下载时，按上方链接取 `CMakeLists.txt`、`dependency.cpp` 和 `accept.ps1`，保存到 `review` 子目录。脚本中的版本说明从 `2.2.0` 更新为 `2.2.10`，将 `$record.sha256.zip` 比较的原始摘要替换成下表 SDK 的摘要。按 UTF-8 无 BOM、LF 换行保存，核对三个文件的摘要后再运行。
+
+在 Windows x64 的 VS 2022 开发终端中使用工具集 14.44.35207、编译器 19.44.35222.0、动态 CRT、PowerShell 7、CMake 与 Ninja。先核对文件和脚本，再从交接包解压目录执行。复跑使用新的证据目录。
+
+```powershell
+$out = Join-Path $PWD ("evidence-" + [guid]::NewGuid().ToString('N'))
+pwsh -NoProfile -File .\review\accept.ps1 -SdkZip .\Workbench-SDK-2.2.10-windows-x64.zip -Evidence $out
+```
+
+| 证据 | SHA-256 |
+| --- | --- |
+| `Workbench-SDK-2.2.10-windows-x64.zip` | `fbdb08df47fb11d9cbb581f83d4351af21eff8e1a0637b4b4e0c1c1edb1fde4a` |
+| `accept.ps1` | `22493cbadbe74cd8a1e3e5e8ae9ac41ff976950525bf5c0c99e19caf10ca0248` |
+| `CMakeLists.txt` | `babf97805e463b7ff975c9fb5d556572674120ee5a47157a5b2dcabb0b8c2133` |
+| `dependency.cpp` | `4cd2093733049fa52872dac70e960b3a4f76f9dae817cb3d6b1dbfa0dbf1515a` |
+| SDK 的 `plugin_runtime_core.dll` | `06b35868a5ace5dcbdca8f130298cb720ac3c7461f7c82250194e79162866c96` |
+| 本机交接包 `Loom-REV-02-SDK-2.2.10.zip` | `f50824c58afbd6e0493c222dda926cd19b367d76fd318bf596c4b3ab54c4c4a4` |
+| 原工程 `result.json` | `c8f6b069b89ed72d8d716374aa31c5f53bcf79a2595718a6c01152190f5e678e` |
+| 解压重跑 `result.json` | `4d82941fa281657514eae307526e4abfbd1a37a3b01cae6fa5769d3fe5f8f8e0` |
+
+两份干净目录各完成 11 步，前十项退出 0，最后一步按预期拒绝静态 CRT。两次均保留编辑草稿，依赖恢复后继续拒绝旧输出，退出错误为零。另测错误 SDK 版本与已占用证据目录，均拒绝且保留已有记录。
+
+本机两次使用同一开发环境。**REV-02 待验。** 未参与实现的开发者须保存首轮操作、工具版本、退出状态、遇到的问题、修正及本人结论，无需提供凭据或个人路径。
