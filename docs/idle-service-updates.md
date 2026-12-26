@@ -76,7 +76,9 @@ Tool Files 和 Compaction 可通过管理器检查更新。Observability 点 **�
 
 ## 共用验收入口
 
-宿主提供 [Windows 脚本](../tests/installed_update/verify.ps1)和工作台探针。业务仓库通过 `tests/hot_update` 提供场景、指定 SHA-256 的历史包与消费方、下一版及故障包的构建目标。工作流在独立目录检出宿主和契约，从发行构建取候选。运行 `./loom/tests/installed_update/verify.ps1 -Project .`。每个场景分别验证直接订阅和真实配套，输出 `build/evidence`。测试版本只能留在隔离目录。
+宿主提供 [Windows 脚本](../tests/installed_update/verify.ps1)和工作台探针。业务仓库在 `tests/hot_update/case.psd1` 中按 SHA-256 固定首次迁移前的旧包 `old`、已支持空闲换版的正式基线 `first` 及消费方。工作流在独立目录检出宿主和契约，将待发布包放入 `release`，有发行清单时一并放入。运行 `./loom/tests/installed_update/verify.ps1 -Project .`。
+
+脚本直接将发行包作为 `next`，额外编译激活失败样本 `failed`。有状态的包在清单中声明 `StateTransfer`，另外提供预检可通过、实例导入时报错的 `restore` 样本。每轮用新档案依次验证迁移、运行中换版与回退、重开。直接订阅和实际消费方分别运行，历史包不参与消费方装配。证据写入 `build/evidence`。发布后将下载的正式包和对应清单放到干净检出中复跑，核对 `SHA256SUMS` 中的 `next.pluginpkg` 与候选、发行资产三者相同。故障样本只留在隔离目录。
 
 Linux Core 在带授权与缺少授权两种条件下验证了双端口、转发和下游的实际影响范围。候选和恢复阶段不能提前运行外部观察者，遗漏声明、变更端口和重复创建均受阻。完整回归 513 项通过。Windows 实载结果另列。
 
