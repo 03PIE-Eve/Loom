@@ -4,7 +4,8 @@
 在隔离的 Windows x64 目录构建对照包和工作台，验收业务插件的迁移、原地换版、故障恢复和重开。
 .DESCRIPTION
 在插件的干净检出上运行。按工作流固定的提交准备 loom、contracts 和 release 目录。
-release 仅接收当次正式构建产物。插件的 tests/hot_update 提供清单、夹具目标与验证场景。
+release 接收本次发行候选或重新下载的正式包，直接作为原地换版目标。
+插件的 tests/hot_update 提供旧版、已发行基线及消费方清单、故障夹具与验证场景。
 .PARAMETER Project
 包含 tests/hot_update/case.psd1 和 msvc-release 预设的插件仓库根。
 .OUTPUTS
@@ -19,6 +20,16 @@ $root = (Resolve-Path $Project).Path
 $loom = (Resolve-Path "$PSScriptRoot/../..").Path
 $env:LOOM_SCENARIO = Join-Path $root 'tests/hot_update'
 $case = Import-PowerShellDataFile "$env:LOOM_SCENARIO/case.psd1"
+$names = @($case.Samples.Name)
+if ('old' -cnotin $names -or 'first' -cnotin $names -or
+    @($names | Sort-Object -Unique).Count -ne $names.Count -or
+    @($names | Where-Object { $_ -cnotmatch '^[a-z][a-z0-9_-]*$' -or $_ -in 'next','failed','restore' }).Count) {
+    throw 'Expected unique historical samples old and first, with next, failed and restore reserved.'
+}
+$peers = @($names | Where-Object { $_ -notin 'old','first' })
+if (!$peers.Count -or @($case.Waiting | Where-Object { $_ -and $_ -cnotin $peers }).Count) {
+    throw 'Expected consumer packages for integrated and waiting modes.'
+}
 $evidence = (New-Item -ItemType Directory -Path "$root/build/evidence").FullName
 $test = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ("swap-" + [guid]::NewGuid().ToString('N').Substring(0, 8)))).FullName
 $samples = (New-Item -ItemType Directory -Path "$test/samples").FullName
@@ -36,7 +47,7 @@ if ($case.Manifest) {
     }
     Copy-Item "$root/release/plugin-release.json" $evidence
 }
-Copy-Item $archive "$samples/first.pluginpkg"
+Copy-Item $archive "$samples/next.pluginpkg"
 Copy-Item "$env:LOOM_SCENARIO/case.psd1" $evidence
 $roleSdk = & "$loom/tools/install-extension-sdk.ps1" -Directory $test
 $sdk = $roleSdk.Path
@@ -71,13 +82,15 @@ try {
     cmake -S contracts -B build/contract-build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk;$qt"
     cmake --install build/contract-build --prefix "$env:LOOM_TEST_CONTRACTS"
     cmake --preset msvc-release -DLOOM_UPDATE_TESTS=ON
-    $targets = @('update_next_package','update_failed_package')
+    $faults = @('failed')
+    if ($case.StateTransfer) { $faults += 'restore' }
+    $targets = @($faults | ForEach-Object { "update_$($_)_package" })
     if ($case.TestTarget) { $targets += $case.TestTarget }
     cmake --build --preset msvc-release --parallel 3 --target @targets
     if ($case.TestTarget) {
         ctest --preset msvc-release --no-tests=error --output-junit "$evidence/offline.xml"
     }
-    foreach ($name in 'next','failed') {
+    foreach ($name in $faults) {
         Copy-Item "build/msvc-release/tests/hot_update/update_$name.pluginpkg" "$samples/$name.pluginpkg"
     }
 } finally { Pop-Location }
@@ -88,6 +101,7 @@ foreach ($item in $case.Samples) {
     Invoke-WebRequest -Uri $url -OutFile $file -MaximumRetryCount 2 -TimeoutSec 90
     if ((Get-FileHash $file).Hash -ine $item.Sha256) { throw "Digest mismatch for $url" }
 }
+if ((Get-FileHash "$samples/next.pluginpkg").Hash -cne $digest) { throw 'Candidate bytes changed' }
 Get-ChildItem "$samples/*.pluginpkg" | Sort-Object Name | ForEach-Object {
     (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
 } | Set-Content "$evidence/SHA256SUMS" -Encoding utf8
@@ -108,17 +122,17 @@ try {
 } finally { Pop-Location }
 
 $env:Path = "$runtime;$qt/bin;$compilerPath"
-$modes = [ordered]@{ direct = @(); integrated = @($case.Samples.Name | Where-Object { $_ -ne 'old' }) }
+$modes = [ordered]@{ direct = @(); integrated = $peers }
 if ($case.Waiting) { $modes.waiting = @($case.Waiting) }
 # 每轮都从独立档案开始，覆盖异步激活与失败恢复的不同投递顺序。
 foreach ($round in 1..3) {
     $outputLog = if ($round -eq 1) { $record } else { "$evidence/repeat-$round.txt" }
     foreach ($mode in $modes.Keys) {
-        $peers = $modes[$mode]
+        $consumers = $modes[$mode]
         $profileName = 'Swap-' + [guid]::NewGuid().ToString('N')
         foreach ($step in 'migrate','live','reopen') {
             Write-Host "UPDATE round=$round starting $mode $step"
-            & $probe $samples $profileName $step $mode @peers | Tee-Object -FilePath $outputLog -Append
+            & $probe $samples $profileName $step $mode @consumers | Tee-Object -FilePath $outputLog -Append
             if ($LASTEXITCODE -ne 0) { throw "Failure at $mode $step" }
         }
     }

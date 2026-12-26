@@ -9,6 +9,7 @@
 #include <plugin_runtime/loader/qt_file.hpp>
 #include <plugin_runtime/module/manager.hpp>
 #include <plugin_runtime/ui/extensions.hpp>
+#include <plugin_runtime_abi/state.h>
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -215,9 +216,13 @@ void cancelWhileBusy(Workbench& bench, const Active& previous, const QString& pa
     std::cout << "UPDATE reviewTamperingRejected=2 waitingCancelled=1 originalService=ok" << std::endl;
 }
 
+/** @brief 区分正常提交、状态导入失败和业务激活失败。 */
+enum class Outcome { Applied, RestoreRejected, ActivationRejected };
+
 /** @brief 候选失败时同时检查宿主终态与底层错误，避免把预检拒绝误当成已执行回退。 */
-host::OperationSnapshot replace(Workbench& bench, const ui::ExtensionPreview& preview, const Active& current, bool success)
+host::OperationSnapshot replace(Workbench& bench, const ui::ExtensionPreview& preview, const Active& current, Outcome expected)
 {
+    const bool success = expected == Outcome::Applied;
     Promise<void> release;
     std::optional<Task<void>> held;
     if (success) held = current.reader.invoke([&](Primary&) { return release.task(); });
@@ -251,14 +256,21 @@ host::OperationSnapshot replace(Workbench& bench, const ui::ExtensionPreview& pr
     CHECK(final.phase == (success ? host::Phase::Applied : host::Phase::Failed));
     if (!success) {
         CHECK(final.error && final.error->code == ErrorCode::ActivationFailed && final.error->operation.valid());
-        CHECK(!final.error->causes.empty() && final.error->causes.front().code == ErrorCode::ActivationFailed);
-        CHECK(final.error->causes.front().message == "fixture activation rejected");
+        CHECK(!final.error->causes.empty());
+        const auto& cause = final.error->causes.front();
+        if (expected == Outcome::RestoreRejected) {
+            CHECK(cause.code == ErrorCode::ConfigInvalid);
+            CHECK(cause.message == "state operation rejected, status " + std::to_string(PLUGIN_RUNTIME_E_FAILED));
+        } else {
+            CHECK(cause.code == ErrorCode::ActivationFailed && cause.message == "fixture activation rejected");
+        }
     }
     return final;
 }
 
 /** @brief 换版和恢复记录必须属于同一操作，并各自对应退役和恢复的真实实例。 */
-void recovery(Workbench& bench, const host::OperationSnapshot& failed, const Active& previous, const Active& restored)
+void recovery(Workbench& bench, const host::OperationSnapshot& failed, const Active& previous, const Active& restored,
+              Outcome expected)
 {
     const auto rows = bench.desktop()->output()->snapshot().value();
     const auto receipt = [&](const std::string& action, InstanceId instance, const std::string& error) {
@@ -269,10 +281,14 @@ void recovery(Workbench& bench, const host::OperationSnapshot& failed, const Act
             return row.text.rfind(prefix, 0) == 0 && row.text.find(suffix) != std::string::npos;
         });
     };
-    CHECK(receipt("Replacement", previous.instance, "ActivationFailed"));
+    // 诊断流对 ConfigInvalid 只写枚举数值，宿主终态仍统一为 ActivationFailed。
+    const auto cause = expected == Outcome::RestoreRejected
+        ? std::to_string(static_cast<int>(ErrorCode::ConfigInvalid)) : "ActivationFailed";
+    CHECK(receipt("Replacement", previous.instance, cause));
     CHECK(receipt("Recovery", restored.instance, "none"));
     CHECK(restored.instance != previous.instance && restored.generation == previous.generation && restored.dll == previous.dll);
-    std::cout << "UPDATE activationFailed=1 recovered=1 related=" << failed.id.value()
+    std::cout << (expected == Outcome::RestoreRejected ? "UPDATE restoreFailed" : "UPDATE activationFailed")
+              << "=1 recovered=1 related=" << failed.id.value()
               << " replacement=" << failed.error->operation.value() << std::endl;
 }
 } // namespace
@@ -383,35 +399,43 @@ void exercise(Workbench& bench, const QDir& samples, const QString& step, const 
     CHECK(next.impactFingerprint.size() == 64 && next.affectedInstances.size() >= 2);
     cancelWhileBusy(bench, previous, archive("next"), next);
     const auto firstRetired = sample.retirement(*kernel, integrated);
-    replace(bench, review(bench, archive("next")), previous, true);
+    replace(bench, review(bench, archive("next")), previous, Outcome::Applied);
     firstRetired();
-    const auto current = inspect(bench, b, b);
+    auto current = inspect(bench, b, b);
     CHECK(bench.lifecycle()->inspect(moduleId).value().update == host::UpdateState::Applied);
     CHECK(current.generation != previous.generation && current.instance != previous.instance && current.dll != previous.dll);
     CHECK(!previous.reader.withService([](Primary&) {}).hasValue());
     CHECK(pid == QCoreApplication::applicationPid() && kernel == bench.kernel && session == bench.session);
     CHECK(!settled(controls->installReviewed(next))->hasValue());
-    const auto newBinding = inspectBindings(*kernel, current, expected, *client, 2, oldBinding);
+    auto bindings = inspectBindings(*kernel, current, expected, *client, 2, oldBinding);
     sample.verify(*kernel, "next", integrated);
     checkPeers();
     const auto downgrade = review(bench, archive("first"));
     CHECK(downgrade.impactFingerprint.isEmpty() && !downgrade.waitingForIdle && downgrade.installedHash == b.packageHash);
-    const auto broken = package("failed", failedVersion);
-    const auto failure = review(bench, archive("failed"));
-    CHECK(failure.installedHash == b.packageHash && failure.sha256 == broken.packageHash && failure.impactFingerprint.size() == 64);
+    static_assert(transfersState == (failures.restore != nullptr));
     const auto revision = session->snapshot().value().coordinator.desiredRevision;
-    const auto nextRetired = sample.retirement(*kernel, integrated);
-    const auto failed = replace(bench, failure, current, false);
-    nextRetired();
-    const auto restored = inspect(bench, b, b);
-    CHECK(bench.lifecycle()->inspect(moduleId).value().update == host::UpdateState::Failed);
-    CHECK(!current.reader.withService([](Primary&) {}).hasValue());
-    CHECK(pid == QCoreApplication::applicationPid() && kernel == bench.kernel && session == bench.session);
-    CHECK(session->snapshot().value().coordinator.desiredRevision == revision);
-    recovery(bench, failed, current, restored);
-    inspectBindings(*kernel, restored, expected, *client, 3, newBinding);
-    sample.verify(*kernel, "restored", integrated);
-    checkPeers();
+    unsigned round = 2;
+    const auto reject = [&](const QString& name, const QString& version, Outcome outcome) {
+        const auto broken = package(name, version);
+        const auto failure = review(bench, archive(name));
+        CHECK(failure.installedHash == b.packageHash && failure.sha256 == broken.packageHash &&
+              failure.impactFingerprint.size() == 64);
+        const auto retired = sample.retirement(*kernel, integrated);
+        const auto failed = replace(bench, failure, current, outcome);
+        retired();
+        const auto restored = inspect(bench, b, b);
+        CHECK(bench.lifecycle()->inspect(moduleId).value().update == host::UpdateState::Failed);
+        CHECK(!current.reader.withService([](Primary&) {}).hasValue());
+        CHECK(pid == QCoreApplication::applicationPid() && kernel == bench.kernel && session == bench.session);
+        CHECK(session->snapshot().value().coordinator.desiredRevision == revision);
+        recovery(bench, failed, current, restored, outcome);
+        bindings = inspectBindings(*kernel, restored, expected, *client, ++round, bindings);
+        sample.verify(*kernel, outcome == Outcome::RestoreRejected ? "afterImportFailure" : "restored", integrated);
+        checkPeers();
+        current = restored;
+    };
+    if constexpr (transfersState) reject("restore", failures.restore, Outcome::RestoreRejected);
+    reject("failed", failures.activation, Outcome::ActivationRejected);
 }
 } // namespace pilot
 

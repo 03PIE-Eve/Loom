@@ -18,6 +18,12 @@
 
 namespace pilot {
 using namespace plugin_runtime;
+/** @brief 独立故障包的版本。声明状态交接的服务必须同时提供导入失败包。 */
+struct FailureVersions {
+    const char* activation;
+    const char* restore = nullptr;
+};
+
 /** @brief 只在任务尚未结束时推进调度器，避免丢失同步拒绝。 */
 template<class T> auto settled(const Task<T>& task)
 {
