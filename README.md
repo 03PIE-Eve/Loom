@@ -18,7 +18,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 1. 下载 [Loom 2.2.10 Windows x64 安装器](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe)，核对 [SHA-256](https://github.com/03PIE-Eve/Loom/releases/download/v2.2.10/Loom-2.2.10-windows-x64-setup.exe.sha256)。[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/v2.2.10)
 2. 运行安装器，在开始菜单打开 **Loom**。首次启动会创建一个空工作区。也可指定目录，重开工作台时按该目录的配置恢复插件实例。
-3. 在扩展视图选择与工作台匹配的 `.pluginpkg`。可从本地安装，也可从 GitHub 查询可用扩展。[简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4) 需要单独安装。
+3. 在扩展视图选择与工作台匹配的 `.pluginpkg`。可从本地安装，也可从 GitHub 查询可用扩展。简体中文单独安装。内置 Ela 2.2.9 配 [简体中文 1.0.4](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.4)，独立 [Ela 2.2.10](https://github.com/03PIE-Eve/Loom-Desktop-Ela/releases/tag/v2.2.10) 配 [简体中文 1.0.5](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.5)。请按[实际桌面版本](docs/workbench-2.2.10-release.md#独立桌面与语言包)选择。
 4. 关闭窗口后，工作区和独立后台任务继续运行。在托盘选择 **Open desktop** 恢复桌面，选择 **Quit** 退出宿主。
 
 [Windows 安装与更新](docs/windows-installer.md) · [扩展与工作区](docs/extensions.md) · [桌面和语言设置](docs/desktop-settings.md) · [简体中文语言包](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases)
