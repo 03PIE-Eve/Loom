@@ -1,6 +1,6 @@
 # PluginRuntime 仓库外插件 SDK
 
-Workbench SDK 2.2.9 包含 PluginRuntime SDK 1.0.0，适配工作台契约 9。SDK 和 Windows 工作台安装器分别发布。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
+Workbench SDK 2.2.10 包含 PluginRuntime SDK 1.0.0，适配工作台契约 9。SDK 和 Windows 工作台安装器分别发布。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
 
 ## 重建既有扩展
 
@@ -16,7 +16,7 @@ Workbench SDK 2.2.9 包含 PluginRuntime SDK 1.0.0，适配工作台契约 9。S
 
 已锁定 `WorkbenchHost 2.2.7 EXACT` 的桌面与扩展管理器继续使用 [2.2.7 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.7)。已锁定 `WorkbenchHost 2.2.0 EXACT` 的角色工程请继续使用 [2.2.0 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。为 Loom 2.1.0 开发时继续使用 [2.1.0 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0)，对应 PluginRuntime 0.5.0 和工作台契约 8。下文使用 1.0.0 的接口。
 
-下载 [Windows x64 SDK 2.2.9](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.9/Workbench-SDK-2.2.9-windows-x64.zip)，对照[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.9)核对版本并完整解压。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
+下载 [Windows x64 SDK 2.2.10](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.10/Workbench-SDK-2.2.10-windows-x64.zip)，对照[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.10)核对版本并完整解压。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
 
 复制 `share/PluginRuntime/templates/qt-ui-plugin` 到空目录，进入该目录，按模板 README 构建 `external_page_package`。在使用契约 9 的配套工作台扩展页面安装生成的 `build/external_page.pluginpkg`。这个流程仅需解压后的 SDK 和开发工具链。
 
@@ -50,7 +50,7 @@ cmake --install build/ela-msvc-release --prefix $sdkPrefix
 
 SDK 1.0.0 提供[编辑器示例](../examples/runtime/composition_demo.cpp)和[追踪容量示例](../examples/runtime/trace_config_demo.cpp)。前者在一个进程中挂载真实 Kernel、编辑器、必需的存储和可选的导出服务。测试驱动负责推进时间和队列。插件激活函数只使用公开的 Context 和服务引用。
 
-**选择安装树。** 使用完整的 2.2.9 SDK 安装目录或 ZIP。发行版 2.1.0 的旧 ZIP 不含这些新增接口。复测时记录构建提交与 ZIP 的 SHA-256。下载 ZIP 后，先用 `Get-FileHash -Algorithm SHA256 -LiteralPath $zip` 对照该次构建记录，再解压到空目录。若从源代码生成，记录 `git rev-parse HEAD` 和构建预设。
+**选择安装树。** 使用完整的 2.2.10 SDK 安装目录或 ZIP。发行版 2.1.0 的旧 ZIP 不含这些新增接口。复测时记录构建提交与 ZIP 的 SHA-256。下载 ZIP 后，先用 `Get-FileHash -Algorithm SHA256 -LiteralPath $zip` 对照该次构建记录，再解压到空目录。若从源代码生成，记录 `git rev-parse HEAD` 和构建预设。
 
 **在仓库外运行。** 准备 CMake 3.21 以上、Ninja 和 MSVC x64 开发终端，使用动态 CRT。用 `cl /Bv` 核对编译器版本与 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake` 中的 `PluginRuntime_SDK_COMPILER_VERSION`。相同工具集目录下的编译器补丁版本仍可能不同。以下 PowerShell 命令从含 `sdk-build.json` 的解压根目录或 Release 安装前缀根目录执行。独立工程通过精确版本导入 Core 和 Testing，构建后把配套 Core DLL 复制到示例旁。
 
@@ -70,7 +70,7 @@ foreach ($exe in 'composition_demo.exe', 'trace_config_demo.exe') {
 
 看到 `Editor epoch 1: exporter off/on/off/on, draft preserved` 后进程以零退出。编号取自该次运行。示例先检查草稿，再发布、撤回并替换导出服务，每步核对编辑器代次。最后停止编辑器，刻意延迟保存回执，确认停止会等待保存完成，再撤回服务并核对资源。这个例子在 Kernel 内挂载插件。要生成工作台可安装的包，使用下文的 Qt UI 模板。
 
-Workbench SDK 2.2.9 的 ZIP 和源码安装树均包含[工作区就绪](../examples/runtime/readiness_demo.cpp)和[子树调用策略](../examples/runtime/call_policy_demo.cpp)示例。构建后另运行 `readiness_demo.exe` 和 `call_policy_demo.exe`。这两个示例均使用现有 SDK 接口，已发布的 2.2.0 ZIP 未附带这两个源文件。
+Workbench SDK 2.2.10 的 ZIP 和源码安装树均包含[工作区就绪](../examples/runtime/readiness_demo.cpp)和[子树调用策略](../examples/runtime/call_policy_demo.cpp)示例。构建后另运行 `readiness_demo.exe` 和 `call_policy_demo.exe`。这两个示例均使用现有 SDK 接口，已发布的 2.2.0 ZIP 未附带这两个源文件。
 
 ### 只调整追踪容量
 

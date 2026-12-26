@@ -29,7 +29,7 @@ target_link_libraries(plugin_runtime_external_workbench PUBLIC plugin_runtime_wo
 plugin_runtime_target_defaults(plugin_runtime_external_workbench)
 target_compile_definitions(plugin_runtime_external_workbench PRIVATE PLUGIN_RUNTIME_PRODUCT_VERSION="${PROJECT_VERSION}"
     PLUGIN_RUNTIME_BUNDLE_CONTRACT="${PLUGIN_RUNTIME_BUNDLE_CONTRACT}")
-add_executable(plugin_runtime_workbench WIN32 main.cpp brand.cpp uninstall_data.cpp)
+add_executable(plugin_runtime_workbench WIN32 main.cpp brand.cpp uninstall_data.cpp workbench.manifest)
 target_include_directories(plugin_runtime_workbench PRIVATE "${PROJECT_SOURCE_DIR}/src/module")
 set_target_properties(plugin_runtime_workbench PROPERTIES OUTPUT_NAME workbench)
 target_compile_definitions(plugin_runtime_workbench PRIVATE PLUGIN_RUNTIME_PRODUCT_VERSION="${PROJECT_VERSION}")
@@ -50,7 +50,7 @@ if(BUILD_TESTING)
     target_link_libraries(plugin_runtime_single_extension PRIVATE plugin_runtime_external_workbench)
     target_compile_definitions(plugin_runtime_single_extension PRIVATE PLUGIN_RUNTIME_PRODUCT_VERSION="${PROJECT_VERSION}")
     plugin_runtime_target_defaults(plugin_runtime_single_extension)
-    add_executable(plugin_runtime_soak_probe EXCLUDE_FROM_ALL "${PROJECT_SOURCE_DIR}/tests/soak/workbench.cpp")
+    add_executable(plugin_runtime_soak_probe EXCLUDE_FROM_ALL "${PROJECT_SOURCE_DIR}/tests/soak/workbench.cpp" workbench.manifest)
     target_link_libraries(plugin_runtime_soak_probe PRIVATE plugin_runtime_external_workbench)
     plugin_runtime_target_defaults(plugin_runtime_soak_probe)
     add_executable(plugin_runtime_desktop_extension_tests "${PROJECT_SOURCE_DIR}/tests/platform_update/desktop_extensions.cpp")
@@ -77,6 +77,14 @@ if(BUILD_TESTING)
         -P "${PROJECT_SOURCE_DIR}/tests/platform_update/offline_inspection.cmake")
     set_tests_properties(platform.offline_inspection PROPERTIES LABELS "platform;windows;inspection" TIMEOUT 20)
     find_program(plugin_runtime_powershell NAMES pwsh powershell REQUIRED)
+    set(manifest_check "${PROJECT_SOURCE_DIR}/tests/soak/process_manifest.ps1")
+    foreach(image IN ITEMS plugin_runtime_workbench plugin_runtime_soak_probe)
+        set_property(TARGET ${image} APPEND PROPERTY LINK_DEPENDS "${manifest_check}")
+        add_custom_command(TARGET ${image} POST_BUILD
+            COMMAND "${plugin_runtime_powershell}" -NoProfile -NonInteractive -File "${manifest_check}"
+                -ManifestTool "${CMAKE_MT}" -Executable "$<TARGET_FILE:${image}>"
+            VERBATIM)
+    endforeach()
     add_test(NAME platform.release_asset_acquisition
         COMMAND "${plugin_runtime_powershell}" -NoProfile -ExecutionPolicy Bypass
             -File "${PROJECT_SOURCE_DIR}/tests/prepare_default_plugins.ps1")
