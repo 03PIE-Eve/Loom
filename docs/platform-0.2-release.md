@@ -1,6 +1,6 @@
 # 五项通用平台服务 0.2.0 发行验收
 
-**服务集 0.2.1 已发布。** [Observability 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1) 支持[带状态的空闲换版](idle-service-updates.md)。Permission、Capability、Task、Storage 均保留 0.2.0 正式包，已安装时无需更新。下表保留五项迁移时的原始记录。
+**服务集 0.2.2 已发布。** [Observability 0.2.1 → 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2) 支持[保留最近 512 条记录的空闲换版](plugin-update-plan.md#229-两代正式包复验)。已加载 0.2.0 的追踪服务首次迁移仍需重开。Permission、Capability、Task、Storage 保留 0.2.0 正式包，已安装时无需更新。下表保留五项迁移时的原始记录。
 
 2026-12-18 发布 [Loom Platform 0.2.0](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.0)。五个可选 Windows x64 服务包均通过 [Loom 2.2.0](workbench-2.2-release.md) 工作台契约 9 验收。按[安装顺序](extensions.md#安装与工作区)选装即可。开发者另用 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0) 重新编译原生消费者。
 

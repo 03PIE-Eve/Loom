@@ -1,5 +1,7 @@
 # Materials 空闲热更新试点
 
+**2026-12-26 · Loom 2.2.9。** [Materials 0.6.0 → 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.1) 已通过直接读取和正式 Harness 联装的空闲换版。换版及恢复后重新取得工具说明、快照和审批。见[两代正式包换版记录](plugin-update-plan.md#229-两代正式包复验)。下文同号的 0.6.1 测试样本只属于早期试验，按包摘要区分。
+
 2026-12-20 · [插件管理专项](plugin-management.md) · [现有包和重启对照](plugin-management-validation.md) · [路线图](roadmap.md)
 
 ## 在 Loom 2.2.8 上复验

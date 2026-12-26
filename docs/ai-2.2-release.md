@@ -2,7 +2,11 @@
 
 **2026-12-18 · 已正式发布。** 八个 AI 插件和一个可选能力桥分仓发布，均适配契约 9。工作台安装器和三个预装角色保持 [2.2.0](workbench-2.2-release.md)。该批次未运行模型。[2.1.0 的 A01–B06 实测](ai-p2-acceptance.md)只作历史对照。
 
-**2026-12-22 更新。** [UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 修复同一会话重挂桌面时未发送文字丢失。已装用户保留 LLM 1.6.0 和 Session 0.14.0。参见[当前安装说明](ai-plugin-installation.md#在工作台-228-安装)和[2.2.8 的真实模型及业务复验](ai9-2.2.8-results.md)。
+**2026-12-26 更新。** [Materials 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.1)、[Tool Files 0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2) 和 [Compaction 0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) 沿用工作台契约 9。[Loom 2.2.9 正式包换版](plugin-update-plan.md#229-两代正式包复验)已通过。[安装说明](ai-plugin-installation.md#在工作台-229-安装)列出已加载早期版本的重开条件。各批次的模型与离线测试分别记录。
+
+[Agent #22](https://github.com/03PIE-Eve/Loom-AI-Agent/pull/22) 仅调整 Windows 测试夹具。清理用例在本机用 NTFS 目录联接检查外部目录保护，创建目录符号链接时因系统错误 1314 跳过该子场景。[Windows 严格作业](https://github.com/03PIE-Eve/Loom-AI-Agent/actions/runs/51895788622/job/160447517526)另行通过。Agent 正式包未换版。
+
+**2026-12-22 更新。** [UI 0.14.4](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.4) 修复同一会话重挂桌面时未发送文字丢失。已装用户保留 LLM 1.6.0 和 Session 0.14.0。参见[2.2.8 安装说明](ai-plugin-installation.md#在工作台-228-安装)和[2.2.8 的真实模型及业务复验](ai9-2.2.8-results.md)。
 
 **2026-12-21 更新。** [Tool Files 0.10.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.1) 和 [Compaction 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.1) 独立发布。首次从已加载的旧版本迁移须重开。相关[Windows 离线验收](idle-service-updates.md)覆盖同进程换版和恢复。下方首次迁移的表格与摘要保留。
 
