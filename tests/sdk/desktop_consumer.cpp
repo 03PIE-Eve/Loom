@@ -7,6 +7,7 @@
 #include "desktop_text.hpp"
 #include "product_profile.hpp"
 #include <plugin_runtime/extensions/catalog.hpp>
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QDir>
@@ -16,6 +17,7 @@
 #include <QTest>
 #include <QToolBar>
 #include <QVariant>
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #define NOMINMAX
@@ -131,25 +133,34 @@ void exercise(const QString& package, const QString& workspace, const QString& m
                     check(window->findChild<QWidget*>("WorkbenchHostPanel"), "Shared diagnostics missing from the layout.");
                     auto bar = window->findChild<QToolBar*>();
                     check(bar != nullptr, "Layout navigation was not built.");
+                    bool visitedExtensions = false;
                     for (auto action : bar->actions()) {
-                        if (action->text() == "Extensions") {
+                        const bool extensions = action->text() == "Extensions";
+                        if (extensions) {
                             auto settings = window->findChild<QAction*>("PluginRuntimeOpenSettings");
                             check(settings != nullptr, "Settings route missing.");
                             settings->trigger();
                             QApplication::processEvents();
+                            auto page = window->findChild<QWidget*>("PluginRuntimeSettingsPage");
+                            check(page && page->isVisible(), "Layout did not leave home for settings.");
                         }
                         action->trigger();
                         QApplication::processEvents();
-                        if (action->text() == "Extensions") {
+                        if (extensions) {
                             auto home = window->findChild<QWidget*>("PluginRuntimeWelcomePage");
-                            check(home && home->isVisible() && home->findChild<QWidget*>("PluginRuntimePluginCard"),
-                                  "Layout SDK extension action did not navigate to home cards.");
+                            check(home && home->isVisible(), "Layout extension action did not return to home.");
+                            const auto icons = home->findChildren<QAbstractButton*>("PluginRuntimeAppIcon");
+                            check(std::any_of(icons.cbegin(), icons.cend(), [&](const auto* icon) {
+                                return icon->isVisible() && icon->property("PluginRuntimeExtensionId").toString() == defaultDesktop;
+                            }), "The installed desktop icon is missing from the extension grid.");
+                            visitedExtensions = true;
                         }
                         if (action->text() == "Commands") {
                             auto panel = window->findChild<QWidget*>("PluginRuntimeCommandPanel");
                             check(panel && panel->isVisible(), "Platform command navigation failed.");
                         }
                     }
+                    check(visitedExtensions, "Layout extension action missing.");
                 }
             }
             if (mode == "recovered")
