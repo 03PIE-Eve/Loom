@@ -5,6 +5,7 @@
 #include <plugin_runtime/result.hpp>
 #include <QDir>
 #include <QJsonObject>
+#include <QSaveFile>
 
 namespace plugin_runtime::extensions::detail {
 /** @brief 索引读取和摘要计算共用的最大输入字节数。 */
@@ -13,6 +14,8 @@ inline constexpr int maxIndexBytes = 32 * 1024 * 1024;
 QString sha256(const QByteArray& bytes);
 /** @brief 检查未完成事务并读取当前索引摘要。空值代表索引尚不存在。 */
 Result<QString> writableIndex(const QDir& root);
+/** @brief 显式删除平台配置时暂存仅含回收队列的索引。调用方持有目录锁并负责原子提交。 */
+Result<void> prepareInstallationReset(const QDir& root, QSaveFile& output);
 /** @brief 校验事务与实际索引的关系，仅允许对宿主绑定的配置文件恢复原文。 */
 Result<void> recoverPublication(const QDir& root, const QString& workspace);
 

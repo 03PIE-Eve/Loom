@@ -4,6 +4,8 @@
 #include "uninstall_data.hpp"
 #include "platform_update_win.hpp"
 #include "native_file_p.hpp"
+#include "journal.hpp"
+#include <plugin_runtime/extensions/catalog.hpp>
 #include <plugin_runtime/loader/yaml.hpp>
 #include <QByteArray>
 #include <QDir>
@@ -155,33 +157,32 @@ bool planBundleUpdates(const QDir& root, SettingsFiles& files)
     return !error;
 }
 
-/** @brief 锁定扩展目录并原子移除语言选择，保留其余索引内容。 */
-bool clearLanguagePreference(const QDir& directory)
+/** @brief 重置本发行的安装索引，未决事务与不安全路径均保留现场供重试。 */
+bool resetInstallations(const QDir& directory)
 {
-    const auto path = directory.filePath("extensions.json");
-    auto catalog = std::make_unique<OpenedPath>(path, false, false);
-    if (!catalog->valid()) return missing(catalog->error());
     const OpenedPath parent(directory.absolutePath(), true, false);
-    if (!parent.valid() || !samePath(directory.absolutePath(), parent.finalPath())) return false;
+    if (!parent.valid()) return missing(parent.error());
+    if (!samePath(directory.absolutePath(), parent.finalPath())) return false;
     QLockFile lock(directory.filePath("catalog.lock"));
     lock.setStaleLockTime(0);
     if (!lock.tryLock(0)) return false;
-    if (!samePath(path, catalog->finalPath()) || catalog->links() != 1 || catalog->size() > 32u * 1024u * 1024u) return false;
-    QByteArray bytes(static_cast<int>(catalog->size()), Qt::Uninitialized);
-    DWORD read = 0;
-    if (!catalog->read(bytes.data(), static_cast<DWORD>(bytes.size()), read) || read != static_cast<DWORD>(bytes.size()))
-        return false;
-    auto state = QJsonDocument::fromJson(bytes).object();
-    if (state.value("formatVersion").toInt() != 1 || !state.value("extensions").isArray()) return false;
-    if (!state.contains("selectedLanguage")) return true;
-    state.remove("selectedLanguage");
-    const auto changed = QJsonDocument(state).toJson(QJsonDocument::Compact);
+    const auto path = directory.filePath("extensions.json");
+    auto catalog = std::make_unique<OpenedPath>(path, false, false);
+    if (catalog->valid()) {
+        if (!samePath(path, catalog->finalPath()) || catalog->links() != 1) return false;
+    } else if (!missing(catalog->error())) return false;
+    const auto writable = extensions::detail::writableIndex(directory);
+    if (!writable.hasValue()) return false;
+    if (!catalog->valid()) return writable.value().isEmpty();
     QSaveFile output(path);
-    output.setDirectWriteFallback(false);
-    if (!output.open(QIODevice::WriteOnly) || output.write(changed) != changed.size() || !catalog->unchanged()) return false;
-    // 提交替换时继续持有目录锁和父目录句柄。
+    if (!extensions::detail::prepareInstallationReset(directory, output).hasValue() || !catalog->unchanged()) return false;
+    // 安装记录是提交点。先保留原索引至新文件写完，再释放阻止替换的只读句柄。
     catalog.reset();
-    return output.commit();
+    if (!output.commit()) return false;
+    lock.unlock();
+    // 占用中的制品已进入持久回收队列，启动时由同一个目录实现重试。
+    (void)extensions::Catalog(directory.absolutePath()).collectRetired();
+    return true;
 }
 }
 
@@ -219,7 +220,7 @@ bool clearPlatformSettings(const QString& profile)
     const auto marked = std::find_if_not(files.begin(), files.end(), [&](const auto& file) {
         return SetFileInformationByHandle(file->get(), FileDispositionInfo, &remove, sizeof(remove)) != FALSE;
     });
-    if (marked != files.end() || !clearLanguagePreference(QDir(root.filePath("extensions")))) {
+    if (marked != files.end() || !resetInstallations(QDir(root.filePath("extensions")))) {
         FILE_DISPOSITION_INFO keep{FALSE};
         for (auto it = files.begin(); it != marked; ++it)
             (void)SetFileInformationByHandle((*it)->get(), FileDispositionInfo, &keep, sizeof(keep));
