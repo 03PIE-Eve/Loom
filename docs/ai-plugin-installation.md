@@ -2,6 +2,12 @@
 
 [八个 AI 插件](ai-architecture.md)和可选能力桥分仓发布，工作台安装器不含这些插件。工作台版本决定可装入的原生包。请按版本选择同一批次，勿混用契约 7、8、9 的包。AI Contracts 和 Platform Contracts 仅用于开发，无需导入。
 
+## 在工作台 2.2.11 安装
+
+[工作台 2.2.11](workbench-2.2.11-release.md) 保持契约 9。首次安装时在 **未安装** 中打开 [Loom AI LLM](https://github.com/03PIE-Eve/Loom-AI-LLM) 详情，待发布信息就绪后选择 **下载**。点击配套图标可逐项查看 UI、Session 等插件。核对选择后确认安装，启用后在「开始」页展开会话。[安装来源与配置](#选择安装来源) · [配套版本](#22-系列安装依赖)
+
+已有契约 9 套件可以保留。[Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5) 仍单独分发。若旧 UI 已加载，请另存草稿，更新后从托盘退出并重开工作台。
+
 ## 在工作台 2.2.10 安装
 
 [工作台 2.2.10](workbench-2.2.10-release.md) 保留三个预装角色及契约 9。首次使用时在扩展管理器添加 [LLM](https://github.com/03PIE-Eve/Loom-AI-LLM)，审阅并安装 UI 和 Session。压缩可取消。启用后在「开始」页展开会话。[安装来源与配置](#选择安装来源) · [配套版本](#22-系列安装依赖)
