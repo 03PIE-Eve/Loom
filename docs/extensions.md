@@ -4,12 +4,13 @@ PluginRuntime 加载与平台和工具链匹配的 `.pluginpkg`。包声明模�
 
 ## 安装与工作区
 
-内置 Ela 2.2.9 可在首页设置切换 **应用图标与文件夹**。独立 Ela 2.2.10 默认显示应用网格，无需切换。移动图标和解散文件夹只改变排列。查看[单包更新、重启与组合移除](plugin-management.md#用户入口)和[安装记录保护](plugin-management.md#组合启停与卸载)。
+Ela 2.2.11 在首页直接展示应用图标和文件夹。点击图标查看详情，拖动和解散文件夹只改变排列。查看[下载、单包更新与组合移除](plugin-management.md#用户入口)和[安装记录保护](plugin-management.md#组合启停与卸载)。
 
 按工作台版本选择原生包。工作台安装器不含通用服务、AI 套件或能力桥。跨契约升级前请先[备份工作区和用户数据](windows-installer.md#从-210-升级)。
 
 | 工作台 | 工作台契约 | 五项通用服务 | AI 套件与能力桥 |
 | --- | --- | --- | --- |
+| [Loom 2.2.11](workbench-2.2.11-release.md) | 9 | [Platform 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2) | [安装与换版](ai-plugin-installation.md#在工作台-2211-安装) |
 | [Loom 2.2.10](workbench-2.2.10-release.md) | 9 | [Platform 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2)，仅 Observability 更新 | [安装与换版](ai-plugin-installation.md#在工作台-2210-安装) |
 | [Loom 2.2.9](workbench-2.2.9-release.md) | 9 | [Platform 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2)，仅 Observability 更新 | [安装与换版](ai-plugin-installation.md#在工作台-229-安装) |
 | [Loom 2.2.8](workbench-2.2.8-release.md) | 9 | [Platform 0.2.1](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.1)，仅 Observability 更新 | [安装与换版](ai-plugin-installation.md#在工作台-228-安装) |
@@ -61,6 +62,12 @@ Permission、Capability、Task、Storage 0.2.0 可在同一镜像上[重建实�
 `recreate` 只允许在当前镜像上重建实例，停用插件也不会保证卸下 DLL。未声明时默认 `restartOnly`。预装角色与普通业务插件的更新方式不同，详见[宿主生命周期](independent-host.md)。
 
 预装插件的已验证更新可以暂存为下一次启动的候选。工作台确认新组合可以正常启动后应用候选，失败时恢复已经确认的组合或安装器基线。平台版本更新由独立安装器执行。插件在线更新使用包声明的 GitHub 仓库身份和公开 Release 的兼容性清单。手动选择同源旧版本时，按预览确认后在下次启动生效。通过 GitHub 安装来关联没有来源记录的旧业务包时，安装预览会核对仓库旧版附件的摘要与当前安装，并要求新包声明同一仓库身份。桌面检查更新后会报告可用数量或失败原因。 [发行身份](adr/0001-distribution-and-release.md) · [工作区扩展](https://github.com/03PIE-Eve/Loom-Workspace-Extensions) · [Ela 桌面](https://github.com/03PIE-Eve/Loom-Desktop-Ela)
+
+## GitHub 登录
+
+从账号菜单选择 **连接 GitHub**，在浏览器完成设备授权。回到 Loom 核对账号并点 **确认并登录**。切换过程中取消会保留原连接。若 Windows 提示保存失败，可在确认窗口重试。
+
+同一 Windows 用户、同一 GitHub 应用的窗口共享连接。临时断网、限流和头像加载失败会保留登录。发布查询返回 401 时，管理器会复核当前凭据。旧窗口迟到的失败响应不会清除新登录。要主动退出，请在账号菜单确认断开连接。
 
 ## 切换桌面
 
