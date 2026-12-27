@@ -2,6 +2,7 @@
  * @brief 验证平台卸载器的受限删除范围、插件数据保全和异常恢复。
  */
 #include "uninstall_data.hpp"
+#include <plugin_runtime/extensions/catalog.hpp>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -10,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLockFile>
 #include <QProcess>
 #include <QTemporaryDir>
 #include <qt_windows.h>
@@ -18,6 +20,7 @@
 #include <stdexcept>
 
 namespace {
+using plugin_runtime::extensions::Catalog;
 using plugin_runtime::workbench::clearPlatformSettings;
 const auto workspaceYaml = "formatVersion: 1\nplugins: [{id: notes, plugin: demo, disabled: true}]\n";
 
@@ -89,17 +92,6 @@ void removesOnlyOwnedConfiguration()
     for (const auto& path : {moduleWorkspace, fixture.builtin, registered, neverRegistered}) write(path, workspaceYaml);
     for (const auto& path : settings) write(fixture.path(path), "fixture setting");
     fixture.registerPaths({registered, fixture.builtin, registered, fixture.root.filePath("missing/session.yaml")});
-    const auto catalog = fixture.path("extensions/extensions.json");
-    const QJsonObject catalogContents{
-        {"formatVersion", 1},
-        {"extensions", QJsonArray{QJsonObject{{"moduleId", "org.loom.language.zh-cn"}, {"kind", "language"}}}},
-        {"releases", QJsonObject{{"org.loom.language.zh-cn@1.0.0", "fixture release"}}},
-        {"retired", QJsonArray{"fixture retired package"}}
-    };
-    auto localizedCatalog = catalogContents;
-    localizedCatalog.insert("selectedLanguage", "org.loom.language.zh-cn");
-    write(catalog, QJsonDocument(localizedCatalog).toJson(QJsonDocument::Compact));
-
     const QStringList preserved{
         fixture.path("platform-workspace/session.yaml.bak"),
         fixture.path("loom-ai-model.json"),
@@ -141,14 +133,130 @@ void removesOnlyOwnedConfiguration()
     verifyContents(location, preference);
     for (const auto& path : preserved) verifyContents(path, "preserved fixture bytes");
     verifyContents(neverRegistered, workspaceYaml);
-    const auto unchangedCatalog = QJsonDocument(catalogContents).toJson(QJsonDocument::Compact);
-    verifyContents(catalog, unchangedCatalog);
-
     verify(clearPlatformSettings(fixture.profile), "Configuration cleanup could not be repeated.");
-    verifyContents(catalog, unchangedCatalog);
     verifyContents(location, preference);
     for (const auto& path : preserved) verifyContents(path, "preserved fixture bytes");
     verify(clearPlatformSettings(fixture.root.filePath("profile absent")), "An absent profile should require no cleanup.");
+}
+
+/** @brief 用正式打包器和安装目录验证加装项消失、移除过的默认项能够再次安装。 */
+void restoresFreshInstall(const QStringList& arguments)
+{
+    Fixture fixture;
+    const auto root = fixture.path("extensions");
+    const auto index = fixture.path("extensions/extensions.json");
+    const auto metadata = fixture.root.filePath("package.json");
+    const auto archive = fixture.root.filePath("language.pluginpkg");
+    write(metadata, R"({
+        "formatVersion":1,"kind":"language","moduleId":"org.example.locale","version":"1.0.0",
+        "locale":"de","name":"Fixture","publisher":"Example",
+        "translations":[{"id":"org.example.target","path":"l10n.fixture.json"}]
+    })");
+    write(fixture.root.filePath("l10n.fixture.json"), R"({"example":"Beispiel"})");
+    verify(QProcess::execute(arguments.at(1), {
+        "-DPACKAGE_JSON=" + metadata, "-DOUTPUT=" + archive, "-P", arguments.at(2)}) == 0, "Cannot build the test package.");
+    const auto preview = Catalog::preview(archive);
+    verify(preview.hasValue(), "Cannot read the test package.");
+    const auto& package = preview.value();
+    Catalog catalog(root);
+    verify(catalog.install(archive, package.packageHash).hasValue() &&
+           catalog.selectLanguage(package.moduleId, package.packageHash, true).hasValue(), "Cannot install and select a language.");
+    const auto installed = catalog.installed();
+    verify(installed.hasValue() && installed.value().size() == 1, "The original installation is missing.");
+    const auto resource = installed.value().front().resourcePath;
+    verify(QFile::exists(resource), "Language snapshot was not installed.");
+    QFile saved(index);
+    verify(saved.open(QIODevice::ReadOnly), "Cannot inspect the saved installation.");
+    const auto bytes = saved.readAll();
+    saved.close();
+    write(fixture.builtin, workspaceYaml);
+    {
+        QLockFile writer(fixture.path("extensions/catalog.lock"));
+        verify(writer.tryLock(0) && !clearPlatformSettings(fixture.profile), "Reset ignored the active catalog writer.");
+        verifyContents(index, bytes);
+        verifyContents(fixture.builtin, workspaceYaml);
+    }
+    verify(clearPlatformSettings(fixture.profile), "Could not remove the platform installation.");
+    Catalog reinstalled(root);
+    const auto empty = reinstalled.installed();
+    const auto language = reinstalled.selectedLanguage();
+    verify(empty.hasValue() && empty.value().isEmpty(), "A new install restored an added package.");
+    verify(language.hasValue() && language.value().locale == "en" && language.value().moduleId.isEmpty(),
+           "A new install did not restore the built-in language.");
+    verify(!QFile::exists(resource), "An unreferenced language resource was not collected.");
+    const auto seed = [&] {
+        verify(reinstalled.installDefault(archive, package.packageHash).hasValue(), "Default install failed.");
+        const auto rows = reinstalled.installed();
+        verify(rows.hasValue(), "Cannot read defaults.");
+        return rows.value().size();
+    };
+    verify(seed() == 1, "Old release history prevented a fresh default installation.");
+    verify(reinstalled.removeInstallation(package.moduleId, package.packageHash, {}).hasValue() && seed() == 0,
+           "Keeping configuration should remember removal of a default package.");
+    verify(clearPlatformSettings(fixture.profile) && clearPlatformSettings(fixture.profile) && seed() == 1,
+           "Repeated reset did not restore the default package.");
+}
+
+/** @brief 真实原生包的安装记录立即消失，制品被占用时不影响重装或后续回收。 */
+void retiresNativePackage(const QStringList& arguments)
+{
+    Fixture fixture;
+    const auto metadata = fixture.root.filePath("package.json");
+    const auto archive = fixture.root.filePath("native.pluginpkg");
+    write(metadata, R"({"formatVersion":2,"kind":"business","name":"Package fixture","publisher":"Example"})");
+    verify(QProcess::execute(arguments.at(1), {
+        "-DLIBRARY=" + arguments.at(3), "-DPACKAGE_JSON=" + metadata, "-DOUTPUT=" + archive,
+        "-DWORKBENCH_VERSION=" + arguments.at(4), "-DWORKBENCH_CONTRACT=" + arguments.at(5),
+        "-P", arguments.at(2)}) == 0, "Cannot build the native fixture.");
+    const auto package = Catalog::preview(archive);
+    verify(package.hasValue(), "Cannot read the native fixture.");
+    const auto root = fixture.path("extensions");
+    Catalog original(root);
+    const auto installed = original.install(archive, package.value().packageHash);
+    verify(installed.hasValue(), "Cannot install the native fixture.");
+    const auto manifest = installed.value().manifestPath;
+    const auto pinned = CreateFileW(manifest.toStdWString().c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    verify(pinned != INVALID_HANDLE_VALUE, "Cannot hold the installed fixture.");
+    const auto cleared = clearPlatformSettings(fixture.profile);
+    CloseHandle(pinned);
+    Catalog reinstalled(root);
+    const auto empty = reinstalled.installed();
+    const auto origins = reinstalled.origins();
+    verify(cleared && empty.hasValue() && empty.value().isEmpty() && origins.hasValue() && origins.value().records.isEmpty(),
+           "An in-use native package or its ownership survived the reset.");
+    verify(QFile::exists(manifest), "The reset forced deletion of an open artifact.");
+    verify(reinstalled.collectRetired().hasValue() && !QFile::exists(manifest), "Release did not permit deferred cleanup.");
+    verify(reinstalled.install(archive, package.value().packageHash).hasValue() && QFile::exists(manifest),
+           "Reinstalling the native package failed.");
+    verify(clearPlatformSettings(fixture.profile) && !QFile::exists(manifest), "An unused native package was not collected.");
+}
+
+/** @brief 未决事务和无法核验的目录保留原文及重试所需工作区。 */
+void refusesUnsafeCatalog()
+{
+    Fixture fixture;
+    const auto index = fixture.path("extensions/extensions.json");
+    const auto journal = fixture.path("extensions/catalog.pending.json");
+    write(fixture.builtin, workspaceYaml);
+    write(journal, "pending");
+    verify(!clearPlatformSettings(fixture.profile), "Reset discarded a pending installation without an index.");
+    verifyContents(journal, "pending");
+    verifyContents(fixture.builtin, workspaceYaml);
+    verify(QFile::remove(journal), "Cannot finish the pending fixture.");
+    write(index, "unknown");
+    verify(!clearPlatformSettings(fixture.profile), "Reset replaced an invalid catalog.");
+    verifyContents(index, "unknown");
+    verifyContents(fixture.builtin, workspaceYaml);
+    const auto valid = R"({"formatVersion":1,"extensions":[],"releases":{}})";
+    write(index, valid);
+    const auto alias = fixture.root.filePath("index-copy");
+    verify(CreateHardLinkW(alias.toStdWString().c_str(), index.toStdWString().c_str(), nullptr) != FALSE,
+           "Cannot prepare a linked catalog.");
+    verify(!clearPlatformSettings(fixture.profile), "Reset accepted a linked catalog.");
+    verifyContents(alias, valid);
+    verifyContents(fixture.builtin, workspaceYaml);
+    verify(QFile::remove(alias) && clearPlatformSettings(fixture.profile), "Retry after removing the obstruction failed.");
 }
 
 /** @brief 只有平台更新目录的异常阻塞清理，插件路径不参与枚举和校验。 */
@@ -163,7 +271,7 @@ void checksDirectoryOwnership()
         const auto path = fixture.path(relative);
         const auto earlier = fixture.path("preferences/settings.json");
         const auto catalog = fixture.path("extensions/extensions.json");
-        const auto preference = R"({"formatVersion":1,"extensions":[],"selectedLanguage":"org.loom.language.zh-cn"})";
+        const auto preference = R"({"formatVersion":1,"extensions":[],"releases":{},"selectedLanguage":"org.loom.language.zh-cn"})";
         write(fixture.builtin, workspaceYaml);
         write(earlier, "preserve");
         write(catalog, preference);
@@ -294,6 +402,10 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     try {
         removesOnlyOwnedConfiguration();
+        verify(app.arguments().size() == 6, "Missing package fixtures.");
+        restoresFreshInstall(app.arguments());
+        retiresNativePackage(app.arguments());
+        refusesUnsafeCatalog();
         checksDirectoryOwnership();
         preservesLinkedPluginPreferences();
         rejectsUnsafeTargetsBeforeDeleting();

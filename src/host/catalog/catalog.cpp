@@ -402,6 +402,20 @@ void retire(Index& index, const Package& package, const Package* replacement = n
 }
 }
 
+/** @brief 删除安装选择和默认包移除记录，让下次启动按当前发行清单重新安装。 */
+Result<void> detail::prepareInstallationReset(const QDir& root, QSaveFile& output)
+{
+    auto loaded = load(root);
+    if (!loaded.hasValue()) return Result<void>::failure(loaded.error());
+    auto previous = std::move(loaded).value();
+    Index reset;
+    reset.retired = std::move(previous.retired);
+    reset.retiredLocalizations = std::move(previous.retiredLocalizations);
+    // 全部安装同时移除，共享的本地化资源也只需按摘要回收一次。
+    for (const auto& package : previous.current) retire(reset, package);
+    return prepareSave(output, reset);
+}
+
 /** @brief 同一工作区按规范文件身份比较，不在安装索引保存本地目录名。 */
 static QString workspaceIdentity(const QString& file)
 {

@@ -640,7 +640,11 @@ try {
         }
         $platformHashes = @(Get-FileHash -LiteralPath @($preferences, $sessionFile))
         $pluginHashes = @(Get-FileHash -LiteralPath $pluginPreferences)
+        $catalog = Join-Path $profilePath 'extensions/extensions.json'
         $configurationHashes = $platformHashes + $pluginHashes
+        if (Test-Path -LiteralPath $catalog) {
+            $configurationHashes += Get-FileHash -LiteralPath $catalog
+        }
         Enable-UninstallAutomation
         $externalConfig = Join-Path $evidence 'unregistered/session.yaml'
         $null = [IO.Directory]::CreateDirectory((Split-Path $externalConfig -Parent))
@@ -665,6 +669,13 @@ try {
         $uninstallNeeded = $false
         foreach ($file in $platformHashes) {
             if (Test-Path -LiteralPath $file.Path) { throw "明确删除配置后仍存在：$($file.Path)" }
+        }
+        if (Test-Path -LiteralPath $catalog) {
+            $reset = Get-Content -Raw -LiteralPath $catalog -Encoding UTF8 | ConvertFrom-Json
+            if ($reset.formatVersion -ne 1 -or @($reset.extensions).Count -or
+                @($reset.releases.PSObject.Properties).Count -or $reset.PSObject.Properties['selectedLanguage']) {
+                throw '删除配置后仍有扩展安装记录、发布历史或语言选择。'
+            }
         }
         foreach ($file in $preservedHashes) {
             if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "删除配置更改了其他文件：$($file.Path)" }
