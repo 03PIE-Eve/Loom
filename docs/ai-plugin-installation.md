@@ -6,7 +6,9 @@
 
 [工作台 2.2.11](workbench-2.2.11-release.md) 保持契约 9。首次安装时在 **未安装** 中打开 [Loom AI LLM](https://github.com/03PIE-Eve/Loom-AI-LLM) 详情，待发布信息就绪后选择 **下载**。点击配套图标可逐项查看 UI、Session 等插件。核对选择后确认安装，启用后在「开始」页展开会话。[安装来源与配置](#选择安装来源) · [配套版本](#22-系列安装依赖)
 
-已有契约 9 套件可以保留。[Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5) 仍单独分发。若旧 UI 已加载，请另存草稿，更新后从托盘退出并重开工作台。
+已有契约 9 套件可以保留。在扩展管理器中将会话插件更新到 [Session 0.14.2](https://github.com/03PIE-Eve/Loom-AI-Session/releases/tag/v0.14.2)，解决长目录下首次写入失败或卸载后历史残留。[Loom AI UI 0.14.6](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.6) 单独分发，可展开查看动作和结果。若旧版已加载，先另存草稿，再从托盘退出并重开工作台。工作台用户无需下载 SDK。
+
+单独卸载 Session 时，选择「卸载并保留插件数据」可在重装后继续使用已配置的实例和历史。若要清空会话，选择「卸载并删除插件数据」。操作前请另存需要的内容，关闭其他正在使用该历史目录的实例。[已验证的清理范围](ai-session-0.14.2-release.md#更新与卸载)
 
 ## 在工作台 2.2.10 安装
 

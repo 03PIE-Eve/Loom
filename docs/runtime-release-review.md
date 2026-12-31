@@ -2,16 +2,21 @@
 
 [计划与签核标准](plugin-runtime-1.0.md#part-12) · [技术结果](runtime-progress.md#逐项验收) · [基线及消费者](runtime-baseline.md) · [路线图](roadmap.md#pluginruntime-10)
 
-**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.11 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。[2.2.8 联装复验](ai9-2.2.8-results.md)和[维护者评审](runtime-consumer-review.md#维护者复核结论)均已通过。M3-09 仍为 `hold`。按[发布后补测与复核](#发布后补测与复核)完成独立复现和同批长稳后，再由平台与独立消费者双签。保留首次审查结果、失败样本和复测门槛。
+**PluginRuntime SDK 1.0.0 随 Workbench SDK 2.2.0 首次发布，2.2.1 至 2.2.12 沿用同一 PluginRuntime SDK 版本。** 经项目方授权，依赖环境的项目转入发布后补测。[工作台 2.2.0 和三个角色](workbench-2.2-release.md)按各自正式流程交付。[2.2.8 联装复验](ai9-2.2.8-results.md)和[维护者评审](runtime-consumer-review.md#维护者复核结论)均已通过。M3-09 仍为 `hold`。按[发布后补测与复核](#发布后补测与复核)完成独立复现和同批长稳后，再由平台与独立消费者双签。保留首次审查结果、失败样本和复测门槛。
 
 | 使用场景 | 应选版本 | 迁移边界 |
 | --- | --- | --- |
 | 使用契约 8 插件及服务 | Loom 2.1.0、Workbench SDK 2.1.0、PluginRuntime 0.5.0、契约 8 | 使用原有插件及服务。无需替换安装目录的 DLL。 |
 | 当前 Windows 工作台安装器 | Loom 2.2.11、Workbench SDK 2.2.11、PluginRuntime 1.0.0、契约 9 | Qt 上下文 ABI 为 2，Native C ABI 为 1.0。从契约 8 迁移须配套重建。2.2.0 的契约 9 包仍需满足工具链及模块依赖要求。 |
+| 使用长目录文件接口的插件 | Workbench SDK 2.2.12、PluginRuntime 1.0.0、契约 9 | 本机路径转换为头文件实现。插件需要重建。用户可在 2.2.11 上更新已重建的 Session。 |
 
 平台安装器、三个角色、通用服务和可选 AI 套件有独立发布流程。[通用服务集 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2)已按契约 9 发布。[契约 9 的 AI 套件和能力桥](ai-2.2-release.md)已单独发布。原有 0.1.0 服务包与[契约 8 AI 组合](ai-p2-acceptance.md)配套 2.1.0。源码联装用精确提交重建三个角色。回退开发环境时恢复整套 2.1.0 SDK、契约 8 插件和原构建目录，勿混用。
 
 ## 正式 SDK 制品
+
+### Workbench SDK 2.2.12
+
+[正式 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.12) 更新 Windows 文件路径转换，沿用工作台契约 9 和 PluginRuntime SDK 1.0.0。Windows 安装器维持 2.2.11。[分仓发布与联装记录](ai-session-0.14.2-release.md#发行记录)列出摘要和验收边界。[外部复现材料](runtime-consumer-review.md#2212-外部复现材料)已完成两轮本机验证。
 
 ### Workbench SDK 2.2.11
 
