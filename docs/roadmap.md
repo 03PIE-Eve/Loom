@@ -2,7 +2,7 @@
 
 [全局进度](#全局进度) · [后续专项与执行顺序](#后续专项) · [从新环境继续](#从新环境继续)
 
-**当前主线为 [P3 Swarm 研究原型](swarm-implementation.md)。** 2026-12-31 起，使用 PostgreSQL 在 [Loom-Swarm](https://github.com/03PIE-Eve/Loom-Swarm) 独立建仓开发。先验证两个运行、两个模拟成员和一次可恢复的消息往返。原 5 个专项冻结在 **26/33**，剩余 7 项保留原判据，未计通过。
+**当前主线为 [P3 Swarm 研究原型](swarm-implementation.md)，完成 5/10。** 独立仓 [Loom-Swarm](https://github.com/03PIE-Eve/Loom-Swarm) 已发布 [0.2.0 研究预览](https://github.com/03PIE-Eve/Loom-Swarm/releases/tag/v0.2.0)，通过 PostgreSQL 运行隔离、成员、消息、局部观测和异步调度验收。下一项是动作授权与预算。原 5 个专项冻结在 **26/33**，剩余 7 项保留原判据，未计通过。
 
 **2026-12-31 更新。** [Session 0.14.2 与 Workbench SDK 2.2.12](ai-session-0.14.2-release.md) 已分仓发布。已有 2.2.11 工作台只需更新 Session 即可修复长目录问题。已复验升级、两种卸载、九包在线安装与本机两轮问答。[独立复现材料](runtime-consumer-review.md#2212-外部复现材料)已更新，冻结时尚无独立回执。
 
@@ -36,7 +36,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务集 0.2.2 已发布，Observability 可单独换版，[五项服务均通过契约 9 验收](platform-0.2-release.md) | [能力桥及业务回执](ai9-2.2.8-results.md#b-线)已复验。[追踪换版和状态恢复](plugin-update-plan.md#2210-四包回归)已通过 |
 | [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，[UI 0.14.6 和 Session 0.14.2](ai-session-0.14.2-release.md) 已联装，[Materials、Files 和 Compaction 完成空闲换版](plugin-update-plan.md#2210-四包回归) | [2.2.8 十二组复验](ai9-2.2.8-results.md)通过，含本机问答、压缩、统计、导出、撤回和恢复 |
 | [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.12](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.12) 已发布，必做断言 50/54（92.6%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[剩余四条](runtime-signoff.md#七条断言的归属) |
-| [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和可选 Loom 适配器 | [公开独立仓](https://github.com/03PIE-Eve/Loom-Swarm)启动 PostgreSQL 首版 | [P3-01 至 03](swarm-implementation.md#首批复现)先验运行隔离、成员重建和事务恢复 |
+| [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和可选 Loom 适配器 | [P3-01 至 05](swarm-implementation.md#复验证据)已验收，5/10 | [P3-06 和 07](swarm-implementation.md#从观测到恢复)先验证动作、预算与故障恢复 |
 
 **交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独装在契约匹配的工作台上。P2 的能力桥同时依赖两边的契约。P3 先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
 
@@ -44,7 +44,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 ## 后续专项
 
-**当前专项**　[Swarm 研究](swarm-implementation.md)单独统计 P3-01 至 08、EXP-01 与 EXP-02，共 10 项。研究核心不依赖工作台验收，冻结项也不随研究进展自动完成。
+**当前专项**　[Swarm 研究](swarm-implementation.md)单独统计 P3-01 至 08、EXP-01 与 EXP-02。已完成前五项，另五项待验。研究核心不依赖工作台验收，冻结项也不随研究进展自动完成。
 
 **原 5 个专项已冻结，已完成 26/33，剩 7 项**。2.2.8 的 [SOAK-02、03](runtime-soak-plan.md#隔离桌面复跑) 曾通过，总数为 24/33。2.2.9 的[首轮](runtime-soak-plan.md#229-强化结果)和[第二轮强化](runtime-soak-plan.md#229-第二轮强化)均出现四窗私有内存中位数连续上升，两项重新打开。[逐角色退出](runtime-soak-plan.md#229-逐角色退出)和[五组分钟对照](runtime-soak-plan.md#229-第二批分钟对照)已复核。[原间隔堆对照](runtime-soak-plan.md#229-分钟间隔堆对照)中，默认组复现增长，分段堆组通过诊断。该对照使用私下构建。[2.2.10](runtime-soak-plan.md#2210-实机记录) 已通过公开包预检和三轮停启，正式计量为零。
 
@@ -167,7 +167,7 @@ M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-E
 
 ## P3 Swarm 科研基础设施
 
-**独立开发。** 以 [Loom-Swarm](https://github.com/03PIE-Eve/Loom-Swarm) 的 PostgreSQL 首版为新基线，从[首批复现](swarm-implementation.md#首批复现)开始。目标是让集中式工作流、分布式成员和动态拓扑共用同一套实验基础设施。Swarm 核心独立于 Qt、Loom Host 和模型。以下为研究侧建议顺序。早期研究设计中的 01–08 是 Swarm 内部分步，与平台 P0 分开编号。
+**独立开发。** 以 [Loom-Swarm](https://github.com/03PIE-Eve/Loom-Swarm) 的 PostgreSQL 首版为新基线，[首批复现](swarm-implementation.md#首批复现)、观测和调度均已通过。目标是让集中式工作流、分布式成员和动态拓扑共用同一套实验基础设施。Swarm 核心独立于 Qt、Loom Host 和模型。以下为研究侧建议顺序。早期研究设计中的 01–08 是 Swarm 内部分步，与平台 P0 分开编号。
 
 | 研究侧工作 | 验收条件 |
 | --- | --- |
@@ -188,5 +188,5 @@ M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-E
 ## 从新环境继续
 
 1. 阅读[开发规范](../AGENTS.md)和[贡献指南](../CONTRIBUTING.md)，核对目标仓最新主线、已合并 PR、正式制品与仍待验收项。以实际发布和验收记录更新本页的阶段状态。
-2. 先查 [Swarm 专项](swarm-implementation.md)与[独立仓库](https://github.com/03PIE-Eve/Loom-Swarm)，按前置条件选择下一项。其余 [7 项冻结](#后续专项)，恢复长稳时按[原步骤](runtime-soak-plan.md#2210-实机记录)重新锁定输入，避免其他实验干扰正式计量。
+2. 先查 [Swarm 专项](swarm-implementation.md)与[独立仓库](https://github.com/03PIE-Eve/Loom-Swarm)，从 P3-06 的模拟提供方与授权账目继续。其余 [7 项冻结](#后续专项)，恢复长稳时按[原步骤](runtime-soak-plan.md#2210-实机记录)重新锁定输入，避免其他实验干扰正式计量。
 3. 具体任务与证据在各专项维护。跨仓变更先说明职责、备选方案和要删除的旧路径，再按仓提交，分开核对生产代码、测试、构建和文档体量。审核通过并确认合入主线后清理对应分支。
