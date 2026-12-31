@@ -2,13 +2,15 @@
 
 [全局进度](#全局进度) · [后续专项与执行顺序](#后续专项) · [从新环境继续](#从新环境继续)
 
-**2026-12-31 更新。** [Session 0.14.2 与 Workbench SDK 2.2.12](ai-session-0.14.2-release.md) 已分仓发布。已有 2.2.11 工作台只需更新 Session 即可修复长目录问题。已复验升级、两种卸载、九包在线安装与本机两轮问答。[独立复现材料](runtime-consumer-review.md#2212-外部复现材料)已更新，仍待未参与实现的开发者复现。专项计数保持 26/33。
+**当前主线为 [P3 Swarm 研究原型](swarm-implementation.md)。** 2026-12-31 起，使用 PostgreSQL 在 [Loom-Swarm](https://github.com/03PIE-Eve/Loom-Swarm) 独立建仓开发。先验证两个运行、两个模拟成员和一次可恢复的消息往返。原 5 个专项冻结在 **26/33**，剩余 7 项保留原判据，未计通过。
+
+**2026-12-31 更新。** [Session 0.14.2 与 Workbench SDK 2.2.12](ai-session-0.14.2-release.md) 已分仓发布。已有 2.2.11 工作台只需更新 Session 即可修复长目录问题。已复验升级、两种卸载、九包在线安装与本机两轮问答。[独立复现材料](runtime-consumer-review.md#2212-外部复现材料)已更新，冻结时尚无独立回执。
 
 **2026-12-27 更新。** [Loom 2.2.11](workbench-2.2.11-release.md) 已发布。安装器包含 Ela 桌面 2.2.11、工作区扩展管理器 2.2.3 和运行日志 2.2.0。[简体中文 1.0.6](https://github.com/03PIE-Eve/Loom-Language-zh-CN/releases/tag/v1.0.6) 单独分发。新版统一扩展详情，修复多窗口登录状态被误清除以及删除配置后重装仍有额外插件的问题。[升级与回退](windows-installer.md#从-2210-升级)。
 
 工作台使用 [PluginRuntime SDK 1.0.0](#pluginruntime-10) 和工作台契约 9。[服务集 0.2.2](https://github.com/03PIE-Eve/Loom-Platform/releases/tag/v0.2.2) 单独发布，只有追踪服务变更。[八个 AI 插件和能力桥](ai-2.2-release.md)已发布契约 9 版本。[2.2.8 本机模型与业务联装](ai9-2.2.8-results.md)通过。
 
-[2.2.9 两轮五小时强化](runtime-soak-plan.md#229-第二轮强化)均未通过。[同源堆对照](runtime-soak-plan.md#229-分钟间隔堆对照)已复核，2.2.10 的工作台和探针共同[申请分段堆](adr/0017-workbench-heap.md)。[公开包预检与短演练](runtime-soak-plan.md#2210-实机记录)通过，本轮长稳与实体跨屏暂缓，下一项是[独立复现](runtime-consumer-review.md#2212-外部复现材料)。[最终双签](runtime-signoff.md)继续保留，见[发布后补测与复核](runtime-release-review.md#发布后补测与复核)。[P3 Swarm](#p3-swarm-科研基础设施) 研究暂缓。
+[2.2.9 两轮五小时强化](runtime-soak-plan.md#229-第二轮强化)均未通过。[同源堆对照](runtime-soak-plan.md#229-分钟间隔堆对照)已复核，2.2.10 的工作台和探针共同[申请分段堆](adr/0017-workbench-heap.md)。[公开包预检与短演练](runtime-soak-plan.md#2210-实机记录)通过。[长稳、多屏与人员验收](#后续专项)一并冻结，[最终双签](runtime-signoff.md)仍为 `hold`。
 
 **HOT-01 至 04 已完成。** Materials 0.6.1、Tool Files 0.10.2、Compaction 0.6.2 和 Observability 0.2.2 已分别发布。[工作台 2.2.9](plugin-update-plan.md#229-两代正式包复验) 和 [2.2.10](plugin-update-plan.md#2210-四包回归) 各完成 81 个单包进程和 24 种联装顺序的复验。
 
@@ -30,35 +32,35 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 | 阶段 | 交付物 | 当前状态 | 下一项验收 |
 | --- | --- | --- | --- |
-| [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.11 已发布](workbench-2.2.11-release.md) | 先做[独立复现](runtime-consumer-review.md#2212-外部复现材料)。[实体跨屏](windows-manual-checks.md)与[正式长稳](runtime-soak-plan.md#2210-实机记录)暂缓 |
+| [P0 通用微内核与宿主](#p0-通用微内核与宿主) | Windows 工作台、三个默认角色、插件 SDK | [2.2.11 已发布](workbench-2.2.11-release.md) | [独立复现与双签](runtime-signoff.md)、[实体跨屏](windows-manual-checks.md)和[正式长稳](runtime-soak-plan.md)冻结 |
 | [P1 通用平台服务](#p1-通用平台服务) | 一份公开契约、五个可选原生插件 | Platform Contracts 1.2.0、服务集 0.2.2 已发布，Observability 可单独换版，[五项服务均通过契约 9 验收](platform-0.2-release.md) | [能力桥及业务回执](ai9-2.2.8-results.md#b-线)已复验。[追踪换版和状态恢复](plugin-update-plan.md#2210-四包回归)已通过 |
 | [P2 可选 AI 生态](#p2-可选-ai-生态) | 八插件独立套件，再加可选能力桥 | [九个契约 9 插件包已发布](ai-2.2-release.md)，2.2.0 宿主离线装配 5/5 通过，[UI 0.14.6 和 Session 0.14.2](ai-session-0.14.2-release.md) 已联装，[Materials、Files 和 Compaction 完成空闲换版](plugin-update-plan.md#2210-四包回归) | [2.2.8 十二组复验](ai9-2.2.8-results.md)通过，含本机问答、压缩、统计、导出、撤回和恢复 |
 | [PluginRuntime 1.0](#pluginruntime-10) | 稳定 SDK、组合接口、跨仓验收与恢复手册 | [Workbench SDK 2.2.12](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.12) 已发布，必做断言 50/54（92.6%） | [主线回归](runtime-progress.md#合并-136-后的回归)与[剩余四条](runtime-signoff.md#七条断言的归属) |
-| [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和 Loom 适配器 | 研究暂缓，原型未发布 | 保留[研究计划](swarm-implementation.md)，本轮不排期 |
+| [P3 Swarm 科研基础设施](#p3-swarm-科研基础设施) | 独立运行时、实验运行器、研究 SDK 和可选 Loom 适配器 | [公开独立仓](https://github.com/03PIE-Eve/Loom-Swarm)启动 PostgreSQL 首版 | [P3-01 至 03](swarm-implementation.md#首批复现)先验运行隔离、成员重建和事务恢复 |
 
-**交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独装在契约匹配的工作台上。P2 的能力桥同时依赖两边的契约。P3 恢复研究后可先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
+**交付顺序与运行依赖分开。** P0 可以单独交付。P1 服务和 P2 基础套件都能单独装在契约匹配的工作台上。P2 的能力桥同时依赖两边的契约。P3 先用模拟成员和工具独立验证，接入真实模型与业务时再按需装配 P2 和 P1。
 
 **贯穿四个阶段的用例是文档导出。** P0 验证插件退出和换版时草稿与导出不中断。P1 让菜单和脚本调用同一导出能力。P2 加入经用户授权的 Agent。P3 可复用该场景，对照不同成员协作策略下的完成率、耗时和资源消耗。
 
 ## 后续专项
 
-本轮 **5 个专项，已完成 26/33，剩 7 项**。2.2.8 的 [SOAK-02、03](runtime-soak-plan.md#隔离桌面复跑) 曾通过，总数为 24/33。2.2.9 的[首轮](runtime-soak-plan.md#229-强化结果)和[第二轮强化](runtime-soak-plan.md#229-第二轮强化)均出现四窗私有内存中位数连续上升，两项重新打开。[逐角色退出](runtime-soak-plan.md#229-逐角色退出)和[五组分钟对照](runtime-soak-plan.md#229-第二批分钟对照)已复核。[原间隔堆对照](runtime-soak-plan.md#229-分钟间隔堆对照)中，默认组复现增长，分段堆组通过诊断。该对照使用私下构建。[2.2.10](runtime-soak-plan.md#2210-实机记录) 已通过公开包预检和三轮停启，正式计量为零。
+**当前专项**　[Swarm 研究](swarm-implementation.md)单独统计 P3-01 至 08、EXP-01 与 EXP-02，共 10 项。研究核心不依赖工作台验收，冻结项也不随研究进展自动完成。
 
-**本轮执行顺序。** 其余 7 项按依赖分开处理。暂缓项保留原始结果和验收条件，均不计为完成。
+**原 5 个专项已冻结，已完成 26/33，剩 7 项**。2.2.8 的 [SOAK-02、03](runtime-soak-plan.md#隔离桌面复跑) 曾通过，总数为 24/33。2.2.9 的[首轮](runtime-soak-plan.md#229-强化结果)和[第二轮强化](runtime-soak-plan.md#229-第二轮强化)均出现四窗私有内存中位数连续上升，两项重新打开。[逐角色退出](runtime-soak-plan.md#229-逐角色退出)和[五组分钟对照](runtime-soak-plan.md#229-第二批分钟对照)已复核。[原间隔堆对照](runtime-soak-plan.md#229-分钟间隔堆对照)中，默认组复现增长，分段堆组通过诊断。该对照使用私下构建。[2.2.10](runtime-soak-plan.md#2210-实机记录) 已通过公开包预检和三轮停启，正式计量为零。
 
-1. **一项待独立复现。** REV-02 已备好 SDK、复现工程和[首轮记录模板](runtime-consumer-review.md#2212-外部复现材料)。下一步由未参与实现的开发者保存首轮操作、修正过程和本人结论。
-2. **五项暂缓。** SOAK-02 至 05 保留原失败记录和门槛，恢复时先核对制品并从预检开始。若资源增长加剧、影响使用或出现数据异常，提前复查。WIN-06 暂无实体多屏条件，保留单屏回归，待支持多屏后单独补验。
-3. **一项留到最后。** REV-03 维持 `hold`。待独立复现和正式长稳等其余 26 项 Runtime 必做任务均通过后再双签。WIN 和 HOT 另列，不增加 Runtime 的签核条件。
+**冻结范围与恢复条件。** 保留记录和入口，待明确恢复相应专项后再执行。冻结不豁免原验收要求。
+
+1. **REV-02 冻结。** 已备好 SDK、复现工程和[首轮记录模板](runtime-consumer-review.md#2212-外部复现材料)。恢复后由未参与实现的开发者保存首轮操作、修正过程和本人结论。
+2. **SOAK-02 至 05 和 WIN-06 冻结。** 长稳保留原失败记录和门槛，恢复时先核对制品并从预检开始。WIN-06 暂无实体多屏条件，保留单屏回归，待支持多屏后单独补验。
+3. **REV-03 冻结。** 最终签核 维持 `hold`。待独立复现和正式长稳等其余 26 项 Runtime 必做任务均通过后再双签。WIN 和 HOT 另列，不增加 Runtime 的签核条件。
 
 | 专项 | 完成 | 已有结果 | 下一步 |
 | --- | ---: | --- | --- |
 | [AI9 · 模型与业务](ai-contract9-validation.md) | 5/5 | 2.2.8、九个正式 AI 包与本机 vLLM 的[十二组复验](ai9-2.2.8-results.md)通过，2.2.10 的[离线联装](workbench-2.2.10-release.md#离线业务联装)与 [UI 0.14.5 增量复验](workbench-2.2.10-release.md#ui-0145-增量复验)单列。当前 [Session 0.14.2 增量复验](ai-session-0.14.2-release.md#实际验证)通过 | 受验制品改变时重锁输入，复跑相关组合 |
-| [SOAK · Windows 长稳](runtime-soak-plan.md) | 1/5 | 2.2.9 两轮强化各 301 份记录、30 份导出和退出相符。私有内存首末窗分别净增 3.61 和 4.73 MiB，均触发趋势判据 | [2.2.10 预检和演练](runtime-soak-plan.md#2210-实机记录)通过。SOAK-02 至 05 暂缓。恢复时用 2.2.10 同源制品按[相同堆策略](adr/0017-workbench-heap.md)重跑预检、演练和五小时强化，通过后另启 1 小时预热和 24 小时计量 |
-| [REV · 消费者与签核](runtime-signoff.md) | 1/3 | REV-01 [三项维护职责复核](runtime-consumer-review.md#维护者复核结论)通过，[SDK 2.2.12 交接包](runtime-consumer-review.md#2212-外部复现材料)在两个本机目录通过复验，[私有四仓报告](runtime-release-review.md#workbench-sdk-2210)已复算 | REV-02 未参与实现者独立复现，REV-03 其余 26 项必做任务通过后双签 |
-| [WIN · Windows 体验](windows-manual-checks.md) | 5/6 | WIN-01 至 05 通过，[2.2.9 单屏复验](windows-manual-checks.md#229-单屏复验)和[2.2.10 采集工具复验](windows-manual-checks.md#2210-采集工具复验)另行记录 | WIN-06 暂缓。恢复时补 100%、150%、200% 实体跨屏、输入定位和资源释放 |
+| [SOAK · Windows 长稳](runtime-soak-plan.md) | 1/5 | 2.2.9 两轮强化各 301 份记录、30 份导出和退出相符。私有内存首末窗分别净增 3.61 和 4.73 MiB，均触发趋势判据 | [2.2.10 预检和演练](runtime-soak-plan.md#2210-实机记录)通过。SOAK-02 至 05 冻结。恢复时用 2.2.10 同源制品按[相同堆策略](adr/0017-workbench-heap.md)重跑预检、演练和五小时强化，通过后另启 1 小时预热和 24 小时计量 |
+| [REV · 消费者与签核](runtime-signoff.md) | 1/3 | REV-01 [三项维护职责复核](runtime-consumer-review.md#维护者复核结论)通过，[SDK 2.2.12 交接包](runtime-consumer-review.md#2212-外部复现材料)在两个本机目录通过复验，[私有四仓报告](runtime-release-review.md#workbench-sdk-2210)已复算 | REV-02 和 REV-03 冻结，恢复后仍须独立复现及最终双签 |
+| [WIN · Windows 体验](windows-manual-checks.md) | 5/6 | WIN-01 至 05 通过，[2.2.9 单屏复验](windows-manual-checks.md#229-单屏复验)和[2.2.10 采集工具复验](windows-manual-checks.md#2210-采集工具复验)另行记录 | WIN-06 冻结。恢复时补 100%、150%、200% 实体跨屏、输入定位和资源释放 |
 | [HOT · 插件换版](plugin-update-plan.md) | 14/14 | 4 个可在空闲时换版，4 个仅能用原 DLL 重建，6 个重启后生效。[两代正式包复验](plugin-update-plan.md#2210-四包回归)已通过 | 后续插件更新时按单包策略复核依赖、版本与恢复 |
-
-**暂缓专项**　[Swarm 研究](swarm-implementation.md)保留 10 个工作项，均不计入本轮 33 项。
 
 [原七条断言](runtime-signoff.md#七条断言的归属)中 AI9 两条和 REV-01 已通过，SOAK 两条、REV 两条待验。WIN 和 HOT 单列。遇到数据丢失、重复提交、越权或未解释的资源增长时按[原签核规则](plugin-runtime-1.0.md#part-17)处理。各专项的步骤用于安排执行，Runtime 完成数只按原断言计算。
 
@@ -152,7 +154,7 @@ Loom 的目标是让普通软件在没有 AI 时也能独立安装、运行和�
 
 [前一版五小时复验](runtime-progress.md#修复后的五小时强化)的私有内存首末小时中位数差为 2.71 MiB，四窗仍严格递增，未过资源门槛。[最后一轮修复](runtime-progress.md#重挂分配栈与中断样本)的目标分配栈在短测中已无净增长，强化复跑在第 25 分钟中断。[2.2.8 复跑](runtime-soak-plan.md#隔离桌面复跑)按原门槛通过，强化时长单列。
 
-[一键入口](runtime-soak.md#正式发行版的一键入口)按 `-Tag` 指定发行版。2.2.8 已通过预检和三轮演练，独立副本中的错误 DLL 被拒绝。[正式长稳](runtime-soak-plan.md#正式长稳)于 2026-12-23 完成首轮。1,501 份样本连续，150 份导出相符，资源未通过。[2.2.9 同源候选](runtime-soak-plan.md#229-第二轮强化)在两次强化中复现私有内存增长。[2.2.10](runtime-soak-plan.md#2210-实机记录) 已锁定公开制品，M3-07 A、B 暂缓。M3-09 为 `hold`，待前置条件满足后双签。
+[一键入口](runtime-soak.md#正式发行版的一键入口)按 `-Tag` 指定发行版。2.2.8 已通过预检和三轮演练，独立副本中的错误 DLL 被拒绝。[正式长稳](runtime-soak-plan.md#正式长稳)于 2026-12-23 完成首轮。1,501 份样本连续，150 份导出相符，资源未通过。[2.2.9 同源候选](runtime-soak-plan.md#229-第二轮强化)在两次强化中复现私有内存增长。[2.2.10](runtime-soak-plan.md#2210-实机记录) 已锁定公开制品，M3-07 A、B 冻结。M3-09 为 `hold`，待前置条件满足后双签。
 
 | 阶段 | 交付和验收 |
 | --- | --- |
@@ -165,11 +167,11 @@ M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-E
 
 ## P3 Swarm 科研基础设施
 
-**本轮暂缓。** 恢复后从[首批复现](swarm-implementation.md#首批复现)开始。目标是让集中式工作流、分布式成员和动态拓扑共用同一套实验基础设施。Swarm 核心独立于 Qt、Loom Host 和模型。以下为研究侧建议顺序。早期研究设计中的 01–08 是 Swarm 内部分步，与平台 P0 分开编号。
+**独立开发。** 以 [Loom-Swarm](https://github.com/03PIE-Eve/Loom-Swarm) 的 PostgreSQL 首版为新基线，从[首批复现](swarm-implementation.md#首批复现)开始。目标是让集中式工作流、分布式成员和动态拓扑共用同一套实验基础设施。Swarm 核心独立于 Qt、Loom Host 和模型。以下为研究侧建议顺序。早期研究设计中的 01–08 是 Swarm 内部分步，与平台 P0 分开编号。
 
 | 研究侧工作 | 验收条件 |
 | --- | --- |
-| 01–03 运行、成员与消息 | 已有本地原型。先用两个模拟成员完成 A → B → A。一次事务消费输入、提交私有状态和发出消息。成员重建后旧代结果失效，重启重试不重复生效 |
+| 01–03 运行、成员与消息 | 按现有计划新建首版。先用两个模拟成员完成 A → B → A。一次事务消费输入、提交私有状态和发出消息。成员重建后旧代结果失效，重启重试不重复生效 |
 | 04 观测与工件 | 提供局部可见的状态快照、事件游标和工件引用。成员可看到不同投影，撤权后禁止读取受限正文，丢失通知后能补读 |
 | 05 异步执行 | 支持时钟、队列、定时器、超时、取消和排空。一个成员暂停或退役时其他成员继续，迟到结果不能覆盖新代状态 |
 | 06 动作与预算 | 先接模拟提供者，记录资源预留、授权、动作与回执。未批准时零执行，预算不足时不提交，效果或费用不明时保留待核实记录 |
@@ -186,5 +188,5 @@ M0 至 M3 已依次合入 `main`。[SDK 交付提交](https://github.com/03PIE-E
 ## 从新环境继续
 
 1. 阅读[开发规范](../AGENTS.md)和[贡献指南](../CONTRIBUTING.md)，核对目标仓最新主线、已合并 PR、正式制品与仍待验收项。以实际发布和验收记录更新本页的阶段状态。
-2. 从[后续专项](#后续专项)选择已具备条件的独立工作。长稳恢复时先读[最近的实机记录](runtime-soak-plan.md#2210-实机记录)，强化通过后才开始正式采集。正式采集期间保持测试桌面独立，不运行其他实验、不换包。
+2. 先查 [Swarm 专项](swarm-implementation.md)与[独立仓库](https://github.com/03PIE-Eve/Loom-Swarm)，按前置条件选择下一项。其余 [7 项冻结](#后续专项)，恢复长稳时按[原步骤](runtime-soak-plan.md#2210-实机记录)重新锁定输入，避免其他实验干扰正式计量。
 3. 具体任务与证据在各专项维护。跨仓变更先说明职责、备选方案和要删除的旧路径，再按仓提交，分开核对生产代码、测试、构建和文档体量。审核通过并确认合入主线后清理对应分支。
