@@ -243,3 +243,30 @@ pwsh -NoProfile -File .\review\accept.ps1 -SdkZip .\Workbench-SDK-2.2.10-windows
 两份干净目录各完成 11 步，前十项退出 0，最后一步按预期拒绝静态 CRT。两次均保留编辑草稿，依赖恢复后继续拒绝旧输出，退出错误为零。另测错误 SDK 版本与已占用证据目录，均拒绝且保留已有记录。
 
 本机两次使用同一开发环境。**REV-02 待验。** 未参与实现的开发者须保存首轮操作、工具版本、退出状态、遇到的问题、修正及本人结论，无需提供凭据或个人路径。
+
+## 2.2.12 外部复现材料
+
+2026-12-31，已按 [Workbench SDK 2.2.12](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.12) 重新准备 REV-02 交接包。包含官方 ZIP、外部工程、验收脚本、逐文件摘要和空白回执。工作台安装器仍为 2.2.11。独立复现无需安装桌面、Qt 或模型。
+
+[外部工程](https://github.com/03PIE-Eve/Loom/tree/ee5e3d2313ef424203dadc34c8ee28273fa60b6a389dbb8285be1507ff7b6c5e/tests/sdk/standalone-review)的 `CMakeLists.txt` 和 `dependency.cpp` 沿用[上批摘要](#2210-外部复现材料)。脚本只替换版本说明和预期 SDK 摘要。使用交接包时无需编辑。核对 `SHA256SUMS` 后，在 Windows x64 开发终端从包根目录执行。
+
+```powershell
+$out = Join-Path $PWD ("evidence-" + [guid]::NewGuid().ToString('N'))
+pwsh -NoProfile -File .\review\accept.ps1 -SdkZip .\Workbench-SDK-2.2.12-windows-x64.zip -Evidence $out
+$exitCode = $LASTEXITCODE
+Get-Content -LiteralPath "$out/result.json"
+"exit=$exitCode"
+```
+
+| 文件 | SHA-256 |
+| --- | --- |
+| 原始 SDK ZIP | `1fc43394852c21fe02d0aa7692635e6923bfc08014f6c93b4c8a6d7733a536e0` |
+| SDK 中的 `plugin_runtime_core.dll` | `4353f3ff924405b12050c4cdbf329ea6c8a19e1883b3addd880ebbec4b32c141` |
+| `review/accept.ps1` | `2b6df24308e2443964e89ede4659e2ae7449207bc19993017d0fe3d6b175fea4` |
+| 本机交接包 `Loom-REV-02-SDK-2.2.12.zip` | `46ac18071a5c7592fb656c0976ad52474f86fae945e2cb50f531eab1e5b333d2` |
+| 第一个解压目录的 `result.json` | `68ad8a63c0a6e65394ece6f9ebc3c9d94a82f52539403eb452d8a0cd8e08a09c` |
+| 第二个解压目录的 `result.json` | `89a73bd06035972c18562cdd081d107a0c07e5cc9b19ccd3d69a0affac97229d` |
+
+本机使用 MSVC 19.44.35222.0、工具集 14.44.35207、动态 CRT、CMake 3.30.5、Ninja 和 PowerShell 7。两个目录均完成 11 步，前十步成功，最后一步按预期拒绝静态 CRT。核对草稿保留、追踪范围、撤回与恢复、拒绝旧输出和正常退出。另传入 SDK 2.2.11，解压前即被拒绝。复用非空证据目录也被拒绝，首次记录未变。
+
+**REV-02 等待独立回执。** 以上两轮来自同一台开发机。未参与实现的开发者需使用干净环境，保留首轮命令、工具版本、退出码、问题与修正、复跑记录及本人判断。自动审查或本机复跑不替代该结论。

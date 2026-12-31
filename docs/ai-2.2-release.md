@@ -2,6 +2,8 @@
 
 **2026-12-18 · 已正式发布。** 八个 AI 插件和一个可选能力桥分仓发布，均适配契约 9。工作台安装器和三个预装角色保持 [2.2.0](workbench-2.2-release.md)。该批次未运行模型。[2.1.0 的 A01–B06 实测](ai-p2-acceptance.md)只作历史对照。
 
+**2026-12-31 更新。** [Session 0.14.2 与 UI 0.14.6](ai-session-0.14.2-release.md) 已在 2.2.11 工作台复验。使用扩展管理器更新即可，已加载的插件需重启。当前[安装步骤](ai-plugin-installation.md#在工作台-2211-安装)与下方历史批次分开记录。
+
 **2026-12-26 更新。** [Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5) 调整侧栏与会话布局。已加载 UI 的工作台须[退出并重开](ai-plugin-installation.md#在工作台-2210-安装)。[增量记录](workbench-2.2.10-release.md#ui-0145-增量复验)使用 2.2.10 的运行库。
 
 **2026-12-26 更新。** [Materials 0.6.1](https://github.com/03PIE-Eve/Loom-AI-Tool-Materials/releases/tag/v0.6.1)、[Tool Files 0.10.2](https://github.com/03PIE-Eve/Loom-AI-Tool-Files/releases/tag/v0.10.2) 和 [Compaction 0.6.2](https://github.com/03PIE-Eve/Loom-AI-Compaction/releases/tag/v0.6.2) 沿用工作台契约 9。[Loom 2.2.9 正式包换版](plugin-update-plan.md#229-两代正式包复验)已通过。[安装说明](ai-plugin-installation.md#在工作台-229-安装)列出已加载早期版本的重开条件。各批次的模型与离线测试分别记录。

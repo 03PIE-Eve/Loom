@@ -10,7 +10,7 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 开始页用应用图标展示已安装的扩展。拖到边缘时相邻图标平移腾位，拖到中心可以组合。文件夹浮在网格上。打开详情可查看配套、下载或选择卸载范围。[插件管理指南](docs/plugin-management.md#用户入口) · [GitHub 登录](docs/extensions.md#github-登录)
 
-开始页采用 [v83 概览与会话](docs/start-page-v83-conversation.md)。[Loom AI UI 0.14.5](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.5) 让消息与输入框对齐，展开侧栏时优先使用左侧留白。同一会话服务在线时，重挂桌面可保留文字草稿。升级已加载的 UI 插件需重启工作台，退出前请自行保存未发送内容。[安装与复验](docs/ai-plugin-installation.md#在工作台-2211-安装)
+开始页采用 [v83 概览与会话](docs/start-page-v83-conversation.md)。[Loom AI UI 0.14.6](https://github.com/03PIE-Eve/Loom-AI-UI/releases/tag/v0.14.6) 可展开查看本轮动作和结果。[Session 0.14.2](https://github.com/03PIE-Eve/Loom-AI-Session/releases/tag/v0.14.2) 修复了 Windows 长目录下首次写入失败和卸载漏清历史的问题。先保存未发送的草稿，更新已加载的会话或 UI 插件后退出并重开工作台。[安装步骤](docs/ai-plugin-installation.md#在工作台-2211-安装) · [更新与卸载复验](docs/ai-session-0.14.2-release.md)
 
 ## 安装与使用
 
@@ -25,13 +25,13 @@ Loom 是一套可组合的原生应用运行平台。用 Windows 工作台按需
 
 ## 开发插件
 
-[Workbench SDK 2.2.11](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.11) 包含 **PluginRuntime SDK 1.0.0**，面向工作台契约 9。可从[独立 Core 示例](docs/sdk-consumer.md#先运行不依赖-qt-的组合示例)开始。从契约 8 迁移的原生插件须用配套 SDK 重建。详见[制品校验值和补测范围](docs/runtime-release-review.md#正式-sdk-制品)。
+[Workbench SDK 2.2.12](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.12) 包含 **PluginRuntime SDK 1.0.0**，面向工作台契约 9。本版更新开发包，Windows 工作台保留 2.2.11。可从[独立 Core 示例](docs/sdk-consumer.md#先运行不依赖-qt-的组合示例)开始。从契约 8 迁移的原生插件须用配套 SDK 重建。详见[制品校验值和补测范围](docs/runtime-release-review.md#正式-sdk-制品)。
 
 **仍使用 Loom 2.1.0 的开发者**请下载 Workbench SDK 2.1.0，保持 PluginRuntime SDK 0.5.0 和工作台契约 8。业务插件可使用 Native C ABI，或通过 C++ 与 Qt SDK 贡献页面、命令及运行输出。安装与目标工作台匹配的 SDK，再从模板开始构建和打包。
 
 调用通用服务的插件还需引入开发契约。Loom 2.2 系列配套 [Platform Contracts 1.2.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.2.0)，Loom 2.1.0 配套 [1.1.0](https://github.com/03PIE-Eve/Loom-Platform-Contracts/releases/tag/v1.1.0)。
 
-[下载 2.2.11 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.11/Workbench-SDK-2.2.11-windows-x64.zip) · [2.2.10 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.10) · [2.2.9 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.9) · [2.2.8 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) · [2.2.7 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.7) · [2.2.6 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.6) · [2.2.5 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.5) · [2.2.4 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.4) · [2.2.3 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.3) · [2.2.2 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.2) · [2.2.1 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.1) · [2.2.0 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) · [下载 2.1.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.1.0/Workbench-SDK-2.1.0-windows-x64.zip) · [2.1.0 SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
+[下载 2.2.12 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.12/Workbench-SDK-2.2.12-windows-x64.zip) · [2.2.11 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.11) · [2.2.10 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.10) · [2.2.9 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.9) · [2.2.8 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.8) · [2.2.7 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.7) · [2.2.6 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.6) · [2.2.5 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.5) · [2.2.4 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.4) · [2.2.3 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.3) · [2.2.2 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.2) · [2.2.1 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.1) · [2.2.0 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0) · [下载 2.1.0 SDK](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.1.0/Workbench-SDK-2.1.0-windows-x64.zip) · [2.1.0 SDK 发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0) · [Qt SDK 指南](docs/sdk-consumer.md) · [Native C ABI](docs/abi-v1.md)
 
 ## 开发进度与验收
 
