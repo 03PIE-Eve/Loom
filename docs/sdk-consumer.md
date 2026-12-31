@@ -1,6 +1,6 @@
 # PluginRuntime 仓库外插件 SDK
 
-Workbench SDK 2.2.11 包含 PluginRuntime SDK 1.0.0，适配工作台契约 9。SDK 和 Windows 工作台安装器分别发布。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
+Workbench SDK 2.2.12 包含 PluginRuntime SDK 1.0.0，适配工作台契约 9。SDK 和 Windows 工作台安装器分别发布。桌面作为系统模块提供页面、命令、通知和输出服务。业务 UI 扩展链接 `PluginRuntime::QtUiPluginSdk`，替换整个工作台界面的桌面扩展链接 `PluginRuntime::DesktopSdk`。安装包的产品版本与 `find_package` 使用的 SDK 版本分别演进。
 
 ## 重建既有扩展
 
@@ -16,7 +16,7 @@ Workbench SDK 2.2.11 包含 PluginRuntime SDK 1.0.0，适配工作台契约 9。
 
 已锁定 `WorkbenchHost 2.2.7 EXACT` 的桌面与扩展管理器继续使用 [2.2.7 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.7)。已锁定 `WorkbenchHost 2.2.0 EXACT` 的角色工程请继续使用 [2.2.0 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.0)。为 Loom 2.1.0 开发时继续使用 [2.1.0 SDK](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.1.0)，对应 PluginRuntime 0.5.0 和工作台契约 8。下文使用 1.0.0 的接口。
 
-下载 [Windows x64 SDK 2.2.11](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.11/Workbench-SDK-2.2.11-windows-x64.zip)，对照[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.11)核对版本并完整解压。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
+下载 [Windows x64 SDK 2.2.12](https://github.com/03PIE-Eve/Loom/releases/download/sdk-v2.2.12/Workbench-SDK-2.2.12-windows-x64.zip)，对照[发行说明](https://github.com/03PIE-Eve/Loom/releases/tag/sdk-v2.2.12)核对版本并完整解压。在 x64 MSVC 开发终端设置 `PLUGIN_RUNTIME_QT5152_ROOT` 指向 Qt 5.15.2 的 MSVC x64 目录。编译器完整版本见解压目录中的 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake`，工具集目录版本见 `sdk-build.json`。
 
 复制 `share/PluginRuntime/templates/qt-ui-plugin` 到空目录，进入该目录，按模板 README 构建 `external_page_package`。在使用契约 9 的配套工作台扩展页面安装生成的 `build/external_page.pluginpkg`。这个流程仅需解压后的 SDK 和开发工具链。
 
@@ -50,7 +50,7 @@ cmake --install build/ela-msvc-release --prefix $sdkPrefix
 
 SDK 1.0.0 提供[编辑器示例](../examples/runtime/composition_demo.cpp)和[追踪容量示例](../examples/runtime/trace_config_demo.cpp)。前者在一个进程中挂载真实 Kernel、编辑器、必需的存储和可选的导出服务。测试驱动负责推进时间和队列。插件激活函数只使用公开的 Context 和服务引用。
 
-**选择安装树。** 使用完整的 2.2.11 SDK 安装目录或 ZIP。发行版 2.1.0 的旧 ZIP 不含这些新增接口。复测时记录构建提交与 ZIP 的 SHA-256。下载 ZIP 后，先用 `Get-FileHash -Algorithm SHA256 -LiteralPath $zip` 对照该次构建记录，再解压到空目录。若从源代码生成，记录 `git rev-parse HEAD` 和构建预设。
+**选择安装树。** 使用完整的 2.2.12 SDK 安装目录或 ZIP。发行版 2.1.0 的旧 ZIP 不含这些新增接口。复测时记录构建提交与 ZIP 的 SHA-256。下载 ZIP 后，先用 `Get-FileHash -Algorithm SHA256 -LiteralPath $zip` 对照该次构建记录，再解压到空目录。若从源代码生成，记录 `git rev-parse HEAD` 和构建预设。
 
 **在仓库外运行。** 准备 CMake 3.21 以上、Ninja 和 MSVC x64 开发终端，使用动态 CRT。用 `cl /Bv` 核对编译器版本与 `lib/cmake/PluginRuntime/PluginRuntimeConfig.cmake` 中的 `PluginRuntime_SDK_COMPILER_VERSION`。相同工具集目录下的编译器补丁版本仍可能不同。以下 PowerShell 命令从含 `sdk-build.json` 的解压根目录或 Release 安装前缀根目录执行。独立工程通过精确版本导入 Core 和 Testing，构建后把配套 Core DLL 复制到示例旁。
 
@@ -70,7 +70,7 @@ foreach ($exe in 'composition_demo.exe', 'trace_config_demo.exe') {
 
 看到 `Editor epoch 1: exporter off/on/off/on, draft preserved` 后进程以零退出。编号取自该次运行。示例先检查草稿，再发布、撤回并替换导出服务，每步核对编辑器代次。最后停止编辑器，刻意延迟保存回执，确认停止会等待保存完成，再撤回服务并核对资源。这个例子在 Kernel 内挂载插件。要生成工作台可安装的包，使用下文的 Qt UI 模板。
 
-Workbench SDK 2.2.11 的 ZIP 和源码安装树均包含[工作区就绪](../examples/runtime/readiness_demo.cpp)和[子树调用策略](../examples/runtime/call_policy_demo.cpp)示例。构建后另运行 `readiness_demo.exe` 和 `call_policy_demo.exe`。这两个示例均使用现有 SDK 接口，已发布的 2.2.0 ZIP 未附带这两个源文件。
+Workbench SDK 2.2.12 的 ZIP 和源码安装树均包含[工作区就绪](../examples/runtime/readiness_demo.cpp)和[子树调用策略](../examples/runtime/call_policy_demo.cpp)示例。构建后另运行 `readiness_demo.exe` 和 `call_policy_demo.exe`。这两个示例均使用现有 SDK 接口，已发布的 2.2.0 ZIP 未附带这两个源文件。
 
 ### 只调整追踪容量
 
@@ -211,6 +211,10 @@ plugin_runtime_add_extension_package(my_plugin PACKAGE_JSON package.json README 
 ModuleManager 是唯一动态模块入口。loader root 只做 factory，交给 QPluginLoader 管理；每次 `create` 返回新建、无 parent、处于应用线程的业务 QObject。业务对象的页面、服务、连接、任务与线程必须登记到本代 context，并在 cleanup 屏障内完成释放。不得手动删除 root、绕过失活代身份、保存服务借用中的裸引用或用未托管回调继续访问插件。页面通过 `ui.pages` 服务贡献，宿主内部窗口不成为 SDK 接口。
 
 支持彻底卸载的 Qt 工厂在 `Q_INTERFACES` 声明可选的 `IQtPluginDataUninstallV1`，并向 `plugin_runtime_add_qt_ui_plugin` 传入 `DATA_UNINSTALL`，让宿主在载入前显示清理选项。宿主验证已安装的包及工厂身份，等待业务实例完整停止，然后在应用线程调用 `deleteLocalData`。回调收到插件 ID 及只读的工作区实例 JSON 配置，须同步完成并支持重试。只删除能验证归属的插件数据，保留工作区文档、显式导出的文件和其他插件的存储。数据仍被占用或无法确认归属时返回错误。普通卸载保留插件数据。
+
+Windows 本地数据路径由 `<plugin_runtime/module/qt_local_data_files.hpp>` 的 `module::local_data::nativeFilePath` 统一转换。插件保留原来的规范路径用于配置和身份比较，调用支持扩展路径的存储引擎时再转换。即使主文件仍在普通路径长度内，事务附属文件也可能超限。只在删除时或只在写入时转换会让两条路径访问不同的文件集合。
+
+清理时用 `DirectoryPins` 持有祖先目录，通过 `openFile` 核对文件类型和共享状态。插件核验数据归属后用 `requestDisposition` 删除已经核验的文件。路径转换本身不授予访问权。此改动位于 SDK 头文件，业务包需以新版 SDK 重新构建才能获得修复。
 
 Workbench SDK 2.2.0 可在工厂根对象上实现 `module::IQtServicePluginV1`，并将接口列入 `Q_INTERFACES`。工厂的 `services(pluginId)` 在创建实例之前返回 `module::QtServices`。每个插件的强依赖和输出各限 128 项，同一代只协商一次。常规工作区业务包和服务包可以声明类型化服务，桌面、布局和预装角色使用宿主固定契约。开发时使用同一修订构建 SDK 和宿主，2.0.0 发布制品没有这个新增接口。
 

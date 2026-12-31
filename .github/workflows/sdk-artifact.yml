@@ -193,7 +193,7 @@ jobs:
             'core.in_place', 'p3.configuration_in_place_trace', 'p3.configuration_in_place_save'
             'p3.configuration_in_place_fallback', 'p3.configuration_in_place_recovery', 'p3.configuration_in_place_dependency'
             'sdk.installed_native_consumer'
-            'sdk.manifest_identity', 'sdk.workbench_prefix', 'sdk.installed_core_consumer', 'sdk.fixture'
+            'sdk.manifest_identity', 'sdk.workbench_prefix', 'sdk.installed_core_consumer', 'sdk.fixture', 'sdk.local_data_files'
             'sdk.composition_observer', 'sdk.composition_incompatible', 'sdk.composition_forward'
             'sdk.composition_reverse', 'sdk.composition_contracts', 'sdk.composition_declarations'
             'sdk.registration', 'sdk.scoped_timer', 'p3.qt_resources_scoped_timer', 'p3.qt_connection_epochs'
